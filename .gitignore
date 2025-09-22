@@ -1,0 +1,62 @@
+# Visual Studio / .NET
+.vs/
+bin/
+obj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Rider
+.idea/
+*.sln.iml
+
+# Build results
+[Bb]in/
+[Oo]bj/
+
+# NuGet
+*.nupkg
+packages/
+.nuget/
+project.lock.json
+project.fragment.lock.json
+
+# Visual Studio Code
+.vscode/
+.history/
+
+# Node
+node_modules/
+npm-debug.log
+yarn-error.log
+
+# Logs
+*.log
+
+# OS files
+Thumbs.db
+.DS_Store
+
+# Secrets and local settings
+appsettings.*.json
+appsettings.Development.json
+.env
+.env.local
+
+# Docker
+docker-compose.override.yml
+
+# Ignore test result files
+TestResults/
+
+# JetBrains Rider
+.idea/
+
+# Others
+*.coverage
+coverage/*
+
+# Ignore compiled python files
+__pycache__/
+*.pyc
