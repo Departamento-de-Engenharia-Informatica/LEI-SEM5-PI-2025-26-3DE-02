@@ -1,0 +1,12 @@
+@startuml C4 Context Diagram for Port Management System
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+Person(officer, "Port Authority Officer", "Creates/updates vessel types")
+
+System_Boundary(pms, "Port Management System") {
+    System(api, "Port Management API", "Manages vessels, vessel types, etc.")
+}
+
+Rel(officer, api, "Manages vessel types (CRUD)")
+
+@enduml

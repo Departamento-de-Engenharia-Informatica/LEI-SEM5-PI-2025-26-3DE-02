@@ -1,0 +1,16 @@
+@startuml C4 Container Diagram for Port Management System
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+Person(officer, "Port Authority Officer")
+
+System_Boundary(pms, "Port Management System") {
+    Container(webapi, "Web API", "ASP.NET Core", "Application Frontend for vessel type management")
+    Container(api, "API Backend", "C#", "Handles business logic for vessel types")
+}
+
+Rel(officer, webapi, "CRUD operations on vessel types")
+
+Rel(api, webapi, "Invokes use cases")
+Rel(webapi, api, "Requests REST endpoints")
+
+@enduml
