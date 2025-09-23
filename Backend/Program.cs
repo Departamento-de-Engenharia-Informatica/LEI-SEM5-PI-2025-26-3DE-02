@@ -1,6 +1,5 @@
 using Microsoft.Extensions.Options;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.SqlServer;
 using Backend.Infrastructure.Persistence;
 using Scalar.AspNetCore;
 
