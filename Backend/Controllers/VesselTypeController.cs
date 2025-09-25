@@ -1,30 +1,28 @@
 using System.Formats.Tar;
 using System.Threading.Tasks;
 using Backend.Domain.Vessels;
-using Backend.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace Backend.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
-public class VesselTypeController(VesselTypeContext context) : ControllerBase
+public class VesselTypeController(VesselTypeService service) : ControllerBase
 {
-    private readonly VesselTypeContext _context = context;
+    private readonly VesselTypeService _service = service;
 
     [HttpGet]
     public async Task<ActionResult<List<VesselType>>> GetVesselTypes()
     {
-        return Ok(await _context.VesselTypes.ToListAsync());
+        return Ok(await _service.GetVesselTypes());
     }
 
     [HttpGet("{id}")]
     public async Task<ActionResult<VesselType>> GetVesselTypeById(int id)
     {
-        var vesselType = await _context.VesselTypes.FindAsync(id);
+        var vesselType = await _service.GetVesselTypeById(id);
         if (vesselType == null)
-            return NotFound();
+            return NotFound(new { message = "Vessel type not found or invalid data." });
 
         return Ok(vesselType);
     }
@@ -32,44 +30,25 @@ public class VesselTypeController(VesselTypeContext context) : ControllerBase
     [HttpGet("search")]
     public async Task<IActionResult> SearchVesselTypes([FromQuery] string? nameOrDescription)
     {
-        if (string.IsNullOrWhiteSpace(nameOrDescription))
-            return Ok(await _context.VesselTypes.ToListAsync());
-
-        var matchingVesselTypes = await _context.VesselTypes.Where(vt =>
-            (vt.Name != null && vt.Name.Contains(nameOrDescription, StringComparison.OrdinalIgnoreCase)) ||
-            (vt.Description != null && vt.Description.Contains(nameOrDescription, StringComparison.OrdinalIgnoreCase))
-        ).ToListAsync();
-
-        return Ok(matchingVesselTypes);
+        return Ok(await _service.SearchVesselTypes(nameOrDescription));
     }
 
     [HttpPost]
-    public async Task<ActionResult<VesselType>> RegisterVesselType(VesselType newVesselType)
+    public async Task<ActionResult<VesselType>> RegisterVesselType(CreatingVesselTypeDTO newVesselType)
     {
-        if (newVesselType is null)
-            return BadRequest();
+        var vesselType = await _service.RegisterVesselType(newVesselType);
+        if (vesselType is null)
+            return BadRequest(new { message = "Vessel type with the same name or description already exists or invalid data." });
 
-        _context.VesselTypes.Add(newVesselType);
-        await _context.SaveChangesAsync();
-
-        return CreatedAtAction(nameof(GetVesselTypeById), new { id = newVesselType.Id }, newVesselType);
+        return CreatedAtAction(nameof(GetVesselTypeById), new { id = vesselType.Id }, vesselType);
     }
 
     [HttpPut("{id}")]
-    public async Task<IActionResult> UpdateVesselType(int id, VesselType updatedVesselType)
+    public async Task<IActionResult> UpdateVesselType(int id, VesselTypeDTO dto)
     {
-        var vesselType = await _context.VesselTypes.FindAsync(id);
+        var vesselType = await _service.UpdateVesselType(id, dto);
         if (vesselType is null)
-            return NotFound();
-
-        vesselType.Name = updatedVesselType.Name;
-        vesselType.Description = updatedVesselType.Description;
-        vesselType.Capacity = updatedVesselType.Capacity;
-        vesselType.MaxNumberOfRows = updatedVesselType.MaxNumberOfRows;
-        vesselType.MaxNumberOfBays = updatedVesselType.MaxNumberOfBays;
-        vesselType.MaxNumberOfTiers = updatedVesselType.MaxNumberOfTiers;
-
-        await _context.SaveChangesAsync();
+            return NotFound(new { message = "Vessel type not found or invalid data." });
 
         return NoContent();
     }
