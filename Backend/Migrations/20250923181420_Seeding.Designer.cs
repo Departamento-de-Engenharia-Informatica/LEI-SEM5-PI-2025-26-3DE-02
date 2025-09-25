@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Backend.Migrations
 {
-    [DbContext(typeof(VesselTypeContext))]
+    [DbContext(typeof(ApplicationDbContext))]
     [Migration("20250923181420_Seeding")]
     partial class Seeding
     {

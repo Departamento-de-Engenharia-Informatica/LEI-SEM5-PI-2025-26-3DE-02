@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Backend.Migrations
 {
-    [DbContext(typeof(VesselTypeContext))]
+    [DbContext(typeof(ApplicationDbContext))]
     [Migration("20250923175531_InitialCreate")]
     partial class InitialCreate
     {

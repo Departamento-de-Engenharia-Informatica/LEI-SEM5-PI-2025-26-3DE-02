@@ -7,9 +7,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Backend.Domain.Vessels;
 
-public class VesselTypeService(VesselTypeContext context)
+public class VesselTypeService(ApplicationDbContext context)
 {
-    private readonly VesselTypeContext _context = context;
+    private readonly ApplicationDbContext _context = context;
 
     public async Task<List<VesselType>> GetVesselTypes()
     {
