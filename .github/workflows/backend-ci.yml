@@ -1,0 +1,36 @@
+name: Backend CI
+
+on:
+  push:
+    paths:
+      - 'Backend/**'
+      - 'LEI-SEM5-PI-2025-26-3DE-02.sln'
+      - '.github/workflows/backend-ci.yml'
+  pull_request:
+    paths:
+      - 'Backend/**'
+      - 'LEI-SEM5-PI-2025-26-3DE-02.sln'
+      - '.github/workflows/backend-ci.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+          include-prerelease: true
+
+      - name: Restore dependencies
+        run: dotnet restore ./LEI-SEM5-PI-2025-26-3DE-02.sln
+
+      - name: Build
+        run: dotnet build ./LEI-SEM5-PI-2025-26-3DE-02.sln --configuration Release --no-restore
+
+      - name: Test
+        run: dotnet test ./LEI-SEM5-PI-2025-26-3DE-02.sln --configuration Release --no-build --verbosity normal
