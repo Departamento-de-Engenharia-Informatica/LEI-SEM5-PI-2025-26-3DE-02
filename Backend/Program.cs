@@ -6,6 +6,7 @@ using Scalar.AspNetCore;
 using Backend.Domain.Vessels;
 using Backend.Application.Staff;
 using Backend.Infrastructure.Persistence.Staff;
+using Backend.Domain.Staff;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -23,6 +24,10 @@ builder.Services.AddScoped<VesselTypeService>();
 // Register StaffMember dependencies
 builder.Services.AddScoped<IStaffMemberRepository, StaffMemberRepository>();
 builder.Services.AddScoped<IStaffMemberService, StaffMemberService>();
+
+// Register Qualification dependencies
+builder.Services.AddScoped<IQualificationRepository, QualificationRepository>();
+builder.Services.AddScoped<QualificationService>();
 
 var app = builder.Build();
 

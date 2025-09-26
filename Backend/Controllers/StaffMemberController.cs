@@ -19,11 +19,13 @@ namespace Backend.Controllers
         [HttpPost]
         public async Task<IActionResult> Register([FromBody] RegisterStaffMemberRequest request)
         {
+            if (request.DaysOfWeek == null)
+                return BadRequest("DaysOfWeek is required.");
             var staff = await _service.RegisterStaffMemberAsync(
-                request.Id,
-                request.ShortName,
-                new Email(request.Email),
-                new Phone(request.Phone),
+                request.Id ?? string.Empty,
+                request.ShortName ?? string.Empty,
+                new Email(request.Email ?? string.Empty),
+                new Phone(request.Phone ?? string.Empty),
                 new List<string>(), // No qualifications
                 new OperationalWindow(request.DaysOfWeek, request.StartHour, request.EndHour)
             );
@@ -33,11 +35,13 @@ namespace Backend.Controllers
         [HttpPut("{id}")]
         public async Task<IActionResult> Update(string id, [FromBody] UpdateStaffMemberRequest request)
         {
+            if (request.DaysOfWeek == null)
+                return BadRequest("DaysOfWeek is required.");
             var staff = await _service.UpdateStaffMemberAsync(
                 id,
-                request.ShortName,
-                new Email(request.Email),
-                new Phone(request.Phone),
+                request.ShortName ?? string.Empty,
+                new Email(request.Email ?? string.Empty),
+                new Phone(request.Phone ?? string.Empty),
                 new List<string>(), // No qualifications
                 new OperationalWindow(request.DaysOfWeek, request.StartHour, request.EndHour)
             );
@@ -77,23 +81,23 @@ namespace Backend.Controllers
 
     public class RegisterStaffMemberRequest
     {
-        public string Id { get; set; }
-        public string ShortName { get; set; }
-        public string Email { get; set; }
-        public string Phone { get; set; }
+    public string? Id { get; set; }
+    public string? ShortName { get; set; }
+    public string? Email { get; set; }
+    public string? Phone { get; set; }
     // Qualifications removed
-        public List<System.DayOfWeek> DaysOfWeek { get; set; }
+    public List<System.DayOfWeek>? DaysOfWeek { get; set; }
         public System.TimeSpan StartHour { get; set; }
         public System.TimeSpan EndHour { get; set; }
     }
 
     public class UpdateStaffMemberRequest
     {
-        public string ShortName { get; set; }
-        public string Email { get; set; }
-        public string Phone { get; set; }
+    public string? ShortName { get; set; }
+    public string? Email { get; set; }
+    public string? Phone { get; set; }
     // Qualifications removed
-        public List<System.DayOfWeek> DaysOfWeek { get; set; }
+    public List<System.DayOfWeek>? DaysOfWeek { get; set; }
         public System.TimeSpan StartHour { get; set; }
         public System.TimeSpan EndHour { get; set; }
     }
