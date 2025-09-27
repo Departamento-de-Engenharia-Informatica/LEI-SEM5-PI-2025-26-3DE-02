@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace Backend.Domain.Vessels;
+namespace Backend.Application.Contracts.DTO;
 
 public class CreatingVesselTypeDTO
 {

@@ -1,24 +1,26 @@
 using System.Formats.Tar;
 using System.Threading.Tasks;
-using Backend.Domain.Vessels;
+using Backend.Domain.Interfaces;
 using Backend.Infrastructure.Persistence;
-
+using Backend.Domain.Entities.Vessels;
 using Microsoft.EntityFrameworkCore;
+using Backend.Application.Contracts.DTO;
+using Backend.Application.Contracts.Interfaces;
 
-namespace Backend.Domain.Vessels;
+namespace Backend.Application.Services;
 
-public class VesselTypeService(ApplicationDbContext context)
+public class VesselTypeService(IVesselTypeRepository vesselTypeRepository) : IVesselTypeService
 {
-    private readonly ApplicationDbContext _context = context;
+    private readonly IVesselTypeRepository _vesselTypeRepository = vesselTypeRepository;
 
     public async Task<List<VesselType>> GetVesselTypes()
     {
-        return await _context.VesselTypes.ToListAsync();
+        return await _vesselTypeRepository.GetVesselTypes();
     }
 
     public async Task<VesselType?> GetVesselTypeById(int id)
     {
-        var vesselType = await _context.VesselTypes.FindAsync(id);
+        var vesselType = await _vesselTypeRepository.GetVesselTypeById(id);
         if (vesselType == null)
             return null;
 
@@ -27,18 +29,7 @@ public class VesselTypeService(ApplicationDbContext context)
 
     public async Task<List<VesselType>> SearchVesselTypes(string? nameOrDescription)
     {
-        if (string.IsNullOrWhiteSpace(nameOrDescription))
-            return await _context.VesselTypes.ToListAsync();
-
-        string searchTerm = nameOrDescription.ToLower();
-
-        var matchingVesselTypes = await _context.VesselTypes
-        .Where(vt =>
-            (vt.Name != null && vt.Name.ToLower().Contains(searchTerm)) ||
-            (vt.Description != null && vt.Description.ToLower().Contains(searchTerm))
-        ).ToListAsync();
-
-        return matchingVesselTypes;
+        return await _vesselTypeRepository.SearchVesselTypes(nameOrDescription);
     }
 
     public async Task<VesselType?> RegisterVesselType(CreatingVesselTypeDTO newVesselType)
@@ -46,11 +37,8 @@ public class VesselTypeService(ApplicationDbContext context)
         if (newVesselType is null)
             return null;
 
-        foreach (var vt in _context.VesselTypes)
-        {
-            if (vt.Name == newVesselType.Name || vt.Description == newVesselType.Description)
-                return null;
-        }
+        var exists = await _vesselTypeRepository.VesselTypeExists(newVesselType.Name, newVesselType.Description);
+        if (exists) return null;
 
         var vesseltype = new VesselType(
             newVesselType.Name,
@@ -61,22 +49,21 @@ public class VesselTypeService(ApplicationDbContext context)
             newVesselType.MaxNumberOfTiers
         );
 
-        _context.VesselTypes.Add(vesseltype);
-        await _context.SaveChangesAsync();
+        await _vesselTypeRepository.RegisterVesselType(vesseltype);
 
         return vesseltype;
     }
 
     public async Task<VesselTypeDTO?> UpdateVesselType(int id, VesselTypeDTO dto)
     {
-        var vesselType = await _context.VesselTypes.FindAsync(id);
+        var vesselType = await _vesselTypeRepository.GetVesselTypeById(id);
         if (vesselType is null)
             return null;
 
         vesselType.Update(dto.Name, dto.Description, dto.Capacity, dto.MaxNumberOfRows,
             dto.MaxNumberOfBays, dto.MaxNumberOfTiers);
 
-        await _context.SaveChangesAsync();
+        await _vesselTypeRepository.SaveChangesAsync();
 
         return new VesselTypeDTO(
             vesselType.Name!,

@@ -185,8 +185,8 @@ Typical usage flows for vessel type management:
 
 ## Testing
 
-- Functionality can be tested via API endpoints using tools like Postman or Swagger UI.
-- Unit and integration tests should cover controller logic and data validation.
+- Functionality can be tested via API endpoints using tools like Postman or Scalar.
+- Unit tests should cover domain and service logic and data validation.
 
 ## Error Handling
 

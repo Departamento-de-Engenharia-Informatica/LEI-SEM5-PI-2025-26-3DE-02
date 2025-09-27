@@ -1,4 +1,4 @@
-namespace Backend.Domain.Vessels;
+namespace Backend.Domain.Entities.Vessels;
 
 public class VesselType
 {

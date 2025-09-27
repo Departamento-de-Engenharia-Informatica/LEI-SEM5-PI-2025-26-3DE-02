@@ -1,15 +1,18 @@
 using System.Formats.Tar;
 using System.Threading.Tasks;
-using Backend.Domain.Vessels;
+using Backend.Domain.Entities.Vessels;
 using Microsoft.AspNetCore.Mvc;
+using Backend.Application.Services;
+using Backend.Application.Contracts.DTO;
+using Backend.Application.Contracts.Interfaces;
 
 namespace Backend.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
-public class VesselTypeController(VesselTypeService service) : ControllerBase
+public class VesselTypeController(IVesselTypeService service) : ControllerBase
 {
-    private readonly VesselTypeService _service = service;
+    private readonly IVesselTypeService _service = service;
 
     [HttpGet]
     public async Task<ActionResult<List<VesselType>>> GetVesselTypes()
