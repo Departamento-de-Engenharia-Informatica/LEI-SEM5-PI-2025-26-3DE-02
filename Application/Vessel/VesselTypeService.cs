@@ -1,4 +1,5 @@
 using Application.Vessel.Dtos;
+using Domain.Common;
 using Domain.Vessel;
 
 namespace Application.Vessel;
@@ -10,9 +11,11 @@ public class VesselTypeService(IVesselTypeRepository vesselTypeRepository) : IVe
         return await vesselTypeRepository.GetVesselTypes();
     }
 
-    public async Task<VesselType?> GetVesselTypeById(int id)
+    public async Task<VesselType> GetVesselTypeById(int id)
     {
-        return await vesselTypeRepository.GetVesselTypeById(id);
+        var result = await vesselTypeRepository.GetVesselTypeById(id);
+
+        return result ?? throw new NotFoundHttpException("Vessel Type not found");
     }
 
     public async Task<List<VesselType>> SearchVesselTypes(string? nameOrDescription)

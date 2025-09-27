@@ -19,9 +19,6 @@ public class VesselTypeController(IVesselTypeService service) : ControllerBase
     public async Task<ActionResult<VesselType>> GetVesselTypeById(int id)
     {
         var vesselType = await service.GetVesselTypeById(id);
-        if (vesselType == null)
-            return NotFound(new { message = "Vessel type not found or invalid data." });
-
         return Ok(vesselType);
     }
 
