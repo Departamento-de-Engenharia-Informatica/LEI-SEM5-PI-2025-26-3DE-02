@@ -22,7 +22,7 @@ namespace Backend.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
-            modelBuilder.Entity("Backend.Domain.Staff.Qualification", b =>
+            modelBuilder.Entity("Domain.Staff.Qualification", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -50,7 +50,7 @@ namespace Backend.Migrations
                     b.ToTable("Qualifications");
                 });
 
-            modelBuilder.Entity("Backend.Domain.Staff.StaffMember", b =>
+            modelBuilder.Entity("Domain.Staff.StaffMember", b =>
                 {
                     b.Property<string>("Id")
                         .HasColumnType("nvarchar(450)");
@@ -79,7 +79,7 @@ namespace Backend.Migrations
                     b.ToTable("StaffMembers");
                 });
 
-            modelBuilder.Entity("Backend.Domain.Vessels.VesselType", b =>
+            modelBuilder.Entity("Domain.Vessel.VesselType", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -152,9 +152,9 @@ namespace Backend.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Backend.Domain.Staff.StaffMember", b =>
+            modelBuilder.Entity("Domain.Staff.StaffMember", b =>
                 {
-                    b.OwnsOne("Backend.Domain.Staff.Email", "Email", b1 =>
+                    b.OwnsOne("Domain.Staff.Email", "Email", b1 =>
                         {
                             b1.Property<string>("StaffMemberId")
                                 .HasColumnType("nvarchar(450)");
@@ -170,7 +170,7 @@ namespace Backend.Migrations
                                 .HasForeignKey("StaffMemberId");
                         });
 
-                    b.OwnsOne("Backend.Domain.Staff.OperationalWindow", "OperationalWindow", b1 =>
+                    b.OwnsOne("Domain.Staff.OperationalWindow", "OperationalWindow", b1 =>
                         {
                             b1.Property<string>("StaffMemberId")
                                 .HasColumnType("nvarchar(450)");
@@ -192,7 +192,7 @@ namespace Backend.Migrations
                                 .HasForeignKey("StaffMemberId");
                         });
 
-                    b.OwnsOne("Backend.Domain.Staff.Phone", "Phone", b1 =>
+                    b.OwnsOne("Domain.Staff.Phone", "Phone", b1 =>
                         {
                             b1.Property<string>("StaffMemberId")
                                 .HasColumnType("nvarchar(450)");
@@ -208,7 +208,7 @@ namespace Backend.Migrations
                                 .HasForeignKey("StaffMemberId");
                         });
 
-                    b.OwnsMany("Backend.Domain.Staff.StatusChangeHistory", "StatusChangeHistory", b1 =>
+                    b.OwnsMany("Domain.Staff.StatusChangeHistory", "StatusChangeHistory", b1 =>
                         {
                             b1.Property<string>("StaffMemberId")
                                 .HasColumnType("nvarchar(450)");

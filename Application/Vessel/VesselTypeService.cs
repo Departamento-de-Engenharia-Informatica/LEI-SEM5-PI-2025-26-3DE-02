@@ -44,8 +44,8 @@ public class VesselTypeService(IVesselTypeRepository vesselTypeRepository) : IVe
     public async Task<VesselTypeDto?> UpdateVesselType(int id, UpdateVesselTypeDto dto)
     {
         var vesselType = await vesselTypeRepository.GetVesselTypeById(id);
-        if (vesselType is null)
-            return null;
+        var exists = await vesselTypeRepository.VesselTypeExists(dto.Name, dto.Description);
+        if (exists  || vesselType is null) return null;
 
         vesselType.Update(
             dto.Name, 

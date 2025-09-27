@@ -38,12 +38,12 @@ public class VesselTypeController(IVesselTypeService service) : ControllerBase
         return CreatedAtAction(nameof(GetVesselTypeById), new { id = vesselType.Id }, vesselType);
     }
 
-    [HttpPut("{id}")]
+    [HttpPut("{id:int}")]
     public async Task<IActionResult> UpdateVesselType(int id, UpdateVesselTypeDto dto)
     {
         var vesselType = await service.UpdateVesselType(id, dto);
         if (vesselType is null)
-            return NotFound(new { message = "Vessel type not found or invalid data." });
+            return NotFound(new { message = "Vessel type with the same name or description already exists or invalid data." });
 
         return NoContent();
     }
