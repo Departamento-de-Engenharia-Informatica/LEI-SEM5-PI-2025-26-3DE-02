@@ -1,3 +1,5 @@
+using Microsoft.Identity.Client;
+
 namespace Backend.Domain.Entities.Vessels;
 
 public class VesselType
@@ -9,8 +11,6 @@ public class VesselType
     public int MaxNumberOfRows { get; private set; }
     public int MaxNumberOfBays { get; private set; }
     public int MaxNumberOfTiers { get; private set; }
-
-    private VesselType() { }
 
     public VesselType(string name, string description, int capacity, int maxNumberOfRows,
         int maxNumberOfBays, int maxNumberOfTiers)

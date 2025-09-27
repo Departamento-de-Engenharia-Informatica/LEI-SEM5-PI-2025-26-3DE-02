@@ -1,8 +1,8 @@
-namespace Backend.Infrastructure.Persistence;
-
+using Domain.Staff;
+using Domain.Vessel;
 using Microsoft.EntityFrameworkCore;
-using Backend.Domain.Entities.Vessels;
-using Backend.Domain.Staff;
+
+namespace Infrastructure;
 
 public class ApplicationDbContext : DbContext
 {
