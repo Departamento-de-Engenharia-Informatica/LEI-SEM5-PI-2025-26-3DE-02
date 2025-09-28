@@ -1,6 +1,4 @@
-using Domain.Staff;
-
-namespace Application.Staff;
+namespace Domain.Staff;
 
 public interface IStaffMemberRepository
 {
