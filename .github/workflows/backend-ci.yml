@@ -4,12 +4,10 @@ on:
   push:
     paths:
       - 'Backend/**'
-      - 'LEI-SEM5-PI-2025-26-3DE-02.sln'
       - '.github/workflows/backend-ci.yml'
   pull_request:
     paths:
       - 'Backend/**'
-      - 'LEI-SEM5-PI-2025-26-3DE-02.sln'
       - '.github/workflows/backend-ci.yml'
 
 jobs:
@@ -27,10 +25,10 @@ jobs:
           include-prerelease: true
 
       - name: Restore dependencies
-        run: dotnet restore ./LEI-SEM5-PI-2025-26-3DE-02.sln
+        run: dotnet restore ./Backend/LEI-SEM5-PI-2025-26-3DE-02.sln
 
       - name: Build
-        run: dotnet build ./LEI-SEM5-PI-2025-26-3DE-02.sln --configuration Release --no-restore
+        run: dotnet build ./Backend/LEI-SEM5-PI-2025-26-3DE-02.sln --configuration Release --no-restore
 
       - name: Test
-        run: dotnet test ./LEI-SEM5-PI-2025-26-3DE-02.sln --configuration Release --no-build --verbosity normal
+        run: dotnet test ./Backend/LEI-SEM5-PI-2025-26-3DE-02.sln --configuration Release --no-build --verbosity normal
