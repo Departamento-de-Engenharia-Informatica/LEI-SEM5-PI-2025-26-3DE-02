@@ -1,10 +1,3 @@
-using System;
+namespace Domain.Staff;
 
-namespace Backend.Domain.Staff
-{
-    public class QualificationAlreadyExistsException : Exception
-    {
-        public QualificationAlreadyExistsException(string code)
-            : base($"Qualification with code '{code}' already exists.") { }
-    }
-}
+public class QualificationAlreadyExistsException(string code) : Exception($"Qualification with code '{code}' already exists.");

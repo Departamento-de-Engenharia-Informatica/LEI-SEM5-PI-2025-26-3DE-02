@@ -1,14 +1,13 @@
-namespace Backend.Domain.Staff
+namespace Domain.Staff;
+
+public class QualificationId
 {
-    public class QualificationId
+    public string Value { get; }
+    public QualificationId(string value)
     {
-        public string Value { get; }
-        public QualificationId(string value)
-        {
-            if (string.IsNullOrWhiteSpace(value))
-                throw new ArgumentException("QualificationId is required");
-            Value = value;
-        }
-        public override string ToString() => Value;
+        if (string.IsNullOrWhiteSpace(value))
+            throw new ArgumentException("QualificationId is required");
+        Value = value;
     }
+    public override string ToString() => Value;
 }

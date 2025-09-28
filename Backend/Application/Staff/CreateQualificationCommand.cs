@@ -1,7 +1,10 @@
-namespace Backend.Application.Staff;
+using System;
 
-public class CreateQualificationCommand
+namespace Backend.Application.Staff
 {
-    public string Code { get; set; } = null!;
-    public string Name { get; set; } = null!;
+    public class CreateQualificationCommand
+    {
+        public string Code { get; set; } = null!;
+        public string Name { get; set; } = null!;
+    }
 }
