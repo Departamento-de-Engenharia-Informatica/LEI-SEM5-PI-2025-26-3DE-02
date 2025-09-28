@@ -1,0 +1,11 @@
+@startuml Component
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+Container(api, "Backend API") {
+  Component(qualificationController, "QualificationsController", "REST Controller", "Manages qualification CRUD operations.")
+  Component(qualificationService, "QualificationService", "Service", "Business logic for qualification management.")
+  Component(qualificationRepo, "QualificationRepository", "Repository", "Data access for qualifications.")
+}
+Rel(qualificationController, qualificationService, "Invokes")
+Rel(qualificationService, qualificationRepo, "Uses")
+@enduml
