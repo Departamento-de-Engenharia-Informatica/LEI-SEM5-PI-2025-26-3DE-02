@@ -1,0 +1,106 @@
+﻿@startuml
+!theme blueprint   
+
+entity VesselType {
+  *Id
+  --
+  Name
+  Description
+}
+
+entity Vessel {
+  *IMO
+  --
+  Name
+  OperatorOwner
+}
+
+entity Dock {
+  *Id
+  --
+  Name
+  Location
+  MaxDraft
+}
+
+entity StorageArea {
+  *Id
+  --
+  Type
+  Location
+  MaxCapacity
+}
+
+entity ShippingAgentOrganization {
+  *Id
+  --
+  LegalName
+  TaxNumber
+}
+
+entity Representative {
+  *Id
+  --
+  Name
+  Email
+  Phone
+}
+
+entity VesselVisitNotification {
+  *Id
+  --
+  Status
+  DecisionLog
+}
+
+entity CargoManifest {
+  *Id
+  --
+  ContainerList
+}
+
+entity CrewMember {
+  *Id
+  --
+  Name
+  Nationality
+}
+
+entity StaffMember {
+  *Id
+  --
+  ShortName
+  Status
+}
+
+entity Resource {
+  *Id
+  --
+  Description
+  Kind
+  Status
+}
+
+entity Qualification {
+  *Id
+  --
+  Code
+  Name
+}
+
+' ---------------- RELATIONSHIPS ----------------
+
+VesselType ||--o{ Vessel : classifies
+Dock ||--o{ VesselType : allows
+Dock ||--o{ StorageArea : serves
+ShippingAgentOrganization ||--o{ Representative : employs
+Representative ||--o{ VesselVisitNotification : submits
+VesselVisitNotification ||--|| Vessel : refers
+VesselVisitNotification ||--o{ CargoManifest : includes
+VesselVisitNotification ||--o{ CrewMember : lists
+VesselVisitNotification }o--|| Dock : assigned
+StaffMember }o--o{ Qualification : has
+Resource }o--o{ Qualification : requires
+StaffMember }o--o{ Resource : operates
+
+@enduml
