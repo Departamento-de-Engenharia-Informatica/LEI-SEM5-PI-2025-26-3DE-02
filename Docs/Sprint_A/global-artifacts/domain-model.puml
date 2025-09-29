@@ -13,20 +13,6 @@ skinparam package {
     BackgroundColor #EBF5FB
 }
 
-entity VesselType {
-  *Id
-  --
-  Name
-  Description
-}
-
-entity Vessel {
-  *IMO
-  --
-  Name
-  OperatorOwner
-}
-
 entity Dock {
   *Id
   --
@@ -101,14 +87,20 @@ package "Qualifications Aggregate" {
   entity Qualification <<Aggregate Root>> {}
 }
 
+package "Vessels Aggregate" {
+  entity Vessel <<Aggregate Root>> {}
+  entity VesselType <<entity>> {}
+  class VesselDimensions <<Value Object>> {}
+  class VesselIMO <<Value Object>> {}
+  class VesselOwner <<Value Object>> {}
+}
+
 ' ---------------- RELATIONSHIPS ----------------
 
 VesselType ||--o{ Vessel : classifies
-Dock ||--o{ VesselType : allows
 Dock ||--o{ StorageArea : serves
 ShippingAgentOrganization ||--o{ Representative : employs
 Representative ||--o{ VesselVisitNotification : submits
-VesselVisitNotification ||--|| Vessel : refers
 VesselVisitNotification ||--o{ CargoManifest : includes
 VesselVisitNotification ||--o{ CrewMember : lists
 VesselVisitNotification }o--|| Dock : assigned
@@ -120,5 +112,9 @@ Resource ||--|| ResourceType : categorized as
 Resource ||--|| ResourceStatus : current status
 Resource ||--|| OperationalCapacity : capacity
 Resource ||--|| SetupTime : setup time
+
+Vessel ||--|| VesselIMO : identified by
+VesselType ||--|| VesselDimensions : dimensions
+Vessel ||--|| VesselOwner : owned by
 
 @enduml
