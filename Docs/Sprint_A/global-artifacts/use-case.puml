@@ -1,0 +1,51 @@
+﻿@startuml
+left to right direction
+skinparam monochrome true
+
+actor "Port Authority Officer" as Officer
+actor "Shipping Agent Representative" as Agent
+actor "Logistics Operator" as Operator
+
+rectangle "Vessel Management" {
+  (I want to create and update vessel types, so that vessels can be\n classified consistently and their operational constraints are properly defined.) as UC1
+  (I want to register and update vessel records, so that valid vessels\n can be referenced in visit notifications.) as UC2
+}
+
+rectangle "Dock & Storage Management" {
+  (I want to register and update docks, so that the system accurately\n reflects the docking capacity of the port. ) as UC3
+  (I want to register and update storage areas, so that un\loading and\n storage operations can be assigned to the correct locations.) as UC4
+}
+
+rectangle "Shipping Agent Organization" {
+  (I want to register new shipping agent organizations,\n so that they can operate within the port’s digital system.) as UC5
+  (I want to register and manage representatives of a shipping agent organization\n 'create, update, deactivate', so that the right individuals are authorized\n to interact with the system on behalf of their organization.) as UC6
+}
+
+rectangle "Vessel Visit Notification" {
+  (I want to review pending Vessel Visit Notifications and approve or reject them,\n so that docking schedules remain under port control.) as UC7
+  (I want to create/submit a Vessel Visit Notification, so that the vessel berthing and subsequent un\loading operations at the port are scheduled and planned in space and timely manner.) as UC8
+  (I want to change / complete a Vessel Visit Notification while it is still in progress,\n so that I can correct errors or withdraw requests if necessary.) as UC9
+  (I want to view the status of all my submitted Vessel Visit Notifications\n 'in progress, pending, approved with current dock assignment, or rejected with reason',\n so that I am always informed about the decisions of the Port Authority.) as UC10
+}
+
+rectangle "Logistics Management" {
+  (I want to register and manage operating staff members 'create, update, deactivate',\n so that the system can accurately reflect staff availability and ensure that only qualified personnel\n are assigned to resources during scheduling.) as UC11
+  (I want to register and manage physical resources 'create, update, deactivate',\n so that they can be accurately considered during planning and scheduling operations.) as UC12
+  (I want to register and manage qualifications 'create, update', so that staff members and resources can be\n consistently associated with the correct skills and certifications required for port operations.) as UC13
+}
+
+Officer --> UC1
+Officer --> UC2
+Officer --> UC3
+Officer --> UC4
+Officer --> UC5
+Officer --> UC6
+Officer --> UC7
+Agent --> UC8
+Agent --> UC9
+Agent --> UC10
+Operator --> UC11
+Operator --> UC12
+Operator --> UC13
+
+@enduml

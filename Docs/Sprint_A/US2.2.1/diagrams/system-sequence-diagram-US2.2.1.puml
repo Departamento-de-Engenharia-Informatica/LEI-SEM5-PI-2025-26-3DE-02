@@ -1,0 +1,39 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+actor "Port Authority Officer" as portOfficer
+participant "System" as system
+
+title System Sequence Diagram - US2.2.1 - Manage Vessel Types
+
+activate portOfficer
+== Register/Create ==
+portOfficer -> system : Register a vessel type
+activate system
+system -> portOfficer : Request Vessel type Information ("name, description, \n capacity, operational constraints")
+deactivate system
+portOfficer -> system : Provide Vessel type Information
+activate system
+system -> system : Create vessel type
+system -> portOfficer : Confirm Vessel type registration
+deactivate system
+
+== Search/Filter ==
+
+portOfficer -> system : Search vessel types (by name/description)
+activate system
+system -> system : Filter vessel types
+system -> portOfficer : Return filtered vessel types
+deactivate system
+
+== Update ==
+
+portOfficer -> system : Update vessel type information
+activate system
+system -> system : Update vessel type
+system -> portOfficer : Confirm update
+deactivate system
+
+@enduml
