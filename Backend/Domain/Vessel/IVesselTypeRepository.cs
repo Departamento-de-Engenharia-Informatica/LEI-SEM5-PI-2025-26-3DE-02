@@ -8,4 +8,5 @@ public interface IVesselTypeRepository
     Task RegisterVesselType(VesselType vesselType);
     Task SaveChangesAsync();
     Task<bool> VesselTypeExists(string name, string description);
+    Task<bool> VesselTypeExists(int id, string name, string description);
 }

@@ -26,7 +26,7 @@ public class VesselTypeService(IVesselTypeRepository vesselTypeRepository) : IVe
     public async Task<VesselType?> RegisterVesselType(CreateVesselTypeDto newVesselType)
     {
         var exists = await vesselTypeRepository.VesselTypeExists(newVesselType.Name, newVesselType.Description);
-        if (exists) return null;
+        if (exists) throw new AlreadyExistHttpException("Vessel type with the same name or description already exists");
 
         var vesselType = new VesselType(
             newVesselType.Name,
@@ -44,8 +44,8 @@ public class VesselTypeService(IVesselTypeRepository vesselTypeRepository) : IVe
     public async Task<VesselTypeDto?> UpdateVesselType(int id, UpdateVesselTypeDto dto)
     {
         var vesselType = await vesselTypeRepository.GetVesselTypeById(id);
-        var exists = await vesselTypeRepository.VesselTypeExists(dto.Name, dto.Description);
-        if (exists  || vesselType is null) return null;
+        var exists = await vesselTypeRepository.VesselTypeExists(id, dto.Name, dto.Description);
+        if (exists  || vesselType is null) throw new NotFoundHttpException("Vessel type with the same name or description already exists or invalid data");
 
         vesselType.Update(
             dto.Name, 

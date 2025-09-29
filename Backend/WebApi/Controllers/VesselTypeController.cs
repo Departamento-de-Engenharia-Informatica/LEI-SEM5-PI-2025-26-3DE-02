@@ -29,22 +29,16 @@ public class VesselTypeController(IVesselTypeService service) : ControllerBase
     }
 
     [HttpPost]
-    public async Task<ActionResult<VesselType>> RegisterVesselType(CreateVesselTypeDto newVesselType)
+    public async Task<ActionResult<VesselType>> RegisterVesselType([FromBody] CreateVesselTypeDto newVesselType)
     {
         var vesselType = await service.RegisterVesselType(newVesselType);
-        if (vesselType is null)
-            return BadRequest(new { message = "Vessel type with the same name or description already exists or invalid data." });
-
-        return CreatedAtAction(nameof(GetVesselTypeById), new { id = vesselType.Id }, vesselType);
+        return CreatedAtAction(nameof(GetVesselTypeById), new { id = vesselType!.Id }, vesselType);
     }
 
     [HttpPut("{id:int}")]
     public async Task<IActionResult> UpdateVesselType(int id, UpdateVesselTypeDto dto)
     {
-        var vesselType = await service.UpdateVesselType(id, dto);
-        if (vesselType is null)
-            return NotFound(new { message = "Vessel type with the same name or description already exists or invalid data." });
-
+        await service.UpdateVesselType(id, dto);
         return NoContent();
     }
 }

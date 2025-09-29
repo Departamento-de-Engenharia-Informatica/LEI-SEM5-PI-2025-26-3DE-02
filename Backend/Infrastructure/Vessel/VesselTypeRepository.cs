@@ -44,4 +44,9 @@ public class VesselTypeRepository(ApplicationDbContext context) : IVesselTypeRep
     {
         return await context.VesselTypes.AnyAsync(vt => vt.Name == name || vt.Description == description);
     }
+
+    public async Task<bool> VesselTypeExists(int id, string name, string description)
+    {
+        return await context.VesselTypes.AnyAsync(vt => vt.Id != id && (vt.Name == name || vt.Description == description));
+    }
 }
