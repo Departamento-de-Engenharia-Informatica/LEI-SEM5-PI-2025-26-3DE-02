@@ -1,5 +1,17 @@
 ﻿@startuml
-!theme blueprint   
+hide empty members
+
+skinparam class {
+    BackgroundColor<<valueObject>> #D6EAF8
+    BackgroundColor<<root>> #FDEBD0
+    BackgroundColor<<service>> #D1F2EB
+    BackgroundColor #FEF9E7
+    ArrowColor Black
+}
+
+skinparam package {
+    BackgroundColor #EBF5FB
+}
 
 entity VesselType {
   *Id
@@ -66,26 +78,27 @@ entity CrewMember {
   Nationality
 }
 
-entity StaffMember {
-  *Id
-  --
-  ShortName
-  Status
+package "Human Resources Aggregate" {
+  entity StaffMember <<Aggregate Root>> {
+  }
 }
 
-entity Resource {
-  *Id
-  --
-  Description
-  Kind
-  Status
+package "Resource Management Aggregate" {
+  entity Resource <<Aggregate Root>>
+
+  class ResourceCode <<Value Object>>
+
+  class OperationalCapacity <<Value Object>>
+
+  class ResourceStatus <<Value Object>>
+
+  class ResourceType <<Value Object>>
+  class SetupTime <<Value Object>>
 }
 
-entity Qualification {
-  *Id
-  --
-  Code
-  Name
+
+package "Qualifications Aggregate" {
+  entity Qualification <<Aggregate Root>> {}
 }
 
 ' ---------------- RELATIONSHIPS ----------------
@@ -100,7 +113,12 @@ VesselVisitNotification ||--o{ CargoManifest : includes
 VesselVisitNotification ||--o{ CrewMember : lists
 VesselVisitNotification }o--|| Dock : assigned
 StaffMember }o--o{ Qualification : has
-Resource }o--o{ Qualification : requires
 StaffMember }o--o{ Resource : operates
+Resource }o--o{ Qualification : requires
+Resource ||--|| ResourceCode : identified by
+Resource ||--|| ResourceType : categorized as
+Resource ||--|| ResourceStatus : current status
+Resource ||--|| OperationalCapacity : capacity
+Resource ||--|| SetupTime : setup time
 
 @enduml
