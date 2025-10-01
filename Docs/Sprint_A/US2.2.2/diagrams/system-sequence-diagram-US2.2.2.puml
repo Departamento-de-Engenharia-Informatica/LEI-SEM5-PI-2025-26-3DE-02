@@ -1,0 +1,44 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+actor "Port Authority Officer" as portOfficer
+participant "System" as system
+
+title System Sequence Diagram - US2.2.2 - Manage Vessels
+
+activate portOfficer
+== Register/Create ==
+portOfficer -> system : Register a vessel record
+activate system
+system -> portOfficer : Request Vessel record Information ("IMO number, vessel name,\n vessel type and operator/owner.")
+deactivate system
+portOfficer -> system : Provide Vessel record Information
+activate system
+system -> system : Validate IMO number format
+alt Invalid IMO
+    system -> portOfficer : Reject registration (Invalid IMO)
+else Valid IMO
+    system -> system : Create vessel record
+    system -> portOfficer : Confirm vessel record registration
+    deactivate system
+end
+
+== Search/Filter ==
+
+portOfficer -> system : Search vessel records (by IMO number, name, or operator)
+activate system
+system -> system : Filter vessel records
+system -> portOfficer : Return filtered vessel records
+deactivate system
+
+== Update ==
+
+portOfficer -> system : Update vessel record information
+activate system
+system -> system : Update vessel record
+system -> portOfficer : Confirm update
+deactivate system
+
+@enduml
