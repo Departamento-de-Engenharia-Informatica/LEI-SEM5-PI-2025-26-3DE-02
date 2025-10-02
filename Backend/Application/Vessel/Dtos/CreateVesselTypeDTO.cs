@@ -1,8 +1,6 @@
+﻿namespace Application.Vessel.Dtos;
 using System.ComponentModel.DataAnnotations;
-
-namespace Application.Vessel.Dtos;
-
-public record CreateVesselTypeDto(
+public record CreateVesselTypeDto(    
     [Required(ErrorMessage = "Name is required")]
     [MaxLength(100, ErrorMessage = "Name cannot exceed 100 characters")]
     string Name,

@@ -28,13 +28,16 @@ public class VesselTypeService(IVesselTypeRepository vesselTypeRepository) : IVe
         var exists = await vesselTypeRepository.VesselTypeExists(newVesselType.Name, newVesselType.Description);
         if (exists) throw new AlreadyExistHttpException("Vessel type with the same name or description already exists");
 
+        var dimensions = new VesselDimensions(
+            newVesselType.MaxNumberOfRows,
+            newVesselType.MaxNumberOfBays,
+            newVesselType.MaxNumberOfTiers);
+
         var vesselType = new VesselType(
             newVesselType.Name,
             newVesselType.Description,
             newVesselType.Capacity,
-            newVesselType.MaxNumberOfRows,
-            newVesselType.MaxNumberOfBays,
-            newVesselType.MaxNumberOfTiers);
+            dimensions);
 
         await vesselTypeRepository.RegisterVesselType(vesselType);
 
@@ -44,16 +47,21 @@ public class VesselTypeService(IVesselTypeRepository vesselTypeRepository) : IVe
     public async Task<VesselTypeDto?> UpdateVesselType(int id, UpdateVesselTypeDto dto)
     {
         var vesselType = await vesselTypeRepository.GetVesselTypeById(id);
+        if (vesselType is null) throw new NotFoundHttpException("Vessel type not found");
+
         var exists = await vesselTypeRepository.VesselTypeExists(id, dto.Name, dto.Description);
-        if (exists  || vesselType is null) throw new NotFoundHttpException("Vessel type with the same name or description already exists or invalid data");
+        if (exists) throw new AlreadyExistHttpException("Vessel type with the same name or description already exists");
+
+        var dimensions = new VesselDimensions(
+            dto.MaxNumberOfRows,
+            dto.MaxNumberOfBays,
+            dto.MaxNumberOfTiers);
 
         vesselType.Update(
-            dto.Name, 
-            dto.Description, 
+            dto.Name,
+            dto.Description,
             dto.Capacity,
-            dto.MaxNumberOfRows,
-            dto.MaxNumberOfBays, 
-            dto.MaxNumberOfTiers);
+            dimensions);
 
         await vesselTypeRepository.SaveChangesAsync();
 
@@ -61,9 +69,9 @@ public class VesselTypeService(IVesselTypeRepository vesselTypeRepository) : IVe
             vesselType.Name!,
             vesselType.Description!,
             vesselType.Capacity,
-            vesselType.MaxNumberOfRows,
-            vesselType.MaxNumberOfBays,
-            vesselType.MaxNumberOfTiers
+            vesselType.Dimensions!.MaxNumberOfRows,
+            vesselType.Dimensions.MaxNumberOfBays,
+            vesselType.Dimensions.MaxNumberOfTiers
         );
     }
 }

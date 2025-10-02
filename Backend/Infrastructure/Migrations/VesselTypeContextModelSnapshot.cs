@@ -79,6 +79,37 @@ namespace Backend.Migrations
                     b.ToTable("StaffMembers");
                 });
 
+            modelBuilder.Entity("Domain.Vessel.VesselRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ImoNumber")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("ImoNumber");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("VesselOwner")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("VesselTypeId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VesselTypeId");
+
+                    b.ToTable("VesselRecords");
+                });
+
             modelBuilder.Entity("Domain.Vessel.VesselType", b =>
                 {
                     b.Property<int>("Id")
@@ -91,65 +122,16 @@ namespace Backend.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("Description")
+                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<int>("MaxNumberOfBays")
-                        .HasColumnType("int");
-
-                    b.Property<int>("MaxNumberOfRows")
-                        .HasColumnType("int");
-
-                    b.Property<int>("MaxNumberOfTiers")
-                        .HasColumnType("int");
-
                     b.Property<string>("Name")
+                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
 
                     b.ToTable("VesselTypes");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            Capacity = 20000,
-                            Description = "A large ship designed to carry containers.",
-                            MaxNumberOfBays = 12,
-                            MaxNumberOfRows = 24,
-                            MaxNumberOfTiers = 10,
-                            Name = "Container Ship"
-                        },
-                        new
-                        {
-                            Id = 2,
-                            Capacity = 50000,
-                            Description = "A ship designed to transport unpackaged bulk cargo.",
-                            MaxNumberOfBays = 10,
-                            MaxNumberOfRows = 20,
-                            MaxNumberOfTiers = 8,
-                            Name = "Bulk Carrier"
-                        },
-                        new
-                        {
-                            Id = 3,
-                            Capacity = 30000,
-                            Description = "A ship designed to transport liquid cargo.",
-                            MaxNumberOfBays = 9,
-                            MaxNumberOfRows = 18,
-                            MaxNumberOfTiers = 7,
-                            Name = "Tanker"
-                        },
-                        new
-                        {
-                            Id = 4,
-                            Capacity = 30000,
-                            Description = "A ship designed to transport solid cargo.",
-                            MaxNumberOfBays = 9,
-                            MaxNumberOfRows = 18,
-                            MaxNumberOfTiers = 7,
-                            Name = "Tanker 2.0"
-                        });
                 });
 
             modelBuilder.Entity("Domain.Staff.StaffMember", b =>
@@ -234,6 +216,47 @@ namespace Backend.Migrations
                     b.Navigation("Phone");
 
                     b.Navigation("StatusChangeHistory");
+                });
+
+            modelBuilder.Entity("Domain.Vessel.VesselRecord", b =>
+                {
+                    b.HasOne("Domain.Vessel.VesselType", "VesselType")
+                        .WithMany()
+                        .HasForeignKey("VesselTypeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("VesselType");
+                });
+
+            modelBuilder.Entity("Domain.Vessel.VesselType", b =>
+                {
+                    b.OwnsOne("Domain.Vessel.VesselDimensions", "Dimensions", b1 =>
+                        {
+                            b1.Property<int>("VesselTypeId")
+                                .HasColumnType("int");
+
+                            b1.Property<int>("MaxNumberOfBays")
+                                .HasColumnType("int")
+                                .HasColumnName("MaxNumberOfBays");
+
+                            b1.Property<int>("MaxNumberOfRows")
+                                .HasColumnType("int")
+                                .HasColumnName("MaxNumberOfRows");
+
+                            b1.Property<int>("MaxNumberOfTiers")
+                                .HasColumnType("int")
+                                .HasColumnName("MaxNumberOfTiers");
+
+                            b1.HasKey("VesselTypeId");
+
+                            b1.ToTable("VesselTypes");
+
+                            b1.WithOwner()
+                                .HasForeignKey("VesselTypeId");
+                        });
+
+                    b.Navigation("Dimensions");
                 });
 #pragma warning restore 612, 618
         }
