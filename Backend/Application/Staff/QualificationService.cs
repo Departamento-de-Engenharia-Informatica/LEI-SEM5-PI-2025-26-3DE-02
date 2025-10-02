@@ -1,4 +1,5 @@
-using Backend.Application.Staff;
+
+using Application.Staff.Dtos;
 using Domain.Staff;
 
 namespace Application.Staff;
@@ -12,36 +13,27 @@ public class QualificationService
         _repo = repo;
     }
 
-    public async Task<Qualification> CreateQualificationAsync(CreateQualificationCommand cmd)
+    public async Task<Qualification> CreateQualificationAsync(CreateQualificationDto dto)
     {
-        if (string.IsNullOrWhiteSpace(cmd.Code) || string.IsNullOrWhiteSpace(cmd.Name))
+        if (string.IsNullOrWhiteSpace(dto.Code) || string.IsNullOrWhiteSpace(dto.Name))
             throw new ArgumentException("Code and Name are required.");
-        if (await _repo.CodeExistsAsync(cmd.Code))
-            throw new QualificationAlreadyExistsException(cmd.Code);
-        var qualification = new Qualification
-        {
-            Id = Guid.NewGuid(),
-            Code = cmd.Code,
-            Name = cmd.Name,
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow
-        };
+        if (await _repo.CodeExistsAsync(dto.Code))
+            throw new QualificationAlreadyExistsException(dto.Code);
+        var qualification = new Qualification(dto.Code, dto.Name);
         await _repo.AddAsync(qualification);
         return qualification;
     }
 
-    public async Task<Qualification> UpdateQualificationAsync(UpdateQualificationCommand cmd)
+    public async Task<Qualification> UpdateQualificationAsync(UpdateQualificationDto dto)
     {
-        var qualification = await _repo.GetByIdAsync(cmd.Id);
+        var qualification = await _repo.GetByIdAsync(dto.Id);
         if (qualification == null)
-            throw new QualificationNotFoundException(cmd.Id);
-        if (string.IsNullOrWhiteSpace(cmd.Code) || string.IsNullOrWhiteSpace(cmd.Name))
+            throw new QualificationNotFoundException(dto.Id);
+        if (string.IsNullOrWhiteSpace(dto.Code) || string.IsNullOrWhiteSpace(dto.Name))
             throw new ArgumentException("Code and Name are required.");
-        if (qualification.Code != cmd.Code && await _repo.CodeExistsAsync(cmd.Code))
-            throw new QualificationAlreadyExistsException(cmd.Code);
-        qualification.Code = cmd.Code;
-        qualification.Name = cmd.Name;
-        qualification.UpdatedAt = DateTime.UtcNow;
+        if (qualification.Code != dto.Code && await _repo.CodeExistsAsync(dto.Code))
+            throw new QualificationAlreadyExistsException(dto.Code);
+        qualification.Update(dto.Code, dto.Name);
         await _repo.UpdateAsync(qualification);
         return qualification;
     }

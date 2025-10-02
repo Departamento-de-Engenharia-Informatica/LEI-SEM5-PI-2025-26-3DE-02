@@ -3,7 +3,7 @@ namespace Domain.Staff;
 public interface IStaffMemberRepository
 {
     Task SaveAsync(StaffMember staffMember);
-    Task<StaffMember> FindByIdAsync(string id);
+    Task<StaffMember?> FindByIdAsync(string id);
     Task<IEnumerable<StaffMember>> FindAllAsync(StaffMemberFilter filter);
     Task UpdateAsync(StaffMember staffMember);
 }
@@ -14,9 +14,4 @@ public class StaffMemberFilter
     public string? Name { get; set; }
     public StaffStatus? Status { get; set; }
     // Qualification property removed
-}
-
-public interface IQualificationService
-{
-    Task<bool> QualificationExistsAsync(string qualificationId);
 }

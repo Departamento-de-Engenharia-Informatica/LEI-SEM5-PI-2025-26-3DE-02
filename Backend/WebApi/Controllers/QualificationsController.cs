@@ -1,5 +1,5 @@
 using Application.Staff;
-using Backend.Application.Staff;
+using Application.Staff.Dtos;
 using Domain.Staff;
 using Microsoft.AspNetCore.Mvc;
 
@@ -16,8 +16,11 @@ public class QualificationsController : ControllerBase
     }
 
     [HttpPost]
-    public async Task<IActionResult> Create([FromBody] CreateQualificationCommand cmd)
+    public async Task<IActionResult> Create([FromBody] CreateQualificationDto cmd)
     {
+        if (!ModelState.IsValid)
+            return BadRequest(ModelState);
+
         try
         {
             var qualification = await _service.CreateQualificationAsync(cmd);
@@ -34,8 +37,11 @@ public class QualificationsController : ControllerBase
     }
 
     [HttpPut("{id}")]
-    public async Task<IActionResult> Update(Guid id, [FromBody] UpdateQualificationCommand cmd)
+    public async Task<IActionResult> Update(Guid id, [FromBody] UpdateQualificationDto cmd)
     {
+        if (!ModelState.IsValid)
+            return BadRequest(ModelState);
+
         if (id != cmd.Id)
             return BadRequest(new { error = "Id mismatch." });
         try

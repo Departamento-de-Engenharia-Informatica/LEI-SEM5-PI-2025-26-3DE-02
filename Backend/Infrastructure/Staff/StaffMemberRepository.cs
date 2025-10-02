@@ -17,7 +17,7 @@ public class StaffMemberRepository : IStaffMemberRepository
         await _context.SaveChangesAsync();
     }
 
-    public async Task<StaffMember> FindByIdAsync(string id)
+    public async Task<StaffMember?> FindByIdAsync(string id)
     {
         return await _context.StaffMembers.FindAsync(id);
     }
@@ -25,12 +25,16 @@ public class StaffMemberRepository : IStaffMemberRepository
     public async Task<IEnumerable<StaffMember>> FindAllAsync(StaffMemberFilter filter)
     {
         var query = _context.StaffMembers.AsQueryable();
-        if (!string.IsNullOrWhiteSpace(filter.Id))
-            query = query.Where(s => s.Id == filter.Id);
-        if (!string.IsNullOrWhiteSpace(filter.Name))
-            query = query.Where(s => s.ShortName.Contains(filter.Name));
-        if (filter.Status.HasValue)
-            query = query.Where(s => s.Status == filter.Status.Value);
+        var id = filter.Id;
+        var name = filter.Name;
+        var status = filter.Status;
+
+        if (!string.IsNullOrWhiteSpace(id))
+            query = query.Where(s => s.Id == id);
+        if (!string.IsNullOrWhiteSpace(name))
+            query = query.Where(s => s.ShortName != null && s.ShortName.Contains(name));
+        if (status.HasValue)
+            query = query.Where(s => s.Status == status.Value);
         // Qualification filter removed
         return await query.ToListAsync();
     }

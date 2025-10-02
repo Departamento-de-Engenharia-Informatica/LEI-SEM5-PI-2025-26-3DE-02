@@ -2,7 +2,7 @@ using Domain.Staff;
 
 namespace Application.Staff;
 
-public class StaffMemberService : IStaffMemberService
+public class StaffMemberService
 {
     private readonly IStaffMemberRepository _repository;
 
@@ -59,7 +59,7 @@ public class StaffMemberService : IStaffMemberService
         await _repository.UpdateAsync(staff);
     }
 
-    public async Task<StaffMember> GetStaffMemberByIdAsync(string id)
+    public async Task<StaffMember?> GetStaffMemberByIdAsync(string id)
     {
         return await _repository.FindByIdAsync(id);
     }

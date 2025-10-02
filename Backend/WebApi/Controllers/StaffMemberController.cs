@@ -6,38 +6,39 @@ namespace WebApi.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class StaffMemberController(IStaffMemberService service) : ControllerBase
+public class StaffMemberController(StaffMemberService service) : ControllerBase
 {
     [HttpPost]
-    public async Task<IActionResult> Register([FromBody] RegisterStaffMemberRequest request)
+    public async Task<IActionResult> Register([FromBody] Application.Staff.Dtos.CreateStaffMemberDto dto)
     {
-        if (request.DaysOfWeek == null)
-            return BadRequest("DaysOfWeek is required.");
-        
+        if (!ModelState.IsValid)
+            return BadRequest(ModelState);
+
         var staff = await service.RegisterStaffMemberAsync(
-            request.Id ?? string.Empty,
-            request.ShortName ?? string.Empty,
-            new Email(request.Email ?? string.Empty),
-            new Phone(request.Phone ?? string.Empty),
-            new List<string>(), // No qualifications
-            new OperationalWindow(request.DaysOfWeek, request.StartHour, request.EndHour));
-       
+            dto.Id,
+            dto.ShortName,
+            new Email(dto.Email),
+            new Phone(dto.Phone),
+            new List<string>(), // No qualifications for now
+            new OperationalWindow(dto.DaysOfWeek, dto.StartHour, dto.EndHour));
+
         return CreatedAtAction(nameof(GetById), new { id = staff.Id }, staff);
     }
 
     [HttpPut("{id}")]
-    public async Task<IActionResult> Update(string id, [FromBody] UpdateStaffMemberRequest request)
+    public async Task<IActionResult> Update(string id, [FromBody] Application.Staff.Dtos.UpdateStaffMemberDto dto)
     {
-        if (request.DaysOfWeek == null)
-            return BadRequest("DaysOfWeek is required.");
+        if (!ModelState.IsValid)
+            return BadRequest(ModelState);
+
         var staff = await service.UpdateStaffMemberAsync(
             id,
-            request.ShortName ?? string.Empty,
-            new Email(request.Email ?? string.Empty),
-            new Phone(request.Phone ?? string.Empty),
-            new List<string>(), // No qualifications
-            new OperationalWindow(request.DaysOfWeek, request.StartHour, request.EndHour));
-        
+            dto.ShortName,
+            new Email(dto.Email),
+            new Phone(dto.Phone),
+            new List<string>(), // No qualifications for now
+            new OperationalWindow(dto.DaysOfWeek, dto.StartHour, dto.EndHour));
+
         return Ok(staff);
     }
 
@@ -75,29 +76,4 @@ public class StaffMemberController(IStaffMemberService service) : ControllerBase
     }
 }
 
-public class RegisterStaffMemberRequest
-{
-    public string? Id { get; set; }
-    public string? ShortName { get; set; }
-    public string? Email { get; set; }
-
-    public string? Phone { get; set; }
-
-    // Qualifications removed
-    public List<DayOfWeek>? DaysOfWeek { get; set; }
-    public TimeSpan StartHour { get; set; }
-    public TimeSpan EndHour { get; set; }
-}
-
-public class UpdateStaffMemberRequest
-{
-    public string? ShortName { get; set; }
-    public string? Email { get; set; }
-
-    public string? Phone { get; set; }
-
-    // Qualifications removed
-    public List<DayOfWeek>? DaysOfWeek { get; set; }
-    public TimeSpan StartHour { get; set; }
-    public TimeSpan EndHour { get; set; }
-}
+// Request DTOs moved to Application.Staff.Dtos
