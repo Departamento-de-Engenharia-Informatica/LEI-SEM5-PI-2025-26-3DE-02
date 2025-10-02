@@ -1,0 +1,12 @@
+@startuml C4 Context Diagram for Port Management System US2.2.12
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+Person(operator, "Logistics Operator", "Plans and schedules operations, manages physical resources (cranes, trucks, equipment), monitors execution, ensures efficient cargo flow.")
+
+System_Boundary(pms, "Port Management System") {
+    System(api, "Port Management API", "Manages physical resources including cranes, trucks, and other equipment for port operations.")
+}
+
+Rel(operator, api, "Registers and manages physical resources (create, update, deactivate, search)")
+
+@enduml

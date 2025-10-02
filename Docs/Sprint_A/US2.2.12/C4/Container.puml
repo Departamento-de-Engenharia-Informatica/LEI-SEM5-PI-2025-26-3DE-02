@@ -1,0 +1,16 @@
+@startuml C4 Container Diagram for Port Management System US2.2.12
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+Person(operator, "Logistics Operator", "Plans and schedules operations, manages physical resources (cranes, trucks, equipment), monitors execution, ensures efficient cargo flow.")
+
+System_Boundary(pms, "Port Management System") {
+    Container(webapi, "Web Application", "ASP.NET Core", "Application Frontend for Port Management System")
+    Container(api, "API Application", "C#", "Handles business logic for physical resource management")
+    ContainerDb(db, "Database", "SQL Server", "Stores physical resource data including cranes, trucks, equipment, and their operational details")
+}
+
+Rel(operator, webapi, "Registers and manages physical resources (create, update, deactivate, search)")
+Rel(webapi, api, "Makes API calls to")
+Rel(api, db, "Reads from and writes to")
+
+@enduml
