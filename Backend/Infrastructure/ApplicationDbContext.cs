@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices.ComTypes;
 using Domain.Staff;
 using Domain.Vessel;
 using Microsoft.EntityFrameworkCore;
@@ -55,7 +54,7 @@ public class ApplicationDbContext : DbContext
                 entity.Property(v => v.Name).IsRequired();
                 entity.Property(v => v.ImoNumber)
                     .HasConversion(
-                        imo => imo.Value,           
+                        imo => imo!.Value,           
                         value => Imo.FromString(value)
                     )
                     .HasColumnName("ImoNumber")

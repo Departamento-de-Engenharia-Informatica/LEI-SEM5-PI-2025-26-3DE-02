@@ -11,7 +11,6 @@ public class Imo
 
     public int CheckDigit { get; private set; }
     
-    private Imo() { }
     public Imo(int number)
     {
         if (number < 100000 || number > 999999)
@@ -42,6 +41,4 @@ public class Imo
 
         return new Imo(number) { CheckDigit = checkDigit };
     }
-    
-    public override string ToString() => Value;
 }

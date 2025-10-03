@@ -14,10 +14,17 @@ public class VesselRecordRepository(ApplicationDbContext context) : IVesselRecor
 
     public async Task<VesselRecord?> GetVesselRecordByImo(string imoNumber)
     {
-        var imo = Imo.FromString(imoNumber);
-        return await context.VesselRecords
-            .Include(v => v.VesselType)
-            .FirstOrDefaultAsync(v => v.ImoNumber == imo);
+        try
+        {
+            var imo = Imo.FromString(imoNumber);
+            return await context.VesselRecords
+                .Include(v => v.VesselType)
+                .FirstOrDefaultAsync(v => v.ImoNumber == imo);
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
     }
 
     public async Task<List<VesselRecord>> SearchVesselRecords(string? imoOrNameOrOperator)
@@ -31,8 +38,8 @@ public class VesselRecordRepository(ApplicationDbContext context) : IVesselRecor
         
         var nameOwnerResults = await context.VesselRecords
             .Where(vt =>
-                (vt.Name.ToLower().Contains(searchTerm)) ||
-                (vt.VesselOwner.ToLower().Contains(searchTerm)))
+                (vt.Name != null && vt.Name.ToLower().Contains(searchTerm)) ||
+                (vt.VesselOwner!= null && vt.VesselOwner.ToLower().Contains(searchTerm)))
             .Include(v => v.VesselType)
             .ToListAsync();
         
@@ -41,7 +48,7 @@ public class VesselRecordRepository(ApplicationDbContext context) : IVesselRecor
             .ToListAsync();
 
         var imoResults = allRecords
-            .Where(vt => vt.ImoNumber.Value.ToLower().Contains(searchTerm))
+            .Where(vt => vt.ImoNumber != null && vt.ImoNumber.Value.ToLower().Contains(searchTerm))
             .ToList();
         
         return nameOwnerResults.Union(imoResults).DistinctBy(v => v.Id).ToList();

@@ -3,9 +3,9 @@
 public class VesselRecord
 {
     public int Id { get; private set; }
-    public Imo ImoNumber { get; private set; }
-    public string Name { get; private set; }
-    public string VesselOwner { get; private set; }
+    public Imo? ImoNumber { get; private set; }
+    public string? Name { get; private set; }
+    public string? VesselOwner { get; private set; }
     public int VesselTypeId { get; private set; }
     public VesselType VesselType { get; private set; } = null!;
     

@@ -49,7 +49,7 @@ public class VesselRecordService(IVesselRecordRepository vesselRecordRepository,
         var vesselRecord = await vesselRecordRepository.GetVesselRecordByImo(imo);
         if (vesselRecord is null) throw new NotFoundHttpException("Vessel record not found");
         
-        var exists = await vesselRecordRepository.VesselRecordExists(imo, dto.Name, vesselRecord.ImoNumber.Value);
+        var exists = await vesselRecordRepository.VesselRecordExists(imo, dto.Name, vesselRecord.ImoNumber!.Value);
         if (exists)
             throw new AlreadyExistHttpException("Vessel record with the same IMO Number or name already exists");
         
@@ -65,8 +65,8 @@ public class VesselRecordService(IVesselRecordRepository vesselRecordRepository,
 
         return new VesselRecordDto(
             vesselRecord.ImoNumber.Value,
-            vesselRecord.Name,
-            vesselRecord.VesselOwner,
+            vesselRecord.Name!,
+            vesselRecord.VesselOwner!,
             vesselRecord.VesselType
         );
     }
