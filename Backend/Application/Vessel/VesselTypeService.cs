@@ -26,7 +26,7 @@ public class VesselTypeService(IVesselTypeRepository vesselTypeRepository) : IVe
     public async Task<VesselType?> RegisterVesselType(CreateVesselTypeDto newVesselType)
     {
         var exists = await vesselTypeRepository.VesselTypeExists(newVesselType.Name, newVesselType.Description);
-        if (exists) throw new AlreadyExistHttpException("Vessel type with the same name or description already exists");
+        if (exists) throw new ConflictHttpException("Vessel type with the same name or description already exists");
 
         var dimensions = new VesselDimensions(
             newVesselType.MaxNumberOfRows,
@@ -50,7 +50,7 @@ public class VesselTypeService(IVesselTypeRepository vesselTypeRepository) : IVe
         if (vesselType is null) throw new NotFoundHttpException("Vessel type not found");
 
         var exists = await vesselTypeRepository.VesselTypeExists(id, dto.Name, dto.Description);
-        if (exists) throw new AlreadyExistHttpException("Vessel type with the same name or description already exists");
+        if (exists) throw new ConflictHttpException("Vessel type with the same name or description already exists");
 
         var dimensions = new VesselDimensions(
             dto.MaxNumberOfRows,

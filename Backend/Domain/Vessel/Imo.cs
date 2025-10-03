@@ -2,14 +2,13 @@
 
 using System.ComponentModel.DataAnnotations;
 
-public class Imo
+public record Imo
 {
     public string Value => $"IMO {Number}{CheckDigit}";
 
     [Range(100000, 999999, ErrorMessage = "Number must have exactly 6 digits")]
-    public int Number { get; private set; }
-
-    public int CheckDigit { get; private set; }
+    private int Number { get; }
+    private int CheckDigit { get; init; }
     
     public Imo(int number)
     {

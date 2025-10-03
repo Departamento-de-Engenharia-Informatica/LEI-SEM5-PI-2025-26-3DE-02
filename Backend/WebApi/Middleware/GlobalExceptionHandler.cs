@@ -11,33 +11,47 @@ public class GlobalExceptionHandler(IProblemDetailsService problemDetailsService
         Exception exception,
         CancellationToken cancellationToken)
     {
-        if (exception is HttpException httpException)
+        switch (exception)
         {
-            httpContext.Response.StatusCode = httpException.StatusCode;
-            return await problemDetailsService.TryWriteAsync(
-                new ProblemDetailsContext
-                {
-                    HttpContext = httpContext,
-                    Exception = exception,
-                    ProblemDetails = new ProblemDetails
+            case HttpException httpException:
+                httpContext.Response.StatusCode = httpException.StatusCode;
+                return await problemDetailsService.TryWriteAsync(
+                    new ProblemDetailsContext
                     {
-                        Status = httpException.StatusCode,
-                        Detail = httpException.Message
-                    }
-                });
+                        HttpContext = httpContext,
+                        Exception = exception,
+                        ProblemDetails = new ProblemDetails
+                        {
+                            Status = httpException.StatusCode,
+                            Detail = httpException.Message
+                        }
+                    });
+            case ArgumentException argumentException:
+                httpContext.Response.StatusCode = StatusCodes.Status400BadRequest;
+                return await problemDetailsService.TryWriteAsync(
+                    new ProblemDetailsContext
+                    {
+                        HttpContext = httpContext,
+                        Exception = exception,
+                        ProblemDetails = new ProblemDetails
+                        {
+                            Status = StatusCodes.Status400BadRequest,
+                            Detail = argumentException.Message
+                        }
+                    });
+            default:
+                httpContext.Response.StatusCode = StatusCodes.Status500InternalServerError;
+                return await problemDetailsService.TryWriteAsync(
+                    new ProblemDetailsContext
+                    {
+                        HttpContext = httpContext,
+                        Exception = exception,
+                        ProblemDetails = new ProblemDetails
+                        {
+                            Status = StatusCodes.Status500InternalServerError,
+                            Detail = "An error occurred."
+                        }
+                    });
         }
-
-        httpContext.Response.StatusCode = StatusCodes.Status500InternalServerError;
-        return await problemDetailsService.TryWriteAsync(
-            new ProblemDetailsContext
-            {
-                HttpContext = httpContext,
-                Exception = exception,
-                ProblemDetails = new ProblemDetails
-                {
-                    Status = StatusCodes.Status500InternalServerError,
-                    Detail = "An error occurred."
-                }
-            });
     }
 }

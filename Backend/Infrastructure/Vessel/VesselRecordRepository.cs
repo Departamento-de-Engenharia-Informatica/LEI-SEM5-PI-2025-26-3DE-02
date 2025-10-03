@@ -14,17 +14,10 @@ public class VesselRecordRepository(ApplicationDbContext context) : IVesselRecor
 
     public async Task<VesselRecord?> GetVesselRecordByImo(string imoNumber)
     {
-        try
-        {
-            var imo = Imo.FromString(imoNumber);
-            return await context.VesselRecords
-                .Include(v => v.VesselType)
-                .FirstOrDefaultAsync(v => v.ImoNumber == imo);
-        }
-        catch (ArgumentException)
-        {
-            return null;
-        }
+        var imo = Imo.FromString(imoNumber);
+        return await context.VesselRecords
+            .Include(v => v.VesselType)
+            .FirstOrDefaultAsync(v => v.ImoNumber == imo);
     }
 
     public async Task<List<VesselRecord>> SearchVesselRecords(string? imoOrNameOrOperator)
@@ -48,10 +41,10 @@ public class VesselRecordRepository(ApplicationDbContext context) : IVesselRecor
             .ToListAsync();
 
         var imoResults = allRecords
-            .Where(vt => vt.ImoNumber != null && vt.ImoNumber.Value.ToLower().Contains(searchTerm))
+            .Where(vt => vt.ImoNumber.Value.ToLower().Contains(searchTerm))
             .ToList();
         
-        return nameOwnerResults.Union(imoResults).DistinctBy(v => v.Id).ToList();
+        return nameOwnerResults.Union(imoResults).DistinctBy(v => v.ImoNumber).ToList();
     }
     
     public async Task RegisterVesselRecord(VesselRecord vesselRecord)

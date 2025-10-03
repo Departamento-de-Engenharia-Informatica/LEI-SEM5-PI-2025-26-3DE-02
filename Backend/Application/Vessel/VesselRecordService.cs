@@ -31,7 +31,7 @@ public class VesselRecordService(IVesselRecordRepository vesselRecordRepository,
         
         var imo = new Imo(newVesselRecord.ImoNumber);
         var exists = await vesselRecordRepository.VesselRecordExists(imo.Value, newVesselRecord.Name, null);
-        if (exists) throw new AlreadyExistHttpException("Vessel record with the same IMO Number or name already exists");
+        if (exists) throw new ConflictHttpException("Vessel record with the same IMO Number or name already exists");
         
         var vesselRecord = new VesselRecord(
             imo,
@@ -51,7 +51,7 @@ public class VesselRecordService(IVesselRecordRepository vesselRecordRepository,
         
         var exists = await vesselRecordRepository.VesselRecordExists(imo, dto.Name, vesselRecord.ImoNumber!.Value);
         if (exists)
-            throw new AlreadyExistHttpException("Vessel record with the same IMO Number or name already exists");
+            throw new ConflictHttpException("Vessel record with the same IMO Number or name already exists");
         
         var vesselType = await vesselTypeRepository.GetVesselTypeById(dto.VesselTypeId);
         if (vesselType is null) throw new NotFoundHttpException("Vessel type not found");

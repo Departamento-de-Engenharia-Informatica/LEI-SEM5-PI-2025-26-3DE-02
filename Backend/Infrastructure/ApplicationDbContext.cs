@@ -50,13 +50,13 @@ public class ApplicationDbContext : DbContext
 
             modelBuilder.Entity<VesselRecord>(entity =>
             {
-                entity.HasKey(v => v.Id);
+                entity.HasKey(v => v.ImoNumber);
                 entity.Property(v => v.Name).IsRequired();
-                entity.Property(v => v.ImoNumber)
-                    .HasConversion(
-                        imo => imo!.Value,           
-                        value => Imo.FromString(value)
-                    )
+                
+                entity
+                    .Property(v => v.ImoNumber)
+                    .HasConversion(imo => imo.Value, value => Imo.FromString(value))
+                    .ValueGeneratedNever()
                     .HasColumnName("ImoNumber")
                     .IsRequired();
 
