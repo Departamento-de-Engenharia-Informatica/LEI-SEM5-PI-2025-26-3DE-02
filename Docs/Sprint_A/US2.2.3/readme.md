@@ -25,7 +25,7 @@
 
 ## Analysis
 
-![System Sequence Diagram](svg/SSD_UserStory_2.2.3_DockManagement.svg)
+![System Sequence Diagram](svg/system-sequence-diagram-US2.2.3-System_Sequence_Diagram___US2_2_3___Manage_Docks.svg)
 
 ## Main API Endpoints
 
@@ -38,20 +38,29 @@
 
 ## Dock Model
 
-| Field               | Type         | Validation                          |
-|---------------------|--------------|-------------------------------------|
-| Id                  | int          | Auto-generated                      |
-| Name                | string       | Required, max 100 characters        |
-| Location            | string       | Required, max 200 characters        |
-| Length              | double       | Required, must be a positive number |
-| Depth               | double       | Required, must be a positive number |
-| MaxDraft            | double       | Required, must be a positive number |
-| AllowedVesselTypes  | List<VesselType> | List of vessel types allowed    |
+| Field               | Type             | Validation                          |
+|---------------------|------------------|-------------------------------------|
+| Id                  | int              | Auto-generated                      |
+| Name                | string           | Required, max 100 characters        |
+| Terminal            | string           | Required, max 100 characters        |
+| Berth               | string           | Required, max 100 characters        |
+| X                   | double           | Required (3D coordinate)            |
+| Y                   | double           | Required (3D coordinate)            |
+| Z                   | double           | Required (3D coordinate)            |
+| Length              | double           | Required, must be a positive number |
+| Depth               | double           | Required, must be a positive number |
+| MaxDraft            | double           | Required, must be a positive number |
+| NumberOfSTSCranes   | int              | Required, must be a positive number |
+| AllowedVesselTypes  | List<VesselType> | List of vessel types allowed        |
+
+**Note:** Terminal, Berth, and coordinates (X, Y, Z) form the `DockLocation` value object that represents the dock's position in the port.
 
 ## Validation Rules
 
 - All fields except Id and AllowedVesselTypes are required when creating or updating a dock.
-- Length, Depth, and MaxDraft must be positive numbers.
+- Terminal and Berth form the dock's location within the port.
+- X, Y, Z coordinates enable 3D visualization of the dock position.
+- Length, Depth, MaxDraft, and NumberOfSTSCranes must be positive numbers.
 - AllowedVesselTypeIds in DTOs must reference existing vessel types.
 
 ## Example Request (Create)
@@ -60,10 +69,15 @@
 POST /api/dock
 {
 	"name": "Dock A1",
-	"location": "North Terminal - Berth 1",
+	"terminal": "North Terminal",
+	"berth": "Berth 1",
 	"length": 350.0,
 	"depth": 15.0,
 	"maxDraft": 12.5,
+	"numberOfSTSCranes": 4,
+	"x": 100.0,
+	"y": 200.0,
+	"z": 0.0,
 	"allowedVesselTypeIds": [1, 2, 3]
 }
 ```
@@ -75,28 +89,39 @@ POST /api/dock
 {
 	"id": 1,
 	"name": "Dock A1",
-	"location": "North Terminal - Berth 1",
+	"location": {
+		"terminal": "North Terminal",
+		"berth": "Berth 1",
+		"x": 100.0,
+		"y": 200.0,
+		"z": 0.0
+	},
 	"length": 350.0,
 	"depth": 15.0,
 	"maxDraft": 12.5,
+	"numberOfSTSCranes": 4,
 	"allowedVesselTypes": [
 		{
 			"id": 1,
 			"name": "Container Ship",
 			"description": "Vessel designed to carry containers.",
 			"capacity": 5000,
-			"maxNumberOfRows": 20,
-			"maxNumberOfBays": 10,
-			"maxNumberOfTiers": 8
+			"dimensions": {
+				"maxNumberOfRows": 20,
+				"maxNumberOfBays": 10,
+				"maxNumberOfTiers": 8
+			}
 		},
 		{
 			"id": 2,
 			"name": "Bulk Carrier",
 			"description": "Vessel for bulk cargo.",
 			"capacity": 3000,
-			"maxNumberOfRows": 15,
-			"maxNumberOfBays": 8,
-			"maxNumberOfTiers": 6
+			"dimensions": {
+				"maxNumberOfRows": 15,
+				"maxNumberOfBays": 8,
+				"maxNumberOfTiers": 6
+			}
 		}
 	]
 }
@@ -116,19 +141,33 @@ GET /api/dock
   {
     "id": 1,
     "name": "Dock A1",
-    "location": "North Terminal - Berth 1",
+    "location": {
+      "terminal": "North Terminal",
+      "berth": "Berth 1",
+      "x": 100.0,
+      "y": 200.0,
+      "z": 0.0
+    },
     "length": 350.0,
     "depth": 15.0,
     "maxDraft": 12.5,
+    "numberOfSTSCranes": 4,
     "allowedVesselTypes": []
   },
   {
     "id": 2,
     "name": "Dock A2",
-    "location": "North Terminal - Berth 2",
+    "location": {
+      "terminal": "North Terminal",
+      "berth": "Berth 2",
+      "x": 150.0,
+      "y": 250.0,
+      "z": 0.0
+    },
     "length": 400.0,
     "depth": 18.0,
     "maxDraft": 15.0,
+    "numberOfSTSCranes": 5,
     "allowedVesselTypes": []
   }
 ]
@@ -147,19 +186,28 @@ GET /api/dock/1
 {
   "id": 1,
   "name": "Dock A1",
-  "location": "North Terminal - Berth 1",
+  "location": {
+    "terminal": "North Terminal",
+    "berth": "Berth 1",
+    "x": 100.0,
+    "y": 200.0,
+    "z": 0.0
+  },
   "length": 350.0,
   "depth": 15.0,
   "maxDraft": 12.5,
+  "numberOfSTSCranes": 4,
   "allowedVesselTypes": [
     {
       "id": 1,
       "name": "Container Ship",
       "description": "Vessel designed to carry containers.",
       "capacity": 5000,
-      "maxNumberOfRows": 20,
-      "maxNumberOfBays": 10,
-      "maxNumberOfTiers": 8
+      "dimensions": {
+        "maxNumberOfRows": 20,
+        "maxNumberOfBays": 10,
+        "maxNumberOfTiers": 8
+      }
     }
   ]
 }
@@ -179,19 +227,33 @@ GET /api/dock/search?nameOrLocation=north
   {
     "id": 1,
     "name": "Dock A1",
-    "location": "North Terminal - Berth 1",
+    "location": {
+      "terminal": "North Terminal",
+      "berth": "Berth 1",
+      "x": 100.0,
+      "y": 200.0,
+      "z": 0.0
+    },
     "length": 350.0,
     "depth": 15.0,
     "maxDraft": 12.5,
+    "numberOfSTSCranes": 4,
     "allowedVesselTypes": []
   },
   {
     "id": 2,
     "name": "Dock A2",
-    "location": "North Terminal - Berth 2",
+    "location": {
+      "terminal": "North Terminal",
+      "berth": "Berth 2",
+      "x": 150.0,
+      "y": 250.0,
+      "z": 0.0
+    },
     "length": 400.0,
     "depth": 18.0,
     "maxDraft": 15.0,
+    "numberOfSTSCranes": 5,
     "allowedVesselTypes": []
   }
 ]
@@ -211,19 +273,28 @@ GET /api/dock/search?vesselTypeId=1
   {
     "id": 1,
     "name": "Dock A1",
-    "location": "North Terminal - Berth 1",
+    "location": {
+      "terminal": "North Terminal",
+      "berth": "Berth 1",
+      "x": 100.0,
+      "y": 200.0,
+      "z": 0.0
+    },
     "length": 350.0,
     "depth": 15.0,
     "maxDraft": 12.5,
+    "numberOfSTSCranes": 4,
     "allowedVesselTypes": [
       {
         "id": 1,
         "name": "Container Ship",
         "description": "Vessel designed to carry containers.",
         "capacity": 5000,
-        "maxNumberOfRows": 20,
-        "maxNumberOfBays": 10,
-        "maxNumberOfTiers": 8
+        "dimensions": {
+          "maxNumberOfRows": 20,
+          "maxNumberOfBays": 10,
+          "maxNumberOfTiers": 8
+        }
       }
     ]
   }
@@ -236,10 +307,15 @@ GET /api/dock/search?vesselTypeId=1
 PUT /api/dock/1
 {
   "name": "Dock A1 - Extended",
-  "location": "North Terminal - Berth 1 Extended",
+  "terminal": "North Terminal",
+  "berth": "Berth 1 Extended",
   "length": 400.0,
   "depth": 18.0,
-  "maxDraft": 15.0
+  "maxDraft": 15.0,
+  "numberOfSTSCranes": 6,
+  "x": 110.0,
+  "y": 210.0,
+  "z": 0.0
 }
 ```
 

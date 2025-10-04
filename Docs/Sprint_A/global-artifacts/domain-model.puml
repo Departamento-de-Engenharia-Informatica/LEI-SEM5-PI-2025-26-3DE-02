@@ -13,14 +13,6 @@ skinparam package {
     BackgroundColor #EBF5FB
 }
 
-entity Dock {
-  *Id
-  --
-  Name
-  Location
-  MaxDraft
-}
-
 entity StorageArea {
   *Id
   --
@@ -95,10 +87,17 @@ package "Vessels Aggregate" {
   class VesselOwner <<Value Object>> {}
 }
 
+package "Dock Aggregate" {
+  entity Dock <<Aggregate Root>> {}
+  class DockLocation <<Value Object>> {}
+}
+
 ' ---------------- RELATIONSHIPS ----------------
 
 VesselType ||--o{ Vessel : classifies
+VesselType }o--o{ Dock : allowed at
 Dock ||--o{ StorageArea : serves
+Dock ||--|| DockLocation : located at
 ShippingAgentOrganization ||--o{ Representative : employs
 Representative ||--o{ VesselVisitNotification : submits
 VesselVisitNotification ||--o{ CargoManifest : includes
