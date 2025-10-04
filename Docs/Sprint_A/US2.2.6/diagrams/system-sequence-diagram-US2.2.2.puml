@@ -1,0 +1,39 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+actor "Port Authority Officer" as portOfficer
+participant "System" as system
+
+title System Sequence Diagram - US2.2.6 - Manage Representatives
+
+activate portOfficer
+== Register/Create ==
+portOfficer -> system : Register a Representative
+activate system
+system -> portOfficer : Request Representative Information ("name, citizen ID, nationality, email, and phone number.")
+deactivate system
+portOfficer -> system : Provide Representative Information
+activate system
+system -> system : Create Representative
+system -> portOfficer : Confirm Representative registration
+deactivate system
+
+== Deactivate ==
+
+portOfficer -> system : Deactivate Representative (get Representative by Id)
+activate system
+system -> system : Deactivate Representative
+system -> portOfficer : Confirm deactivation
+deactivate system
+
+== Update ==
+
+portOfficer -> system : Update Representative information
+activate system
+system -> system : Update Representative
+system -> portOfficer : Confirm update
+deactivate system
+
+@enduml
