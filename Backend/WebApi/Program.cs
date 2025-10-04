@@ -1,8 +1,11 @@
+using Application.Dock;
 using Application.Staff;
 using Application.Vessel;
+using Domain.Dock;
 using Domain.Staff;
 using Domain.Vessel;
 using Infrastructure;
+using Infrastructure.Dock;
 using Infrastructure.Staff;
 using Infrastructure.Vessel;
 using Microsoft.EntityFrameworkCore;
@@ -14,23 +17,26 @@ var builder = WebApplication.CreateBuilder(args);
     builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
     builder.Services.AddProblemDetails();
     builder.Services.AddControllers();
-    
+
     builder.Services.AddOpenApi();
 
     builder.Services.AddDbContext<ApplicationDbContext>(options =>
         options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
-    
+
     builder.Services.AddScoped<IVesselTypeRepository, VesselTypeRepository>();
     builder.Services.AddScoped<IVesselTypeService, VesselTypeService>();
-    
+
     builder.Services.AddScoped<IVesselRecordRepository, VesselRecordRepository>();
     builder.Services.AddScoped<IVesselRecordService, VesselRecordService>();
-    
+
     builder.Services.AddScoped<IStaffMemberRepository, StaffMemberRepository>();
     builder.Services.AddScoped<StaffMemberService>();
-    
+
     builder.Services.AddScoped<IQualificationRepository, QualificationRepository>();
     builder.Services.AddScoped<QualificationService>();
+
+    builder.Services.AddScoped<IDocksRepository, DocksRepository>();
+    builder.Services.AddScoped<IDockService, DockService>();
 }
 
 
