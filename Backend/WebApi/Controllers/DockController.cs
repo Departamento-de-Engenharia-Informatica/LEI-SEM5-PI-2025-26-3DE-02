@@ -22,8 +22,15 @@ public class DockController(IDockService service) : ControllerBase
     }
 
     [HttpGet("search")]
-    public async Task<IActionResult> SearchDocks([FromQuery] string? nameOrLocation)
+    public async Task<IActionResult> SearchDocks([FromQuery] string? nameOrLocation, [FromQuery] int? vesselTypeId)
     {
+        // If vessel type filter is provided, use it
+        if (vesselTypeId.HasValue)
+        {
+            return Ok(await service.SearchDocksByVesselType(vesselTypeId.Value));
+        }
+        
+        // Otherwise search by name or location
         return Ok(await service.SearchDocks(nameOrLocation));
     }
 

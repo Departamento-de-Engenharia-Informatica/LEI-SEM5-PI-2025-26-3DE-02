@@ -29,6 +29,14 @@ public class DocksRepository(ApplicationDbContext context) : IDocksRepository
             .ToListAsync();
     }
 
+    public async Task<List<Domain.Dock.Dock>> SearchDocksByVesselType(int vesselTypeId)
+    {
+        return await context.Docks
+            .Include(d => d.AllowedVesselTypes)
+            .Where(d => d.AllowedVesselTypes.Any(vt => vt.Id == vesselTypeId))
+            .ToListAsync();
+    }
+
     public async Task RegisterDock(Domain.Dock.Dock dock)
     {
         context.Docks.Add(dock);
