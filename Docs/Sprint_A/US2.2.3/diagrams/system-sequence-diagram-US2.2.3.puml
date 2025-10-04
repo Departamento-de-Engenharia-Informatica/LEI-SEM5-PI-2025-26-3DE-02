@@ -1,0 +1,46 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+actor "Port Authority Officer" as portOfficer
+participant "System" as system
+
+title System Sequence Diagram - US2.2.3 - Manage Docks
+
+activate portOfficer
+== Register/Create ==
+portOfficer -> system : Register a dock
+activate system
+system -> portOfficer : Request Dock Information ("name, location, \n length, depth, max draft, allowed vessel types")
+deactivate system
+portOfficer -> system : Provide Dock Information
+activate system
+system -> system : Validate vessel types
+system -> system : Create dock
+system -> portOfficer : Confirm Dock registration
+deactivate system
+
+== Search/Filter ==
+
+portOfficer -> system : Search docks (by name/location)
+activate system
+system -> system : Filter docks by name/location
+system -> portOfficer : Return filtered docks
+deactivate system
+
+portOfficer -> system : Filter docks by vessel type
+activate system
+system -> system : Filter docks by allowed vessel type
+system -> portOfficer : Return filtered docks
+deactivate system
+
+== Update ==
+
+portOfficer -> system : Update dock information
+activate system
+system -> system : Update dock
+system -> portOfficer : Confirm update
+deactivate system
+
+@enduml
