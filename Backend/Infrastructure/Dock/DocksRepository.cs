@@ -1,0 +1,52 @@
+using Domain.Dock;
+using Microsoft.EntityFrameworkCore;
+
+namespace Infrastructure.Dock;
+
+public class DocksRepository(ApplicationDbContext context) : IDocksRepository
+{
+    public async Task<List<Domain.Dock.Dock>> GetDocks()
+    {
+        return await context.Docks.ToListAsync();
+    }
+
+    public async Task<Domain.Dock.Dock?> GetDockById(int id)
+    {
+        return await context.Docks.FindAsync(id);
+    }
+
+    public async Task<List<Domain.Dock.Dock>> SearchDocks(string? nameOrLocation)
+    {
+        if (string.IsNullOrWhiteSpace(nameOrLocation))
+            return await context.Docks.ToListAsync();
+
+        var searchTerm = nameOrLocation.ToLower();
+
+        return await context.Docks
+            .Where(d =>
+                (d.Name != null && d.Name.ToLower().Contains(searchTerm)) ||
+                (d.Location != null && d.Location.ToLower().Contains(searchTerm)))
+            .ToListAsync();
+    }
+
+    public async Task RegisterDock(Domain.Dock.Dock dock)
+    {
+        context.Docks.Add(dock);
+        await context.SaveChangesAsync();
+    }
+
+    public async Task SaveChangesAsync()
+    {
+        await context.SaveChangesAsync();
+    }
+
+    public async Task<bool> DockExists(string name, string location)
+    {
+        return await context.Docks.AnyAsync(d => d.Name == name || d.Location == location);
+    }
+
+    public async Task<bool> DockExists(int id, string name, string location)
+    {
+        return await context.Docks.AnyAsync(d => d.Id != id && (d.Name == name || d.Location == location));
+    }
+}
