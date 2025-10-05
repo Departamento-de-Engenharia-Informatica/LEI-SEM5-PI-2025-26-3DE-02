@@ -21,20 +21,22 @@ entity StorageArea {
   MaxCapacity
 }
 
-entity ShippingAgentOrganization {
-  *Id
-  --
-  LegalName
-  TaxNumber
+package "Shipping Agents Aggregate" {
+  entity ShippingAgentOrganization <<Aggregate Root>> {
+  }
+  entity Representative <<entity>> {
+  }
+  class Email <<Value Object>> {}
+  class PhoneNumber <<Value Object>> {}
+  enum RepresentativeStatus {
+    Active
+    Inactive
+  }
+  class Address <<Value Object>> {}
+  class TaxNumber <<Value Object>> {}
 }
 
-entity Representative {
-  *Id
-  --
-  Name
-  Email
-  Phone
-}
+
 
 entity VesselVisitNotification {
   *Id
@@ -84,7 +86,6 @@ package "Vessels Aggregate" {
   entity VesselType <<entity>> {}
   class VesselDimensions <<Value Object>> {}
   class VesselIMO <<Value Object>> {}
-  class VesselOwner <<Value Object>> {}
 }
 
 package "Dock Aggregate" {
@@ -99,7 +100,6 @@ VesselType }o--o{ Dock : allowed at
 Dock ||--o{ StorageArea : serves
 Dock ||--|| DockLocation : located at
 ShippingAgentOrganization ||--o{ Representative : employs
-Representative ||--o{ VesselVisitNotification : submits
 VesselVisitNotification ||--o{ CargoManifest : includes
 VesselVisitNotification ||--o{ CrewMember : lists
 VesselVisitNotification }o--|| Dock : assigned
@@ -114,6 +114,12 @@ Resource ||--|| SetupTime : setup time
 
 Vessel ||--|| VesselIMO : identified by
 VesselType ||--|| VesselDimensions : dimensions
-Vessel ||--|| VesselOwner : owned by
+
+Representative ||--|| Email : has
+Representative ||--|| PhoneNumber : has
+ShippingAgentOrganization ||--|| Address : has
+ShippingAgentOrganization ||--|| TaxNumber : has
+Representative ||--|| RepresentativeStatus : has
+ShippingAgentOrganization ||--o{ Vessel : Owns/Operates
 
 @enduml

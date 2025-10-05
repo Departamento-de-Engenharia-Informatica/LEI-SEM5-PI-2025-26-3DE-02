@@ -1,0 +1,23 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+actor "Port Authority Officer" as portOfficer
+participant "System" as system
+
+title System Sequence Diagram - US2.2.5 - Manage Shipping Agent Organizations
+
+activate portOfficer
+== Register/Create ==
+portOfficer -> system : Register a Shipping Agent Organization
+activate system
+system -> portOfficer : Request Shipping Agent Organization Information ("identifier, legal and alternative names,\n an address, its tax number.")
+deactivate system
+portOfficer -> system : Provide Shipping Agent Organization Information
+activate system
+system -> system : Create Shipping Agent Organization
+system -> portOfficer : Confirm Shipping Agent Organization registration
+deactivate system
+
+@enduml
