@@ -61,6 +61,15 @@ entity CrewMember {
 package "Human Resources Aggregate" {
   entity StaffMember <<Aggregate Root>> {
   }
+  class StaffEmail <<Value Object>>
+
+  class Phone <<Value Object>>
+
+  class OperationalWindow <<Value Object>>
+
+  class StatusChangeHistory
+
+  class QualificationId <<Value Object>>
 }
 
 package "Resource Management Aggregate" {
@@ -103,7 +112,11 @@ ShippingAgentOrganization ||--o{ Representative : employs
 VesselVisitNotification ||--o{ CargoManifest : includes
 VesselVisitNotification ||--o{ CrewMember : lists
 VesselVisitNotification }o--|| Dock : assigned
-StaffMember }o--o{ Qualification : has
+StaffMember ||--|| StaffEmail : has
+StaffMember ||--|| Phone : has
+StaffMember ||--o{ OperationalWindow : has
+StaffMember ||--|| StatusChangeHistory : has
+StaffMember ||--|| Qualification : has
 StaffMember }o--o{ Resource : operates
 Resource }o--o{ Qualification : requires
 Resource ||--|| ResourceCode : identified by
