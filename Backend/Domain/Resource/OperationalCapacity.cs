@@ -1,4 +1,4 @@
-namespace Domain.Resources;
+namespace Domain.Resource;
 
 public abstract class OperationalCapacity : IEquatable<OperationalCapacity>
 {
@@ -6,7 +6,7 @@ public abstract class OperationalCapacity : IEquatable<OperationalCapacity>
 
     public override string ToString() => GetDescription();
 
-    public abstract bool Equals(OperationalCapacity other);
+    public abstract bool Equals(OperationalCapacity? other);
 
     public override bool Equals(object? obj)
     {

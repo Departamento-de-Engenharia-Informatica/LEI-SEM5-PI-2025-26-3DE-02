@@ -1,4 +1,4 @@
-namespace Domain.Resources;
+namespace Domain.Resource;
 
 public class TruckCapacity : OperationalCapacity
 {
@@ -28,7 +28,7 @@ public class TruckCapacity : OperationalCapacity
     public override string GetDescription() => 
         $"{ContainersPerTrip} containers/trip, {AverageSpeedKmPerHour} km/h";
 
-    public override bool Equals(OperationalCapacity other)
+    public override bool Equals(OperationalCapacity? other)
     {
         return other is TruckCapacity truck && 
                ContainersPerTrip == truck.ContainersPerTrip && 

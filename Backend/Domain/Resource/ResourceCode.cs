@@ -1,11 +1,11 @@
 using System.Text.RegularExpressions;
 
-namespace Domain.Resources;
+namespace Domain.Resource;
 
 public class ResourceCode : IEquatable<ResourceCode>
 {
     private static readonly Regex Alphanumeric = new Regex("^[a-zA-Z0-9]*$", RegexOptions.Compiled);
-    public string Value { get; private set; }
+    public string Value { get; private set; } = null!;
 
     private ResourceCode() { }
 
@@ -23,12 +23,12 @@ public class ResourceCode : IEquatable<ResourceCode>
         Value = code.Trim().ToUpperInvariant();
     }
 
-    public override bool Equals(object obj)
+    public override bool Equals(object? obj)
     {
         return Equals(obj as ResourceCode);
     }
 
-    public bool Equals(ResourceCode other)
+    public bool Equals(ResourceCode? other)
     {
         return other != null && Value == other.Value;
     }
@@ -43,7 +43,7 @@ public class ResourceCode : IEquatable<ResourceCode>
         return Value;
     }
 
-    public static implicit operator string(ResourceCode code)
+    public static implicit operator string?(ResourceCode? code)
     {
         return code?.Value;
     }

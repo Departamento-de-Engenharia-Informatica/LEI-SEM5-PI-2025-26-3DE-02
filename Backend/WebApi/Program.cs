@@ -1,11 +1,14 @@
 using Application.Dock;
+using Application.Resource;
 using Application.Staff;
 using Application.Vessel;
 using Domain.Dock;
+using Domain.Resource;
 using Domain.Staff;
 using Domain.Vessel;
 using Infrastructure;
 using Infrastructure.Dock;
+using Infrastructure.Resource;
 using Infrastructure.Staff;
 using Infrastructure.Vessel;
 using Microsoft.EntityFrameworkCore;
@@ -37,6 +40,9 @@ var builder = WebApplication.CreateBuilder(args);
 
     builder.Services.AddScoped<IDocksRepository, DocksRepository>();
     builder.Services.AddScoped<IDockService, DockService>();
+
+    builder.Services.AddScoped<IResourceRepository, ResourceRepository>();
+    builder.Services.AddScoped<IResourceService, ResourceService>();
 }
 
 

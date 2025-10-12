@@ -22,6 +22,97 @@ namespace Backend.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("DockVesselType", b =>
+                {
+                    b.Property<int>("AllowedVesselTypesId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DockId")
+                        .HasColumnType("int");
+
+                    b.HasKey("AllowedVesselTypesId", "DockId");
+
+                    b.HasIndex("DockId");
+
+                    b.ToTable("DockVesselType");
+                });
+
+            modelBuilder.Entity("Domain.Dock.Dock", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<double>("Depth")
+                        .HasColumnType("float");
+
+                    b.Property<double>("Length")
+                        .HasColumnType("float");
+
+                    b.Property<string>("Location")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<double>("MaxDraft")
+                        .HasColumnType("float");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Docks");
+                });
+
+            modelBuilder.Entity("Domain.Resource.Resource", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AssignedArea")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.Property<string>("OperationalCapacity")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("OperationalCapacity");
+
+                    b.Property<string>("RequiredQualificationCodes")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("RequiredQualificationCodes");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Resources");
+                });
+
             modelBuilder.Entity("Domain.Staff.Qualification", b =>
                 {
                     b.Property<Guid>("Id")
@@ -81,15 +172,8 @@ namespace Backend.Migrations
 
             modelBuilder.Entity("Domain.Vessel.VesselRecord", b =>
                 {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
                     b.Property<string>("ImoNumber")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)")
+                        .HasColumnType("nvarchar(450)")
                         .HasColumnName("ImoNumber");
 
                     b.Property<string>("Name")
@@ -97,13 +181,12 @@ namespace Backend.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("VesselOwner")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<int>("VesselTypeId")
                         .HasColumnType("int");
 
-                    b.HasKey("Id");
+                    b.HasKey("ImoNumber");
 
                     b.HasIndex("VesselTypeId");
 
@@ -132,6 +215,70 @@ namespace Backend.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("VesselTypes");
+                });
+
+            modelBuilder.Entity("DockVesselType", b =>
+                {
+                    b.HasOne("Domain.Vessel.VesselType", null)
+                        .WithMany()
+                        .HasForeignKey("AllowedVesselTypesId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Domain.Dock.Dock", null)
+                        .WithMany()
+                        .HasForeignKey("DockId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Domain.Resource.Resource", b =>
+                {
+                    b.OwnsOne("Domain.Resource.ResourceCode", "Code", b1 =>
+                        {
+                            b1.Property<int>("ResourceId")
+                                .HasColumnType("int");
+
+                            b1.Property<string>("Value")
+                                .IsRequired()
+                                .HasMaxLength(50)
+                                .HasColumnType("nvarchar(50)")
+                                .HasColumnName("Code");
+
+                            b1.HasKey("ResourceId");
+
+                            b1.HasIndex("Value")
+                                .IsUnique()
+                                .HasDatabaseName("IX_Resources_Code");
+
+                            b1.ToTable("Resources");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ResourceId");
+                        });
+
+                    b.OwnsOne("Domain.Resource.SetupTime", "SetupTime", b1 =>
+                        {
+                            b1.Property<int>("ResourceId")
+                                .HasColumnType("int");
+
+                            b1.Property<int>("Minutes")
+                                .HasColumnType("int")
+                                .HasColumnName("SetupTimeMinutes");
+
+                            b1.HasKey("ResourceId");
+
+                            b1.ToTable("Resources");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ResourceId");
+                        });
+
+                    b.Navigation("Code")
+                        .IsRequired();
+
+                    b.Navigation("SetupTime")
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Domain.Staff.StaffMember", b =>
