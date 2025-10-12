@@ -21,9 +21,14 @@ namespace Backend.Migrations
                 name: "PK_VesselRecords",
                 table: "VesselRecords");
 
-            migrationBuilder.DropColumn(
-                name: "Id",
-                table: "VesselRecords");
+            // Drop Id column only if it exists to avoid failures when the column is already removed
+            migrationBuilder.Sql(@"
+IF COL_LENGTH('VesselRecords', 'Id') IS NOT NULL
+BEGIN
+    ALTER TABLE [VesselRecords] DROP CONSTRAINT IF EXISTS [PK_VesselRecords];
+    ALTER TABLE [VesselRecords] DROP COLUMN [Id];
+END
+");
 
             migrationBuilder.AlterColumn<string>(
                 name: "VesselOwner",
@@ -46,27 +51,23 @@ namespace Backend.Migrations
                 table: "VesselRecords",
                 column: "ImoNumber");
 
-            migrationBuilder.CreateTable(
-                name: "Docks",
-                columns: table => new
-                {
-                    Id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
-                    Name = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    Location_Terminal = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    Location_Berth = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    Location_X = table.Column<double>(type: "float", nullable: false),
-                    Location_Y = table.Column<double>(type: "float", nullable: false),
-                    Location_Z = table.Column<double>(type: "float", nullable: false),
-                    Length = table.Column<double>(type: "float", nullable: false),
-                    Depth = table.Column<double>(type: "float", nullable: false),
-                    MaxDraft = table.Column<double>(type: "float", nullable: false),
-                    NumberOfSTSCranes = table.Column<int>(type: "int", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_Docks", x => x.Id);
-                });
+            migrationBuilder.Sql(@"IF OBJECT_ID(N'[Docks]', N'U') IS NULL
+BEGIN
+    CREATE TABLE [Docks] (
+        [Id] int NOT NULL IDENTITY(1,1),
+        [Name] nvarchar(100) NOT NULL,
+        [Location_Terminal] nvarchar(100) NOT NULL,
+        [Location_Berth] nvarchar(100) NOT NULL,
+        [Location_X] float NOT NULL,
+        [Location_Y] float NOT NULL,
+        [Location_Z] float NOT NULL,
+        [Length] float NOT NULL,
+        [Depth] float NOT NULL,
+        [MaxDraft] float NOT NULL,
+        [NumberOfSTSCranes] int NOT NULL,
+        CONSTRAINT [PK_Docks] PRIMARY KEY ([Id])
+    );
+END");
 
             migrationBuilder.CreateTable(
                 name: "StaffMemberEntities",
@@ -89,29 +90,26 @@ namespace Backend.Migrations
                     table.PrimaryKey("PK_StaffMemberEntities", x => x.Id);
                 });
 
-            migrationBuilder.CreateTable(
-                name: "DockVesselType",
-                columns: table => new
-                {
-                    AllowedVesselTypesId = table.Column<int>(type: "int", nullable: false),
-                    DockId = table.Column<int>(type: "int", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_DockVesselType", x => new { x.AllowedVesselTypesId, x.DockId });
-                    table.ForeignKey(
-                        name: "FK_DockVesselType_Docks_DockId",
-                        column: x => x.DockId,
-                        principalTable: "Docks",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                    table.ForeignKey(
-                        name: "FK_DockVesselType_VesselTypes_AllowedVesselTypesId",
-                        column: x => x.AllowedVesselTypesId,
-                        principalTable: "VesselTypes",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
+            migrationBuilder.Sql(@"IF OBJECT_ID(N'[DockVesselType]', N'U') IS NULL
+BEGIN
+    CREATE TABLE [DockVesselType] (
+        [AllowedVesselTypesId] int NOT NULL,
+        [DockId] int NOT NULL,
+        CONSTRAINT [PK_DockVesselType] PRIMARY KEY ([AllowedVesselTypesId], [DockId])
+    );
+    IF OBJECT_ID(N'[VesselTypes]', N'U') IS NOT NULL
+    BEGIN
+        ALTER TABLE [DockVesselType]
+        ADD CONSTRAINT [FK_DockVesselType_VesselTypes_AllowedVesselTypesId] FOREIGN KEY ([AllowedVesselTypesId])
+            REFERENCES [VesselTypes]([Id]) ON DELETE CASCADE;
+    END
+    IF OBJECT_ID(N'[Docks]', N'U') IS NOT NULL
+    BEGIN
+        ALTER TABLE [DockVesselType]
+        ADD CONSTRAINT [FK_DockVesselType_Docks_DockId] FOREIGN KEY ([DockId])
+            REFERENCES [Docks]([Id]) ON DELETE CASCADE;
+    END
+END");
 
             migrationBuilder.CreateTable(
                 name: "StatusChangeHistoryEntity",
@@ -132,10 +130,10 @@ namespace Backend.Migrations
                         onDelete: ReferentialAction.Cascade);
                 });
 
-            migrationBuilder.CreateIndex(
-                name: "IX_DockVesselType_DockId",
-                table: "DockVesselType",
-                column: "DockId");
+            migrationBuilder.Sql(@"IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_DockVesselType_DockId' AND object_id = OBJECT_ID(N'DockVesselType'))
+BEGIN
+    CREATE INDEX [IX_DockVesselType_DockId] ON [DockVesselType] ([DockId]);
+END");
         }
 
         /// <inheritdoc />
