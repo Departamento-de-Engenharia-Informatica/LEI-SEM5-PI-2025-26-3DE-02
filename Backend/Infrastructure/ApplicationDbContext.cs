@@ -141,7 +141,6 @@ public class ApplicationDbContext : DbContext
                 .HasColumnType("nvarchar(max)");
         });
 
-        // Resource mapping
         modelBuilder.Entity<ResourceEntity>(entity =>
         {
             entity.HasKey(r => r.Id);
@@ -153,7 +152,6 @@ public class ApplicationDbContext : DbContext
                     .IsRequired()
                     .HasMaxLength(50);
                 
-                // Create unique index on the Code column
                 code.HasIndex(c => c.Value)
                     .IsUnique()
                     .HasDatabaseName("IX_Resources_Code");
