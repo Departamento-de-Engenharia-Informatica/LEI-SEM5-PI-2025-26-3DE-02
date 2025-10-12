@@ -3,7 +3,9 @@ using Domain.Vessel;
 using Domain.Resource;
 using Microsoft.EntityFrameworkCore;
 using DockEntity = Domain.Dock.Dock;
+using StorageAreaEntity = Domain.StorageArea.StorageArea;
 using ResourceEntity = Domain.Resource.Resource;
+
 
 namespace Infrastructure;
 
@@ -19,6 +21,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<StaffMember> StaffMembers { get; set; } = null!;
     public DbSet<Qualification> Qualifications { get; set; } = null!;
     public DbSet<DockEntity> Docks { get; set; } = null!;
+    public DbSet<StorageAreaEntity> StorageAreas { get; set; } = null!;
     public DbSet<ResourceEntity> Resources { get; set; } = null!;
 
 
@@ -90,19 +93,52 @@ public class ApplicationDbContext : DbContext
                 b.WithOwner().HasForeignKey("StaffMemberId");
                 b.HasKey("StaffMemberId", "ChangedAt"); // Composite key: parent + timestamp
             });
-            // TODO: Map collections (Qualifications) if needed
         });
-        
+
         modelBuilder.Entity<DockEntity>(entity =>
         {
             entity.HasKey(d => d.Id);
             entity.Property(d => d.Name).IsRequired().HasMaxLength(100);
-            entity.Property(d => d.Location).IsRequired().HasMaxLength(200);
+            entity.OwnsOne(d => d.Location, location =>
+            {
+                location.Property(l => l.Terminal).IsRequired().HasMaxLength(100);
+                location.Property(l => l.Berth).IsRequired().HasMaxLength(100);
+                location.Property(l => l.X).IsRequired();
+                location.Property(l => l.Y).IsRequired();
+                location.Property(l => l.Z).IsRequired();
+            });
             entity.Property(d => d.Length).IsRequired();
             entity.Property(d => d.Depth).IsRequired();
             entity.Property(d => d.MaxDraft).IsRequired();
+            entity.Property(d => d.NumberOfSTSCranes).IsRequired();
             entity.HasMany(d => d.AllowedVesselTypes)
                 .WithMany();
+        });
+
+        modelBuilder.Entity<StorageAreaEntity>(entity =>
+        {
+            entity.HasKey(sa => sa.Id);
+            entity.Property(sa => sa.Type).IsRequired();
+            entity.Property(sa => sa.Location).IsRequired().HasMaxLength(200);
+            entity.Property(sa => sa.MaxCapacityTEU).IsRequired();
+            entity.Property(sa => sa.CurrentOccupancyTEU).IsRequired();
+            entity.Property(sa => sa.ServesAllDocks).IsRequired();
+            
+            // Store AssociatedDocks as JSON
+            entity.Property(sa => sa.AssociatedDocks)
+                .HasConversion(
+                    v => System.Text.Json.JsonSerializer.Serialize(v, (System.Text.Json.JsonSerializerOptions?)null),
+                    v => System.Text.Json.JsonSerializer.Deserialize<List<int>>(v, (System.Text.Json.JsonSerializerOptions?)null) ?? new List<int>()
+                )
+                .HasColumnType("nvarchar(max)");
+            
+            // Store DistanceToDock as JSON
+            entity.Property(sa => sa.DistanceToDock)
+                .HasConversion(
+                    v => System.Text.Json.JsonSerializer.Serialize(v, (System.Text.Json.JsonSerializerOptions?)null),
+                    v => System.Text.Json.JsonSerializer.Deserialize<Dictionary<int, double>>(v, (System.Text.Json.JsonSerializerOptions?)null) ?? new Dictionary<int, double>()
+                )
+                .HasColumnType("nvarchar(max)");
         });
 
         // Resource mapping

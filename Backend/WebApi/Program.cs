@@ -1,15 +1,18 @@
 using Application.Dock;
 using Application.Resource;
 using Application.Staff;
+using Application.StorageArea;
 using Application.Vessel;
 using Domain.Dock;
 using Domain.Resource;
 using Domain.Staff;
+using Domain.StorageArea;
 using Domain.Vessel;
 using Infrastructure;
 using Infrastructure.Dock;
 using Infrastructure.Resource;
 using Infrastructure.Staff;
+using Infrastructure.StorageArea;
 using Infrastructure.Vessel;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
@@ -40,6 +43,9 @@ var builder = WebApplication.CreateBuilder(args);
 
     builder.Services.AddScoped<IDocksRepository, DocksRepository>();
     builder.Services.AddScoped<IDockService, DockService>();
+
+    builder.Services.AddScoped<IStorageAreaRepository, StorageAreaRepository>();
+    builder.Services.AddScoped<IStorageAreaService, StorageAreaService>();
 
     builder.Services.AddScoped<IResourceRepository, ResourceRepository>();
     builder.Services.AddScoped<IResourceService, ResourceService>();

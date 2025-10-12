@@ -25,7 +25,8 @@ public class DocksRepository(ApplicationDbContext context) : IDocksRepository
         return await context.Docks
             .Where(d =>
                 (d.Name != null && d.Name.ToLower().Contains(searchTerm)) ||
-                (d.Location != null && d.Location.ToLower().Contains(searchTerm)))
+                (d.Location != null && d.Location.Terminal.ToLower().Contains(searchTerm)) ||
+                (d.Location != null && d.Location.Berth.ToLower().Contains(searchTerm)))
             .ToListAsync();
     }
 
@@ -48,13 +49,13 @@ public class DocksRepository(ApplicationDbContext context) : IDocksRepository
         await context.SaveChangesAsync();
     }
 
-    public async Task<bool> DockExists(string name, string location)
+    public async Task<bool> DockExists(string name, DockLocation location)
     {
-        return await context.Docks.AnyAsync(d => d.Name == name || d.Location == location);
+        return await context.Docks.AnyAsync(d => d.Name == name || (d.Location.Terminal == location.Terminal && d.Location.Berth == location.Berth));
     }
 
-    public async Task<bool> DockExists(int id, string name, string location)
+    public async Task<bool> DockExists(int id, string name, DockLocation location)
     {
-        return await context.Docks.AnyAsync(d => d.Id != id && (d.Name == name || d.Location == location));
+        return await context.Docks.AnyAsync(d => d.Id != id && (d.Name == name || (d.Location.Terminal == location.Terminal && d.Location.Berth == location.Berth)));
     }
 }

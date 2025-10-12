@@ -32,7 +32,8 @@ public class DockService(IDocksRepository docksRepository, IVesselTypeRepository
 
     public async Task<DockEntity?> RegisterDock(CreateDockDto newDock)
     {
-        var exists = await docksRepository.DockExists(newDock.Name, newDock.Location);
+        var location = new DockLocation(newDock.Terminal, newDock.Berth, newDock.X, newDock.Y, newDock.Z);
+        var exists = await docksRepository.DockExists(newDock.Name, location);
         if (exists) throw new ConflictHttpException("Dock with the same name or location already exists");
 
         // Fetch vessel types by IDs
@@ -51,10 +52,11 @@ public class DockService(IDocksRepository docksRepository, IVesselTypeRepository
 
         var dock = new DockEntity(
             newDock.Name,
-            newDock.Location,
+            location,
             newDock.Length,
             newDock.Depth,
             newDock.MaxDraft,
+            newDock.NumberOfSTSCranes,
             vesselTypes);
 
         await docksRepository.RegisterDock(dock);
@@ -67,25 +69,32 @@ public class DockService(IDocksRepository docksRepository, IVesselTypeRepository
         var dock = await docksRepository.GetDockById(id);
         if (dock is null) throw new NotFoundHttpException("Dock not found");
         
-        var exists = await docksRepository.DockExists(id, dto.Name, dto.Location);
+        var location = new DockLocation(dto.Terminal, dto.Berth, dto.X, dto.Y, dto.Z);
+        var exists = await docksRepository.DockExists(id, dto.Name, location);
         if (exists) throw new ConflictHttpException("Dock with the same name or location already exists");
 
         dock.Update(
             dto.Name,
-            dto.Location,
+            location,
             dto.Length,
             dto.Depth,
             dto.MaxDraft,
+            dto.NumberOfSTSCranes,
             dock.AllowedVesselTypes);
 
         await docksRepository.SaveChangesAsync();
 
         return new DockDto(
             dock.Name,
-            dock.Location,
+            dock.Location.Terminal,
+            dock.Location.Berth,
             dock.Length,
             dock.Depth,
             dock.MaxDraft,
+            dock.NumberOfSTSCranes,
+            dock.Location.X,
+            dock.Location.Y,
+            dock.Location.Z,
             dock.AllowedVesselTypes.Select(vt => vt.Id).ToList());
     }
 }

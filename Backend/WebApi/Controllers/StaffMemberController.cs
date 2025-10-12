@@ -1,4 +1,6 @@
 using Application.Staff;
+using Application.Staff.Dtos;
+using Application.Staff.Mappers;
 using Domain.Staff;
 using Microsoft.AspNetCore.Mvc;
 
@@ -9,37 +11,26 @@ namespace WebApi.Controllers;
 public class StaffMemberController(StaffMemberService service) : ControllerBase
 {
     [HttpPost]
-    public async Task<IActionResult> Register([FromBody] Application.Staff.Dtos.CreateStaffMemberDto dto)
+    public async Task<IActionResult> Register([FromBody] CreateStaffMemberDto dto)
     {
         if (!ModelState.IsValid)
             return BadRequest(ModelState);
 
-        var staff = await service.RegisterStaffMemberAsync(
-            dto.Id,
-            dto.ShortName,
-            new Email(dto.Email),
-            new Phone(dto.Phone),
-            new List<string>(), // No qualifications for now
-            new OperationalWindow(dto.DaysOfWeek, dto.StartHour, dto.EndHour));
+        var staff = await service.RegisterStaffMemberAsync(dto);
 
-        return CreatedAtAction(nameof(GetById), new { id = staff.Id }, staff);
+        var response = StaffMemberMapper.ToResponseDto(staff);
+        return CreatedAtAction(nameof(GetById), new { id = staff.Id }, response);
     }
 
     [HttpPut("{id}")]
-    public async Task<IActionResult> Update(string id, [FromBody] Application.Staff.Dtos.UpdateStaffMemberDto dto)
+    public async Task<IActionResult> Update(string id, [FromBody] UpdateStaffMemberDto dto)
     {
         if (!ModelState.IsValid)
             return BadRequest(ModelState);
 
-        var staff = await service.UpdateStaffMemberAsync(
-            id,
-            dto.ShortName,
-            new Email(dto.Email),
-            new Phone(dto.Phone),
-            new List<string>(), // No qualifications for now
-            new OperationalWindow(dto.DaysOfWeek, dto.StartHour, dto.EndHour));
-
-        return Ok(staff);
+        var staff = await service.UpdateStaffMemberAsync(id, dto);
+        var response = StaffMemberMapper.ToResponseDto(staff);
+        return Ok(response);
     }
 
     [HttpPatch("{id}/deactivate")]
@@ -61,7 +52,7 @@ public class StaffMemberController(StaffMemberService service) : ControllerBase
     {
         var staff = await service.GetStaffMemberByIdAsync(id);
         if (staff == null) return NotFound();
-        return Ok(staff);
+        return Ok(StaffMemberMapper.ToResponseDto(staff));
     }
 
     [HttpGet]
@@ -72,7 +63,8 @@ public class StaffMemberController(StaffMemberService service) : ControllerBase
     {
         var filter = new StaffMemberFilter { Id = id, Name = name, Status = status };
         var result = await service.SearchStaffMembersAsync(filter);
-        return Ok(result);
+        var dtos = result.Select(StaffMemberMapper.ToResponseDto);
+        return Ok(dtos);
     }
 }
 

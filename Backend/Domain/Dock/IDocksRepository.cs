@@ -8,6 +8,6 @@ public interface IDocksRepository
     Task<List<Dock>> SearchDocksByVesselType(int vesselTypeId);
     Task RegisterDock(Dock dock);
     Task SaveChangesAsync();
-    Task<bool> DockExists(string name, string location);
-    Task<bool> DockExists(int id, string name, string location);
+    Task<bool> DockExists(string name, DockLocation location);
+    Task<bool> DockExists(int id, string name, DockLocation location);
 }
