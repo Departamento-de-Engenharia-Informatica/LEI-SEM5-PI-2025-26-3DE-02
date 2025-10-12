@@ -2,6 +2,7 @@ using Domain.Staff;
 using Domain.Vessel;
 using Microsoft.EntityFrameworkCore;
 using DockEntity = Domain.Dock.Dock;
+using StorageAreaEntity = Domain.StorageArea.StorageArea;
 
 namespace Infrastructure;
 
@@ -17,6 +18,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<StaffMember> StaffMembers { get; set; } = null!;
     public DbSet<Qualification> Qualifications { get; set; } = null!;
     public DbSet<DockEntity> Docks { get; set; } = null!;
+    public DbSet<StorageAreaEntity> StorageAreas { get; set; } = null!;
 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -107,6 +109,32 @@ public class ApplicationDbContext : DbContext
             entity.Property(d => d.NumberOfSTSCranes).IsRequired();
             entity.HasMany(d => d.AllowedVesselTypes)
                 .WithMany();
+        });
+
+        modelBuilder.Entity<StorageAreaEntity>(entity =>
+        {
+            entity.HasKey(sa => sa.Id);
+            entity.Property(sa => sa.Type).IsRequired();
+            entity.Property(sa => sa.Location).IsRequired().HasMaxLength(200);
+            entity.Property(sa => sa.MaxCapacityTEU).IsRequired();
+            entity.Property(sa => sa.CurrentOccupancyTEU).IsRequired();
+            entity.Property(sa => sa.ServesAllDocks).IsRequired();
+            
+            // Store AssociatedDocks as JSON
+            entity.Property(sa => sa.AssociatedDocks)
+                .HasConversion(
+                    v => System.Text.Json.JsonSerializer.Serialize(v, (System.Text.Json.JsonSerializerOptions?)null),
+                    v => System.Text.Json.JsonSerializer.Deserialize<List<int>>(v, (System.Text.Json.JsonSerializerOptions?)null) ?? new List<int>()
+                )
+                .HasColumnType("nvarchar(max)");
+            
+            // Store DistanceToDock as JSON
+            entity.Property(sa => sa.DistanceToDock)
+                .HasConversion(
+                    v => System.Text.Json.JsonSerializer.Serialize(v, (System.Text.Json.JsonSerializerOptions?)null),
+                    v => System.Text.Json.JsonSerializer.Deserialize<Dictionary<int, double>>(v, (System.Text.Json.JsonSerializerOptions?)null) ?? new Dictionary<int, double>()
+                )
+                .HasColumnType("nvarchar(max)");
         });
     }
 }

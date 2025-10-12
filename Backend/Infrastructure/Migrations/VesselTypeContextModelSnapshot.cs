@@ -22,6 +22,51 @@ namespace Backend.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("DockVesselType", b =>
+                {
+                    b.Property<int>("AllowedVesselTypesId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DockId")
+                        .HasColumnType("int");
+
+                    b.HasKey("AllowedVesselTypesId", "DockId");
+
+                    b.HasIndex("DockId");
+
+                    b.ToTable("DockVesselType");
+                });
+
+            modelBuilder.Entity("Domain.Dock.Dock", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<double>("Depth")
+                        .HasColumnType("float");
+
+                    b.Property<double>("Length")
+                        .HasColumnType("float");
+
+                    b.Property<double>("MaxDraft")
+                        .HasColumnType("float");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("NumberOfSTSCranes")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Docks");
+                });
+
             modelBuilder.Entity("Domain.Staff.Qualification", b =>
                 {
                     b.Property<Guid>("Id")
@@ -79,17 +124,46 @@ namespace Backend.Migrations
                     b.ToTable("StaffMembers");
                 });
 
-            modelBuilder.Entity("Domain.Vessel.VesselRecord", b =>
+            modelBuilder.Entity("Domain.StorageArea.StorageArea", b =>
                 {
-                    b.Property<int>("Id")
+                    b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AssociatedDocks")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("CurrentOccupancyTEU")
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("ImoNumber")
+                    b.Property<string>("DistanceToDock")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Location")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("MaxCapacityTEU")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("ServesAllDocks")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("StorageAreas");
+                });
+
+            modelBuilder.Entity("Domain.Vessel.VesselRecord", b =>
+                {
+                    b.Property<string>("ImoNumber")
+                        .HasColumnType("nvarchar(450)")
                         .HasColumnName("ImoNumber");
 
                     b.Property<string>("Name")
@@ -97,13 +171,12 @@ namespace Backend.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("VesselOwner")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<int>("VesselTypeId")
                         .HasColumnType("int");
 
-                    b.HasKey("Id");
+                    b.HasKey("ImoNumber");
 
                     b.HasIndex("VesselTypeId");
 
@@ -132,6 +205,59 @@ namespace Backend.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("VesselTypes");
+                });
+
+            modelBuilder.Entity("DockVesselType", b =>
+                {
+                    b.HasOne("Domain.Vessel.VesselType", null)
+                        .WithMany()
+                        .HasForeignKey("AllowedVesselTypesId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Domain.Dock.Dock", null)
+                        .WithMany()
+                        .HasForeignKey("DockId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Domain.Dock.Dock", b =>
+                {
+                    b.OwnsOne("Domain.Dock.DockLocation", "Location", b1 =>
+                        {
+                            b1.Property<int>("DockId")
+                                .HasColumnType("int");
+
+                            b1.Property<string>("Berth")
+                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("nvarchar(100)");
+
+                            b1.Property<string>("Terminal")
+                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("nvarchar(100)");
+
+                            b1.Property<double>("X")
+                                .HasColumnType("float");
+
+                            b1.Property<double>("Y")
+                                .HasColumnType("float");
+
+                            b1.Property<double>("Z")
+                                .HasColumnType("float");
+
+                            b1.HasKey("DockId");
+
+                            b1.ToTable("Docks");
+
+                            b1.WithOwner()
+                                .HasForeignKey("DockId");
+                        });
+
+                    b.Navigation("Location")
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Domain.Staff.StaffMember", b =>
