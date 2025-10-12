@@ -1,8 +1,8 @@
-using Domain.Resources;
+namespace Domain.Resource;
 
 public class GenericCapacity : OperationalCapacity
 {
-    public string Description { get; private set; }
+    public string Description { get; private set; } = null!;
 
     private GenericCapacity() { }
 
@@ -19,7 +19,7 @@ public class GenericCapacity : OperationalCapacity
 
     public override string GetDescription() => Description;
 
-    public override bool Equals(OperationalCapacity other)
+    public override bool Equals(OperationalCapacity? other)
     {
         return other is GenericCapacity generic && Description == generic.Description;
     }

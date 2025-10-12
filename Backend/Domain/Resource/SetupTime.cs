@@ -1,4 +1,4 @@
-namespace Domain.Resources;
+namespace Domain.Resource;
 
 public class SetupTime : IEquatable<SetupTime>
 {

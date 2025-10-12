@@ -1,8 +1,11 @@
 using Domain.Staff;
 using Domain.Vessel;
+using Domain.Resource;
 using Microsoft.EntityFrameworkCore;
 using DockEntity = Domain.Dock.Dock;
 using StorageAreaEntity = Domain.StorageArea.StorageArea;
+using ResourceEntity = Domain.Resource.Resource;
+
 
 namespace Infrastructure;
 
@@ -19,6 +22,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<Qualification> Qualifications { get; set; } = null!;
     public DbSet<DockEntity> Docks { get; set; } = null!;
     public DbSet<StorageAreaEntity> StorageAreas { get; set; } = null!;
+    public DbSet<ResourceEntity> Resources { get; set; } = null!;
 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -90,7 +94,7 @@ public class ApplicationDbContext : DbContext
                 b.HasKey("StaffMemberId", "ChangedAt"); // Composite key: parent + timestamp
             });
         });
-        
+
         modelBuilder.Entity<DockEntity>(entity =>
         {
             entity.HasKey(d => d.Id);
@@ -146,5 +150,105 @@ public class ApplicationDbContext : DbContext
                 c => (c ?? new Dictionary<int, double>()).ToDictionary(kvp => kvp.Key, kvp => kvp.Value)
             ));
         });
+
+        // Resource mapping
+        modelBuilder.Entity<ResourceEntity>(entity =>
+        {
+            entity.HasKey(r => r.Id);
+            
+            entity.OwnsOne(r => r.Code, code =>
+            {
+                code.Property(c => c.Value)
+                    .HasColumnName("Code")
+                    .IsRequired()
+                    .HasMaxLength(50);
+                
+                // Create unique index on the Code column
+                code.HasIndex(c => c.Value)
+                    .IsUnique()
+                    .HasDatabaseName("IX_Resources_Code");
+            });
+            
+            entity.Property(r => r.Description).IsRequired().HasMaxLength(500);
+            entity.Property(r => r.Kind).IsRequired();
+            entity.Property(r => r.AssignedArea).HasMaxLength(200);
+            entity.Property(r => r.Status).IsRequired();
+            entity.Property(r => r.CreatedAt).IsRequired();
+            entity.Property(r => r.UpdatedAt).IsRequired();
+            
+            entity.OwnsOne(r => r.SetupTime, setupTime =>
+            {
+                setupTime.Property(s => s.Minutes)
+                    .HasColumnName("SetupTimeMinutes")
+                    .IsRequired();
+            });
+            
+            // Store OperationalCapacity as JSON string
+            entity.Property(r => r.OperationalCapacity)
+                .HasConversion(
+                    v => SerializeOperationalCapacity(v),
+                    v => DeserializeOperationalCapacity(v)
+                )
+                .HasColumnName("OperationalCapacity")
+                .HasColumnType("nvarchar(500)")
+                .IsRequired();
+            
+            entity.Property(r => r.RequiredQualificationCodes)
+                .HasColumnName("RequiredQualificationCodes")
+                .HasConversion(
+                    v => v.Count > 0 ? string.Join(",", v) : "",
+                    v => string.IsNullOrWhiteSpace(v) ? new List<string>() : v.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList()
+                );
+        });
+    }
+
+    private static string SerializeOperationalCapacity(OperationalCapacity capacity)
+    {
+        object data;
+        string type;
+
+        if (capacity is CraneCapacity crane)
+        {
+            type = "CraneCapacity";
+            data = new { crane.ContainersPerHour };
+        }
+        else if (capacity is TruckCapacity truck)
+        {
+            type = "TruckCapacity";
+            data = new { truck.ContainersPerTrip, truck.AverageSpeedKmPerHour };
+        }
+        else if (capacity is GenericCapacity generic)
+        {
+            type = "GenericCapacity";
+            data = new { generic.Description };
+        }
+        else
+        {
+            throw new InvalidOperationException($"Unknown capacity type: {capacity.GetType().Name}");
+        }
+
+        return System.Text.Json.JsonSerializer.Serialize(new
+        {
+            Type = type,
+            Data = data
+        });
+    }
+
+    private static OperationalCapacity DeserializeOperationalCapacity(string json)
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        var root = doc.RootElement;
+        var type = root.GetProperty("Type").GetString();
+        var data = root.GetProperty("Data");
+
+        return type switch
+        {
+            "CraneCapacity" => new CraneCapacity(data.GetProperty("ContainersPerHour").GetInt32()),
+            "TruckCapacity" => new TruckCapacity(
+                data.GetProperty("ContainersPerTrip").GetInt32(),
+                data.GetProperty("AverageSpeedKmPerHour").GetInt32()),
+            "GenericCapacity" => new GenericCapacity(data.GetProperty("Description").GetString()!),
+            _ => throw new InvalidOperationException($"Unknown capacity type: {type}")
+        };
     }
 }

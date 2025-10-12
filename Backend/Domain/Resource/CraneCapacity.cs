@@ -1,4 +1,4 @@
-namespace Domain.Resources;
+namespace Domain.Resource;
 
 public class CraneCapacity : OperationalCapacity
 {
@@ -19,7 +19,7 @@ public class CraneCapacity : OperationalCapacity
 
     public override string GetDescription() => $"{ContainersPerHour} containers/hour";
 
-    public override bool Equals(OperationalCapacity other)
+    public override bool Equals(OperationalCapacity? other)
     {
         return other is CraneCapacity crane && ContainersPerHour == crane.ContainersPerHour;
     }
