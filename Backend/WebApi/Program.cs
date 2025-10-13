@@ -4,6 +4,9 @@ using Application.Staff;
 using Application.StorageArea;
 using Application.Vessel;
 using Domain.Dock;
+using Domain.ShippingAgent;
+using Application.ShippingAgent;
+using Infrastructure.ShippingAgent;
 using Domain.Resource;
 using Domain.Staff;
 using Domain.StorageArea;
@@ -17,12 +20,14 @@ using Infrastructure.Vessel;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 using WebApi.Middleware;
+using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 {
     builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
     builder.Services.AddProblemDetails();
-    builder.Services.AddControllers();
+    builder.Services.AddControllers()
+        .AddJsonOptions(options => { options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()); });
 
     builder.Services.AddOpenApi();
 
@@ -44,6 +49,12 @@ var builder = WebApplication.CreateBuilder(args);
     builder.Services.AddScoped<IDocksRepository, DocksRepository>();
     builder.Services.AddScoped<IDockService, DockService>();
 
+    builder.Services.AddScoped<IOrganizationRepository, OrganizationRepository>();
+    builder.Services.AddScoped<IOrganizationService, OrganizationService>();
+
+    builder.Services.AddScoped<IRepresentativeRepository, RepresentativeRepository>();
+    builder.Services.AddScoped<IRepresentativeService, RepresentativeService>();
+
     builder.Services.AddScoped<IStorageAreaRepository, StorageAreaRepository>();
     builder.Services.AddScoped<IStorageAreaService, StorageAreaService>();
 
@@ -59,11 +70,11 @@ var app = builder.Build();
         app.MapOpenApi();
         app.MapScalarApiReference();
     }
-    
+
     app.UseExceptionHandler();
     app.UseHttpsRedirection();
     app.UseAuthorization();
-    
+
     app.MapControllers();
     app.Run();
 }

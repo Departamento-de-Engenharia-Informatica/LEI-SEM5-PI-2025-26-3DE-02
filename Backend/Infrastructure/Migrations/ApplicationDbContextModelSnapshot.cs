@@ -8,10 +8,10 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 #nullable disable
 
-namespace Backend.Migrations
+namespace Infrastructure.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    partial class VesselTypeContextModelSnapshot : ModelSnapshot
+    partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     {
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
@@ -65,6 +65,58 @@ namespace Backend.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Docks");
+                });
+
+            modelBuilder.Entity("Domain.ShippingAgent.Organization", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("AlternativeName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("LegalName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Organizations");
+                });
+
+            modelBuilder.Entity("Domain.ShippingAgent.Representative", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CitizenId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Nationality")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ShippingAgentOrganizationId")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ShippingAgentOrganizationId");
+
+                    b.ToTable("Representatives");
                 });
 
             modelBuilder.Entity("Domain.Staff.Qualification", b =>
@@ -122,42 +174,6 @@ namespace Backend.Migrations
                         .IsUnique();
 
                     b.ToTable("StaffMembers");
-                });
-
-            modelBuilder.Entity("Domain.StorageArea.StorageArea", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("AssociatedDocks")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<int>("CurrentOccupancyTEU")
-                        .HasColumnType("int");
-
-                    b.Property<string>("DistanceToDock")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("Location")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
-                    b.Property<int>("MaxCapacityTEU")
-                        .HasColumnType("int");
-
-                    b.Property<bool>("ServesAllDocks")
-                        .HasColumnType("bit");
-
-                    b.Property<int>("Type")
-                        .HasColumnType("int");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("StorageAreas");
                 });
 
             modelBuilder.Entity("Domain.Vessel.VesselRecord", b =>
@@ -258,6 +274,113 @@ namespace Backend.Migrations
 
                     b.Navigation("Location")
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Domain.ShippingAgent.Organization", b =>
+                {
+                    b.OwnsOne("Domain.ShippingAgent.Address", "Address", b1 =>
+                        {
+                            b1.Property<string>("OrganizationId")
+                                .HasColumnType("nvarchar(10)");
+
+                            b1.Property<string>("City")
+                                .IsRequired()
+                                .HasColumnType("nvarchar(max)")
+                                .HasColumnName("City");
+
+                            b1.Property<string>("Country")
+                                .IsRequired()
+                                .HasColumnType("nvarchar(max)")
+                                .HasColumnName("Country");
+
+                            b1.Property<string>("Street")
+                                .IsRequired()
+                                .HasColumnType("nvarchar(max)")
+                                .HasColumnName("Street");
+
+                            b1.HasKey("OrganizationId");
+
+                            b1.ToTable("Organizations");
+
+                            b1.WithOwner()
+                                .HasForeignKey("OrganizationId");
+                        });
+
+                    b.OwnsOne("Domain.ShippingAgent.TaxNumber", "TaxNumber", b1 =>
+                        {
+                            b1.Property<string>("OrganizationId")
+                                .HasColumnType("nvarchar(10)");
+
+                            b1.Property<string>("Value")
+                                .IsRequired()
+                                .HasColumnType("nvarchar(max)")
+                                .HasColumnName("TaxNumber");
+
+                            b1.HasKey("OrganizationId");
+
+                            b1.ToTable("Organizations");
+
+                            b1.WithOwner()
+                                .HasForeignKey("OrganizationId");
+                        });
+
+                    b.Navigation("Address")
+                        .IsRequired();
+
+                    b.Navigation("TaxNumber")
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Domain.ShippingAgent.Representative", b =>
+                {
+                    b.HasOne("Domain.ShippingAgent.Organization", "ShippingAgentOrganization")
+                        .WithMany("Representatives")
+                        .HasForeignKey("ShippingAgentOrganizationId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.OwnsOne("Domain.Shared.Email", "Email", b1 =>
+                        {
+                            b1.Property<int>("RepresentativeId")
+                                .HasColumnType("int");
+
+                            b1.Property<string>("Value")
+                                .IsRequired()
+                                .HasColumnType("nvarchar(max)")
+                                .HasColumnName("Email");
+
+                            b1.HasKey("RepresentativeId");
+
+                            b1.ToTable("Representatives");
+
+                            b1.WithOwner()
+                                .HasForeignKey("RepresentativeId");
+                        });
+
+                    b.OwnsOne("Domain.Shared.Phone", "PhoneNumber", b1 =>
+                        {
+                            b1.Property<int>("RepresentativeId")
+                                .HasColumnType("int");
+
+                            b1.Property<string>("Value")
+                                .IsRequired()
+                                .HasColumnType("nvarchar(max)")
+                                .HasColumnName("PhoneNumber");
+
+                            b1.HasKey("RepresentativeId");
+
+                            b1.ToTable("Representatives");
+
+                            b1.WithOwner()
+                                .HasForeignKey("RepresentativeId");
+                        });
+
+                    b.Navigation("Email")
+                        .IsRequired();
+
+                    b.Navigation("PhoneNumber")
+                        .IsRequired();
+
+                    b.Navigation("ShippingAgentOrganization");
                 });
 
             modelBuilder.Entity("Domain.Staff.StaffMember", b =>
@@ -383,6 +506,11 @@ namespace Backend.Migrations
                         });
 
                     b.Navigation("Dimensions");
+                });
+
+            modelBuilder.Entity("Domain.ShippingAgent.Organization", b =>
+                {
+                    b.Navigation("Representatives");
                 });
 #pragma warning restore 612, 618
         }

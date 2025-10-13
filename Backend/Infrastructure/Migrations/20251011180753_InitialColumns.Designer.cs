@@ -9,11 +9,11 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 #nullable disable
 
-namespace Backend.Migrations
+namespace Infrastructure.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20251004172713_RepresentativeInitialCreate")]
-    partial class RepresentativeInitialCreate
+    [Migration("20251011180753_InitialColumns")]
+    partial class InitialColumns
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -54,11 +54,6 @@ namespace Backend.Migrations
                     b.Property<double>("Length")
                         .HasColumnType("float");
 
-                    b.Property<string>("Location")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
                     b.Property<double>("MaxDraft")
                         .HasColumnType("float");
 
@@ -67,9 +62,31 @@ namespace Backend.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<int>("NumberOfSTSCranes")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
 
                     b.ToTable("Docks");
+                });
+
+            modelBuilder.Entity("Domain.ShippingAgent.Organization", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("AlternativeName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("LegalName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Organizations");
                 });
 
             modelBuilder.Entity("Domain.ShippingAgent.Representative", b =>
@@ -85,15 +102,15 @@ namespace Backend.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Nationality")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<int>("ShippingAgentOrganizationId")
-                        .HasColumnType("int");
+                    b.Property<string>("ShippingAgentOrganizationId")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
 
                     b.Property<int>("Status")
                         .HasColumnType("int");
@@ -103,19 +120,6 @@ namespace Backend.Migrations
                     b.HasIndex("ShippingAgentOrganizationId");
 
                     b.ToTable("Representatives");
-                });
-
-            modelBuilder.Entity("Domain.ShippingAgent.ShippingAgentOrganization", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.HasKey("Id");
-
-                    b.ToTable("ShippingAgentOrganization");
                 });
 
             modelBuilder.Entity("Domain.Staff.Qualification", b =>
@@ -237,13 +241,105 @@ namespace Backend.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Domain.Dock.Dock", b =>
+                {
+                    b.OwnsOne("Domain.Dock.DockLocation", "Location", b1 =>
+                        {
+                            b1.Property<int>("DockId")
+                                .HasColumnType("int");
+
+                            b1.Property<string>("Berth")
+                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("nvarchar(100)");
+
+                            b1.Property<string>("Terminal")
+                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("nvarchar(100)");
+
+                            b1.Property<double>("X")
+                                .HasColumnType("float");
+
+                            b1.Property<double>("Y")
+                                .HasColumnType("float");
+
+                            b1.Property<double>("Z")
+                                .HasColumnType("float");
+
+                            b1.HasKey("DockId");
+
+                            b1.ToTable("Docks");
+
+                            b1.WithOwner()
+                                .HasForeignKey("DockId");
+                        });
+
+                    b.Navigation("Location")
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Domain.ShippingAgent.Organization", b =>
+                {
+                    b.OwnsOne("Domain.ShippingAgent.Address", "Address", b1 =>
+                        {
+                            b1.Property<string>("OrganizationId")
+                                .HasColumnType("nvarchar(10)");
+
+                            b1.Property<string>("City")
+                                .IsRequired()
+                                .HasColumnType("nvarchar(max)")
+                                .HasColumnName("City");
+
+                            b1.Property<string>("Country")
+                                .IsRequired()
+                                .HasColumnType("nvarchar(max)")
+                                .HasColumnName("Country");
+
+                            b1.Property<string>("Street")
+                                .IsRequired()
+                                .HasColumnType("nvarchar(max)")
+                                .HasColumnName("Street");
+
+                            b1.HasKey("OrganizationId");
+
+                            b1.ToTable("Organizations");
+
+                            b1.WithOwner()
+                                .HasForeignKey("OrganizationId");
+                        });
+
+                    b.OwnsOne("Domain.ShippingAgent.TaxNumber", "TaxNumber", b1 =>
+                        {
+                            b1.Property<string>("OrganizationId")
+                                .HasColumnType("nvarchar(10)");
+
+                            b1.Property<string>("Value")
+                                .IsRequired()
+                                .HasColumnType("nvarchar(max)")
+                                .HasColumnName("TaxNumber");
+
+                            b1.HasKey("OrganizationId");
+
+                            b1.ToTable("Organizations");
+
+                            b1.WithOwner()
+                                .HasForeignKey("OrganizationId");
+                        });
+
+                    b.Navigation("Address")
+                        .IsRequired();
+
+                    b.Navigation("TaxNumber")
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Domain.ShippingAgent.Representative", b =>
                 {
-                    b.HasOne("Domain.ShippingAgent.ShippingAgentOrganization", "ShippingAgentOrganization")
-                        .WithMany()
+                    b.HasOne("Domain.ShippingAgent.Organization", "ShippingAgentOrganization")
+                        .WithMany("Representatives")
                         .HasForeignKey("ShippingAgentOrganizationId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.OwnsOne("Domain.Shared.Email", "Email", b1 =>
                         {
@@ -251,7 +347,9 @@ namespace Backend.Migrations
                                 .HasColumnType("int");
 
                             b1.Property<string>("Value")
-                                .HasColumnType("nvarchar(max)");
+                                .IsRequired()
+                                .HasColumnType("nvarchar(max)")
+                                .HasColumnName("Email");
 
                             b1.HasKey("RepresentativeId");
 
@@ -267,7 +365,9 @@ namespace Backend.Migrations
                                 .HasColumnType("int");
 
                             b1.Property<string>("Value")
-                                .HasColumnType("nvarchar(max)");
+                                .IsRequired()
+                                .HasColumnType("nvarchar(max)")
+                                .HasColumnName("PhoneNumber");
 
                             b1.HasKey("RepresentativeId");
 
@@ -288,6 +388,22 @@ namespace Backend.Migrations
 
             modelBuilder.Entity("Domain.Staff.StaffMember", b =>
                 {
+                    b.OwnsOne("Domain.Staff.Email", "Email", b1 =>
+                        {
+                            b1.Property<string>("StaffMemberId")
+                                .HasColumnType("nvarchar(450)");
+
+                            b1.Property<string>("Value")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.HasKey("StaffMemberId");
+
+                            b1.ToTable("StaffMembers");
+
+                            b1.WithOwner()
+                                .HasForeignKey("StaffMemberId");
+                        });
+
                     b.OwnsOne("Domain.Staff.OperationalWindow", "OperationalWindow", b1 =>
                         {
                             b1.Property<string>("StaffMemberId")
@@ -310,23 +426,7 @@ namespace Backend.Migrations
                                 .HasForeignKey("StaffMemberId");
                         });
 
-                    b.OwnsOne("Domain.Shared.Email", "Email", b1 =>
-                        {
-                            b1.Property<string>("StaffMemberId")
-                                .HasColumnType("nvarchar(450)");
-
-                            b1.Property<string>("Value")
-                                .HasColumnType("nvarchar(max)");
-
-                            b1.HasKey("StaffMemberId");
-
-                            b1.ToTable("StaffMembers");
-
-                            b1.WithOwner()
-                                .HasForeignKey("StaffMemberId");
-                        });
-
-                    b.OwnsOne("Domain.Shared.Phone", "Phone", b1 =>
+                    b.OwnsOne("Domain.Staff.Phone", "Phone", b1 =>
                         {
                             b1.Property<string>("StaffMemberId")
                                 .HasColumnType("nvarchar(450)");
@@ -409,6 +509,11 @@ namespace Backend.Migrations
                         });
 
                     b.Navigation("Dimensions");
+                });
+
+            modelBuilder.Entity("Domain.ShippingAgent.Organization", b =>
+                {
+                    b.Navigation("Representatives");
                 });
 #pragma warning restore 612, 618
         }

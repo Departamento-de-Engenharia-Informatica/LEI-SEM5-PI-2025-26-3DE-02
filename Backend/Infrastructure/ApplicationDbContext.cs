@@ -3,6 +3,7 @@ using Domain.Vessel;
 using Domain.Resource;
 using Microsoft.EntityFrameworkCore;
 using DockEntity = Domain.Dock.Dock;
+using Domain.ShippingAgent;
 using StorageAreaEntity = Domain.StorageArea.StorageArea;
 using ResourceEntity = Domain.Resource.Resource;
 
@@ -21,6 +22,8 @@ public class ApplicationDbContext : DbContext
     public DbSet<StaffMember> StaffMembers { get; set; } = null!;
     public DbSet<Qualification> Qualifications { get; set; } = null!;
     public DbSet<DockEntity> Docks { get; set; } = null!;
+    public DbSet<Representative> Representatives { get; set; } = null!;
+    public DbSet<Organization> Organizations { get; set; } = null!;
     public DbSet<StorageAreaEntity> StorageAreas { get; set; } = null!;
     public DbSet<ResourceEntity> Resources { get; set; } = null!;
 
@@ -113,6 +116,60 @@ public class ApplicationDbContext : DbContext
             entity.Property(d => d.NumberOfSTSCranes).IsRequired();
             entity.HasMany(d => d.AllowedVesselTypes)
                 .WithMany();
+        });
+        
+        modelBuilder.Entity<Organization>(entity =>
+        {
+            entity.HasKey(o => o.Id);
+            entity.Property(o => o.Id)
+                .HasMaxLength(10)
+                .IsRequired();
+
+            entity.Property(o => o.LegalName).IsRequired();
+            entity.Property(o => o.AlternativeName).IsRequired();
+
+            // Value Objects
+            entity.OwnsOne(o => o.Address, address =>
+            {
+                address.Property(a => a.Street).HasColumnName("Street").IsRequired();
+                address.Property(a => a.City).HasColumnName("City").IsRequired();
+                address.Property(a => a.Country).HasColumnName("Country").IsRequired();
+            });
+
+            entity.OwnsOne(o => o.TaxNumber, tax =>
+            {
+                tax.Property(t => t.Value)
+                    .HasColumnName("TaxNumber")
+                    .IsRequired();
+            });
+
+            entity.HasMany(o => o.Representatives)
+                .WithOne(r => r.ShippingAgentOrganization)
+                .HasForeignKey(r => r.ShippingAgentOrganizationId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // === Shipping Agent: Representative ===
+        modelBuilder.Entity<Representative>(entity =>
+        {
+            entity.HasKey(r => r.Id);
+            entity.Property(r => r.Name).IsRequired();
+            entity.Property(r => r.Nationality).IsRequired();
+            entity.Property(r => r.Status).IsRequired();
+                
+            entity.Property(r => r.ShippingAgentOrganizationId)
+                .HasMaxLength(10)
+                .IsRequired(false);
+
+            entity.OwnsOne(r => r.Email, email =>
+            {
+                email.Property(e => e.Value).HasColumnName("Email").IsRequired();
+            });
+
+            entity.OwnsOne(r => r.PhoneNumber, phone =>
+            {
+                phone.Property(p => p.Value).HasColumnName("PhoneNumber").IsRequired();
+            });
         });
 
         modelBuilder.Entity<StorageAreaEntity>(entity =>

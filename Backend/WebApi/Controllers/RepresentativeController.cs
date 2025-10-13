@@ -1,0 +1,57 @@
+﻿using Domain.Vessel;
+using Microsoft.AspNetCore.Mvc;
+using Application.ShippingAgent;
+using Domain.ShippingAgent;
+using Application.ShippingAgent.Dtos;
+
+namespace WebApi.Controllers;
+
+[Route("api/representative")]
+[ApiController]
+public class RepresentativeController(IRepresentativeService service) : ControllerBase
+{
+    [HttpGet]
+    public async Task<ActionResult<List<Representative>>> GetRepresentatives()
+    {
+        return Ok(await service.GetRepresentatives());
+    }
+
+    [HttpGet("{id:int}")]
+    public async Task<ActionResult<Representative>> GetRepresentativeById(int id)
+    {
+        var representative = await service.GetRepresentativeById(id);
+        return Ok(representative);
+    }
+
+    [HttpPost]
+    public async Task<ActionResult<Representative>> RegisterRepresentative([FromBody] CreateRepresentativeDto newRepresentative)
+    {
+        var representative = await service.RegisterRepresentative(newRepresentative);
+        return CreatedAtAction(
+            nameof(GetRepresentativeById),
+            new { id = representative!.Id },
+            representative
+        );
+    }
+
+    [HttpPut("{id:int}")]
+    public async Task<IActionResult> UpdateRepresentative(int id, UpdateRepresentativeDto dto)
+    {
+        await service.UpdateRepresentative(id, dto);
+        return NoContent();
+    }
+
+    [HttpPatch("deactivate/{id:int}")]
+    public async Task<IActionResult> DeactivateRepresentative(int id)
+    {
+        await service.DeactivateRepresentative(id);
+        return NoContent();
+    }
+
+    [HttpPatch("activate/{id:int}")]
+    public async Task<IActionResult> ActivateRepresentative(int id)
+    {
+        await service.ActivateRepresentative(id);
+        return NoContent();
+    }
+}
