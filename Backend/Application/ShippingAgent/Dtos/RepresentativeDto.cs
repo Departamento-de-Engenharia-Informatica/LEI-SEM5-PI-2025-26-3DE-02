@@ -1,4 +1,5 @@
 ﻿using Domain.ShippingAgent;
+using System.ComponentModel.DataAnnotations;
 
 namespace Application.ShippingAgent.Dtos;
 using Domain.Shared;

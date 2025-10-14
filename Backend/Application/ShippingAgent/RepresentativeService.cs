@@ -2,7 +2,6 @@
 using Domain.Common;
 using Domain.Shared;
 using Application.ShippingAgent.Dtos;
-using System.Linq;
 namespace Application.ShippingAgent;
 
 public class RepresentativeService(IRepresentativeRepository representativeRepository) : IRepresentativeService
@@ -12,6 +11,7 @@ public class RepresentativeService(IRepresentativeRepository representativeRepos
         var representative = await representativeRepository.GetRepresentatives();
         
         return representative.Select(r => new RepresentativeResponseDto(
+            r.Id,
             r.CitizenId,
             r.Name,
             r.Nationality,
@@ -33,6 +33,7 @@ public class RepresentativeService(IRepresentativeRepository representativeRepos
         if (result == null) throw new NotFoundHttpException("Representative not found");
 
         return new RepresentativeResponseDto(
+            id,
             result.CitizenId,
             result.Name,
             result.Nationality,
@@ -48,7 +49,7 @@ public class RepresentativeService(IRepresentativeRepository representativeRepos
         );
     }
     
-    public async Task<Representative?> RegisterRepresentative(CreateRepresentativeDto newRepresentative)
+    public async Task<RepresentativeResponseDto?> RegisterRepresentative(CreateRepresentativeDto newRepresentative)
     {
         var exists = await representativeRepository.RepresentativeExists(newRepresentative.CitizenId, new Email(newRepresentative.Email), new Phone(newRepresentative.Phone));
         if (exists) throw new ConflictHttpException("Representative with the same citizen ID, email or phone number already exists");
@@ -67,7 +68,24 @@ public class RepresentativeService(IRepresentativeRepository representativeRepos
 
         await representativeRepository.RegisterRepresentative(representative);
 
-        return representative;
+        var savedRepresentative = await representativeRepository.GetRepresentativeById(representative.Id);
+        if (savedRepresentative == null) throw new NotFoundHttpException("Representative not found");
+        
+        return new RepresentativeResponseDto(
+            savedRepresentative.Id,
+            savedRepresentative.CitizenId,
+            savedRepresentative.Name,
+            savedRepresentative.Nationality,
+            savedRepresentative.Email,
+            savedRepresentative.PhoneNumber,
+            savedRepresentative.Status,
+            savedRepresentative.ShippingAgentOrganization == null ? null : new OrganizationDto(
+                savedRepresentative.ShippingAgentOrganization.Id,
+                savedRepresentative.ShippingAgentOrganization.LegalName,
+                savedRepresentative.ShippingAgentOrganization.AlternativeName,
+                savedRepresentative.ShippingAgentOrganization.Address,
+                savedRepresentative.ShippingAgentOrganization.TaxNumber.Value)
+        );
     }
 
     public async Task<RepresentativeResponseDto?> UpdateRepresentative(int id, UpdateRepresentativeDto dto)
@@ -89,6 +107,7 @@ public class RepresentativeService(IRepresentativeRepository representativeRepos
         await representativeRepository.SaveChangesAsync();
 
         return new RepresentativeResponseDto(
+            representative.Id,
             representative.CitizenId,
             representative.Name,
             representative.Nationality,
@@ -108,7 +127,7 @@ public class RepresentativeService(IRepresentativeRepository representativeRepos
     {
         var representative = await representativeRepository.GetRepresentativeById(id);
         if (representative == null) throw new NotFoundHttpException("Representative not found");
-
+        if (representative.Status == RepresentativeStatus.Inactive) throw new ConflictHttpException("Representative is already inactive");
         representative.Deactivate();
         
         await representativeRepository.SaveChangesAsync();
@@ -123,7 +142,7 @@ public class RepresentativeService(IRepresentativeRepository representativeRepos
     {
         var representative = await representativeRepository.GetRepresentativeById(id);
         if (representative == null) throw new NotFoundHttpException("Representative not found");
-
+        if (representative.Status == RepresentativeStatus.Active) throw new ConflictHttpException("Representative is already active");
         representative.Activate();
         
         await representativeRepository.SaveChangesAsync();

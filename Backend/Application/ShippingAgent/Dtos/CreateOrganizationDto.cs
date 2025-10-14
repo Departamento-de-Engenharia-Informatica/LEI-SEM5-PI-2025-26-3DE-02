@@ -10,6 +10,7 @@ public record CreateOrganizationDto(
     [Required(ErrorMessage = "Alternative Name is required")]
     [MaxLength(100, ErrorMessage = "Alternative Name cannot exceed 100 characters")]
     string AlternativeName,
+    [Required(ErrorMessage = "Tax Number Name is required")]
     string TaxNumber,
     string City,
     string Street,

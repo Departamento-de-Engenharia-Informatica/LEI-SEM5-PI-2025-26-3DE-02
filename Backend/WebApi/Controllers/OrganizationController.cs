@@ -47,4 +47,11 @@ public class OrganizationController(IOrganizationService service) : ControllerBa
         await service.AddRepresentativeToOrganization(organizationId, representativeId);
         return NoContent();
     }
+    
+    [HttpPut("remove-representative/{organizationId}/{representativeId:int}")]
+    public async Task<IActionResult> RemoveRepresentativeFromOrganization(string organizationId, int representativeId)
+    {
+        await service.RemoveRepresentativeFromOrganization(organizationId, representativeId);
+        return NoContent();
+    }
 }

@@ -39,4 +39,12 @@ public class Organization
     
         Representatives.Add(representative);
     }
+    
+    public void RemoveRepresentative(Representative representative)
+    {
+        if (representative == null)
+            throw new ArgumentNullException(nameof(representative));
+    
+        Representatives.Remove(representative);
+    }
 }
