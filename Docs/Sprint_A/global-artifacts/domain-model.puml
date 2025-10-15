@@ -1,5 +1,6 @@
 ﻿@startuml
 hide empty members
+skinparam rankdir TB
 
 skinparam class {
     BackgroundColor<<valueObject>> #D6EAF8
@@ -14,11 +15,6 @@ skinparam package {
 }
 
 entity StorageArea {
-  *Id
-  --
-  Type
-  Location
-  MaxCapacity
 }
 
 package "Shipping Agents Aggregate" {
@@ -36,26 +32,37 @@ package "Shipping Agents Aggregate" {
   class TaxNumber <<Value Object>> {}
 }
 
-
-
-entity VesselVisitNotification {
-  *Id
-  --
-  Status
-  DecisionLog
-}
-
-entity CargoManifest {
-  *Id
-  --
-  ContainerList
-}
-
-entity CrewMember {
-  *Id
-  --
-  Name
-  Nationality
+package "Vessel Visit Notification Aggregate" {
+    entity VesselVisitNotification  <<Aggregate Root>> {}
+    enum Status <<Value Object>> {
+        InProgress
+        Submitted
+        Approved
+        Rejected
+    }
+    entity CargoManifest <<entity>> {}
+    enum ManifestType <<Value Object>> {
+        Unloading,
+        Loading
+    }
+    entity CrewMember <<entity>> {}
+    class CitizenID <<Value Object>> {}
+    
+    entity Container <<entity>> {}
+    enum ContainerType <<Value Object>> {
+        General,
+        Reefer,
+        HAZMAT,
+        Oversized,
+        Electronics,
+        Other
+    }
+    
+    class ContainerID <<Value Object>> {}
+    class StowagePosition <<Value Object>> {}
+    
+    
+    
 }
 
 package "Human Resources Aggregate" {
@@ -104,14 +111,25 @@ package "Dock Aggregate" {
 
 ' ---------------- RELATIONSHIPS ----------------
 
+VesselVisitNotification ||--o{ CargoManifest : contains
+VesselVisitNotification ||--o{ CrewMember : has
+VesselVisitNotification }o--|| Dock : assigned
+VesselVisitNotification ||--|| Status : has status
+
+CargoManifest ||--|| ManifestType : categorized as
+CargoManifest ||--o{ Container : lists
+
+CrewMember ||--|| CitizenID : identified by
+
+Container ||--|| ContainerID : identified by
+Container ||--|| StowagePosition : located at
+Container ||---|| ContainerType : categorized as
+
 VesselType ||--o{ Vessel : classifies
 VesselType }o--o{ Dock : allowed at
 Dock ||--o{ StorageArea : serves
 Dock ||--|| DockLocation : located at
 ShippingAgentOrganization ||--o{ Representative : employs
-VesselVisitNotification ||--o{ CargoManifest : includes
-VesselVisitNotification ||--o{ CrewMember : lists
-VesselVisitNotification }o--|| Dock : assigned
 StaffMember ||--|| StaffEmail : has
 StaffMember ||--|| Phone : has
 StaffMember ||--o{ OperationalWindow : has
