@@ -3,10 +3,10 @@ namespace Domain.Vessel;
 public class VesselType
 {
     public int Id { get; private set; }
-    public string? Name { get; private set; }
-    public string? Description { get; private set; }
+    public string Name { get; private set; }
+    public string Description { get; private set; }
     public int Capacity { get; private set; }
-    public VesselDimensions? Dimensions { get; private set; }
+    public VesselDimensions Dimensions { get; private set; }
     
     protected VesselType() { }
     

@@ -20,7 +20,7 @@ public class OrganizationService(
             o.Address,
             o.TaxNumber.Value,
             o.Representatives.Select(r =>
-                new RepresentativeDto(r.CitizenId, r.Name!, r.Nationality!, r.Email!, r.PhoneNumber!, r.Status)).ToList()
+                new RepresentativeDto(r.CitizenId, r.Name, r.Nationality, r.Email, r.PhoneNumber, r.Status)).ToList()
         )).ToList();
         
     }
@@ -38,7 +38,7 @@ public class OrganizationService(
             result.Address,
             result.TaxNumber.Value,
             result.Representatives.Select(r =>
-                new RepresentativeDto(r.CitizenId, r.Name!, r.Nationality!, r.Email!, r.PhoneNumber!, r.Status)).ToList()
+                new RepresentativeDto(r.CitizenId, r.Name, r.Nationality, r.Email, r.PhoneNumber, r.Status)).ToList()
             );
     }
 
@@ -75,8 +75,8 @@ public class OrganizationService(
             organization.AlternativeName,
             organization.Address,
             organization.TaxNumber.Value,
-            organization.Representatives.Select(r => new RepresentativeDto(r.CitizenId, r.Name!, r.Nationality!,
-                r.Email!, r.PhoneNumber!, r.Status)).ToList());
+            organization.Representatives.Select(r => new RepresentativeDto(r.CitizenId, r.Name, r.Nationality,
+                r.Email, r.PhoneNumber, r.Status)).ToList());
     }
 
     public async Task<OrganizationResponseDto?> UpdateOrganization(string id, UpdateOrganizationDto dto)
@@ -105,8 +105,8 @@ public class OrganizationService(
             organization.AlternativeName,
             organization.Address,
             organization.TaxNumber.Value,
-            organization.Representatives.Select(r => new RepresentativeDto(r.CitizenId, r.Name!, r.Nationality!,
-                r.Email!, r.PhoneNumber!, r.Status)).ToList());
+            organization.Representatives.Select(r => new RepresentativeDto(r.CitizenId, r.Name, r.Nationality,
+                r.Email, r.PhoneNumber, r.Status)).ToList());
     }
 
     public async Task<OrganizationResponseDto?> AddRepresentativeToOrganization(string id, int representativeId)
@@ -131,8 +131,8 @@ public class OrganizationService(
             organization.AlternativeName,
             organization.Address,
             organization.TaxNumber.Value,
-            organization.Representatives.Select(r => new RepresentativeDto(r.CitizenId, r.Name!, r.Nationality!,
-                r.Email!, r.PhoneNumber!, r.Status)).ToList());
+            organization.Representatives.Select(r => new RepresentativeDto(r.CitizenId, r.Name, r.Nationality,
+                r.Email, r.PhoneNumber, r.Status)).ToList());
     }
     
     public async Task<OrganizationResponseDto?> RemoveRepresentativeFromOrganization(string id, int representativeId)
@@ -155,7 +155,7 @@ public class OrganizationService(
             organization.AlternativeName,
             organization.Address,
             organization.TaxNumber.Value,
-            organization.Representatives.Select(r => new RepresentativeDto(r.CitizenId, r.Name!, r.Nationality!,
-                r.Email!, r.PhoneNumber!, r.Status)).ToList());
+            organization.Representatives.Select(r => new RepresentativeDto(r.CitizenId, r.Name, r.Nationality,
+                r.Email, r.PhoneNumber, r.Status)).ToList());
     }
 }

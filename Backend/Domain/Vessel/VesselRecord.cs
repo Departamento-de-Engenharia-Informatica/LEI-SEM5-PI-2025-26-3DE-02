@@ -1,10 +1,11 @@
 ﻿namespace Domain.Vessel;
-
+using Domain.ShippingAgent;
 public class VesselRecord
 {
     public Imo ImoNumber { get; private set; }
     public string? Name { get; private set; }
-    public string? VesselOwner { get; private set; }
+    public string VesselOwnerId { get; private set; }
+    public Organization VesselOwner { get; private set; } = null!;
     public int VesselTypeId { get; private set; }
     public VesselType VesselType { get; private set; } = null!;
     
@@ -14,26 +15,24 @@ public class VesselRecord
         Imo imoNumber,
         string name,
         int typeId,
-        string vesselOwner)
+        string vesselOwnerId)
     {
         ImoNumber = imoNumber;
-        Update(name, typeId, vesselOwner);
+        Update(name, typeId, vesselOwnerId);
     }
 
     public void Update(
         string name, 
         int typeId, 
-        string vesselOwner)
+        string vesselOwnerId)
     {
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("Name is required", nameof(name));
         if (ImoNumber == null)
             throw new ArgumentNullException(nameof(ImoNumber));
-        if(string.IsNullOrWhiteSpace(vesselOwner))
-            throw new ArgumentException("Vessel owner is required", nameof(vesselOwner));
         
         Name = name;
         VesselTypeId = typeId;
-        VesselOwner = vesselOwner;
+        VesselOwnerId = vesselOwnerId;
     }
 }

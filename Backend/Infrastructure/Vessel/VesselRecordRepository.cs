@@ -9,6 +9,7 @@ public class VesselRecordRepository(ApplicationDbContext context) : IVesselRecor
     {
         return await context.VesselRecords
             .Include(v => v.VesselType)
+            .Include(v => v.VesselOwner)
             .ToListAsync();
     }
 
@@ -17,6 +18,7 @@ public class VesselRecordRepository(ApplicationDbContext context) : IVesselRecor
         var imo = Imo.FromString(imoNumber);
         return await context.VesselRecords
             .Include(v => v.VesselType)
+            .Include(v => v.VesselOwner)
             .FirstOrDefaultAsync(v => v.ImoNumber == imo);
     }
 
@@ -25,6 +27,7 @@ public class VesselRecordRepository(ApplicationDbContext context) : IVesselRecor
         if (string.IsNullOrWhiteSpace(imoOrNameOrOperator))
             return await context.VesselRecords
                 .Include(v => v.VesselType)
+                .Include(v => v.VesselOwner)
                 .ToListAsync();
 
         var searchTerm = imoOrNameOrOperator.ToLower();
@@ -32,12 +35,16 @@ public class VesselRecordRepository(ApplicationDbContext context) : IVesselRecor
         var nameOwnerResults = await context.VesselRecords
             .Where(vt =>
                 (vt.Name != null && vt.Name.ToLower().Contains(searchTerm)) ||
-                (vt.VesselOwner!= null && vt.VesselOwner.ToLower().Contains(searchTerm)))
+                (vt.VesselOwnerId.ToLower().Contains(searchTerm)) ||
+                vt.VesselOwner.LegalName.ToLower().Contains(searchTerm) ||
+                vt.VesselOwner.AlternativeName.ToLower().Contains(searchTerm))
             .Include(v => v.VesselType)
+            .Include(v => v.VesselOwner)
             .ToListAsync();
         
         var allRecords = await context.VesselRecords
             .Include(v => v.VesselType)
+            .Include(v => v.VesselOwner)
             .ToListAsync();
 
         var imoResults = allRecords

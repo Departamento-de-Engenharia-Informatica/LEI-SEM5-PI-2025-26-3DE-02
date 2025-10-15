@@ -71,7 +71,10 @@ public class ApplicationDbContext : DbContext
                 .ValueGeneratedNever()
                 .HasColumnName("ImoNumber")
                 .IsRequired();
-
+            
+            entity.HasOne(v => v.VesselOwner)
+                .WithMany()
+                .HasForeignKey(v => v.VesselOwnerId);
             entity.HasOne(v => v.VesselType)
                 .WithMany()
                 .HasForeignKey(v => v.VesselTypeId);

@@ -12,5 +12,4 @@ public record CreateVesselRecordDto(
     [Required(ErrorMessage = "Vessel Type is required")]
     int VesselTypeId,
     [Required(ErrorMessage = "Vessel Owner is required")]
-    [MaxLength(100, ErrorMessage = "Vessel Owner cannot exceed 100 characters")]
-    string Owner);
+    string OwnerId);

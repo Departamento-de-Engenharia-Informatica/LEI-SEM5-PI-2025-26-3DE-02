@@ -67,6 +67,50 @@ namespace Infrastructure.Migrations
                     b.ToTable("Docks");
                 });
 
+            modelBuilder.Entity("Domain.Resource.Resource", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AssignedArea")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.Property<string>("OperationalCapacity")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("OperationalCapacity");
+
+                    b.Property<string>("RequiredQualificationCodes")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("RequiredQualificationCodes");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Resources");
+                });
+
             modelBuilder.Entity("Domain.ShippingAgent.Organization", b =>
                 {
                     b.Property<string>("Id")
@@ -176,6 +220,42 @@ namespace Infrastructure.Migrations
                     b.ToTable("StaffMembers");
                 });
 
+            modelBuilder.Entity("Domain.StorageArea.StorageArea", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AssociatedDocks")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("CurrentOccupancyTEU")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DistanceToDock")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Location")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("MaxCapacityTEU")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("ServesAllDocks")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("StorageAreas");
+                });
+
             modelBuilder.Entity("Domain.Vessel.VesselRecord", b =>
                 {
                     b.Property<string>("ImoNumber")
@@ -186,13 +266,16 @@ namespace Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<string>("VesselOwner")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<string>("VesselOwnerId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(10)");
 
                     b.Property<int>("VesselTypeId")
                         .HasColumnType("int");
 
                     b.HasKey("ImoNumber");
+
+                    b.HasIndex("VesselOwnerId");
 
                     b.HasIndex("VesselTypeId");
 
@@ -273,6 +356,55 @@ namespace Infrastructure.Migrations
                         });
 
                     b.Navigation("Location")
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Domain.Resource.Resource", b =>
+                {
+                    b.OwnsOne("Domain.Resource.ResourceCode", "Code", b1 =>
+                        {
+                            b1.Property<int>("ResourceId")
+                                .HasColumnType("int");
+
+                            b1.Property<string>("Value")
+                                .IsRequired()
+                                .HasMaxLength(50)
+                                .HasColumnType("nvarchar(50)")
+                                .HasColumnName("Code");
+
+                            b1.HasKey("ResourceId");
+
+                            b1.HasIndex("Value")
+                                .IsUnique()
+                                .HasDatabaseName("IX_Resources_Code");
+
+                            b1.ToTable("Resources");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ResourceId");
+                        });
+
+                    b.OwnsOne("Domain.Resource.SetupTime", "SetupTime", b1 =>
+                        {
+                            b1.Property<int>("ResourceId")
+                                .HasColumnType("int");
+
+                            b1.Property<int>("Minutes")
+                                .HasColumnType("int")
+                                .HasColumnName("SetupTimeMinutes");
+
+                            b1.HasKey("ResourceId");
+
+                            b1.ToTable("Resources");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ResourceId");
+                        });
+
+                    b.Navigation("Code")
+                        .IsRequired();
+
+                    b.Navigation("SetupTime")
                         .IsRequired();
                 });
 
@@ -374,11 +506,9 @@ namespace Infrastructure.Migrations
                                 .HasForeignKey("RepresentativeId");
                         });
 
-                    b.Navigation("Email")
-                        .IsRequired();
+                    b.Navigation("Email");
 
-                    b.Navigation("PhoneNumber")
-                        .IsRequired();
+                    b.Navigation("PhoneNumber");
 
                     b.Navigation("ShippingAgentOrganization");
                 });
@@ -469,11 +599,19 @@ namespace Infrastructure.Migrations
 
             modelBuilder.Entity("Domain.Vessel.VesselRecord", b =>
                 {
+                    b.HasOne("Domain.ShippingAgent.Organization", "VesselOwner")
+                        .WithMany()
+                        .HasForeignKey("VesselOwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.HasOne("Domain.Vessel.VesselType", "VesselType")
                         .WithMany()
                         .HasForeignKey("VesselTypeId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("VesselOwner");
 
                     b.Navigation("VesselType");
                 });

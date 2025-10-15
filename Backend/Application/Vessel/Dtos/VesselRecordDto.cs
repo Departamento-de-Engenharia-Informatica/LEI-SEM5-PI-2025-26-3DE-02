@@ -1,9 +1,11 @@
-﻿namespace Application.Vessel.Dtos;
+﻿using Application.ShippingAgent.Dtos;
+
+namespace Application.Vessel.Dtos;
 
 using Domain.Vessel;
 
 public record VesselRecordDto(
     string ImoNumber,
     string Name,
-    string Owner,
-    VesselType VesselType);
+    OrganizationDto Owner,
+    VesselTypeDto VesselType);

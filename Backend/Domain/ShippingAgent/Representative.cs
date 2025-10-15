@@ -5,11 +5,11 @@ public class Representative
 {
     public int Id { get; private set; }
     public int CitizenId { get; private set; }
-    public string? Name { get; private set; }
-    public string? Nationality { get; private set; }
-    public Email? Email { get; private set; }
-    public Phone? PhoneNumber { get; private set; }
-    public string? ShippingAgentOrganizationId { get; private set; }
+    public string Name { get; private set; }
+    public string Nationality { get; private set; }
+    public Email Email { get; private set; }
+    public Phone PhoneNumber { get; private set; }
+    public string ShippingAgentOrganizationId { get; private set; }
     public Organization ShippingAgentOrganization { get; private set; } = null!;
     public RepresentativeStatus Status { get; private set; } = RepresentativeStatus.Active;
     
