@@ -1,0 +1,192 @@
+﻿namespace Domain.VesselVisit;
+
+public class VesselVisit
+{
+    public int Id { get; private set; }
+    public int VesselId { get; private set; }
+    public DateTimeOffset EstimatedArrival { get; private set; }
+    public DateTimeOffset EstimatedDeparture { get; private set; }
+    public VesselVisitStatus Status { get; private set; }
+    
+    private readonly List<CrewMember> _crewMembers = new();
+    public IReadOnlyCollection<CrewMember> CrewMembers => _crewMembers.AsReadOnly();
+    
+    private readonly List<CargoManifest> _cargoManifests = new();
+    public IReadOnlyCollection<CargoManifest> CargoManifests => _cargoManifests.AsReadOnly();
+    
+    public int CreatedBy { get; private set; }
+    public DateTime CreatedAt { get; private set; }
+    public DateTime UpdatedAt { get; private set; }
+    
+    private VesselVisit() { }
+
+    public VesselVisit(int vesselId, DateTimeOffset estimatedArrival, DateTimeOffset estimatedDeparture, int createdBy)
+    {
+        if (estimatedDeparture <= estimatedArrival)
+            throw new ArgumentException("Estimated departure must be after estimated arrival.");
+
+        VesselId = vesselId;
+        EstimatedArrival = estimatedArrival;
+        EstimatedDeparture = estimatedDeparture;
+        Status = VesselVisitStatus.InProgress;
+        CreatedBy = createdBy;
+        CreatedAt = DateTime.UtcNow;
+        UpdatedAt = DateTime.UtcNow;
+    }
+    
+    // Crew Member Management
+    public void AddCrewMember(string name, CitizenID citizenId, string nationality)
+    {
+        EnsureCanBeModified();
+        var newMember = new CrewMember(name, citizenId, nationality);
+        if (!_crewMembers.Contains(newMember))
+        {
+            _crewMembers.Add(newMember);
+            UpdatedAt = DateTime.UtcNow;
+        }
+    }
+    
+    public void AddCrewMember(CrewMember crewMember)
+    {
+        EnsureCanBeModified();
+        if (crewMember == null)
+            throw new ArgumentNullException(nameof(crewMember));
+            
+        if (!_crewMembers.Contains(crewMember))
+        {
+            _crewMembers.Add(crewMember);
+            UpdatedAt = DateTime.UtcNow;
+        }
+    }
+    
+    public void AddCrewMembers(IEnumerable<CrewMember> crewMembers)
+    {
+        EnsureCanBeModified();
+        foreach (var crewMember in crewMembers)
+        {
+            if (!_crewMembers.Contains(crewMember))
+            {
+                _crewMembers.Add(crewMember);
+            }
+        }
+        UpdatedAt = DateTime.UtcNow;
+    }
+    
+    // Cargo Manifest Management
+    public void AddCargoManifest(CargoManifest manifest)
+    {
+        EnsureCanBeModified();
+        
+        if (manifest == null)
+            throw new ArgumentNullException(nameof(manifest));
+
+        if (_cargoManifests.Count >= 2)
+            throw new InvalidOperationException("A vessel visit can have at most 2 cargo manifests (one for loading and one for unloading).");
+        
+        if (_cargoManifests.Any(m => m.ManifestType == manifest.ManifestType))
+            throw new InvalidOperationException($"A cargo manifest of type '{manifest.ManifestType}' already exists for this vessel visit.");
+
+        _cargoManifests.Add(manifest);
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    public void RemoveCargoManifest(ManifestType manifestType)
+    {
+        EnsureCanBeModified();
+        
+        var manifest = _cargoManifests.FirstOrDefault(m => m.ManifestType == manifestType);
+        if (manifest != null)
+        {
+            _cargoManifests.Remove(manifest);
+            UpdatedAt = DateTime.UtcNow;
+        }
+    }
+    
+    public void UpdateEstimatedTimes(DateTimeOffset newEstimatedArrival, DateTimeOffset newEstimatedDeparture)
+    {
+        EnsureCanBeModified();
+        
+        if (newEstimatedDeparture <= newEstimatedArrival)
+            throw new ArgumentException("Estimated departure must be after estimated arrival.");
+
+        EstimatedArrival = newEstimatedArrival;
+        EstimatedDeparture = newEstimatedDeparture;
+        UpdatedAt = DateTime.UtcNow;
+    }
+    
+    public void Submit()
+    {
+        if (Status != VesselVisitStatus.InProgress)
+            throw new InvalidOperationException("Only vessel visits in progress can be submitted.");
+        
+        if (RequiresCrewInfo() && _crewMembers.Count == 0)
+            throw new InvalidOperationException("Crew information is required when handling hazardous cargo.");
+
+        Status = VesselVisitStatus.Submitted;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    public void Approve()
+    {
+        if (Status != VesselVisitStatus.Submitted)
+            throw new InvalidOperationException("Only submitted vessel visits can be approved.");
+
+        Status = VesselVisitStatus.Approved;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    public void Reject()
+    {
+        if (Status != VesselVisitStatus.Submitted)
+            throw new InvalidOperationException("Only submitted vessel visits can be rejected.");
+
+        Status = VesselVisitStatus.Rejected;
+        UpdatedAt = DateTime.UtcNow;
+    }
+    
+    public void ChangeStatus(VesselVisitStatus newStatus)
+    {
+        switch (Status)
+        {
+            case VesselVisitStatus.InProgress:
+                if (newStatus == VesselVisitStatus.Approved)
+                    throw new InvalidOperationException("Cannot approve without submission.");
+                if (newStatus == VesselVisitStatus.Rejected)
+                    throw new InvalidOperationException("Cannot reject without submission.");
+                break;
+                
+            case VesselVisitStatus.Submitted:
+                if (newStatus == VesselVisitStatus.InProgress)
+                    throw new InvalidOperationException("Cannot change status back to in progress after submission.");
+                break;
+                
+            case VesselVisitStatus.Approved:
+            case VesselVisitStatus.Rejected:
+                throw new InvalidOperationException($"Cannot change status after {Status}.");
+        }
+
+        Status = newStatus;
+        UpdatedAt = DateTime.UtcNow;
+    }
+    
+    public bool RequiresCrewInfo()
+    {
+        return _cargoManifests.Any(m => m.HasHazardousCargo());
+    }
+
+    public bool HasCargoManifest(ManifestType manifestType)
+    {
+        return _cargoManifests.Any(m => m.ManifestType == manifestType);
+    }
+
+    public int GetTotalContainerCount()
+    {
+        return _cargoManifests.Sum(m => m.GetContainerCount());
+    }
+
+    private void EnsureCanBeModified()
+    {
+        if (Status != VesselVisitStatus.InProgress)
+            throw new InvalidOperationException($"Cannot modify a vessel visit with status '{Status}'. Only vessel visits 'InProgress' can be modified.");
+    }
+}

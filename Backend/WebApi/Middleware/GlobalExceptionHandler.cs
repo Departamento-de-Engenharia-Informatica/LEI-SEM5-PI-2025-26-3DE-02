@@ -39,6 +39,19 @@ public class GlobalExceptionHandler(IProblemDetailsService problemDetailsService
                             Detail = argumentException.Message
                         }
                     });
+            case InvalidOperationException invalidOperationException:
+                httpContext.Response.StatusCode = StatusCodes.Status400BadRequest;
+                return await problemDetailsService.TryWriteAsync(
+                    new ProblemDetailsContext
+                    {
+                        HttpContext = httpContext,
+                        Exception = exception,
+                        ProblemDetails = new ProblemDetails
+                        {
+                            Status = StatusCodes.Status400BadRequest,
+                            Detail = invalidOperationException.Message
+                        }
+                    });
             default:
                 httpContext.Response.StatusCode = StatusCodes.Status500InternalServerError;
                 return await problemDetailsService.TryWriteAsync(

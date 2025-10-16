@@ -3,6 +3,7 @@ using Application.Resource;
 using Application.Staff;
 using Application.StorageArea;
 using Application.Vessel;
+using Application.VesselVisit;
 using Domain.Dock;
 using Domain.ShippingAgent;
 using Application.ShippingAgent;
@@ -11,12 +12,14 @@ using Domain.Resource;
 using Domain.Staff;
 using Domain.StorageArea;
 using Domain.Vessel;
+using Domain.VesselVisit;
 using Infrastructure;
 using Infrastructure.Dock;
 using Infrastructure.Resource;
 using Infrastructure.Staff;
 using Infrastructure.StorageArea;
 using Infrastructure.Vessel;
+using Infrastructure.VesselVisit;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 using WebApi.Middleware;
@@ -60,6 +63,9 @@ var builder = WebApplication.CreateBuilder(args);
 
     builder.Services.AddScoped<IResourceRepository, ResourceRepository>();
     builder.Services.AddScoped<IResourceService, ResourceService>();
+
+    builder.Services.AddScoped<IVesselVisitRepository, VesselVisitRepository>();
+    builder.Services.AddScoped<IVesselVisitService, VesselVisitService>();
 }
 
 

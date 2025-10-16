@@ -6,6 +6,7 @@ using DockEntity = Domain.Dock.Dock;
 using Domain.ShippingAgent;
 using StorageAreaEntity = Domain.StorageArea.StorageArea;
 using ResourceEntity = Domain.Resource.Resource;
+using VesselVisitEntity = Domain.VesselVisit.VesselVisit;
 
 
 namespace Infrastructure;
@@ -26,6 +27,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<Organization> Organizations { get; set; } = null!;
     public DbSet<StorageAreaEntity> StorageAreas { get; set; } = null!;
     public DbSet<ResourceEntity> Resources { get; set; } = null!;
+    public DbSet<VesselVisitEntity> VesselVisits { get; set; } = null!;
 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -258,6 +260,8 @@ public class ApplicationDbContext : DbContext
                     v => string.IsNullOrWhiteSpace(v) ? new List<string>() : v.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList()
                 );
         });
+        
+        modelBuilder.ApplyConfiguration(new VesselVisit.VesselVisitConfiguration());
     }
 
     private static string SerializeOperationalCapacity(OperationalCapacity capacity)

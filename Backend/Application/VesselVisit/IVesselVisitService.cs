@@ -1,0 +1,24 @@
+﻿using Application.VesselVisit.Dtos;
+using Domain.VesselVisit;
+
+namespace Application.VesselVisit;
+
+public interface IVesselVisitService
+{
+    Task<List<VesselVisitDto>> GetAll();
+    Task<VesselVisitDto> GetById(int id);
+    Task<List<VesselVisitDto>> GetByVesselId(int vesselId);
+    Task<List<VesselVisitDto>> GetByStatus(VesselVisitStatus status);
+    Task<List<VesselVisitDto>> GetByRepresentative(int representativeId);
+    
+    Task<VesselVisitDto> Create(CreateVesselVisitDto dto, int createdBy);
+    Task<VesselVisitDto> Update(int id, UpdateVesselVisitDto dto);
+    Task<VesselVisitDto> Submit(int id);
+    Task<VesselVisitDto> Approve(int id);
+    Task<VesselVisitDto> Reject(int id);
+    
+    Task<VesselVisitDto> AddCargoManifest(int vesselVisitId, CreateCargoManifestDto dto);
+    Task<VesselVisitDto> RemoveCargoManifest(int vesselVisitId, ManifestType manifestType);
+    
+    Task<VesselVisitDto> AddCrewMembers(int vesselVisitId, List<CreateCrewMemberDto> crewMembers);
+}
