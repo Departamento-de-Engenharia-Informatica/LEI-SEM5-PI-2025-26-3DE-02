@@ -22,13 +22,7 @@ public class RepresentativeRepository(ApplicationDbContext context) : IRepresent
     
     public async Task RegisterRepresentative(Representative representative)
     {
-        context.Representatives.Add(representative);
-        await context.SaveChangesAsync();
-    }
-    
-    public async Task SaveChangesAsync()
-    {
-        await context.SaveChangesAsync();
+        await context.Representatives.AddAsync(representative);
     }
     
     public async Task<bool> RepresentativeExists(int citizenId, Email email, Phone phoneNumber)

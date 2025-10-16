@@ -24,6 +24,7 @@ using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 using WebApi.Middleware;
 using System.Text.Json.Serialization;
+using Domain.Shared;
 
 var builder = WebApplication.CreateBuilder(args);
 {
@@ -37,6 +38,8 @@ var builder = WebApplication.CreateBuilder(args);
     builder.Services.AddDbContext<ApplicationDbContext>(options =>
         options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
+    builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
+    
     builder.Services.AddScoped<IVesselTypeRepository, VesselTypeRepository>();
     builder.Services.AddScoped<IVesselTypeService, VesselTypeService>();
 

@@ -1,6 +1,5 @@
 ﻿using Application.Vessel;
 using Application.Vessel.Dtos;
-using Domain.Vessel;
 using Microsoft.AspNetCore.Mvc;
 
 namespace WebApi.Controllers;
@@ -10,13 +9,13 @@ namespace WebApi.Controllers;
 public class VesselRecordController(IVesselRecordService service) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<List<VesselRecord>>> GetVesselRecords()
+    public async Task<ActionResult<List<VesselRecordDto>>> GetVesselRecords()
     {
         return Ok(await service.GetVesselRecords());
     }
 
     [HttpGet("{imo}")]
-    public async Task<ActionResult<VesselRecord>> GetVesselRecordByImo(string imo)
+    public async Task<ActionResult<VesselRecordDto>> GetVesselRecordByImo(string imo)
     {
         var vesselRecord = await service.GetVesselRecordByImo(imo);
         return Ok(vesselRecord);
@@ -29,7 +28,7 @@ public class VesselRecordController(IVesselRecordService service) : ControllerBa
     }
 
     [HttpPost]
-    public async Task<ActionResult<VesselRecord>> RegisterVesselRecord([FromBody] CreateVesselRecordDto newVesselRecord)
+    public async Task<ActionResult<VesselRecordDto>> RegisterVesselRecord([FromBody] CreateVesselRecordDto newVesselRecord)
     {
         var vesselRecord = await service.RegisterVesselRecord(newVesselRecord);
         return CreatedAtAction(

@@ -11,20 +11,20 @@ namespace WebApi.Controllers;
 public class RepresentativeController(IRepresentativeService service) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<List<Representative>>> GetRepresentatives()
+    public async Task<ActionResult<List<RepresentativeResponseDto>>> GetRepresentatives()
     {
         return Ok(await service.GetRepresentatives());
     }
 
     [HttpGet("{id:int}")]
-    public async Task<ActionResult<Representative>> GetRepresentativeById(int id)
+    public async Task<ActionResult<RepresentativeResponseDto>> GetRepresentativeById(int id)
     {
         var representative = await service.GetRepresentativeById(id);
         return Ok(representative);
     }
 
     [HttpPost]
-    public async Task<ActionResult<Representative>> RegisterRepresentative([FromBody] CreateRepresentativeDto newRepresentative)
+    public async Task<ActionResult<RepresentativeResponseDto>> RegisterRepresentative([FromBody] CreateRepresentativeDto newRepresentative)
     {
         var representative = await service.RegisterRepresentative(newRepresentative);
         return CreatedAtAction(

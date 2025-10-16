@@ -24,20 +24,14 @@ public class VesselTypeRepository(ApplicationDbContext context) : IVesselTypeRep
         
         return await context.VesselTypes
             .Where(vt =>
-                (vt.Name != null && vt.Name.ToLower().Contains(searchTerm)) ||
-                (vt.Description != null && vt.Description.ToLower().Contains(searchTerm)))
+                (vt.Name.ToLower().Contains(searchTerm)) ||
+                (vt.Description.ToLower().Contains(searchTerm)))
             .ToListAsync();
     }
 
     public async Task RegisterVesselType(VesselType vesselType)
     {
-        context.VesselTypes.Add(vesselType);
-        await context.SaveChangesAsync();
-    }
-
-    public async Task SaveChangesAsync()
-    {
-        await context.SaveChangesAsync();
+        await context.VesselTypes.AddAsync(vesselType);
     }
 
     public async Task<bool> VesselTypeExists(string name, string description)

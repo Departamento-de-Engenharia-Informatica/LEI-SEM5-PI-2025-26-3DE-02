@@ -56,13 +56,7 @@ public class VesselRecordRepository(ApplicationDbContext context) : IVesselRecor
     
     public async Task RegisterVesselRecord(VesselRecord vesselRecord)
     {
-        context.VesselRecords.Add(vesselRecord);
-        await context.SaveChangesAsync();
-    }
-
-    public async Task SaveChangesAsync()
-    {
-        await context.SaveChangesAsync();
+        await context.VesselRecords.AddAsync(vesselRecord);
     }
 
     public async Task<bool> VesselRecordExists(string imoNumber, string name, string? currentImoNumber = null)
