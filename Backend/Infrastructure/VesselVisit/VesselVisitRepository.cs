@@ -30,13 +30,13 @@ public class VesselVisitRepository : IVesselVisitRepository
             .ToListAsync();
     }
 
-    public async Task<IEnumerable<Domain.VesselVisit.VesselVisit>> GetByVesselIdAsync(int vesselId)
+    public async Task<IEnumerable<Domain.VesselVisit.VesselVisit>> GetByImoNumberAsync(string imoNumber)
     {
         return await _context.VesselVisits
             .Include(v => v.CrewMembers)
             .Include(v => v.CargoManifests)
                 .ThenInclude(m => m.Containers)
-            .Where(v => v.VesselId == vesselId)
+            .Where(v => v.ImoNumber == imoNumber)
             .ToListAsync();
     }
 
@@ -89,4 +89,3 @@ public class VesselVisitRepository : IVesselVisitRepository
         return await _context.VesselVisits.AnyAsync(v => v.Id == id);
     }
 }
-

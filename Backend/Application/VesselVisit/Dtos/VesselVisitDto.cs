@@ -4,7 +4,7 @@ namespace Application.VesselVisit.Dtos;
 
 public record VesselVisitDto(
     int Id,
-    int VesselId,
+    string ImoNumber,
     DateTimeOffset EstimatedArrival,
     DateTimeOffset EstimatedDeparture,
     VesselVisitStatus Status,
@@ -13,4 +13,3 @@ public record VesselVisitDto(
     int CreatedBy,
     DateTime CreatedAt,
     DateTime UpdatedAt);
-

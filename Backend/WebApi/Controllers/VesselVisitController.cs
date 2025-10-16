@@ -18,14 +18,14 @@ public class VesselVisitController : ControllerBase
     
     [HttpGet]
     public async Task<ActionResult<List<VesselVisitDto>>> GetAll(
-        [FromQuery] int? vesselId,
+        [FromQuery] string? imoNumber,
         [FromQuery] VesselVisitStatus? status,
         [FromQuery] int? representativeId)
     {
-        if (vesselId.HasValue)
+        if (!string.IsNullOrWhiteSpace(imoNumber))
         {
-            var byVessel = await _service.GetByVesselId(vesselId.Value);
-            return Ok(byVessel);
+            var byImo = await _service.GetByImoNumber(imoNumber);
+            return Ok(byImo);
         }
 
         if (status.HasValue)
@@ -121,4 +121,3 @@ public class VesselVisitController : ControllerBase
         return Ok(updated);
     }
 }
-

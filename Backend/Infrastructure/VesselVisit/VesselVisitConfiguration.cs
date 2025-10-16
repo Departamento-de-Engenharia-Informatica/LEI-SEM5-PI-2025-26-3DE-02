@@ -13,8 +13,9 @@ public class VesselVisitConfiguration : IEntityTypeConfiguration<VesselVisitEnti
         builder.Property(v => v.Id)
             .ValueGeneratedOnAdd();
 
-        builder.Property(v => v.VesselId)
-            .IsRequired();
+        builder.Property(v => v.ImoNumber)
+            .IsRequired()
+            .HasMaxLength(11); // IMO format: "IMO XXXXXXX"
 
         builder.Property(v => v.EstimatedArrival)
             .IsRequired();
@@ -125,7 +126,7 @@ public class VesselVisitConfiguration : IEntityTypeConfiguration<VesselVisitEnti
             manifestBuilder.HasIndex("VesselVisitId");
         });
         
-        builder.HasIndex(v => v.VesselId);
+        builder.HasIndex(v => v.ImoNumber);
         builder.HasIndex(v => v.Status);
         builder.HasIndex(v => v.CreatedBy);
         builder.HasIndex(v => v.EstimatedArrival);

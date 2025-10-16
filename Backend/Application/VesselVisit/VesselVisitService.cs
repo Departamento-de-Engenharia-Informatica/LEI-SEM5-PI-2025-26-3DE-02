@@ -8,11 +8,14 @@ namespace Application.VesselVisit;
 public class VesselVisitService : IVesselVisitService
 {
     private readonly IVesselVisitRepository _vesselVisitRepository;
+    private readonly IVesselRecordRepository _vesselRecordRepository;
 
     public VesselVisitService(
-        IVesselVisitRepository vesselVisitRepository)
+        IVesselVisitRepository vesselVisitRepository,
+        IVesselRecordRepository vesselRecordRepository)
     {
         _vesselVisitRepository = vesselVisitRepository;
+        _vesselRecordRepository = vesselRecordRepository;
     }
 
     public async Task<List<VesselVisitDto>> GetAll()
@@ -30,9 +33,9 @@ public class VesselVisitService : IVesselVisitService
         return MapToDto(vesselVisit);
     }
 
-    public async Task<List<VesselVisitDto>> GetByVesselId(int vesselId)
+    public async Task<List<VesselVisitDto>> GetByImoNumber(string imoNumber)
     {
-        var vesselVisits = await _vesselVisitRepository.GetByVesselIdAsync(vesselId);
+        var vesselVisits = await _vesselVisitRepository.GetByImoNumberAsync(imoNumber);
         return vesselVisits.Select(MapToDto).ToList();
     }
 
@@ -52,8 +55,13 @@ public class VesselVisitService : IVesselVisitService
     {
         dto.Validate();
         
+        // Verify that the vessel exists
+        var vessel = await _vesselRecordRepository.GetVesselRecordByImo(dto.ImoNumber);
+        if (vessel == null)
+            throw new NotFoundHttpException($"Vessel with IMO '{dto.ImoNumber}' not found.");
+        
         var vesselVisit = new Domain.VesselVisit.VesselVisit(
-            dto.VesselId,
+            dto.ImoNumber,
             dto.EstimatedArrival,
             dto.EstimatedDeparture,
             createdBy);
@@ -203,7 +211,7 @@ public class VesselVisitService : IVesselVisitService
     {
         return new VesselVisitDto(
             vesselVisit.Id,
-            vesselVisit.VesselId,
+            vesselVisit.ImoNumber,
             vesselVisit.EstimatedArrival,
             vesselVisit.EstimatedDeparture,
             vesselVisit.Status,

@@ -3,9 +3,9 @@
 namespace Application.VesselVisit.Dtos;
 
 public record CreateVesselVisitDto(
-    [Required(ErrorMessage = "Vessel ID is required")]
-    [Range(1, int.MaxValue, ErrorMessage = "Vessel ID must be a positive number")]
-    int VesselId,
+    [Required(ErrorMessage = "Vessel IMO number is required")]
+    [RegularExpression(@"^IMO \d{7}$", ErrorMessage = "Vessel IMO must be in format 'IMO XXXXXXX'")]
+    string ImoNumber,
     
     [Required(ErrorMessage = "Estimated arrival is required")]
     DateTimeOffset EstimatedArrival,
@@ -25,4 +25,3 @@ public record CreateVesselVisitDto(
         }
     }
 }
-

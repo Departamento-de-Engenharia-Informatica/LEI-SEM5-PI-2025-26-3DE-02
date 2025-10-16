@@ -1,13 +1,10 @@
 ﻿namespace Domain.VesselVisit;
 
-/// <summary>
-/// Repository interface for VesselVisit aggregate root
-/// </summary>
 public interface IVesselVisitRepository
 {
     Task<VesselVisit?> GetByIdAsync(int id);
     Task<IEnumerable<VesselVisit>> GetAllAsync();
-    Task<IEnumerable<VesselVisit>> GetByVesselIdAsync(int vesselId);
+    Task<IEnumerable<VesselVisit>> GetByImoNumberAsync(string imoNumber);
     Task<IEnumerable<VesselVisit>> GetByStatusAsync(VesselVisitStatus status);
     Task<IEnumerable<VesselVisit>> GetByRepresentativeAsync(int representativeId);
     Task<VesselVisit> AddAsync(VesselVisit vesselVisit);
@@ -15,4 +12,3 @@ public interface IVesselVisitRepository
     Task DeleteAsync(int id);
     Task<bool> ExistsAsync(int id);
 }
-

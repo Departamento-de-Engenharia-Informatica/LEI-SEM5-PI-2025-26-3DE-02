@@ -7,7 +7,7 @@ public interface IVesselVisitService
 {
     Task<List<VesselVisitDto>> GetAll();
     Task<VesselVisitDto> GetById(int id);
-    Task<List<VesselVisitDto>> GetByVesselId(int vesselId);
+    Task<List<VesselVisitDto>> GetByImoNumber(string imoNumber);
     Task<List<VesselVisitDto>> GetByStatus(VesselVisitStatus status);
     Task<List<VesselVisitDto>> GetByRepresentative(int representativeId);
     

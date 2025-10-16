@@ -3,7 +3,7 @@
 public class VesselVisit
 {
     public int Id { get; private set; }
-    public int VesselId { get; private set; }
+    public string ImoNumber { get; private set; } = null!;
     public DateTimeOffset EstimatedArrival { get; private set; }
     public DateTimeOffset EstimatedDeparture { get; private set; }
     public VesselVisitStatus Status { get; private set; }
@@ -20,12 +20,15 @@ public class VesselVisit
     
     private VesselVisit() { }
 
-    public VesselVisit(int vesselId, DateTimeOffset estimatedArrival, DateTimeOffset estimatedDeparture, int createdBy)
+    public VesselVisit(string imoNumber, DateTimeOffset estimatedArrival, DateTimeOffset estimatedDeparture, int createdBy)
     {
+        if (string.IsNullOrWhiteSpace(imoNumber))
+            throw new ArgumentException("IMO number is required.", nameof(imoNumber));
+        
         if (estimatedDeparture <= estimatedArrival)
             throw new ArgumentException("Estimated departure must be after estimated arrival.");
 
-        VesselId = vesselId;
+        ImoNumber = imoNumber;
         EstimatedArrival = estimatedArrival;
         EstimatedDeparture = estimatedDeparture;
         Status = VesselVisitStatus.InProgress;
@@ -34,7 +37,6 @@ public class VesselVisit
         UpdatedAt = DateTime.UtcNow;
     }
     
-    // Crew Member Management
     public void AddCrewMember(string name, CitizenID citizenId, string nationality)
     {
         EnsureCanBeModified();
