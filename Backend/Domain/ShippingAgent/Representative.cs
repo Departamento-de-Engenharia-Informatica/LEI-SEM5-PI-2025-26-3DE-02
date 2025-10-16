@@ -9,8 +9,8 @@ public class Representative
     public string Nationality { get; private set; }
     public Email Email { get; private set; }
     public Phone PhoneNumber { get; private set; }
-    public string ShippingAgentOrganizationId { get; private set; }
-    public Organization ShippingAgentOrganization { get; private set; } = null!;
+    public string? ShippingAgentOrganizationId { get; private set; }
+    public Organization? ShippingAgentOrganization { get; private set; } = null!;
     public RepresentativeStatus Status { get; private set; } = RepresentativeStatus.Active;
     
     protected Representative() { }

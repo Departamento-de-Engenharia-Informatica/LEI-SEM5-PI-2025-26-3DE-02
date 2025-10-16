@@ -1,6 +1,5 @@
 using Application.Vessel;
 using Application.Vessel.Dtos;
-using Domain.Vessel;
 using Microsoft.AspNetCore.Mvc;
 
 namespace WebApi.Controllers;
@@ -10,13 +9,13 @@ namespace WebApi.Controllers;
 public class VesselTypeController(IVesselTypeService service) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<List<VesselType>>> GetVesselTypes()
+    public async Task<ActionResult<List<VesselTypeDto>>> GetVesselTypes()
     {
         return Ok(await service.GetVesselTypes());
     }
 
     [HttpGet("{id:int}")]
-    public async Task<ActionResult<VesselType>> GetVesselTypeById(int id)
+    public async Task<ActionResult<VesselTypeDto>> GetVesselTypeById(int id)
     {
         var vesselType = await service.GetVesselTypeById(id);
         return Ok(vesselType);
@@ -29,7 +28,7 @@ public class VesselTypeController(IVesselTypeService service) : ControllerBase
     }
 
     [HttpPost]
-    public async Task<ActionResult<VesselType>> RegisterVesselType([FromBody] CreateVesselTypeDto newVesselType)
+    public async Task<ActionResult<VesselTypeDto>> RegisterVesselType([FromBody] CreateVesselTypeDto newVesselType)
     {
         var vesselType = await service.RegisterVesselType(newVesselType);
         return CreatedAtAction(nameof(GetVesselTypeById), new { id = vesselType!.Id }, vesselType);

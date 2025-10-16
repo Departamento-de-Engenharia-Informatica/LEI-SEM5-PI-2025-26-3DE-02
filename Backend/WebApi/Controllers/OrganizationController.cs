@@ -24,7 +24,7 @@ public class OrganizationController(IOrganizationService service) : ControllerBa
     }
     
     [HttpPost]
-    public async Task<ActionResult<Organization>> RegisterRepresentative([FromBody] CreateOrganizationDto newOrganization)
+    public async Task<ActionResult<OrganizationResponseDto>> RegisterRepresentative([FromBody] CreateOrganizationDto newOrganization)
     {
         var organization = await service.RegisterOrganization(newOrganization);
         return CreatedAtAction(

@@ -21,13 +21,7 @@ public class OrganizationRepository(ApplicationDbContext context) : IOrganizatio
     
     public async Task RegisterOrganization(Organization organization)
     {
-        context.Organizations.Add(organization);
-        await context.SaveChangesAsync();
-    }
-    
-    public async Task SaveChangesAsync()
-    {
-        await context.SaveChangesAsync();
+        await context.Organizations.AddAsync(organization);
     }
     
     public async Task<bool> OrganizationExists(string legalName, string alternativeName, TaxNumber taxNumber)

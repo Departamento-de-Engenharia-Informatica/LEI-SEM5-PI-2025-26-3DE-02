@@ -5,9 +5,9 @@ namespace Application.Vessel;
 
 public interface IVesselTypeService
 {
-    Task<List<VesselType>> GetVesselTypes();
-    Task<VesselType> GetVesselTypeById(int id);
-    Task<List<VesselType>> SearchVesselTypes(string? nameOrDescription);
-    Task<VesselType?> RegisterVesselType(CreateVesselTypeDto newVesselType);
+    Task<List<VesselTypeResponseDto>> GetVesselTypes();
+    Task<VesselTypeDto> GetVesselTypeById(int id);
+    Task<List<VesselTypeResponseDto>> SearchVesselTypes(string? nameOrDescription);
+    Task<VesselTypeResponseDto?> RegisterVesselType(CreateVesselTypeDto newVesselType);
     Task<VesselTypeDto?> UpdateVesselType(int id, UpdateVesselTypeDto dto);
 }
