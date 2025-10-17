@@ -17,10 +17,15 @@ skinparam package {
 entity StorageArea {
 }
 
-package "Shipping Agents Aggregate" {
-  entity ShippingAgentOrganization <<Aggregate Root>> {
+package "Organization Aggregate" {
+  entity Organization <<Aggregate Root>> {
   }
-  entity Representative <<entity>> {
+  class Address <<Value Object>> {}
+  class TaxNumber <<Value Object>> {}
+}
+
+package "Representative Aggregate" {
+  entity Representative <<Aggregate Root>> {
   }
   class Email <<Value Object>> {}
   class PhoneNumber <<Value Object>> {}
@@ -28,13 +33,12 @@ package "Shipping Agents Aggregate" {
     Active
     Inactive
   }
-  class Address <<Value Object>> {}
-  class TaxNumber <<Value Object>> {}
 }
 
 package "Vessel Visit Notification Aggregate" {
-    entity VesselVisitNotification  <<Aggregate Root>> {}
-    enum Status <<Value Object>> {
+    entity VesselVisitNotification <<Aggregate Root>> {
+    }
+    enum VesselVisitStatus <<Value Object>> {
         InProgress
         Submitted
         Approved
@@ -42,27 +46,23 @@ package "Vessel Visit Notification Aggregate" {
     }
     entity CargoManifest <<entity>> {}
     enum ManifestType <<Value Object>> {
-        Unloading,
         Loading
+        Unloading
     }
-    entity CrewMember <<entity>> {}
+    class CrewMember <<Value Object>> {}
     class CitizenID <<Value Object>> {}
     
     entity Container <<entity>> {}
-    enum ContainerType <<Value Object>> {
-        General,
-        Reefer,
-        HAZMAT,
-        Oversized,
-        Electronics,
+    enum CargoType <<Value Object>> {
+        General
+        Reefer
+        Hazmat
+        Oversized
+        Electronics
         Other
     }
     
     class ContainerID <<Value Object>> {}
-    class StowagePosition <<Value Object>> {}
-    
-    
-    
 }
 
 package "Human Resources Aggregate" {
@@ -76,7 +76,6 @@ package "Human Resources Aggregate" {
 
   class StatusChangeHistory
 
-  class QualificationId <<Value Object>>
 }
 
 package "Resource Management Aggregate" {
@@ -97,10 +96,13 @@ package "Qualifications Aggregate" {
   entity Qualification <<Aggregate Root>> {}
 }
 
-package "Vessels Aggregate" {
-  entity Vessel <<Aggregate Root>> {}
-  entity VesselType <<entity>> {}
+package "Vessel Type Aggregate" {
+  entity VesselType <<Aggregate Root>> {}
   class VesselDimensions <<Value Object>> {}
+}
+
+package "Vessel Aggregate" {
+  entity Vessel <<Aggregate Root>> {}
   class VesselIMO <<Value Object>> {}
 }
 
@@ -109,48 +111,60 @@ package "Dock Aggregate" {
   class DockLocation <<Value Object>> {}
 }
 
-' ---------------- RELATIONSHIPS ----------------
+' ---------------- RELATIONSHIPS WITHIN AGGREGATES ----------------
 
-VesselVisitNotification ||--o{ CargoManifest : contains
-VesselVisitNotification ||--o{ CrewMember : has
-VesselVisitNotification }o--|| Dock : assigned
-VesselVisitNotification ||--|| Status : has status
+' Vessel Visit Notification Aggregate (internal)
+VesselVisitNotification *-- VesselVisitStatus : has
+VesselVisitNotification *--o{ CargoManifest : contains
+VesselVisitNotification *--o{ CrewMember : has
+CargoManifest *-- ManifestType : has
+CargoManifest *--o{ Container : lists
+CrewMember *-- CitizenID : identified by
+Container *-- ContainerID : identified by
+Container *-- CargoType : categorized as
 
-CargoManifest ||--|| ManifestType : categorized as
-CargoManifest ||--o{ Container : lists
+' Organization Aggregate (internal)
+Organization *-- Address : has
+Organization *-- TaxNumber : has
 
-CrewMember ||--|| CitizenID : identified by
+' Representative Aggregate (internal)
+Representative *-- Email : has
+Representative *-- PhoneNumber : has
+Representative *-- RepresentativeStatus : has
 
-Container ||--|| ContainerID : identified by
-Container ||--|| StowagePosition : located at
-Container ||---|| ContainerType : categorized as
+' Vessel Type Aggregate (internal)
+VesselType *-- VesselDimensions : has
 
-VesselType ||--o{ Vessel : classifies
-VesselType }o--o{ Dock : allowed at
-Dock ||--o{ StorageArea : serves
-Dock ||--|| DockLocation : located at
-ShippingAgentOrganization ||--o{ Representative : employs
-StaffMember ||--|| StaffEmail : has
-StaffMember ||--|| Phone : has
-StaffMember ||--o{ OperationalWindow : has
-StaffMember ||--|| StatusChangeHistory : has
-StaffMember ||--|| Qualification : has
-StaffMember }o--o{ Resource : operates
-Resource }o--o{ Qualification : requires
-Resource ||--|| ResourceCode : identified by
-Resource ||--|| ResourceType : categorized as
-Resource ||--|| ResourceStatus : current status
-Resource ||--|| OperationalCapacity : capacity
-Resource ||--|| SetupTime : setup time
+' Vessel Aggregate (internal)
+Vessel *-- VesselIMO : identified by
 
-Vessel ||--|| VesselIMO : identified by
-VesselType ||--|| VesselDimensions : dimensions
+' Dock Aggregate (internal)
+Dock *-- DockLocation : located at
 
-Representative ||--|| Email : has
-Representative ||--|| PhoneNumber : has
-ShippingAgentOrganization ||--|| Address : has
-ShippingAgentOrganization ||--|| TaxNumber : has
-Representative ||--|| RepresentativeStatus : has
-ShippingAgentOrganization ||--o{ Vessel : Owns/Operates
+' Human Resources Aggregate (internal)
+StaffMember *-- StaffEmail : has
+StaffMember *-- Phone : has
+StaffMember *--o{ OperationalWindow : has
+StaffMember *-- StatusChangeHistory : has
+StaffMember *-- Qualification : has
+
+' Resource Management Aggregate (internal)
+Resource *-- ResourceCode : identified by
+Resource *-- ResourceType : categorized as
+Resource *-- ResourceStatus : has
+Resource *-- OperationalCapacity : has
+Resource *-- SetupTime : has
+
+' ---------------- RELATIONSHIPS BETWEEN AGGREGATES (by ID reference only) ----------------
+
+VesselVisitNotification ..> Vessel : references
+VesselVisitNotification ..> Representative : references 
+Representative ..> Organization : references 
+Vessel ..> VesselType : references 
+Vessel ..> Organization : references
+Dock ..> VesselType : allows 
+Dock ..> StorageArea : serves
+StaffMember ..> Resource : operates 
+Resource ..> Qualification : requires
 
 @enduml
