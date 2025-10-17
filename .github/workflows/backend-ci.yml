@@ -13,16 +13,29 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-
+    strategy:
+      matrix:
+        dotnet-version: [9.0.x]
+    
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '9.0.x'
+          dotnet-version: ${{ matrix.dotnet-version }}
           include-prerelease: true
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/packages.lock.json') }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
 
       - name: Restore dependencies
         run: dotnet restore ./Backend/LEI-SEM5-PI-2025-26-3DE-02.sln
@@ -30,5 +43,24 @@ jobs:
       - name: Build
         run: dotnet build ./Backend/LEI-SEM5-PI-2025-26-3DE-02.sln --configuration Release --no-restore
 
-      - name: Test
-        run: dotnet test ./Backend/LEI-SEM5-PI-2025-26-3DE-02.sln --configuration Release --no-build --verbosity normal
+      - name: Test (with coverage)
+        run: |
+          dotnet test ./Backend/LEI-SEM5-PI-2025-26-3DE-02.sln \
+            --configuration Release --no-build \
+            --verbosity normal \
+            --logger "trx;LogFileName=results.trx" \
+            --collect:"XPlat Code Coverage"
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: '**/TestResults/*.trx'
+
+      - name: Upload coverage results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: '**/TestResults/**/coverage.*'
