@@ -50,6 +50,12 @@ public class ApplicationDbContext : DbContext
             entity.Property(v => v.Name).IsRequired();
             entity.Property(v => v.Description).IsRequired();
             entity.Property(v => v.Capacity).IsRequired();
+            
+            entity.Property(v => v.Id)
+                .HasConversion(
+                    id => id.AsInt(),
+                    value => new VesselTypeId(value))
+                .ValueGeneratedOnAdd();
 
             entity.OwnsOne(v => v.Dimensions, dimensions =>
             {
@@ -64,12 +70,14 @@ public class ApplicationDbContext : DbContext
 
         modelBuilder.Entity<VesselRecord>(entity =>
         {
-            entity.HasKey(v => v.ImoNumber);
+            entity.HasKey(v => v.Id);
             entity.Property(v => v.Name).IsRequired();
 
             entity
-                .Property(v => v.ImoNumber)
-                .HasConversion(imo => imo.Value, value => Imo.FromString(value))
+                .Property(v => v.Id)
+                .HasConversion(
+                    imo => imo.Value, 
+                    value => Imo.FromString(value))
                 .ValueGeneratedNever()
                 .HasColumnName("ImoNumber")
                 .IsRequired();
@@ -126,8 +134,12 @@ public class ApplicationDbContext : DbContext
         modelBuilder.Entity<Organization>(entity =>
         {
             entity.HasKey(o => o.Id);
+            
             entity.Property(o => o.Id)
-                .HasMaxLength(10)
+                .HasConversion(
+                    id => id.Value,
+                    value => new OrganizationId(value))
+                .HasMaxLength(50)
                 .IsRequired();
 
             entity.Property(o => o.LegalName).IsRequired();
@@ -158,12 +170,22 @@ public class ApplicationDbContext : DbContext
         modelBuilder.Entity<Representative>(entity =>
         {
             entity.HasKey(r => r.Id);
+            
+            entity.Property(r => r.Id)
+                .HasConversion(
+                    id => id.AsInt(),
+                    value => new CitizenId(value))
+                .IsRequired();
+            
             entity.Property(r => r.Name).IsRequired();
             entity.Property(r => r.Nationality).IsRequired();
             entity.Property(r => r.Status).IsRequired();
                 
             entity.Property(r => r.ShippingAgentOrganizationId)
-                .HasMaxLength(10)
+                .HasConversion(
+                    id => id != null ? id.Value : null,
+                    value => value != null ? new OrganizationId(value) : null)
+                .HasMaxLength(50)
                 .IsRequired(false);
 
             entity.OwnsOne(r => r.Email, email =>

@@ -4,38 +4,22 @@ using Domain.Shared;
 
 namespace Infrastructure.ShippingAgent;
 
-public class RepresentativeRepository(ApplicationDbContext context) : IRepresentativeRepository
+public class RepresentativeRepository(ApplicationDbContext context)
+    : BaseRepository<Representative, CitizenId>(context.Representatives), IRepresentativeRepository
 {
-    public async Task<List<Representative>> GetRepresentatives()
+    private readonly ApplicationDbContext _context = context ?? throw new ArgumentNullException(nameof(context));
+
+    protected override IQueryable<Representative> ApplyIncludes(IQueryable<Representative> query)
+    {
+        return query
+            .Include(r => r.ShippingAgentOrganization);
+    }
+
+    public async Task<bool> RepresentativeExists(CitizenId citizenId, Email email, Phone phoneNumber)
     {
         return await context.Representatives
-            .Include(r => r.ShippingAgentOrganization)
-            .ToListAsync();
-    }
-    
-    public async Task<Representative?> GetRepresentativeById(int id)
-    {
-        return await context.Representatives
-            .Include(r => r.ShippingAgentOrganization)
-            .FirstOrDefaultAsync(r => r.Id == id);
-    }
-    
-    public async Task RegisterRepresentative(Representative representative)
-    {
-        await context.Representatives.AddAsync(representative);
-    }
-    
-    public async Task<bool> RepresentativeExists(int citizenId, Email email, Phone phoneNumber)
-    {
-        return await context.Representatives
-            .AnyAsync(r => 
-                (r.CitizenId == citizenId || r.Email.Value == email.Value || r.PhoneNumber.Value == phoneNumber.Value));
-    }
-    
-    public async Task<bool> RepresentativeExists(int id, int citizenId, Email email, Phone phoneNumber)
-    {
-        return await context.Representatives
-            .AnyAsync(r => 
-                r.Id != id && (r.CitizenId == citizenId || r.Email.Value == email.Value || r.PhoneNumber.Value == phoneNumber.Value));
+            .AnyAsync(r =>
+                (r.Id != citizenId && 
+                    (r.Email.Value == email.Value || r.PhoneNumber.Value == phoneNumber.Value)));
     }
 }

@@ -1,6 +1,7 @@
 ﻿using Application.Vessel;
 using Application.Vessel.Dtos;
 using Microsoft.AspNetCore.Mvc;
+using Domain.Vessel;
 
 namespace WebApi.Controllers;
 
@@ -17,7 +18,7 @@ public class VesselRecordController(IVesselRecordService service) : ControllerBa
     [HttpGet("{imo}")]
     public async Task<ActionResult<VesselRecordDto>> GetVesselRecordByImo(string imo)
     {
-        var vesselRecord = await service.GetVesselRecordByImo(imo);
+        var vesselRecord = await service.GetVesselRecordByImo(new Imo(imo));
         return Ok(vesselRecord);
     }
 
@@ -41,7 +42,7 @@ public class VesselRecordController(IVesselRecordService service) : ControllerBa
     [HttpPut("{imo}")]
     public async Task<IActionResult> UpdateVesselRecord(string imo, UpdateVesselRecordDto dto)
     {
-        await service.UpdateVesselRecord(imo, dto);
+        await service.UpdateVesselRecord(new Imo(imo), dto);
         return NoContent();
     }
 }

@@ -6,9 +6,9 @@ namespace Application.ShippingAgent;
 public interface IRepresentativeService
 {
     Task<List<RepresentativeResponseDto>> GetRepresentatives();
-    Task<RepresentativeResponseDto> GetRepresentativeById(int id);
+    Task<RepresentativeResponseDto> GetRepresentativeById(CitizenId id);
     Task<RepresentativeResponseDto?> RegisterRepresentative(CreateRepresentativeDto newRepresentative);
-    Task<RepresentativeResponseDto?> UpdateRepresentative(int id, UpdateRepresentativeDto dto);
-    Task<ActivateDeactivateRepresentativeDto> DeactivateRepresentative(int id);
-    Task<ActivateDeactivateRepresentativeDto> ActivateRepresentative(int id);
+    Task<RepresentativeResponseDto?> UpdateRepresentative(CitizenId id, UpdateRepresentativeDto dto);
+    Task<ActivateDeactivateRepresentativeDto> DeactivateRepresentative(CitizenId id);
+    Task<ActivateDeactivateRepresentativeDto> ActivateRepresentative(CitizenId id);
 }

@@ -15,13 +15,13 @@ public class VesselRecordService(
 {
     public async Task<List<VesselRecordDto>> GetVesselRecords()
     {
-        var records = await vesselRecordRepository.GetVesselRecords();
+        var records = await vesselRecordRepository.GetAllAsync();
         return records.Select(MapToDto).ToList();
     }
 
-    public async Task<VesselRecordDto> GetVesselRecordByImo(string imo)
+    public async Task<VesselRecordDto> GetVesselRecordByImo(Imo imo)
     {
-        var result = await vesselRecordRepository.GetVesselRecordByImo(imo);
+        var result = await vesselRecordRepository.GetByIdAsync(imo);
         return result is null ? throw new NotFoundHttpException("Vessel Record not found") : MapToDto(result);
     }
 
@@ -33,62 +33,66 @@ public class VesselRecordService(
 
     public async Task<VesselRecordDto?> RegisterVesselRecord(CreateVesselRecordDto newVesselRecord)
     {
-        var vesselType = await vesselTypeRepository.GetVesselTypeById(newVesselRecord.VesselTypeId);
+        var vesselType = await vesselTypeRepository.GetByIdAsync(new VesselTypeId(newVesselRecord.VesselTypeId));
         if (vesselType is null) throw new NotFoundHttpException("Vessel type not found");
 
-        var owner = await organizationRepository.GetOrganizationById(newVesselRecord.OwnerId);
+        var owner = await organizationRepository.GetByIdAsync(new OrganizationId(newVesselRecord.OwnerId));
         if (owner is null) throw new NotFoundHttpException("Owner not found");
 
         var imo = new Imo(newVesselRecord.ImoNumber);
-        var exists = await vesselRecordRepository.VesselRecordExists(imo.Value, newVesselRecord.Name, null);
+        var exists = await vesselRecordRepository.VesselRecordExists(imo, newVesselRecord.Name, null);
         if (exists) throw new ConflictHttpException("Vessel record with the same IMO Number or name already exists");
 
         var vesselRecord = new VesselRecord(
             imo,
             newVesselRecord.Name,
-            newVesselRecord.VesselTypeId,
-            newVesselRecord.OwnerId);
+            new VesselTypeId(newVesselRecord.VesselTypeId),
+            new OrganizationId(newVesselRecord.OwnerId));
 
-        await vesselRecordRepository.RegisterVesselRecord(vesselRecord);
+        await vesselRecordRepository.AddAsync(vesselRecord);
         await unitOfWork.CommitAsync();
-        
-        var savedVesselRecord = await vesselRecordRepository.GetVesselRecordByImo(imo.Value);
-        return savedVesselRecord is null ? throw new NotFoundHttpException("Vessel record not found") : MapToDto(savedVesselRecord);
+
+        var savedVesselRecord = await vesselRecordRepository.GetByIdAsync(imo);
+        return savedVesselRecord is null
+            ? throw new NotFoundHttpException("Vessel record not found")
+            : MapToDto(savedVesselRecord);
     }
 
-    public async Task<VesselRecordDto?> UpdateVesselRecord(string imo, UpdateVesselRecordDto dto)
+    public async Task<VesselRecordDto?> UpdateVesselRecord(Imo imo, UpdateVesselRecordDto dto)
     {
-        var vesselRecord = await vesselRecordRepository.GetVesselRecordByImo(imo);
+        var vesselRecord = await vesselRecordRepository.GetByIdAsync(imo);
         if (vesselRecord is null) throw new NotFoundHttpException("Vessel record not found");
 
-        var exists = await vesselRecordRepository.VesselRecordExists(imo, dto.Name, vesselRecord.ImoNumber.Value);
+        var exists = await vesselRecordRepository.VesselRecordExists(imo, dto.Name, vesselRecord.Id.Value);
         if (exists)
             throw new ConflictHttpException("Vessel record with the same IMO Number or name already exists");
 
-        var vesselType = await vesselTypeRepository.GetVesselTypeById(dto.VesselTypeId);
+        var vesselType = await vesselTypeRepository.GetByIdAsync(new VesselTypeId(dto.VesselTypeId));
         if (vesselType is null) throw new NotFoundHttpException("Vessel type not found");
 
-        var owner = await organizationRepository.GetOrganizationById(dto.OwnerId);
+        var owner = await organizationRepository.GetByIdAsync(new OrganizationId(dto.OwnerId));
         if (owner is null) throw new NotFoundHttpException("Owner not found");
 
         vesselRecord.Update(
             dto.Name,
-            dto.VesselTypeId,
-            dto.OwnerId);
+            new VesselTypeId(dto.VesselTypeId),
+            new OrganizationId(dto.OwnerId));
 
         await unitOfWork.CommitAsync();
 
-        var savedVesselRecord = await vesselRecordRepository.GetVesselRecordByImo(imo);
-        return savedVesselRecord is null ? throw new NotFoundHttpException("Vessel record not found") : MapToDto(savedVesselRecord);
+        var savedVesselRecord = await vesselRecordRepository.GetByIdAsync(imo);
+        return savedVesselRecord is null
+            ? throw new NotFoundHttpException("Vessel record not found")
+            : MapToDto(savedVesselRecord);
     }
 
     private static VesselRecordDto MapToDto(VesselRecord vesselRecord)
     {
         return new VesselRecordDto(
-            vesselRecord.ImoNumber.Value,
+            vesselRecord.Id.Value,
             vesselRecord.Name!,
             new OrganizationDto(
-                vesselRecord.VesselOwner.Id,
+                vesselRecord.VesselOwner.Id.Value,
                 vesselRecord.VesselOwner.LegalName,
                 vesselRecord.VesselOwner.AlternativeName,
                 vesselRecord.VesselOwner.Address,

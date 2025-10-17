@@ -1,43 +1,76 @@
-﻿namespace Domain.Vessel;
+﻿using System.ComponentModel.DataAnnotations;
+using Domain.Shared;
 
-using System.ComponentModel.DataAnnotations;
-
-public record Imo
+namespace Domain.Vessel
 {
-    public string Value => $"IMO {Number}{CheckDigit}";
-
-    [Range(100000, 999999, ErrorMessage = "Number must have exactly 6 digits")]
-    private int Number { get; }
-    private int CheckDigit { get; init; }
-    
-    public Imo(int number)
+    public class Imo : EntityId
     {
-        if (number < 100000 || number > 999999)
-            throw new ArgumentException("IMO number must have exactly 6 digits", nameof(number));
+        [Range(100000, 999999, ErrorMessage = "Number must have exactly 6 digits")]
+        private int Number { get; }
+        private int CheckDigit { get; init; }
+
+        public new string Value => $"IMO {Number}{CheckDigit}";
         
-        var sum = 0;
-        for (var i = 0; i < 6; i++)
+        public Imo(int number) : base(number)
         {
-            var digit = number % (i + 2);
-            sum += digit;
+            if (number < 100000 || number > 999999)
+                throw new ArgumentException("IMO number must have exactly 6 digits", nameof(number));
+
+            Number = number;
+            CheckDigit = CalculateCheckDigit(number);
         }
+        
+        public Imo(string value) : base(value)
+        {
+            var imo = FromString(value);
+            Number = imo.Number;
+            CheckDigit = imo.CheckDigit;
+        }
+        
+        private static int CalculateCheckDigit(int number)
+        {
+            var digits = number.ToString().ToCharArray();
+            var sum = 0;
+            var weight = 7;
 
-        Number = number;
-        CheckDigit = sum % 10;
-    }
-    
-    public static Imo FromString(string value)
-    {
-        if (!value.StartsWith("IMO "))
-            throw new ArgumentException("Invalid IMO format");
+            foreach (var t in digits)
+            {
+                int digit = t - '0';
+                sum += digit * weight--;
+            }
 
-        var digits = value.Substring(4);
-        if (digits.Length != 7)
-            throw new ArgumentException("Invalid IMO length");
+            return sum % 10;
+        }
+        
+        protected override object createFromString(string text)
+        {
+            return FromString(text);
+        }
+        
+        public override string AsString() => Value;
+        
+        public int AsInt() => Number;
+        
+        public static Imo FromString(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                throw new ArgumentException("Invalid IMO format: null or empty");
 
-        var number = int.Parse(digits.Substring(0, 6));
-        var checkDigit = int.Parse(digits.Substring(6, 1));
+            if (!value.StartsWith("IMO ", StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("Invalid IMO format: must start with 'IMO '");
 
-        return new Imo(number) { CheckDigit = checkDigit };
+            var digits = value.Substring(4).Trim();
+            if (digits.Length != 7 || !int.TryParse(digits, out var fullNumber))
+                throw new ArgumentException("Invalid IMO format or length");
+
+            var number = fullNumber / 10;
+            var checkDigit = fullNumber % 10;
+
+            var imo = new Imo(number);
+            if (imo.CheckDigit != checkDigit)
+                throw new ArgumentException("Invalid IMO check digit");
+
+            return imo;
+        }
     }
 }

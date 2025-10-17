@@ -1,6 +1,5 @@
 ﻿namespace WebApi.Controllers;
 
-using Domain.Vessel;
 using Microsoft.AspNetCore.Mvc;
 using Application.ShippingAgent;
 using Domain.ShippingAgent;
@@ -19,7 +18,7 @@ public class OrganizationController(IOrganizationService service) : ControllerBa
     [HttpGet("{id}")]
     public async Task<ActionResult<OrganizationResponseDto>> GetOrganizationById(string id)
     {
-        var organization = await service.GetOrganizationById(id);
+        var organization = await service.GetOrganizationById(new OrganizationId(id));
         return Ok(organization);
     }
     
@@ -37,21 +36,21 @@ public class OrganizationController(IOrganizationService service) : ControllerBa
     [HttpPut("{id}")]
     public async Task<IActionResult> UpdateOrganization(string id, UpdateOrganizationDto dto)
     {
-        await service.UpdateOrganization(id, dto);
+        await service.UpdateOrganization(new OrganizationId(id), dto);
         return NoContent();
     }
 
     [HttpPut("add-representative/{organizationId}/{representativeId:int}")]
     public async Task<IActionResult> AddRepresentativeToOrganization(string organizationId, int representativeId)
     {
-        await service.AddRepresentativeToOrganization(organizationId, representativeId);
+        await service.AddRepresentativeToOrganization(new OrganizationId(organizationId), representativeId);
         return NoContent();
     }
     
     [HttpPut("remove-representative/{organizationId}/{representativeId:int}")]
     public async Task<IActionResult> RemoveRepresentativeFromOrganization(string organizationId, int representativeId)
     {
-        await service.RemoveRepresentativeFromOrganization(organizationId, representativeId);
+        await service.RemoveRepresentativeFromOrganization(new OrganizationId(organizationId), representativeId);
         return NoContent();
     }
 }

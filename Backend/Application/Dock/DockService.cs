@@ -42,7 +42,7 @@ public class DockService(IDocksRepository docksRepository, IVesselTypeRepository
         {
             foreach (var vesselTypeId in newDock.AllowedVesselTypeIds)
             {
-                var vesselType = await vesselTypeRepository.GetVesselTypeById(vesselTypeId);
+                var vesselType = await vesselTypeRepository.GetByIdAsync(new VesselTypeId(vesselTypeId));
                 if (vesselType != null)
                 {
                     vesselTypes.Add(vesselType);
@@ -95,6 +95,6 @@ public class DockService(IDocksRepository docksRepository, IVesselTypeRepository
             dock.Location.X,
             dock.Location.Y,
             dock.Location.Z,
-            dock.AllowedVesselTypes.Select(vt => vt.Id).ToList());
+            dock.AllowedVesselTypes.Select(vt => vt.Id.AsInt()).ToList());
     }
 }

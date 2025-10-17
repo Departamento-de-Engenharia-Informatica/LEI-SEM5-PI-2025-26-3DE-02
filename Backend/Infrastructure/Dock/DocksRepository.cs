@@ -34,7 +34,7 @@ public class DocksRepository(ApplicationDbContext context) : IDocksRepository
     {
         return await context.Docks
             .Include(d => d.AllowedVesselTypes)
-            .Where(d => d.AllowedVesselTypes.Any(vt => vt.Id == vesselTypeId))
+            .Where(d => d.AllowedVesselTypes.Any(vt => vt.Id.AsInt() == vesselTypeId))
             .ToListAsync();
     }
 

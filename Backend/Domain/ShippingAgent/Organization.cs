@@ -1,35 +1,40 @@
 ﻿namespace Domain.ShippingAgent;
 
-using System.ComponentModel.DataAnnotations;
-using System.Text.Json.Serialization;
+using Shared;
     
-public class Organization
+public class Organization : Entity<OrganizationId>, IAggregateRoot
 {
-    [RegularExpression(@"^[A-Za-z0-9]{1,10}$", 
-        ErrorMessage = "Id must be alphanumeric and up to 10 characters long")]
-    public string Id { get; set; }
-    public string LegalName { get; set; }
-    public string AlternativeName { get; set; }
-    public Address Address { get; set; }
-    public TaxNumber TaxNumber { get; set; }
+    public string LegalName { get; private set; }
+    public string AlternativeName { get; private set; }
+    public Address Address { get; private set; }
+    public TaxNumber TaxNumber { get; private set; }
     public List<Representative> Representatives { get; set; }
     
-    public Organization() { }
+    protected Organization() { }
 
-    public Organization(string id, string legalName, string alternativeName, Address address, TaxNumber taxNumber, List<Representative> representatives)
+    public Organization(
+        OrganizationId id, 
+        string legalName, 
+        string alternativeName, 
+        Address address, 
+        TaxNumber taxNumber, 
+        List<Representative> representatives)
     {
-        if (string.IsNullOrWhiteSpace(id) || id.Length > 10 || !System.Text.RegularExpressions.Regex.IsMatch(id, @"^[A-Za-z0-9]{1,10}$"))
-            throw new ArgumentException("Id must be alphanumeric and up to 10 characters long", nameof(id));
+        Id = id;
+        Representatives = representatives;
+        Update(legalName, alternativeName, address, taxNumber);
+    }
+
+    public void Update(string legalName, string alternativeName, Address address, TaxNumber taxNumber)
+    {
         if (string.IsNullOrWhiteSpace(legalName))
             throw new ArgumentException("Legal name cannot be empty", nameof(legalName));
         if (string.IsNullOrWhiteSpace(alternativeName))
             throw new ArgumentException("Alternative name cannot be empty", nameof(alternativeName));
-        Id = id;
         LegalName = legalName;
         AlternativeName = alternativeName;
         Address = address ?? throw new ArgumentNullException(nameof(address));
         TaxNumber = taxNumber ?? throw new ArgumentNullException(nameof(taxNumber));
-        Representatives = representatives;
     }
     
     public void AddRepresentative(Representative representative)

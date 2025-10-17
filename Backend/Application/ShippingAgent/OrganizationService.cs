@@ -13,13 +13,13 @@ public class OrganizationService(
 {
     public async Task<List<OrganizationResponseDto>> GetOrganizations()
     {
-        var organizations = await organizationRepository.GetOrganizations();
+        var organizations = await organizationRepository.GetAllAsync();
         return organizations.Select(MapToDto).ToList();
     }
 
-    public async Task<OrganizationResponseDto> GetOrganizationById(string id)
+    public async Task<OrganizationResponseDto> GetOrganizationById(OrganizationId id)
     {
-        var result = await organizationRepository.GetOrganizationById(id);
+        var result = await organizationRepository.GetByIdAsync(id);
         return result == null ? throw new NotFoundHttpException("Organization not found") : MapToDto(result);
     }
 
@@ -31,7 +31,7 @@ public class OrganizationService(
             throw new ConflictHttpException(
                 "Organization with the same legal name, alternative name or tax number already exists");
 
-        var representative = await representativeRepository.GetRepresentativeById(newOrganization.RepresentativeId);
+        var representative = await representativeRepository.GetByIdAsync(new CitizenId(newOrganization.RepresentativeId));
         if (representative == null) throw new NotFoundHttpException("Representative not found");
         if (representative.ShippingAgentOrganization != null)
             throw new ConflictHttpException("Representative is already assigned to an organization");
@@ -39,7 +39,7 @@ public class OrganizationService(
         var representatives = new List<Representative> { representative };
 
         var organization = new Organization(
-            newOrganization.Id,
+            new OrganizationId(newOrganization.Id),
             newOrganization.LegalName,
             newOrganization.AlternativeName,
             new Address(
@@ -49,15 +49,15 @@ public class OrganizationService(
             new TaxNumber(newOrganization.TaxNumber),
             representatives);
 
-        await organizationRepository.RegisterOrganization(organization);
+        await organizationRepository.AddAsync(organization);
         await unitOfWork.CommitAsync();
-        
+
         return MapToDto(organization);
     }
- 
-    public async Task<OrganizationResponseDto?> UpdateOrganization(string id, UpdateOrganizationDto dto)
+
+    public async Task<OrganizationResponseDto?> UpdateOrganization(OrganizationId id, UpdateOrganizationDto dto)
     {
-        var organization = await organizationRepository.GetOrganizationById(id);
+        var organization = await organizationRepository.GetByIdAsync(id);
         if (organization == null) throw new NotFoundHttpException("Organization not found");
 
         var exists = await organizationRepository.OrganizationExists(id, dto.LegalName, dto.AlternativeName,
@@ -66,25 +66,26 @@ public class OrganizationService(
             throw new ConflictHttpException(
                 "Organization with the same legal name, alternative name or tax number already exists");
 
-        organization.LegalName = dto.LegalName;
-        organization.AlternativeName = dto.AlternativeName;
-        organization.Address = new Address(
-            dto.Street,
-            dto.City,
-            dto.Country);
-        organization.TaxNumber = new TaxNumber(dto.TaxNumber);
+        organization.Update(
+            dto.LegalName,
+            dto.AlternativeName,
+            new Address(
+                dto.Street,
+                dto.City,
+                dto.Country),
+            new TaxNumber(dto.TaxNumber));
 
         await unitOfWork.CommitAsync();
-        
+
         return MapToDto(organization);
     }
 
-    public async Task<OrganizationResponseDto?> AddRepresentativeToOrganization(string id, int representativeId)
+    public async Task<OrganizationResponseDto?> AddRepresentativeToOrganization(OrganizationId id, int representativeId)
     {
-        var organization = await organizationRepository.GetOrganizationById(id);
+        var organization = await organizationRepository.GetByIdAsync(id);
         if (organization == null) throw new NotFoundHttpException("Organization not found");
 
-        var representative = await representativeRepository.GetRepresentativeById(representativeId);
+        var representative = await representativeRepository.GetByIdAsync(new CitizenId(representativeId));
         if (representative == null) throw new NotFoundHttpException("Representative not found");
         if (representative.ShippingAgentOrganization != null)
             throw new ConflictHttpException("Representative is already assigned to an organization");
@@ -93,16 +94,16 @@ public class OrganizationService(
         representative.AssignToOrganization(organization);
 
         await unitOfWork.CommitAsync();
-        
+
         return MapToDto(organization);
     }
 
-    public async Task<OrganizationResponseDto?> RemoveRepresentativeFromOrganization(string id, int representativeId)
+    public async Task<OrganizationResponseDto?> RemoveRepresentativeFromOrganization(OrganizationId id, int representativeId)
     {
-        var organization = await organizationRepository.GetOrganizationById(id);
+        var organization = await organizationRepository.GetByIdAsync(id);
         if (organization == null) throw new NotFoundHttpException("Organization not found");
 
-        var representative = await representativeRepository.GetRepresentativeById(representativeId);
+        var representative = await representativeRepository.GetByIdAsync(new CitizenId(representativeId));
         if (representative == null || representative.ShippingAgentOrganizationId != id)
             throw new NotFoundHttpException("Representative not found or is not assigned to this organization");
 
@@ -121,12 +122,12 @@ public class OrganizationService(
     {
         return new OrganizationResponseDto
         (
-            organization.Id,
+            organization.Id.Value,
             organization.LegalName,
             organization.AlternativeName,
             organization.Address,
             organization.TaxNumber.Value,
-            organization.Representatives.Select(r => new RepresentativeDto(r.CitizenId, r.Name, r.Nationality,
+            organization.Representatives.Select(r => new RepresentativeDto(r.Id.AsInt(), r.Name, r.Nationality,
                 r.Email, r.PhoneNumber, r.Status)).ToList());
     }
 }

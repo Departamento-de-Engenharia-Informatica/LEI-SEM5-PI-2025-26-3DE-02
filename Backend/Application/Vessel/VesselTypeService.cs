@@ -11,20 +11,20 @@ public class VesselTypeService(
 {
     public async Task<List<VesselTypeResponseDto>> GetVesselTypes()
     {
-        var vesselTypes = await vesselTypeRepository.GetVesselTypes();
-        return vesselTypes.Select(MapToResponseDto).ToList();
+        var vesselTypes = await vesselTypeRepository.GetAllAsync();
+        return vesselTypes.Select(MapToDto).ToList();
     }
 
-    public async Task<VesselTypeDto> GetVesselTypeById(int id)
+    public async Task<VesselTypeResponseDto> GetVesselTypeById(VesselTypeId id)
     {
-        var result = await vesselTypeRepository.GetVesselTypeById(id);
+        var result = await vesselTypeRepository.GetByIdAsync(id);
         return result is null ? throw new NotFoundHttpException("Vessel Type not found") : MapToDto(result);
     }
 
     public async Task<List<VesselTypeResponseDto>> SearchVesselTypes(string? nameOrDescription)
     {
         var vesselTypes = await vesselTypeRepository.SearchVesselTypes(nameOrDescription);
-        return vesselTypes.Select(MapToResponseDto).ToList();
+        return vesselTypes.Select(MapToDto).ToList();
     }
 
     public async Task<VesselTypeResponseDto?> RegisterVesselType(CreateVesselTypeDto newVesselType)
@@ -43,15 +43,15 @@ public class VesselTypeService(
             newVesselType.Capacity,
             dimensions);
 
-        await vesselTypeRepository.RegisterVesselType(vesselType);
+        await vesselTypeRepository.AddAsync(vesselType);
         await unitOfWork.CommitAsync();
 
-        return MapToResponseDto(vesselType);
+        return MapToDto(vesselType);
     }
 
-    public async Task<VesselTypeDto?> UpdateVesselType(int id, UpdateVesselTypeDto dto)
+    public async Task<VesselTypeResponseDto?> UpdateVesselType(VesselTypeId id, UpdateVesselTypeDto dto)
     {
-        var vesselType = await vesselTypeRepository.GetVesselTypeById(id);
+        var vesselType = await vesselTypeRepository.GetByIdAsync(id);
         if (vesselType is null) throw new NotFoundHttpException("Vessel type not found");
 
         var exists = await vesselTypeRepository.VesselTypeExists(id, dto.Name, dto.Description);
@@ -72,23 +72,11 @@ public class VesselTypeService(
 
         return MapToDto(vesselType);
     }
-
-    private static VesselTypeDto MapToDto(VesselType vesselType)
-    {
-        return new VesselTypeDto(
-            vesselType.Name,
-            vesselType.Description,
-            vesselType.Capacity,
-            vesselType.Dimensions.MaxNumberOfRows,
-            vesselType.Dimensions.MaxNumberOfBays,
-            vesselType.Dimensions.MaxNumberOfTiers
-        );
-    }
     
-    private static VesselTypeResponseDto MapToResponseDto(VesselType vesselType)
+    private static VesselTypeResponseDto MapToDto(VesselType vesselType)
     {
         return new VesselTypeResponseDto(
-            vesselType.Id,
+            vesselType.Id.AsInt(),
             vesselType.Name,
             vesselType.Description,
             vesselType.Capacity,

@@ -1,10 +1,28 @@
-﻿namespace Domain.Vessel;
-using System.ComponentModel.DataAnnotations;
+﻿using Domain.Shared;
 
-public record VesselDimensions(
-    [Range(1, int.MaxValue, ErrorMessage = "Max number of rows must be a positive number")]
-    int MaxNumberOfRows,
-    [Range(1, int.MaxValue, ErrorMessage = "Max number of bays must be a positive number")]
-    int MaxNumberOfBays,
-    [Range(1, int.MaxValue, ErrorMessage = "Max number of tiers must be a positive number")]
-    int MaxNumberOfTiers);
+namespace Domain.Vessel;
+
+public class VesselDimensions : IValueObject
+{
+    public int MaxNumberOfRows;
+    public int MaxNumberOfBays;
+    public int MaxNumberOfTiers;
+
+    protected VesselDimensions() { }
+    public VesselDimensions(
+        int maxNumberOfRows,
+        int maxNumberOfBays,
+        int maxNumberOfTiers)
+    {
+        if (maxNumberOfRows <= 0) 
+            throw new ArgumentException("Max number of rows must be positive", nameof(maxNumberOfRows));
+        if (maxNumberOfBays <= 0) 
+            throw new ArgumentException("Max number of bays must be positive", nameof(maxNumberOfBays));
+        if (maxNumberOfTiers <= 0) 
+            throw new ArgumentException("Max number of tiers must be positive", nameof(maxNumberOfTiers));
+        
+        MaxNumberOfRows = maxNumberOfRows;
+        MaxNumberOfBays = maxNumberOfBays;
+        MaxNumberOfTiers = maxNumberOfTiers;
+    }
+}

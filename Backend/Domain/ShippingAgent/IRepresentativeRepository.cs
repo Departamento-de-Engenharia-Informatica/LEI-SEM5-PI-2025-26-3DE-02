@@ -2,11 +2,7 @@
 
 using Shared;
 
-public interface IRepresentativeRepository
+public interface IRepresentativeRepository : IRepository<Representative, CitizenId>
 {
-    Task<List<Representative>> GetRepresentatives();
-    Task<Representative?> GetRepresentativeById(int id);
-    Task RegisterRepresentative(Representative representative);
-    Task<bool> RepresentativeExists(int citizenId, Email email, Phone phoneNumber);
-    Task<bool> RepresentativeExists(int id, int citizenId, Email email, Phone phoneNumber);
+    Task<bool> RepresentativeExists(CitizenId citizenId, Email email, Phone phoneNumber);
 }

@@ -1,5 +1,4 @@
-﻿using Domain.Vessel;
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using Application.ShippingAgent;
 using Domain.ShippingAgent;
 using Application.ShippingAgent.Dtos;
@@ -19,7 +18,7 @@ public class RepresentativeController(IRepresentativeService service) : Controll
     [HttpGet("{id:int}")]
     public async Task<ActionResult<RepresentativeResponseDto>> GetRepresentativeById(int id)
     {
-        var representative = await service.GetRepresentativeById(id);
+        var representative = await service.GetRepresentativeById(new CitizenId(id));
         return Ok(representative);
     }
 
@@ -29,7 +28,7 @@ public class RepresentativeController(IRepresentativeService service) : Controll
         var representative = await service.RegisterRepresentative(newRepresentative);
         return CreatedAtAction(
             nameof(GetRepresentativeById),
-            new { id = representative!.Id },
+            new { id = representative!.CitizenId },
             representative
         );
     }
@@ -37,21 +36,21 @@ public class RepresentativeController(IRepresentativeService service) : Controll
     [HttpPut("{id:int}")]
     public async Task<IActionResult> UpdateRepresentative(int id, UpdateRepresentativeDto dto)
     {
-        await service.UpdateRepresentative(id, dto);
+        await service.UpdateRepresentative(new CitizenId(id), dto);
         return NoContent();
     }
 
     [HttpPatch("deactivate/{id:int}")]
     public async Task<IActionResult> DeactivateRepresentative(int id)
     {
-        await service.DeactivateRepresentative(id);
+        await service.DeactivateRepresentative(new CitizenId(id));
         return NoContent();
     }
 
     [HttpPatch("activate/{id:int}")]
     public async Task<IActionResult> ActivateRepresentative(int id)
     {
-        await service.ActivateRepresentative(id);
+        await service.ActivateRepresentative(new CitizenId(id));
         return NoContent();
     }
 }

@@ -1,10 +1,9 @@
-﻿namespace Domain.Vessel;
+﻿using Domain.Shared;
 
-public interface IVesselRecordRepository
+namespace Domain.Vessel;
+
+public interface IVesselRecordRepository : IRepository<VesselRecord, Imo>
 {
-    Task<List<VesselRecord>> GetVesselRecords();
-    Task<VesselRecord?> GetVesselRecordByImo(string imo);
     Task<List<VesselRecord>> SearchVesselRecords(string? imoOrNameOrOperator);
-    Task RegisterVesselRecord(VesselRecord vesselRecord);
-    Task<bool> VesselRecordExists(string imoNumber, string name, string? currentImoNumber);
+    Task<bool> VesselRecordExists(Imo imoNumber, string name, string? currentImoNumber);
 }

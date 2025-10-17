@@ -56,7 +56,7 @@ public class VesselVisitService : IVesselVisitService
         dto.Validate();
         
         // Verify that the vessel exists
-        var vessel = await _vesselRecordRepository.GetVesselRecordByImo(dto.ImoNumber);
+        var vessel = await _vesselRecordRepository.GetByIdAsync(new Imo(dto.ImoNumber));
         if (vessel == null)
             throw new NotFoundHttpException($"Vessel with IMO '{dto.ImoNumber}' not found.");
         

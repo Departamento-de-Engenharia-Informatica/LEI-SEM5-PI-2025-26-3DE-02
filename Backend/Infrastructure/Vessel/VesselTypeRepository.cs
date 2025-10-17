@@ -3,44 +3,33 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure.Vessel;
 
-public class VesselTypeRepository(ApplicationDbContext context) : IVesselTypeRepository
+public class VesselTypeRepository(ApplicationDbContext context)
+    : BaseRepository<VesselType, VesselTypeId>(context.VesselTypes), IVesselTypeRepository
 {
-    public async Task<List<VesselType>> GetVesselTypes()
-    {
-        return await context.VesselTypes.ToListAsync();
-    }
-
-    public async Task<VesselType?> GetVesselTypeById(int id)
-    {
-        return await context.VesselTypes.FindAsync(id);
-    }
+    private readonly ApplicationDbContext _context = context ?? throw new ArgumentNullException(nameof(context));
 
     public async Task<List<VesselType>> SearchVesselTypes(string? nameOrDescription)
     {
         if (string.IsNullOrWhiteSpace(nameOrDescription))
-            return await context.VesselTypes.ToListAsync();
+            return await _context.VesselTypes.ToListAsync();
 
         var searchTerm = nameOrDescription.ToLower();
-        
-        return await context.VesselTypes
+
+        return await _context.VesselTypes
             .Where(vt =>
                 (vt.Name.ToLower().Contains(searchTerm)) ||
                 (vt.Description.ToLower().Contains(searchTerm)))
             .ToListAsync();
     }
 
-    public async Task RegisterVesselType(VesselType vesselType)
-    {
-        await context.VesselTypes.AddAsync(vesselType);
-    }
-
     public async Task<bool> VesselTypeExists(string name, string description)
     {
-        return await context.VesselTypes.AnyAsync(vt => vt.Name == name || vt.Description == description);
+        return await _context.VesselTypes.AnyAsync(vt => vt.Name == name || vt.Description == description);
     }
 
-    public async Task<bool> VesselTypeExists(int id, string name, string description)
+    public async Task<bool> VesselTypeExists(VesselTypeId id, string name, string description)
     {
-        return await context.VesselTypes.AnyAsync(vt => vt.Id != id && (vt.Name == name || vt.Description == description));
+        return await _context.VesselTypes.AnyAsync(vt =>
+            vt.Id != id && (vt.Name == name || vt.Description == description));
     }
 }

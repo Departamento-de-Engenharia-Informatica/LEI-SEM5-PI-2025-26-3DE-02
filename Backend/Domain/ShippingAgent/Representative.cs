@@ -1,47 +1,43 @@
 ﻿namespace Domain.ShippingAgent;
 using Shared;
 
-public class Representative
+public class Representative : Entity<CitizenId>, IAggregateRoot
 {
-    public int Id { get; private set; }
-    public int CitizenId { get; private set; }
     public string Name { get; private set; }
     public string Nationality { get; private set; }
     public Email Email { get; private set; }
     public Phone PhoneNumber { get; private set; }
-    public string? ShippingAgentOrganizationId { get; private set; }
-    public Organization? ShippingAgentOrganization { get; private set; } = null!;
+    public OrganizationId ShippingAgentOrganizationId { get; private set; }
+    public Organization ShippingAgentOrganization { get; private set; } = null!;
     public RepresentativeStatus Status { get; private set; } = RepresentativeStatus.Active;
     
     protected Representative() { }
 
     public Representative(
-        int citizenId,
+        CitizenId citizenId,
         string name, 
         string nationality,
         Email email, 
         Phone phoneNumber,
-        string? shippingAgentOrganizationId = null)
+        OrganizationId? shippingAgentOrganizationId = null)
     {
         Update(citizenId, name, nationality, email, phoneNumber, shippingAgentOrganizationId);
     }
 
     public void Update(
-        int citizenId,
+        CitizenId citizenId,
         string name, 
         string nationality,
         Email email, 
         Phone phoneNumber,
-        string? shippingAgentOrganizationId)
+        OrganizationId? shippingAgentOrganizationId)
     {
-        if(citizenId <= 0)
-            throw new ArgumentException("Citizen ID is required and must be positive", nameof(citizenId));
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("Name is required", nameof(name));
         if(string.IsNullOrWhiteSpace(nationality))
             throw new ArgumentException("Nationality is required", nameof(nationality));
 
-        CitizenId = citizenId;
+        Id = citizenId;
         Name = name;
         Nationality = nationality;
         Email = email ?? throw new ArgumentNullException(nameof(email), "Email is required");

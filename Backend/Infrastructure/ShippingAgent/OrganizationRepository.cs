@@ -3,37 +3,27 @@
 using Domain.ShippingAgent;
 using Microsoft.EntityFrameworkCore;
 
-public class OrganizationRepository(ApplicationDbContext context) : IOrganizationRepository
+public class OrganizationRepository(ApplicationDbContext context)
+    : BaseRepository<Organization, OrganizationId>(context.Organizations), IOrganizationRepository
 {
-    public async Task<List<Organization>> GetOrganizations()
-    {
-        return await context.Organizations
-            .Include(o => o.Representatives)
-            .ToListAsync();
-    }
+    private readonly ApplicationDbContext _context = context ?? throw new ArgumentNullException(nameof(context));
     
-    public async Task<Organization?> GetOrganizationById(string id)
+    protected override IQueryable<Organization> ApplyIncludes(IQueryable<Organization> query)
     {
-        return await context.Organizations
-            .Include(o => o.Representatives)
-            .FirstOrDefaultAsync(o => o.Id == id);
-    }
-    
-    public async Task RegisterOrganization(Organization organization)
-    {
-        await context.Organizations.AddAsync(organization);
+        return query
+            .Include(o => o.Representatives);
     }
     
     public async Task<bool> OrganizationExists(string legalName, string alternativeName, TaxNumber taxNumber)
     {
-        return await context.Organizations
+        return await _context.Organizations
             .AnyAsync(o => o.LegalName == legalName ||
                            o.AlternativeName == alternativeName ||
                            o.TaxNumber.Value == taxNumber.Value);
     }
-    public async Task<bool> OrganizationExists(string id, string legalName, string alternativeName, TaxNumber taxNumber)
+    public async Task<bool> OrganizationExists(OrganizationId id, string legalName, string alternativeName, TaxNumber taxNumber)
     {
-        return await context.Organizations
+        return await _context.Organizations
             .AnyAsync(o => o.Id != id && 
                            (o.LegalName == legalName ||
                             o.AlternativeName == alternativeName ||
