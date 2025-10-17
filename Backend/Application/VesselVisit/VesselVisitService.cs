@@ -226,8 +226,8 @@ public class VesselVisitService : IVesselVisitService
     {
         return new CrewMemberDto(
             crewMember.Name,
-            crewMember.CitizenID.Value,
-            crewMember.nationality);
+            crewMember.CitizenId.Value,
+            crewMember.Nationality);
     }
 
     private static CargoManifestDto MapCargoManifestToDto(CargoManifest manifest)

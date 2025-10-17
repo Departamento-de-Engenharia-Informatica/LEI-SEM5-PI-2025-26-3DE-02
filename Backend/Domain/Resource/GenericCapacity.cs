@@ -1,10 +1,8 @@
 namespace Domain.Resource;
 
-public class GenericCapacity : OperationalCapacity
+public record GenericCapacity : OperationalCapacity
 {
-    public string Description { get; private set; } = null!;
-
-    private GenericCapacity() { }
+    public string Description { get; }
 
     public GenericCapacity(string description)
     {
@@ -18,11 +16,4 @@ public class GenericCapacity : OperationalCapacity
     }
 
     public override string GetDescription() => Description;
-
-    public override bool Equals(OperationalCapacity? other)
-    {
-        return other is GenericCapacity generic && Description == generic.Description;
-    }
-
-    public override int GetHashCode() => Description.GetHashCode();
 }

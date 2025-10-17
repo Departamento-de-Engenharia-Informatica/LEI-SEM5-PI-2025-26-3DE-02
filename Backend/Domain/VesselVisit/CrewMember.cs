@@ -1,15 +1,10 @@
 ﻿namespace Domain.VesselVisit;
 
-public class CrewMember : IEquatable<CrewMember>
+public record CrewMember
 {
-    public String Name { get; private set; }
-    public CitizenID CitizenID { get; private set; }
-    public String nationality { get; private set; }
-
-    private CrewMember()
-    {
-        
-    }
+    public string Name { get; }
+    public CitizenID CitizenId { get; }
+    public string Nationality { get; }
 
     public CrewMember(string name, CitizenID citizenID, string nationality)
     {
@@ -20,27 +15,12 @@ public class CrewMember : IEquatable<CrewMember>
             throw new ArgumentException("Crew member nationality is required.", nameof(nationality));
 
         Name = name;
-        CitizenID = citizenID;
-        this.nationality = nationality;
-    }
-    
-    public override bool Equals(object? obj)
-    {
-        return Equals(obj as CrewMember);
-    }
-    
-    public bool Equals(CrewMember? other)
-    {
-        return other != null && CitizenID.Equals(other.CitizenID);
-    }
-    
-    public override int GetHashCode()
-    {
-        return CitizenID.GetHashCode();
+        CitizenId = citizenID ?? throw new ArgumentNullException(nameof(citizenID));
+        Nationality = nationality;
     }
 
     public override string ToString()
     {
-        return $"{Name} ({CitizenID}) - {nationality}";
+        return $"{Name} ({CitizenId}) - {Nationality}";
     }
 }

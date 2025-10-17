@@ -2,12 +2,10 @@
 
 namespace Domain.VesselVisit;
 
-public class CitizenID : IEquatable<CitizenID>
+public record CitizenID
 {
     private static readonly Regex Alphanumeric = new Regex("^[a-zA-Z0-9]*$", RegexOptions.Compiled);
-    public string Value { get; private set; }
-    
-    private CitizenID() { }
+    public string Value { get; }
     
     public CitizenID(string code)
     {
@@ -21,21 +19,6 @@ public class CitizenID : IEquatable<CitizenID>
             throw new ArgumentException("Resource code needs to be less than 20");
 
         Value = code.Trim().ToUpperInvariant();
-    }
-    
-    public override bool Equals(object? obj)
-    {
-        return Equals(obj as CitizenID);
-    }
-
-    public bool Equals(CitizenID? other)
-    {
-        return other != null && Value == other.Value;
-    }
-
-    public override int GetHashCode()
-    {
-        return Value.GetHashCode();
     }
 
     public override string ToString()
@@ -52,5 +35,4 @@ public class CitizenID : IEquatable<CitizenID>
     {
         return new CitizenID(value);
     }
-    
 }

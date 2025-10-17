@@ -1,10 +1,8 @@
 namespace Domain.Resource;
 
-public class SetupTime : IEquatable<SetupTime>
+public record SetupTime
 {
-    public int Minutes { get; private set; }
-
-    private SetupTime() { }
+    public int Minutes { get; }
 
     public SetupTime(int minutes)
     {
@@ -59,17 +57,6 @@ public class SetupTime : IEquatable<SetupTime>
         return $"{hours} hour{(hours != 1 ? "s" : "")} {remainingMinutes} minute{(remainingMinutes != 1 ? "s" : "")}";
     }
 
-    public override bool Equals(object? obj)
-    {
-        return Equals(obj as SetupTime);
-    }
-
-    public bool Equals(SetupTime? other)
-    {
-        return other != null && Minutes == other.Minutes;
-    }
-
-    public override int GetHashCode() => Minutes.GetHashCode();
 
     // Arithmetic operators
     public static SetupTime operator +(SetupTime a, SetupTime b)

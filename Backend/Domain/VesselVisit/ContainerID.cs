@@ -2,13 +2,11 @@
 
 namespace Domain.VesselVisit;
 
-public class ContainerID : IEquatable<ContainerID>
+public record ContainerID
 {
     private static readonly Regex Iso6346Pattern = new Regex(@"^[A-Z]{3}U\d{6}\d$", RegexOptions.Compiled);
     
-    public string Value { get; private set; }
-    
-    private ContainerID() { }
+    public string Value { get; }
     
     public ContainerID(string value)
     {
@@ -24,37 +22,9 @@ public class ContainerID : IEquatable<ContainerID>
 
         Value = upperValue;
     }
-    
-    public override bool Equals(object? obj)
-    {
-        return Equals(obj as ContainerID);
-    }
-
-    public bool Equals(ContainerID? other)
-    {
-        if (other is null) return false;
-        if (ReferenceEquals(this, other)) return true;
-        return Value == other.Value;
-    }
-
-    public override int GetHashCode()
-    {
-        return Value.GetHashCode();
-    }
 
     public override string ToString()
     {
         return Value;
     }
-
-    public static bool operator ==(ContainerID? left, ContainerID? right)
-    {
-        return Equals(left, right);
-    }
-
-    public static bool operator !=(ContainerID? left, ContainerID? right)
-    {
-        return !Equals(left, right);
-    }
 }
-

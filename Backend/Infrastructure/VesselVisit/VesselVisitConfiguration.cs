@@ -1,5 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Domain.VesselVisit;
 using VesselVisitEntity = Domain.VesselVisit.VesselVisit;
 
 namespace Infrastructure.VesselVisit;
@@ -53,18 +54,17 @@ public class VesselVisitConfiguration : IEntityTypeConfiguration<VesselVisitEnti
                 .IsRequired()
                 .HasMaxLength(200);
 
-            crewBuilder.Property(c => c.nationality)
-                .HasColumnName("Nationality")
+            crewBuilder.Property(c => c.Nationality)
                 .IsRequired()
                 .HasMaxLength(100);
             
-            crewBuilder.OwnsOne(c => c.CitizenID, citizenBuilder =>
-            {
-                citizenBuilder.Property(cid => cid.Value)
-                    .HasColumnName("CitizenID")
-                    .IsRequired()
-                    .HasMaxLength(20);
-            });
+            crewBuilder.Property(c => c.CitizenId)
+                .HasConversion(
+                    v => v.Value,
+                    v => new CitizenID(v))
+                .HasColumnName("CitizenID")
+                .IsRequired()
+                .HasMaxLength(20);
         });
         
         builder.OwnsMany(v => v.CargoManifests, manifestBuilder =>

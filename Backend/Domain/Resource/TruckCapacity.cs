@@ -1,11 +1,9 @@
 namespace Domain.Resource;
 
-public class TruckCapacity : OperationalCapacity
+public record TruckCapacity : OperationalCapacity
 {
-    public int ContainersPerTrip { get; private set; }
-    public int AverageSpeedKmPerHour { get; private set; }
-
-    private TruckCapacity() { }
+    public int ContainersPerTrip { get; }
+    public int AverageSpeedKmPerHour { get; }
 
     public TruckCapacity(int containersPerTrip, int averageSpeedKmPerHour)
     {
@@ -27,14 +25,4 @@ public class TruckCapacity : OperationalCapacity
 
     public override string GetDescription() => 
         $"{ContainersPerTrip} containers/trip, {AverageSpeedKmPerHour} km/h";
-
-    public override bool Equals(OperationalCapacity? other)
-    {
-        return other is TruckCapacity truck && 
-               ContainersPerTrip == truck.ContainersPerTrip && 
-               AverageSpeedKmPerHour == truck.AverageSpeedKmPerHour;
-    }
-
-    public override int GetHashCode() => 
-        HashCode.Combine(ContainersPerTrip, AverageSpeedKmPerHour);
 }

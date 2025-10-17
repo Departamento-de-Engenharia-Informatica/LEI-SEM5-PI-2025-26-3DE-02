@@ -1,10 +1,8 @@
 namespace Domain.Resource;
 
-public class CraneCapacity : OperationalCapacity
+public record CraneCapacity : OperationalCapacity
 {
-    public int ContainersPerHour { get; private set; }
-
-    private CraneCapacity() { }
+    public int ContainersPerHour { get; }
 
     public CraneCapacity(int containersPerHour)
     {
@@ -18,13 +16,5 @@ public class CraneCapacity : OperationalCapacity
     }
 
     public override string GetDescription() => $"{ContainersPerHour} containers/hour";
-
-    public override bool Equals(OperationalCapacity? other)
-    {
-        return other is CraneCapacity crane && ContainersPerHour == crane.ContainersPerHour;
-    }
-
-    public override int GetHashCode() => ContainersPerHour.GetHashCode();
-
 
 }

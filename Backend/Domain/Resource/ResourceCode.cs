@@ -2,12 +2,10 @@ using System.Text.RegularExpressions;
 
 namespace Domain.Resource;
 
-public class ResourceCode : IEquatable<ResourceCode>
+public record ResourceCode
 {
     private static readonly Regex Alphanumeric = new Regex("^[a-zA-Z0-9]*$", RegexOptions.Compiled);
-    public string Value { get; private set; } = null!;
-
-    private ResourceCode() { }
+    public string Value { get; }
 
     public ResourceCode(string code)
     {
@@ -23,20 +21,6 @@ public class ResourceCode : IEquatable<ResourceCode>
         Value = code.Trim().ToUpperInvariant();
     }
 
-    public override bool Equals(object? obj)
-    {
-        return Equals(obj as ResourceCode);
-    }
-
-    public bool Equals(ResourceCode? other)
-    {
-        return other != null && Value == other.Value;
-    }
-
-    public override int GetHashCode()
-    {
-        return Value.GetHashCode();
-    }
 
     public override string ToString()
     {
