@@ -12,49 +12,35 @@ public class VesselRecordRepository(ApplicationDbContext context)
     protected override IQueryable<VesselRecord> ApplyIncludes(IQueryable<VesselRecord> query)
     {
         return query
-            .Include(v => v.VesselType)
-            .Include(v => v.VesselOwner);
+            .Include(v => v.VesselType);
     }
-
+    
     public async Task<List<VesselRecord>> SearchVesselRecords(string? imoOrNameOrOperator)
     {
         if (string.IsNullOrWhiteSpace(imoOrNameOrOperator))
-            return await _context.VesselRecords
+            return await context.VesselRecords
                 .Include(v => v.VesselType)
-                .Include(v => v.VesselOwner)
                 .ToListAsync();
 
         var searchTerm = imoOrNameOrOperator.ToLower();
 
-        Imo? searchImo = null;
-        OrganizationId? searchOrgId = null;
-    
-        try
-        {
-            searchImo = Imo.FromString(searchTerm);
-        }
-        catch { /* Ignore if IMO is invalid */ }
-    
-        try
-        {
-            searchOrgId = new OrganizationId(searchTerm);
-        }
-        catch { /* Ignore is OrganizationId is invalid */ }
-
-        return await _context.VesselRecords
+        var nameOwnerResults = await context.VesselRecords
             .Where(vt =>
                 (vt.Name != null && vt.Name.ToLower().Contains(searchTerm)) ||
-                vt.VesselOwner.LegalName.ToLower().Contains(searchTerm) ||
-                (vt.VesselOwner.AlternativeName.ToLower().Contains(searchTerm)) ||
-                (searchImo != null && vt.Id == searchImo) ||
-                (searchOrgId != null && vt.VesselOwnerId == searchOrgId))
+                (vt.VesselOperator.ToLower().Contains(searchTerm)))
             .Include(v => v.VesselType)
-            .Include(v => v.VesselOwner)
-            .Distinct()
             .ToListAsync();
+
+        var allRecords = await context.VesselRecords
+            .Include(v => v.VesselType)
+            .ToListAsync();
+
+        var imoResults = allRecords
+            .Where(vt => vt.Id.Value.ToLower().Contains(searchTerm))
+            .ToList();
+
+        return nameOwnerResults.Union(imoResults).DistinctBy(v => v.Id).ToList();
     }
-
-
 
     public async Task<bool> VesselRecordExists(Imo imoNumber, string name, string? currentImoNumber = null)
     {

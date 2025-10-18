@@ -1,6 +1,7 @@
 ﻿namespace Application.Vessel.Dtos;
 using System.ComponentModel.DataAnnotations;
-public record CreateVesselTypeDto(    
+
+public record CreateVesselTypeDto(
     [Required(ErrorMessage = "Name is required")]
     [MaxLength(100, ErrorMessage = "Name cannot exceed 100 characters")]
     string Name,
@@ -14,4 +15,10 @@ public record CreateVesselTypeDto(
     [Range(1, int.MaxValue, ErrorMessage = "Max number of bays must be a positive number")]
     int MaxNumberOfBays,
     [Range(1, int.MaxValue, ErrorMessage = "Max number of tiers must be a positive number")]
-    int MaxNumberOfTiers);
+    int MaxNumberOfTiers,
+    [Range(1, int.MaxValue, ErrorMessage = "Length must be a positive number")]
+    double Length,
+    [Range(1, int.MaxValue, ErrorMessage = "Beam must be a positive number")]
+    double Beam,
+    [Range(1, int.MaxValue, ErrorMessage = "Draft must be a positive number")]
+    double Draft);

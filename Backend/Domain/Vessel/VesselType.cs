@@ -8,6 +8,7 @@ public class VesselType : Entity<VesselTypeId>, IAggregateRoot
     public string Description { get; private set; }
     public int Capacity { get; private set; }
     public VesselDimensions Dimensions { get; private set; }
+    public VesselMeasurements Measurements { get; private set; }
     
     protected VesselType() { }
     
@@ -15,17 +16,19 @@ public class VesselType : Entity<VesselTypeId>, IAggregateRoot
         string name,
         string description,
         int capacity,
-        VesselDimensions dimensions)
+        VesselDimensions dimensions,
+        VesselMeasurements measurements)
     {
         Dimensions = dimensions;
-        Update(name,  description, capacity, dimensions);
+        Update(name,  description, capacity, dimensions, measurements);
     }
 
     public void Update(
         string name,
         string description,
         int capacity,
-        VesselDimensions dimensions)
+        VesselDimensions dimensions,
+        VesselMeasurements measurements)
     {
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("Name is required", nameof(name));
@@ -38,5 +41,6 @@ public class VesselType : Entity<VesselTypeId>, IAggregateRoot
         Description = description;
         Capacity = capacity;
         Dimensions = dimensions ?? throw new ArgumentNullException(nameof(dimensions));
+        Measurements = measurements ?? throw new ArgumentNullException(nameof(measurements));
     }
 }

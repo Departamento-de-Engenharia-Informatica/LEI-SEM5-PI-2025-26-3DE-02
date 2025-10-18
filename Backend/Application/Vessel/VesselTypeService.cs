@@ -36,12 +36,18 @@ public class VesselTypeService(
             newVesselType.MaxNumberOfRows,
             newVesselType.MaxNumberOfBays,
             newVesselType.MaxNumberOfTiers);
+        
+        var measurements = new VesselMeasurements(
+            newVesselType.Length,
+            newVesselType.Beam,
+            newVesselType.Draft);
 
         var vesselType = new VesselType(
             newVesselType.Name,
             newVesselType.Description,
             newVesselType.Capacity,
-            dimensions);
+            dimensions,
+            measurements);
 
         await vesselTypeRepository.AddAsync(vesselType);
         await unitOfWork.CommitAsync();
@@ -61,12 +67,18 @@ public class VesselTypeService(
             dto.MaxNumberOfRows,
             dto.MaxNumberOfBays,
             dto.MaxNumberOfTiers);
+        
+        var measurements = new VesselMeasurements(
+            dto.Length,
+            dto.Beam,
+            dto.Draft);
 
         vesselType.Update(
             dto.Name,
             dto.Description,
             dto.Capacity,
-            dimensions);
+            dimensions,
+            measurements);
 
         await unitOfWork.CommitAsync();
 
@@ -82,7 +94,10 @@ public class VesselTypeService(
             vesselType.Capacity,
             vesselType.Dimensions.MaxNumberOfRows,
             vesselType.Dimensions.MaxNumberOfBays,
-            vesselType.Dimensions.MaxNumberOfTiers
+            vesselType.Dimensions.MaxNumberOfTiers,
+            vesselType.Measurements.Length,
+            vesselType.Measurements.Beam,
+            vesselType.Measurements.Draft
         );
     }
 }

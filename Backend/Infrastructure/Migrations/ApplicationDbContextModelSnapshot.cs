@@ -260,16 +260,18 @@ namespace Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<string>("VesselOwnerId")
+                    b.Property<string>("VesselOperator")
                         .IsRequired()
-                        .HasColumnType("nvarchar(50)");
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("VesselOwner")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<int>("VesselTypeId")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("VesselOwnerId");
 
                     b.HasIndex("VesselTypeId");
 
@@ -308,6 +310,9 @@ namespace Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("AssignedDockId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -325,6 +330,10 @@ namespace Infrastructure.Migrations
                         .HasMaxLength(11)
                         .HasColumnType("nvarchar(11)");
 
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
@@ -334,11 +343,7 @@ namespace Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CreatedAt");
-
                     b.HasIndex("CreatedBy");
-
-                    b.HasIndex("EstimatedArrival");
 
                     b.HasIndex("ImoNumber");
 
@@ -564,7 +569,9 @@ namespace Infrastructure.Migrations
                                 .HasColumnType("nvarchar(450)");
 
                             b1.Property<string>("Value")
-                                .HasColumnType("nvarchar(max)");
+                                .IsRequired()
+                                .HasColumnType("nvarchar(max)")
+                                .HasColumnName("Email");
 
                             b1.HasKey("StaffMemberId");
 
@@ -602,7 +609,9 @@ namespace Infrastructure.Migrations
                                 .HasColumnType("nvarchar(450)");
 
                             b1.Property<string>("Value")
-                                .HasColumnType("nvarchar(max)");
+                                .IsRequired()
+                                .HasColumnType("nvarchar(max)")
+                                .HasColumnName("Phone");
 
                             b1.HasKey("StaffMemberId");
 
@@ -642,19 +651,39 @@ namespace Infrastructure.Migrations
 
             modelBuilder.Entity("Domain.Vessel.VesselRecord", b =>
                 {
-                    b.HasOne("Domain.ShippingAgent.Organization", "VesselOwner")
-                        .WithMany()
-                        .HasForeignKey("VesselOwnerId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
                     b.HasOne("Domain.Vessel.VesselType", "VesselType")
                         .WithMany()
                         .HasForeignKey("VesselTypeId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.Navigation("VesselOwner");
+                    b.OwnsOne("Domain.Vessel.VesselMeasurements", "Measurements", b1 =>
+                        {
+                            b1.Property<string>("VesselRecordId")
+                                .HasColumnType("nvarchar(450)");
+
+                            b1.Property<double>("Beam")
+                                .HasColumnType("float")
+                                .HasColumnName("Beam");
+
+                            b1.Property<double>("Draft")
+                                .HasColumnType("float")
+                                .HasColumnName("Draft");
+
+                            b1.Property<double>("Length")
+                                .HasColumnType("float")
+                                .HasColumnName("Length");
+
+                            b1.HasKey("VesselRecordId");
+
+                            b1.ToTable("VesselRecords");
+
+                            b1.WithOwner()
+                                .HasForeignKey("VesselRecordId");
+                        });
+
+                    b.Navigation("Measurements")
+                        .IsRequired();
 
                     b.Navigation("VesselType");
                 });
@@ -686,7 +715,35 @@ namespace Infrastructure.Migrations
                                 .HasForeignKey("VesselTypeId");
                         });
 
+                    b.OwnsOne("Domain.Vessel.VesselMeasurements", "Measurements", b1 =>
+                        {
+                            b1.Property<int>("VesselTypeId")
+                                .HasColumnType("int");
+
+                            b1.Property<double>("Beam")
+                                .HasColumnType("float")
+                                .HasColumnName("Beam");
+
+                            b1.Property<double>("Draft")
+                                .HasColumnType("float")
+                                .HasColumnName("Draft");
+
+                            b1.Property<double>("Length")
+                                .HasColumnType("float")
+                                .HasColumnName("Length");
+
+                            b1.HasKey("VesselTypeId");
+
+                            b1.ToTable("VesselTypes");
+
+                            b1.WithOwner()
+                                .HasForeignKey("VesselTypeId");
+                        });
+
                     b.Navigation("Dimensions")
+                        .IsRequired();
+
+                    b.Navigation("Measurements")
                         .IsRequired();
                 });
 
@@ -732,12 +789,18 @@ namespace Infrastructure.Migrations
                                         .HasMaxLength(500)
                                         .HasColumnType("nvarchar(500)");
 
-                                    b2.Property<int>("CargoManifestId")
+                                    b2.Property<int?>("CargoManifestId")
                                         .HasColumnType("int");
 
                                     b2.Property<string>("CargoType")
                                         .IsRequired()
                                         .HasColumnType("nvarchar(max)");
+
+                                    b2.Property<string>("ContainerID")
+                                        .IsRequired()
+                                        .HasMaxLength(11)
+                                        .HasColumnType("nvarchar(11)")
+                                        .HasColumnName("ContainerID");
 
                                     b2.Property<int>("Row")
                                         .HasColumnType("int");
@@ -753,28 +816,6 @@ namespace Infrastructure.Migrations
 
                                     b2.WithOwner()
                                         .HasForeignKey("CargoManifestId");
-
-                                    b2.OwnsOne("Domain.VesselVisit.ContainerID", "ContainerID", b3 =>
-                                        {
-                                            b3.Property<int>("ContainerId")
-                                                .HasColumnType("int");
-
-                                            b3.Property<string>("Value")
-                                                .IsRequired()
-                                                .HasMaxLength(11)
-                                                .HasColumnType("nvarchar(11)")
-                                                .HasColumnName("ContainerID");
-
-                                            b3.HasKey("ContainerId");
-
-                                            b3.ToTable("Containers");
-
-                                            b3.WithOwner()
-                                                .HasForeignKey("ContainerId");
-                                        });
-
-                                    b2.Navigation("ContainerID")
-                                        .IsRequired();
                                 });
 
                             b1.Navigation("Containers");
@@ -788,19 +829,24 @@ namespace Infrastructure.Migrations
 
                             SqlServerPropertyBuilderExtensions.UseIdentityColumn(b1.Property<int>("Id"));
 
+                            b1.Property<string>("CitizenId")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("nvarchar(20)")
+                                .HasColumnName("CitizenID");
+
                             b1.Property<string>("Name")
                                 .IsRequired()
                                 .HasMaxLength(200)
                                 .HasColumnType("nvarchar(200)");
 
-                            b1.Property<int>("VesselVisitId")
-                                .HasColumnType("int");
-
-                            b1.Property<string>("nationality")
+                            b1.Property<string>("Nationality")
                                 .IsRequired()
                                 .HasMaxLength(100)
-                                .HasColumnType("nvarchar(100)")
-                                .HasColumnName("Nationality");
+                                .HasColumnType("nvarchar(100)");
+
+                            b1.Property<int>("VesselVisitId")
+                                .HasColumnType("int");
 
                             b1.HasKey("Id");
 
@@ -810,33 +856,51 @@ namespace Infrastructure.Migrations
 
                             b1.WithOwner()
                                 .HasForeignKey("VesselVisitId");
+                        });
 
-                            b1.OwnsOne("Domain.VesselVisit.CitizenID", "CitizenID", b2 =>
-                                {
-                                    b2.Property<int>("CrewMemberId")
-                                        .HasColumnType("int");
+                    b.OwnsMany("Domain.VesselVisit.VesselVisitDecision", "DecisionLog", b1 =>
+                        {
+                            b1.Property<int>("Id")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("int");
 
-                                    b2.Property<string>("Value")
-                                        .IsRequired()
-                                        .HasMaxLength(20)
-                                        .HasColumnType("nvarchar(20)")
-                                        .HasColumnName("CitizenID");
+                            SqlServerPropertyBuilderExtensions.UseIdentityColumn(b1.Property<int>("Id"));
 
-                                    b2.HasKey("CrewMemberId");
+                            b1.Property<int?>("AssignedDockId")
+                                .HasColumnType("int");
 
-                                    b2.ToTable("CrewMembers");
+                            b1.Property<DateTime>("DecisionTimestamp")
+                                .HasColumnType("datetime2");
 
-                                    b2.WithOwner()
-                                        .HasForeignKey("CrewMemberId");
-                                });
+                            b1.Property<string>("DecisionType")
+                                .IsRequired()
+                                .HasColumnType("nvarchar(max)");
 
-                            b1.Navigation("CitizenID")
-                                .IsRequired();
+                            b1.Property<int>("OfficerId")
+                                .HasColumnType("int");
+
+                            b1.Property<string>("RejectionReason")
+                                .HasMaxLength(1000)
+                                .HasColumnType("nvarchar(1000)");
+
+                            b1.Property<int>("VesselVisitId")
+                                .HasColumnType("int");
+
+                            b1.HasKey("Id");
+
+                            b1.HasIndex("VesselVisitId");
+
+                            b1.ToTable("VesselVisitDecisions", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("VesselVisitId");
                         });
 
                     b.Navigation("CargoManifests");
 
                     b.Navigation("CrewMembers");
+
+                    b.Navigation("DecisionLog");
                 });
 
             modelBuilder.Entity("Domain.ShippingAgent.Organization", b =>

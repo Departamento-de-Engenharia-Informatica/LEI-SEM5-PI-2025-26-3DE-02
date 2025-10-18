@@ -66,12 +66,24 @@ public class ApplicationDbContext : DbContext
                 dimensions.Property(d => d.MaxNumberOfTiers)
                     .HasColumnName("MaxNumberOfTiers");
             });
+            
+            entity.OwnsOne(v => v.Measurements, measurements =>
+            {
+                measurements.Property(m => m.Length)
+                    .HasColumnName("Length");
+                measurements.Property(m => m.Beam)
+                    .HasColumnName("Beam");
+                measurements.Property(m => m.Draft)
+                    .HasColumnName("Draft");
+            });
         });
 
         modelBuilder.Entity<VesselRecord>(entity =>
         {
             entity.HasKey(v => v.Id);
             entity.Property(v => v.Name).IsRequired();
+            entity.Property(v => v.VesselOwner).IsRequired();
+            entity.Property(v => v.VesselOperator).IsRequired();
 
             entity
                 .Property(v => v.Id)
@@ -82,9 +94,16 @@ public class ApplicationDbContext : DbContext
                 .HasColumnName("ImoNumber")
                 .IsRequired();
             
-            entity.HasOne(v => v.VesselOwner)
-                .WithMany()
-                .HasForeignKey(v => v.VesselOwnerId);
+            entity.OwnsOne(v => v.Measurements, measurements =>
+            {
+                measurements.Property(m => m.Length)
+                    .HasColumnName("Length");
+                measurements.Property(m => m.Beam)
+                    .HasColumnName("Beam");
+                measurements.Property(m => m.Draft)
+                    .HasColumnName("Draft");
+            });
+            
             entity.HasOne(v => v.VesselType)
                 .WithMany()
                 .HasForeignKey(v => v.VesselTypeId);

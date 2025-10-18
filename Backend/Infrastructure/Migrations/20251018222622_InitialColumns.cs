@@ -93,8 +93,8 @@ namespace Infrastructure.Migrations
                 {
                     Id = table.Column<string>(type: "nvarchar(450)", nullable: false),
                     ShortName = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    Email_Value = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    Phone_Value = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    Email = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    Phone = table.Column<string>(type: "nvarchar(max)", nullable: true),
                     Qualifications = table.Column<string>(type: "nvarchar(max)", nullable: true),
                     OperationalWindow_DaysOfWeek = table.Column<string>(type: "nvarchar(max)", nullable: true),
                     OperationalWindow_StartHour = table.Column<TimeSpan>(type: "time", nullable: true),
@@ -135,9 +135,12 @@ namespace Infrastructure.Migrations
                     Name = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     Description = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     Capacity = table.Column<int>(type: "int", nullable: false),
-                    MaxNumberOfBays = table.Column<int>(type: "int", nullable: false),
                     MaxNumberOfRows = table.Column<int>(type: "int", nullable: false),
-                    MaxNumberOfTiers = table.Column<int>(type: "int", nullable: false)
+                    MaxNumberOfBays = table.Column<int>(type: "int", nullable: false),
+                    MaxNumberOfTiers = table.Column<int>(type: "int", nullable: false),
+                    Length = table.Column<double>(type: "float", nullable: false),
+                    Beam = table.Column<double>(type: "float", nullable: false),
+                    Draft = table.Column<double>(type: "float", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -154,6 +157,8 @@ namespace Infrastructure.Migrations
                     EstimatedArrival = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false),
                     EstimatedDeparture = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false),
                     Status = table.Column<string>(type: "nvarchar(450)", nullable: false),
+                    AssignedDockId = table.Column<int>(type: "int", nullable: true),
+                    RejectionReason = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: true),
                     CreatedBy = table.Column<int>(type: "int", nullable: false),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     UpdatedAt = table.Column<DateTime>(type: "datetime2", nullable: false)
@@ -235,18 +240,16 @@ namespace Infrastructure.Migrations
                 {
                     ImoNumber = table.Column<string>(type: "nvarchar(450)", nullable: false),
                     Name = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    VesselOwnerId = table.Column<string>(type: "nvarchar(50)", nullable: false),
+                    VesselOwner = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    VesselOperator = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    Length = table.Column<double>(type: "float", nullable: false),
+                    Beam = table.Column<double>(type: "float", nullable: false),
+                    Draft = table.Column<double>(type: "float", nullable: false),
                     VesselTypeId = table.Column<int>(type: "int", nullable: false)
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_VesselRecords", x => x.ImoNumber);
-                    table.ForeignKey(
-                        name: "FK_VesselRecords_Organizations_VesselOwnerId",
-                        column: x => x.VesselOwnerId,
-                        principalTable: "Organizations",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_VesselRecords_VesselTypes_VesselTypeId",
                         column: x => x.VesselTypeId,
@@ -298,6 +301,30 @@ namespace Infrastructure.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "VesselVisitDecisions",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "int", nullable: false)
+                        .Annotation("SqlServer:Identity", "1, 1"),
+                    VesselVisitId = table.Column<int>(type: "int", nullable: false),
+                    DecisionType = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    OfficerId = table.Column<int>(type: "int", nullable: false),
+                    AssignedDockId = table.Column<int>(type: "int", nullable: true),
+                    RejectionReason = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: true),
+                    DecisionTimestamp = table.Column<DateTime>(type: "datetime2", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_VesselVisitDecisions", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_VesselVisitDecisions_VesselVisits_VesselVisitId",
+                        column: x => x.VesselVisitId,
+                        principalTable: "VesselVisits",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "Containers",
                 columns: table => new
                 {
@@ -309,7 +336,7 @@ namespace Infrastructure.Migrations
                     Bay = table.Column<int>(type: "int", nullable: false),
                     Row = table.Column<int>(type: "int", nullable: false),
                     Tier = table.Column<int>(type: "int", nullable: false),
-                    CargoManifestId = table.Column<int>(type: "int", nullable: false)
+                    CargoManifestId = table.Column<int>(type: "int", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -366,29 +393,19 @@ namespace Infrastructure.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_VesselRecords_VesselOwnerId",
-                table: "VesselRecords",
-                column: "VesselOwnerId");
-
-            migrationBuilder.CreateIndex(
                 name: "IX_VesselRecords_VesselTypeId",
                 table: "VesselRecords",
                 column: "VesselTypeId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_VesselVisits_CreatedAt",
-                table: "VesselVisits",
-                column: "CreatedAt");
+                name: "IX_VesselVisitDecisions_VesselVisitId",
+                table: "VesselVisitDecisions",
+                column: "VesselVisitId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_VesselVisits_CreatedBy",
                 table: "VesselVisits",
                 column: "CreatedBy");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_VesselVisits_EstimatedArrival",
-                table: "VesselVisits",
-                column: "EstimatedArrival");
 
             migrationBuilder.CreateIndex(
                 name: "IX_VesselVisits_ImoNumber",
@@ -432,16 +449,19 @@ namespace Infrastructure.Migrations
                 name: "VesselRecords");
 
             migrationBuilder.DropTable(
+                name: "VesselVisitDecisions");
+
+            migrationBuilder.DropTable(
                 name: "CargoManifests");
 
             migrationBuilder.DropTable(
                 name: "Docks");
 
             migrationBuilder.DropTable(
-                name: "StaffMembers");
+                name: "Organizations");
 
             migrationBuilder.DropTable(
-                name: "Organizations");
+                name: "StaffMembers");
 
             migrationBuilder.DropTable(
                 name: "VesselTypes");
