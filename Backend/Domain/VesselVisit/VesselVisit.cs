@@ -8,11 +8,17 @@ public class VesselVisit
     public DateTimeOffset EstimatedDeparture { get; private set; }
     public VesselVisitStatus Status { get; private set; }
     
+    public int? AssignedDockId { get; private set; }
+    public string? RejectionReason { get; private set; }
+    
     private readonly List<CrewMember> _crewMembers = new();
     public IReadOnlyCollection<CrewMember> CrewMembers => _crewMembers.AsReadOnly();
     
     private readonly List<CargoManifest> _cargoManifests = new();
     public IReadOnlyCollection<CargoManifest> CargoManifests => _cargoManifests.AsReadOnly();
+    
+    private readonly List<VesselVisitDecision> _decisionLog = new();
+    public IReadOnlyCollection<VesselVisitDecision> DecisionLog => _decisionLog.AsReadOnly();
     
     public int CreatedBy { get; private set; }
     public DateTime CreatedAt { get; private set; }
@@ -128,22 +134,57 @@ public class VesselVisit
         UpdatedAt = DateTime.UtcNow;
     }
 
-    public void Approve()
+    public void Approve(int officerId, int dockId)
     {
         if (Status != VesselVisitStatus.Submitted)
             throw new InvalidOperationException("Only submitted vessel visits can be approved.");
 
+        if (officerId <= 0)
+            throw new ArgumentException("Officer ID must be valid.", nameof(officerId));
+
+        if (dockId <= 0)
+            throw new ArgumentException("Dock ID must be valid.", nameof(dockId));
+
         Status = VesselVisitStatus.Approved;
+        AssignedDockId = dockId;
         UpdatedAt = DateTime.UtcNow;
+
+        // Log the decision
+        var decision = new VesselVisitDecision(
+            Id,
+            DecisionType.Approved,
+            officerId,
+            dockId,
+            null);
+        _decisionLog.Add(decision);
     }
 
-    public void Reject()
+    public void Reject(int officerId, string rejectionReason)
     {
         if (Status != VesselVisitStatus.Submitted)
             throw new InvalidOperationException("Only submitted vessel visits can be rejected.");
 
+        if (officerId <= 0)
+            throw new ArgumentException("Officer ID must be valid.", nameof(officerId));
+
+        if (string.IsNullOrWhiteSpace(rejectionReason))
+            throw new ArgumentException("Rejection reason is required.", nameof(rejectionReason));
+
+        if (rejectionReason.Length < 10)
+            throw new ArgumentException("Rejection reason must be at least 10 characters.", nameof(rejectionReason));
+
         Status = VesselVisitStatus.Rejected;
+        RejectionReason = rejectionReason;
         UpdatedAt = DateTime.UtcNow;
+
+        // Log the decision
+        var decision = new VesselVisitDecision(
+            Id,
+            DecisionType.Rejected,
+            officerId,
+            null,
+            rejectionReason);
+        _decisionLog.Add(decision);
     }
     
     public void ChangeStatus(VesselVisitStatus newStatus)

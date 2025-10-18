@@ -2,10 +2,14 @@ using System.Text.RegularExpressions;
 
 namespace Domain.Resource;
 
-public record ResourceCode
+public class ResourceCode
 {
     private static readonly Regex Alphanumeric = new Regex("^[a-zA-Z0-9]*$", RegexOptions.Compiled);
-    public string Value { get; }
+    public string Value { get; private set; } = string.Empty;
+    
+    private ResourceCode()
+    {
+    }
 
     public ResourceCode(string code)
     {

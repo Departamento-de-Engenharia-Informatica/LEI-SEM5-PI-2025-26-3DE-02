@@ -8,8 +8,11 @@ public record VesselVisitDto(
     DateTimeOffset EstimatedArrival,
     DateTimeOffset EstimatedDeparture,
     VesselVisitStatus Status,
+    int? AssignedDockId,
+    string? RejectionReason,
     List<CrewMemberDto> CrewMembers,
     List<CargoManifestDto> CargoManifests,
+    List<VesselVisitDecisionDto> DecisionLog,
     int CreatedBy,
     DateTime CreatedAt,
     DateTime UpdatedAt);

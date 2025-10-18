@@ -130,26 +130,44 @@ public class VesselVisitService : IVesselVisitService
         return MapToDto(vesselVisit);
     }
 
-    public async Task<VesselVisitDto> Approve(int id)
+    public async Task<VesselVisitDto> Approve(int id, ApproveVesselVisitDto dto)
     {
+        dto.Validate();
+
         var vesselVisit = await _vesselVisitRepository.GetByIdAsync(id);
         if (vesselVisit == null)
             throw new NotFoundHttpException($"Vessel visit with ID {id} not found.");
 
-        vesselVisit.Approve();
+        // TODO: Validate that the officer exists and is a Port Authority Officer
+        // TODO: Validate that the dock exists and is available during the vessel's arrival/departure window
+
+        vesselVisit.Approve(dto.OfficerId, dto.DockId);
         await _vesselVisitRepository.UpdateAsync(vesselVisit);
         return MapToDto(vesselVisit);
     }
 
-    public async Task<VesselVisitDto> Reject(int id)
+    public async Task<VesselVisitDto> Reject(int id, RejectVesselVisitDto dto)
     {
+        dto.Validate();
+
         var vesselVisit = await _vesselVisitRepository.GetByIdAsync(id);
         if (vesselVisit == null)
             throw new NotFoundHttpException($"Vessel visit with ID {id} not found.");
 
-        vesselVisit.Reject();
+        // TODO: Validate that the officer exists and is a Port Authority Officer
+
+        vesselVisit.Reject(dto.OfficerId, dto.RejectionReason);
         await _vesselVisitRepository.UpdateAsync(vesselVisit);
         return MapToDto(vesselVisit);
+    }
+
+    public async Task<List<VesselVisitDecisionDto>> GetDecisionLog(int vesselVisitId)
+    {
+        var vesselVisit = await _vesselVisitRepository.GetByIdAsync(vesselVisitId);
+        if (vesselVisit == null)
+            throw new NotFoundHttpException($"Vessel visit with ID {vesselVisitId} not found.");
+
+        return vesselVisit.DecisionLog.Select(MapDecisionToDto).ToList();
     }
 
     public async Task<VesselVisitDto> AddCargoManifest(int vesselVisitId, CreateCargoManifestDto dto)
@@ -215,8 +233,11 @@ public class VesselVisitService : IVesselVisitService
             vesselVisit.EstimatedArrival,
             vesselVisit.EstimatedDeparture,
             vesselVisit.Status,
+            vesselVisit.AssignedDockId,
+            vesselVisit.RejectionReason,
             vesselVisit.CrewMembers.Select(MapCrewMemberToDto).ToList(),
             vesselVisit.CargoManifests.Select(MapCargoManifestToDto).ToList(),
+            vesselVisit.DecisionLog.Select(MapDecisionToDto).ToList(),
             vesselVisit.CreatedBy,
             vesselVisit.CreatedAt,
             vesselVisit.UpdatedAt);
@@ -247,5 +268,16 @@ public class VesselVisitService : IVesselVisitService
             container.Bay,
             container.Row,
             container.Tier);
+    }
+
+    private static VesselVisitDecisionDto MapDecisionToDto(VesselVisitDecision decision)
+    {
+        return new VesselVisitDecisionDto(
+            decision.Id,
+            decision.DecisionType,
+            decision.OfficerId,
+            decision.AssignedDockId,
+            decision.RejectionReason,
+            decision.DecisionTimestamp);
     }
 }

@@ -28,6 +28,13 @@ public class VesselVisitConfiguration : IEntityTypeConfiguration<VesselVisitEnti
             .IsRequired()
             .HasConversion<string>();
 
+        builder.Property(v => v.AssignedDockId)
+            .IsRequired(false); // Nullable
+
+        builder.Property(v => v.RejectionReason)
+            .IsRequired(false) // Nullable
+            .HasMaxLength(1000);
+
         builder.Property(v => v.CreatedBy)
             .IsRequired();
 
@@ -126,8 +133,43 @@ public class VesselVisitConfiguration : IEntityTypeConfiguration<VesselVisitEnti
             manifestBuilder.HasIndex("VesselVisitId");
         });
         
+        // Configure DecisionLog as owned collection
+        builder.OwnsMany(v => v.DecisionLog, decisionBuilder =>
+        {
+            decisionBuilder.ToTable("VesselVisitDecisions");
+            
+            decisionBuilder.WithOwner()
+                .HasForeignKey("VesselVisitId");
+
+            decisionBuilder.Property<int>("Id")
+                .ValueGeneratedOnAdd();
+
+            decisionBuilder.HasKey("Id");
+
+            decisionBuilder.Property(d => d.DecisionType)
+                .IsRequired()
+                .HasConversion<string>();
+
+            decisionBuilder.Property(d => d.OfficerId)
+                .IsRequired();
+
+            decisionBuilder.Property(d => d.AssignedDockId)
+                .IsRequired(false);
+
+            decisionBuilder.Property(d => d.RejectionReason)
+                .IsRequired(false)
+                .HasMaxLength(1000);
+
+            decisionBuilder.Property(d => d.DecisionTimestamp)
+                .IsRequired();
+
+            decisionBuilder.HasIndex("VesselVisitId");
+            decisionBuilder.HasIndex(d => d.DecisionTimestamp);
+        });
+        
         builder.HasIndex(v => v.ImoNumber);
         builder.HasIndex(v => v.Status);
+        builder.HasIndex(v => v.AssignedDockId);
         builder.HasIndex(v => v.CreatedBy);
         builder.HasIndex(v => v.EstimatedArrival);
         builder.HasIndex(v => v.CreatedAt);

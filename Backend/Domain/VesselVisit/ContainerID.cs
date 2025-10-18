@@ -2,11 +2,13 @@
 
 namespace Domain.VesselVisit;
 
-public record ContainerID
+public class ContainerID
 {
     private static readonly Regex Iso6346Pattern = new Regex(@"^[A-Z]{3}U\d{6}\d$", RegexOptions.Compiled);
     
-    public string Value { get; }
+    public string Value { get; private set; }
+    
+    private ContainerID() { }
     
     public ContainerID(string value)
     {
@@ -26,5 +28,17 @@ public record ContainerID
     public override string ToString()
     {
         return Value;
+    }
+    
+    public override bool Equals(object? obj)
+    {
+        if (obj is ContainerID other)
+            return Value == other.Value;
+        return false;
+    }
+    
+    public override int GetHashCode()
+    {
+        return Value?.GetHashCode() ?? 0;
     }
 }

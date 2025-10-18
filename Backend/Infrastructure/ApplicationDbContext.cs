@@ -100,8 +100,17 @@ public class ApplicationDbContext : DbContext
             entity.Property(e => e.CreatedAt).IsRequired();
             entity.Property(e => e.UpdatedAt).IsRequired();
             entity.HasIndex(e => e.Id).IsUnique();
-            entity.OwnsOne(e => e.Email);
-            entity.OwnsOne(e => e.Phone);
+            
+            entity.OwnsOne(e => e.Email, email =>
+            {
+                email.Property(em => em.Value).HasColumnName("Email").IsRequired();
+            });
+            
+            entity.OwnsOne(e => e.Phone, phone =>
+            {
+                phone.Property(p => p.Value).HasColumnName("Phone").IsRequired();
+            });
+            
             entity.OwnsOne(e => e.OperationalWindow);
             // Map StatusChangeHistory as owned collection
             entity.OwnsMany(e => e.StatusChangeHistory, b =>
@@ -280,7 +289,11 @@ public class ApplicationDbContext : DbContext
                 .HasConversion(
                     v => v.Count > 0 ? string.Join(",", v) : "",
                     v => string.IsNullOrWhiteSpace(v) ? new List<string>() : v.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList()
-                );
+                ).Metadata.SetValueComparer(new Microsoft.EntityFrameworkCore.ChangeTracking.ValueComparer<List<string>>(
+                    (c1, c2) => (c1 ?? new List<string>()).SequenceEqual(c2 ?? new List<string>()),
+                    c => (c ?? new List<string>()).Aggregate(0, (a, v) => HashCode.Combine(a, v.GetHashCode())),
+                    c => (c ?? new List<string>()).ToList()
+                ));
         });
         
         modelBuilder.ApplyConfiguration(new VesselVisit.VesselVisitConfiguration());
@@ -336,3 +349,4 @@ public class ApplicationDbContext : DbContext
         };
     }
 }
+

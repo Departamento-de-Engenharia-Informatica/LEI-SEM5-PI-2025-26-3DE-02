@@ -1,0 +1,99 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+actor "Port Authority Officer" as officer
+participant "System" as system
+database "Database" as db
+
+title System Sequence Diagram - US2.2.7 - Review and Approve/Reject Vessel Visit Notifications
+
+activate officer
+
+== Review Pending VVNs ==
+officer -> system : Request list of pending VVNs (status = "Submitted")
+activate system
+system -> db : Query VVNs with status "Submitted"
+activate db
+db --> system : Return pending VVNs
+deactivate db
+system --> officer : Display list of pending VVNs
+deactivate system
+
+officer -> system : Select VVN to review (VVN ID)
+activate system
+system -> db : Fetch VVN details (cargo, crew, vessel info)
+activate db
+db --> system : Return VVN details
+deactivate db
+system --> officer : Display VVN details for review
+deactivate system
+
+== Decision: Approve or Reject ==
+alt Officer Approves VVN
+    officer -> system : Approve VVN (VVN ID, Officer ID, Dock ID)
+    activate system
+    
+    system -> system : Validate VVN status is "Submitted"
+    alt Invalid status
+        system --> officer : Reject (Only submitted VVNs can be approved)
+    else Valid status
+        system -> db : Check dock exists and is available
+        activate db
+        db --> system : Return dock availability
+        deactivate db
+        
+        alt Dock unavailable
+            system --> officer : Reject (Dock unavailable for requested period)
+        else Dock available
+            system -> system : Update VVN status to "Approved"
+            system -> system : Assign Dock ID to VVN
+            system -> system : Create decision log entry (Approved, Officer ID, Dock ID, Timestamp)
+            
+            system -> db : Save VVN and decision log
+            activate db
+            db --> system : Confirm save
+            deactivate db
+            
+            system --> officer : Confirm approval (VVN approved, Dock assigned)
+        end
+    end
+    deactivate system
+
+else Officer Rejects VVN
+    officer -> system : Reject VVN (VVN ID, Officer ID, Rejection Reason)
+    activate system
+    
+    system -> system : Validate VVN status is "Submitted"
+    alt Invalid status
+        system --> officer : Reject (Only submitted VVNs can be rejected)
+    else Valid status
+        system -> system : Validate rejection reason (min 10 characters)
+        alt Invalid reason
+            system --> officer : Reject (Rejection reason too short)
+        else Valid reason
+            system -> system : Update VVN status to "Rejected"
+            system -> system : Store rejection reason
+            system -> system : Create decision log entry (Rejected, Officer ID, Reason, Timestamp)
+            
+            system -> db : Save VVN and decision log
+            activate db
+            db --> system : Confirm save
+            deactivate db
+            
+            system --> officer : Confirm rejection (VVN rejected with reason)
+            
+            note right of system
+                The Shipping Agent Representative
+                can now review and update the VVN
+                for resubmission
+            end note
+        end
+    end
+    deactivate system
+end
+
+deactivate officer
+
+@enduml

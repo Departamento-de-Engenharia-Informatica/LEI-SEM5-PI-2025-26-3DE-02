@@ -81,17 +81,24 @@ public class VesselVisitController : ControllerBase
     }
     
     [HttpPost("{id}/approve")]
-    public async Task<ActionResult<VesselVisitDto>> Approve(int id)
+    public async Task<ActionResult<VesselVisitDto>> Approve(int id, [FromBody] ApproveVesselVisitDto dto)
     {
-        var approved = await _service.Approve(id);
+        var approved = await _service.Approve(id, dto);
         return Ok(approved);
     }
     
     [HttpPost("{id}/reject")]
-    public async Task<ActionResult<VesselVisitDto>> Reject(int id)
+    public async Task<ActionResult<VesselVisitDto>> Reject(int id, [FromBody] RejectVesselVisitDto dto)
     {
-        var rejected = await _service.Reject(id);
+        var rejected = await _service.Reject(id, dto);
         return Ok(rejected);
+    }
+
+    [HttpGet("{id}/decision-log")]
+    public async Task<ActionResult<List<VesselVisitDecisionDto>>> GetDecisionLog(int id)
+    {
+        var decisionLog = await _service.GetDecisionLog(id);
+        return Ok(decisionLog);
     }
 
     [HttpPost("{id}/cargo-manifests")]

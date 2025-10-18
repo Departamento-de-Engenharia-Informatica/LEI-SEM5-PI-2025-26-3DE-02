@@ -1,0 +1,24 @@
+﻿@startuml C4 Component Diagram for Port Management System US2.2.8
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+Container(webapi, "Web Application", "ASP.NET Core", "Application Frontend for Port Management System")
+ContainerDb(db, "Database", "SQL Server", "Stores vessel visit notifications, cargo manifests, and container data")
+
+System_Boundary(api, "API Application") {
+    Component(vesselVisitController, "VesselVisit Controller", "C#", "Allows Shipping Agent Representatives to create, update, submit, and retrieve Vessel Visit Notifications (VVNs)")
+    Component(vesselVisitService, "VesselVisit Service", "C#", "Handles business logic for VVN management including status transitions, validation, and cargo manifest operations")
+    Component(vesselVisitRepo, "VesselVisit Repository", "C#", "Manages data access for vessel visit notifications and associated cargo manifests")
+    Component(cargoManifestService, "CargoManifest Service", "C#", "Validates cargo manifests and container data (ISO 6346 compliance)")
+    Component(vesselService, "Vessel Service", "C#", "Validates vessel existence and retrieves vessel information")
+    Component(authService, "Authentication Service", "C#", "Verifies Shipping Agent Representative authorization")
+}
+
+Rel(webapi, vesselVisitController, "Makes API calls to", "JSON/HTTPS")
+Rel(vesselVisitController, vesselVisitService, "Uses")
+Rel(vesselVisitService, vesselVisitRepo, "Uses")
+Rel(vesselVisitService, cargoManifestService, "Validates cargo data with")
+Rel(vesselVisitService, vesselService, "Validates vessel with")
+Rel(vesselVisitService, authService, "Authenticates with")
+Rel(vesselVisitRepo, db, "Reads from and writes to", "Entity Framework")
+
+@enduml

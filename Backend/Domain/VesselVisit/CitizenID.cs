@@ -2,10 +2,12 @@
 
 namespace Domain.VesselVisit;
 
-public record CitizenID
+public class CitizenID
 {
     private static readonly Regex Alphanumeric = new Regex("^[a-zA-Z0-9]*$", RegexOptions.Compiled);
-    public string Value { get; }
+    public string Value { get; private set; }
+    
+    private CitizenID() { }
     
     public CitizenID(string code)
     {
@@ -34,5 +36,17 @@ public record CitizenID
     public static explicit operator CitizenID(string value)
     {
         return new CitizenID(value);
+    }
+    
+    public override bool Equals(object? obj)
+    {
+        if (obj is CitizenID other)
+            return Value == other.Value;
+        return false;
+    }
+    
+    public override int GetHashCode()
+    {
+        return Value?.GetHashCode() ?? 0;
     }
 }

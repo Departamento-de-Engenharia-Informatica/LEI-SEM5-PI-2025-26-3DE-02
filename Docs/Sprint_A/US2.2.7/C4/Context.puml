@@ -1,0 +1,14 @@
+﻿@startuml C4 Context Diagram for Port Management System US2.2.8
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+Person(agent, "Shipping Agent Representative", "Submits vessel visit notifications and cargo manifests, updates draft VVNs, tracks approval status.")
+Person(officer, "Port Authority Officer", "Reviews and approves submitted vessel visit notifications for berthing and operations planning.")
+
+System_Boundary(pms, "Port Management System") {
+    System(api, "Port Management API", "Manages vessel visit notifications including cargo manifests, container data validation, and approval workflows.")
+}
+
+Rel(agent, api, "Creates, edits, and submits vessel visit notifications (VVNs) with cargo data")
+Rel(officer, api, "Reviews and approves/rejects submitted VVNs")
+
+@enduml
