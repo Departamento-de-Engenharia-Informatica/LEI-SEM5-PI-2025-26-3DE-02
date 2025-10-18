@@ -1,8 +1,9 @@
+using Domain.Shared;
+
 namespace Domain.Resource;
 
-public class Resource
+public class Resource : Entity<ResourceId>, IAggregateRoot
 {
-    public int Id { get; private set; }
     public ResourceCode Code { get; private set; } = null!;
     public string Description { get; private set; } = null!;
     public ResourceKind Kind { get; private set; }

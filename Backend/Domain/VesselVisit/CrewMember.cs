@@ -1,6 +1,8 @@
-﻿namespace Domain.VesselVisit;
+﻿using Domain.Shared;
 
-public class CrewMember
+namespace Domain.VesselVisit;
+
+public class CrewMember : IValueObject
 {
     public string Name { get; private set; }
     public CitizenID CitizenId { get; private set; }

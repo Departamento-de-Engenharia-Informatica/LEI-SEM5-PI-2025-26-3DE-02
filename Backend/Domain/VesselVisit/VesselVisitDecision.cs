@@ -1,9 +1,10 @@
-﻿namespace Domain.VesselVisit;
+﻿using Domain.Shared;
 
-public class VesselVisitDecision
+namespace Domain.VesselVisit;
+
+public class VesselVisitDecision : Entity<VesselVisitDecisionId>
 {
-    public int Id { get; private set; }
-    public int VesselVisitId { get; private set; }
+    public VesselVisitId VesselVisitId { get; private set; }
     public DecisionType DecisionType { get; private set; }
     public int OfficerId { get; private set; }
     public int? AssignedDockId { get; private set; }
@@ -13,7 +14,7 @@ public class VesselVisitDecision
     private VesselVisitDecision() { }
 
     public VesselVisitDecision(
-        int vesselVisitId,
+        VesselVisitId vesselVisitId,
         DecisionType decisionType,
         int officerId,
         int? assignedDockId = null,
@@ -41,4 +42,3 @@ public class VesselVisitDecision
             throw new ArgumentException("Rejection reason must be at least 10 characters.");
     }
 }
-

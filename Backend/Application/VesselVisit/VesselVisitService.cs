@@ -2,6 +2,7 @@
 using Domain.Common;
 using Domain.VesselVisit;
 using Domain.Vessel;
+using Domain.Shared;
 
 namespace Application.VesselVisit;
 
@@ -9,13 +10,16 @@ public class VesselVisitService : IVesselVisitService
 {
     private readonly IVesselVisitRepository _vesselVisitRepository;
     private readonly IVesselRecordRepository _vesselRecordRepository;
+    private readonly IUnitOfWork _unitOfWork;
 
     public VesselVisitService(
         IVesselVisitRepository vesselVisitRepository,
-        IVesselRecordRepository vesselRecordRepository)
+        IVesselRecordRepository vesselRecordRepository,
+        IUnitOfWork unitOfWork)
     {
         _vesselVisitRepository = vesselVisitRepository;
         _vesselRecordRepository = vesselRecordRepository;
+        _unitOfWork = unitOfWork;
     }
 
     public async Task<List<VesselVisitDto>> GetAll()
@@ -26,7 +30,7 @@ public class VesselVisitService : IVesselVisitService
 
     public async Task<VesselVisitDto> GetById(int id)
     {
-        var vesselVisit = await _vesselVisitRepository.GetByIdAsync(id);
+        var vesselVisit = await _vesselVisitRepository.GetByIdAsync(new VesselVisitId(id));
         if (vesselVisit == null)
             throw new NotFoundHttpException($"Vessel visit with ID {id} not found.");
 
@@ -102,6 +106,7 @@ public class VesselVisitService : IVesselVisitService
         }
         
         var savedVesselVisit = await _vesselVisitRepository.AddAsync(vesselVisit);
+        await _unitOfWork.CommitAsync();
         return MapToDto(savedVesselVisit);
     }
 
@@ -109,24 +114,24 @@ public class VesselVisitService : IVesselVisitService
     {
         dto.Validate();
 
-        var vesselVisit = await _vesselVisitRepository.GetByIdAsync(id);
+        var vesselVisit = await _vesselVisitRepository.GetByIdAsync(new VesselVisitId(id));
         if (vesselVisit == null)
             throw new NotFoundHttpException($"Vessel visit with ID {id} not found.");
         
         vesselVisit.UpdateEstimatedTimes(dto.EstimatedArrival, dto.EstimatedDeparture);
 
-        await _vesselVisitRepository.UpdateAsync(vesselVisit);
+        await _unitOfWork.CommitAsync();
         return MapToDto(vesselVisit);
     }
 
     public async Task<VesselVisitDto> Submit(int id)
     {
-        var vesselVisit = await _vesselVisitRepository.GetByIdAsync(id);
+        var vesselVisit = await _vesselVisitRepository.GetByIdAsync(new VesselVisitId(id));
         if (vesselVisit == null)
             throw new NotFoundHttpException($"Vessel visit with ID {id} not found.");
 
         vesselVisit.Submit();
-        await _vesselVisitRepository.UpdateAsync(vesselVisit);
+        await _unitOfWork.CommitAsync();
         return MapToDto(vesselVisit);
     }
 
@@ -134,7 +139,7 @@ public class VesselVisitService : IVesselVisitService
     {
         dto.Validate();
 
-        var vesselVisit = await _vesselVisitRepository.GetByIdAsync(id);
+        var vesselVisit = await _vesselVisitRepository.GetByIdAsync(new VesselVisitId(id));
         if (vesselVisit == null)
             throw new NotFoundHttpException($"Vessel visit with ID {id} not found.");
 
@@ -142,7 +147,7 @@ public class VesselVisitService : IVesselVisitService
         // TODO: Validate that the dock exists and is available during the vessel's arrival/departure window
 
         vesselVisit.Approve(dto.OfficerId, dto.DockId);
-        await _vesselVisitRepository.UpdateAsync(vesselVisit);
+        await _unitOfWork.CommitAsync();
         return MapToDto(vesselVisit);
     }
 
@@ -150,20 +155,20 @@ public class VesselVisitService : IVesselVisitService
     {
         dto.Validate();
 
-        var vesselVisit = await _vesselVisitRepository.GetByIdAsync(id);
+        var vesselVisit = await _vesselVisitRepository.GetByIdAsync(new VesselVisitId(id));
         if (vesselVisit == null)
             throw new NotFoundHttpException($"Vessel visit with ID {id} not found.");
 
         // TODO: Validate that the officer exists and is a Port Authority Officer
 
         vesselVisit.Reject(dto.OfficerId, dto.RejectionReason);
-        await _vesselVisitRepository.UpdateAsync(vesselVisit);
+        await _unitOfWork.CommitAsync();
         return MapToDto(vesselVisit);
     }
 
     public async Task<List<VesselVisitDecisionDto>> GetDecisionLog(int vesselVisitId)
     {
-        var vesselVisit = await _vesselVisitRepository.GetByIdAsync(vesselVisitId);
+        var vesselVisit = await _vesselVisitRepository.GetByIdAsync(new VesselVisitId(vesselVisitId));
         if (vesselVisit == null)
             throw new NotFoundHttpException($"Vessel visit with ID {vesselVisitId} not found.");
 
@@ -172,7 +177,7 @@ public class VesselVisitService : IVesselVisitService
 
     public async Task<VesselVisitDto> AddCargoManifest(int vesselVisitId, CreateCargoManifestDto dto)
     {
-        var vesselVisit = await _vesselVisitRepository.GetByIdAsync(vesselVisitId);
+        var vesselVisit = await _vesselVisitRepository.GetByIdAsync(new VesselVisitId(vesselVisitId));
         if (vesselVisit == null)
             throw new NotFoundHttpException($"Vessel visit with ID {vesselVisitId} not found.");
 
@@ -192,24 +197,24 @@ public class VesselVisitService : IVesselVisitService
         }
         
         vesselVisit.AddCargoManifest(manifest);
-        await _vesselVisitRepository.UpdateAsync(vesselVisit);
+        await _unitOfWork.CommitAsync();
         return MapToDto(vesselVisit);
     }
 
     public async Task<VesselVisitDto> RemoveCargoManifest(int vesselVisitId, ManifestType manifestType)
     {
-        var vesselVisit = await _vesselVisitRepository.GetByIdAsync(vesselVisitId);
+        var vesselVisit = await _vesselVisitRepository.GetByIdAsync(new VesselVisitId(vesselVisitId));
         if (vesselVisit == null)
             throw new NotFoundHttpException($"Vessel visit with ID {vesselVisitId} not found.");
 
         vesselVisit.RemoveCargoManifest(manifestType);
-        await _vesselVisitRepository.UpdateAsync(vesselVisit);
+        await _unitOfWork.CommitAsync();
         return MapToDto(vesselVisit);
     }
 
     public async Task<VesselVisitDto> AddCrewMembers(int vesselVisitId, List<CreateCrewMemberDto> crewMembers)
     {
-        var vesselVisit = await _vesselVisitRepository.GetByIdAsync(vesselVisitId);
+        var vesselVisit = await _vesselVisitRepository.GetByIdAsync(new VesselVisitId(vesselVisitId));
         if (vesselVisit == null)
             throw new NotFoundHttpException($"Vessel visit with ID {vesselVisitId} not found.");
 
@@ -221,14 +226,14 @@ public class VesselVisitService : IVesselVisitService
                 crewDto.Nationality);
         }
 
-        await _vesselVisitRepository.UpdateAsync(vesselVisit);
+        await _unitOfWork.CommitAsync();
         return MapToDto(vesselVisit);
     }
 
     private static VesselVisitDto MapToDto(Domain.VesselVisit.VesselVisit vesselVisit)
     {
         return new VesselVisitDto(
-            vesselVisit.Id,
+            vesselVisit.Id.AsInt(),
             vesselVisit.ImoNumber,
             vesselVisit.EstimatedArrival,
             vesselVisit.EstimatedDeparture,
@@ -254,7 +259,7 @@ public class VesselVisitService : IVesselVisitService
     private static CargoManifestDto MapCargoManifestToDto(CargoManifest manifest)
     {
         return new CargoManifestDto(
-            manifest.Id,
+            manifest.Id.AsInt(),
             manifest.ManifestType,
             manifest.Containers.Select(MapContainerToDto).ToList());
     }
@@ -273,7 +278,7 @@ public class VesselVisitService : IVesselVisitService
     private static VesselVisitDecisionDto MapDecisionToDto(VesselVisitDecision decision)
     {
         return new VesselVisitDecisionDto(
-            decision.Id,
+            decision.Id.AsInt(),
             decision.DecisionType,
             decision.OfficerId,
             decision.AssignedDockId,

@@ -1,8 +1,9 @@
 ﻿using System.Text.RegularExpressions;
+using Domain.Shared;
 
 namespace Domain.VesselVisit;
 
-public class CitizenID
+public class CitizenID : IValueObject
 {
     private static readonly Regex Alphanumeric = new Regex("^[a-zA-Z0-9]*$", RegexOptions.Compiled);
     public string Value { get; private set; }

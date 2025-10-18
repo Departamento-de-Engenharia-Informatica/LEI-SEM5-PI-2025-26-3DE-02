@@ -1,14 +1,15 @@
-﻿namespace Domain.VesselVisit;
+﻿using Domain.Shared;
 
-public class CargoManifest
+namespace Domain.VesselVisit;
+
+public class CargoManifest : Entity<CargoManifestId>
 {
-    public int Id { get; private set; }
     public ManifestType ManifestType { get; private set; }
     
     private readonly List<Container> _containers = new();
     public IReadOnlyCollection<Container> Containers => _containers.AsReadOnly();
     
-    public int VesselVisitId { get; private set; }
+    public VesselVisitId? VesselVisitId { get; private set; }
     
     private CargoManifest() { }
 
@@ -55,4 +56,3 @@ public class CargoManifest
         }
     }
 }
-

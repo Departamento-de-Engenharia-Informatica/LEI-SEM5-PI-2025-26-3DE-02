@@ -1,8 +1,9 @@
-﻿namespace Domain.VesselVisit;
+﻿using Domain.Shared;
 
-public class VesselVisit
+namespace Domain.VesselVisit;
+
+public class VesselVisit : Entity<VesselVisitId>, IAggregateRoot
 {
-    public int Id { get; private set; }
     public string ImoNumber { get; private set; } = null!;
     public DateTimeOffset EstimatedArrival { get; private set; }
     public DateTimeOffset EstimatedDeparture { get; private set; }

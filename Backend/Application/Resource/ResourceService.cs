@@ -1,16 +1,19 @@
 using Application.Resource.Dtos;
 using Domain.Common;
 using Domain.Resource;
+using Domain.Shared;
 
 namespace Application.Resource;
 
 public class ResourceService : IResourceService
 {
     private readonly IResourceRepository _resourceRepository;
+    private readonly IUnitOfWork _unitOfWork;
 
-    public ResourceService(IResourceRepository resourceRepository)
+    public ResourceService(IResourceRepository resourceRepository, IUnitOfWork unitOfWork)
     {
         _resourceRepository = resourceRepository;
+        _unitOfWork = unitOfWork;
     }
 
     public async Task<List<ResourceDto>> GetAllResources()
@@ -21,7 +24,7 @@ public class ResourceService : IResourceService
 
     public async Task<ResourceDto> GetResourceById(int id)
     {
-        var resource = await _resourceRepository.FindByIdAsync(id);
+        var resource = await _resourceRepository.GetByIdAsync(new ResourceId(id));
         if (resource == null)
             throw new NotFoundHttpException("Resource not found");
 
@@ -72,14 +75,15 @@ public class ResourceService : IResourceService
             dto.RequiredQualificationCodes ?? new List<string>()
         );
 
-        await _resourceRepository.SaveAsync(resource);
+        await _resourceRepository.AddAsync(resource);
+        await _unitOfWork.CommitAsync();
 
         return MapToDto(resource);
     }
 
     public async Task<ResourceDto> UpdateResource(int id, UpdateResourceDto dto)
     {
-        var resource = await _resourceRepository.FindByIdAsync(id);
+        var resource = await _resourceRepository.GetByIdAsync(new ResourceId(id));
         if (resource == null)
             throw new NotFoundHttpException("Resource not found");
 
@@ -94,20 +98,20 @@ public class ResourceService : IResourceService
         var operationalCapacity = CreateOperationalCapacity(dto);
         resource.ChangeOperationalCapacity(operationalCapacity);
 
-        await _resourceRepository.UpdateAsync(resource);
+        await _unitOfWork.CommitAsync();
 
         return MapToDto(resource);
     }
 
     public async Task UpdateResourceStatus(int id, UpdateResourceStatusDto dto)
     {
-        var resource = await _resourceRepository.FindByIdAsync(id);
+        var resource = await _resourceRepository.GetByIdAsync(new ResourceId(id));
         if (resource == null)
             throw new NotFoundHttpException("Resource not found");
 
         resource.ChangeStatus(dto.Status);
 
-        await _resourceRepository.UpdateAsync(resource);
+        await _unitOfWork.CommitAsync();
     }
 
     private static OperationalCapacity CreateOperationalCapacity(CreateResourceDto dto)
@@ -151,7 +155,7 @@ public class ResourceService : IResourceService
     private static ResourceDto MapToDto(Domain.Resource.Resource resource)
     {
         return new ResourceDto(
-            resource.Id,
+            resource.Id.AsInt(),
             resource.Code.Value,
             resource.Description,
             resource.Kind,

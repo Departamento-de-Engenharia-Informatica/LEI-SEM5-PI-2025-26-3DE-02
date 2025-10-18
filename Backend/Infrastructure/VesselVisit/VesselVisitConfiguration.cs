@@ -12,6 +12,9 @@ public class VesselVisitConfiguration : IEntityTypeConfiguration<VesselVisitEnti
         builder.HasKey(v => v.Id);
 
         builder.Property(v => v.Id)
+            .HasConversion(
+                id => id.AsInt(),
+                value => new VesselVisitId(value))
             .ValueGeneratedOnAdd();
 
         builder.Property(v => v.ImoNumber)
@@ -81,10 +84,13 @@ public class VesselVisitConfiguration : IEntityTypeConfiguration<VesselVisitEnti
             manifestBuilder.WithOwner()
                 .HasForeignKey("VesselVisitId");
 
-            manifestBuilder.Property<int>("Id")
+            manifestBuilder.Property(m => m.Id)
+                .HasConversion(
+                    id => id.AsInt(),
+                    value => new CargoManifestId(value))
                 .ValueGeneratedOnAdd();
 
-            manifestBuilder.HasKey("Id");
+            manifestBuilder.HasKey(m => m.Id);
 
             manifestBuilder.Property(m => m.ManifestType)
                 .IsRequired()
@@ -97,18 +103,21 @@ public class VesselVisitConfiguration : IEntityTypeConfiguration<VesselVisitEnti
                 containerBuilder.WithOwner()
                     .HasForeignKey("CargoManifestId");
 
-                containerBuilder.Property<int>("Id")
+                containerBuilder.Property(c => c.Id)
+                    .HasConversion(
+                        id => id.AsInt(),
+                        value => new ContainerEntityId(value))
                     .ValueGeneratedOnAdd();
 
-                containerBuilder.HasKey("Id");
+                containerBuilder.HasKey(c => c.Id);
                 
-                containerBuilder.OwnsOne(c => c.ContainerID, containerIdBuilder =>
-                {
-                    containerIdBuilder.Property(cid => cid.Value)
-                        .HasColumnName("ContainerID")
-                        .IsRequired()
-                        .HasMaxLength(11); // ISO 6346: 3 letters + U + 6 digits + 1 check digit
-                });
+                containerBuilder.Property(c => c.ContainerID)
+                    .HasConversion(
+                        cid => cid.Value,
+                        value => new ContainerID(value))
+                    .HasColumnName("ContainerID")
+                    .IsRequired()
+                    .HasMaxLength(11); // ISO 6346: 3 letters + U + 6 digits + 1 check digit
 
                 containerBuilder.Property(c => c.CargoDescription)
                     .IsRequired()
@@ -141,10 +150,13 @@ public class VesselVisitConfiguration : IEntityTypeConfiguration<VesselVisitEnti
             decisionBuilder.WithOwner()
                 .HasForeignKey("VesselVisitId");
 
-            decisionBuilder.Property<int>("Id")
+            decisionBuilder.Property(d => d.Id)
+                .HasConversion(
+                    id => id.AsInt(),
+                    value => new VesselVisitDecisionId(value))
                 .ValueGeneratedOnAdd();
 
-            decisionBuilder.HasKey("Id");
+            decisionBuilder.HasKey(d => d.Id);
 
             decisionBuilder.Property(d => d.DecisionType)
                 .IsRequired()
@@ -162,16 +174,12 @@ public class VesselVisitConfiguration : IEntityTypeConfiguration<VesselVisitEnti
 
             decisionBuilder.Property(d => d.DecisionTimestamp)
                 .IsRequired();
-
+            
             decisionBuilder.HasIndex("VesselVisitId");
-            decisionBuilder.HasIndex(d => d.DecisionTimestamp);
         });
-        
+
         builder.HasIndex(v => v.ImoNumber);
         builder.HasIndex(v => v.Status);
-        builder.HasIndex(v => v.AssignedDockId);
         builder.HasIndex(v => v.CreatedBy);
-        builder.HasIndex(v => v.EstimatedArrival);
-        builder.HasIndex(v => v.CreatedAt);
     }
 }

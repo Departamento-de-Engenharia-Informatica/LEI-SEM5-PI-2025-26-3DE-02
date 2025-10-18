@@ -248,6 +248,12 @@ public class ApplicationDbContext : DbContext
         {
             entity.HasKey(r => r.Id);
             
+            entity.Property(r => r.Id)
+                .HasConversion(
+                    id => id.AsInt(),
+                    value => new ResourceId(value))
+                .ValueGeneratedOnAdd();
+            
             entity.OwnsOne(r => r.Code, code =>
             {
                 code.Property(c => c.Value)

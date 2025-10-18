@@ -3,25 +3,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure.Resource;
 
-public class ResourceRepository : IResourceRepository
+public class ResourceRepository(ApplicationDbContext context)
+    : BaseRepository<Domain.Resource.Resource, ResourceId>(context.Resources), IResourceRepository
 {
-    private readonly ApplicationDbContext _context;
-
-    public ResourceRepository(ApplicationDbContext context)
-    {
-        _context = context;
-    }
-
-    public async Task SaveAsync(Domain.Resource.Resource resource)
-    {
-        _context.Resources.Add(resource);
-        await _context.SaveChangesAsync();
-    }
-
-    public async Task<Domain.Resource.Resource?> FindByIdAsync(int id)
-    {
-        return await _context.Resources.FindAsync(id);
-    }
+    private readonly ApplicationDbContext _context = context ?? throw new ArgumentNullException(nameof(context));
 
     public async Task<Domain.Resource.Resource?> FindByCodeAsync(ResourceCode code)
     {
@@ -49,12 +34,6 @@ public class ResourceRepository : IResourceRepository
             query = query.Where(r => r.AssignedArea != null && r.AssignedArea.Contains(filter.AssignedArea));
 
         return await query.ToListAsync();
-    }
-
-    public async Task UpdateAsync(Domain.Resource.Resource resource)
-    {
-        _context.Resources.Update(resource);
-        await _context.SaveChangesAsync();
     }
 
     public async Task<bool> ExistsAsync(ResourceCode code)

@@ -1,16 +1,17 @@
-﻿namespace Domain.VesselVisit;
+﻿using Domain.Shared;
 
-public class Container
+namespace Domain.VesselVisit;
+
+public class Container : Entity<ContainerEntityId>
 {
-    public int Id { get; private set; }
-    public ContainerID ContainerID { get; private set; }
-    public string CargoDescription { get; private set; }
+    public ContainerID ContainerID { get; private set; } = null!;
+    public string CargoDescription { get; private set; } = null!;
     public CargoType CargoType { get; private set; }
     public int Bay { get; private set; }
     public int Row { get; private set; }
     public int Tier { get; private set; }
     
-    public int CargoManifestId { get; private set; }
+    public CargoManifestId? CargoManifestId { get; private set; }
     
     private Container() { }
 

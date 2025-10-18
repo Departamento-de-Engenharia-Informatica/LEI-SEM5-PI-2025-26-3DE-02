@@ -1,33 +1,42 @@
 ﻿using System.Text.RegularExpressions;
+using Domain.Shared;
 
 namespace Domain.VesselVisit;
 
-public class ContainerID
+public class ContainerID : IValueObject
 {
-    private static readonly Regex Iso6346Pattern = new Regex(@"^[A-Z]{3}U\d{6}\d$", RegexOptions.Compiled);
-    
+    private static readonly Regex Alphanumeric = new Regex("^[a-zA-Z0-9]*$", RegexOptions.Compiled);
     public string Value { get; private set; }
     
     private ContainerID() { }
     
-    public ContainerID(string value)
+    public ContainerID(string code)
     {
-        if (string.IsNullOrWhiteSpace(value))
-            throw new ArgumentException("Container ID cannot be null or empty.", nameof(value));
+        if (string.IsNullOrWhiteSpace(code))
+            throw new ArgumentException("Container ID cannot be null or whitespace");
 
-        var upperValue = value.Trim().ToUpperInvariant();
-        
-        if (!Iso6346Pattern.IsMatch(upperValue))
-            throw new ArgumentException(
-                "Container ID must comply with ISO 6346 format: 3 letters + 'U' + 6 digits + 1 check digit (e.g., MSKU3881445).",
-                nameof(value));
+        if (!Alphanumeric.IsMatch(code))
+            throw new ArgumentException("Container ID needs to be alphanumeric");
 
-        Value = upperValue;
+        if (code.Length > 20)
+            throw new ArgumentException("Container ID needs to be less than 20 characters");
+
+        Value = code.Trim().ToUpperInvariant();
     }
 
     public override string ToString()
     {
         return Value;
+    }
+
+    public static implicit operator string?(ContainerID? code)
+    {
+        return code?.Value;
+    }
+
+    public static explicit operator ContainerID(string value)
+    {
+        return new ContainerID(value);
     }
     
     public override bool Equals(object? obj)
@@ -42,3 +51,4 @@ public class ContainerID
         return Value?.GetHashCode() ?? 0;
     }
 }
+

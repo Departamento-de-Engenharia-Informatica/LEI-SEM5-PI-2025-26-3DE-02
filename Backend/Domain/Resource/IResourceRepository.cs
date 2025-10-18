@@ -1,12 +1,11 @@
+using Domain.Shared;
+
 namespace Domain.Resource;
 
-public interface IResourceRepository
+public interface IResourceRepository : IRepository<Resource, ResourceId>
 {
-    Task SaveAsync(Resource resource);
-    Task<Resource?> FindByIdAsync(int id);
     Task<Resource?> FindByCodeAsync(ResourceCode code);
     Task<IEnumerable<Resource>> FindAllAsync(ResourceFilter filter);
-    Task UpdateAsync(Resource resource);
     Task<bool> ExistsAsync(ResourceCode code);
 }
 
