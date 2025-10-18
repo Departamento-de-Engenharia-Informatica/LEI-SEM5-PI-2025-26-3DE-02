@@ -17,7 +17,7 @@ public class RepresentativeRepository(ApplicationDbContext context)
 
     public async Task<bool> RepresentativeExists(CitizenId citizenId, Email email, Phone phoneNumber)
     {
-        return await context.Representatives
+        return await _context.Representatives
             .AnyAsync(r =>
                 (r.Id != citizenId && 
                     (r.Email.Value == email.Value || r.PhoneNumber.Value == phoneNumber.Value)));

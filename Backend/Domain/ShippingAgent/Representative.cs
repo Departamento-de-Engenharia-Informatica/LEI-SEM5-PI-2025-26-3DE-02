@@ -7,7 +7,7 @@ public class Representative : Entity<CitizenId>, IAggregateRoot
     public string Nationality { get; private set; }
     public Email Email { get; private set; }
     public Phone PhoneNumber { get; private set; }
-    public OrganizationId ShippingAgentOrganizationId { get; private set; }
+    public OrganizationId? ShippingAgentOrganizationId { get; private set; }
     public Organization ShippingAgentOrganization { get; private set; } = null!;
     public RepresentativeStatus Status { get; private set; } = RepresentativeStatus.Active;
     
@@ -21,11 +21,11 @@ public class Representative : Entity<CitizenId>, IAggregateRoot
         Phone phoneNumber,
         OrganizationId? shippingAgentOrganizationId = null)
     {
-        Update(citizenId, name, nationality, email, phoneNumber, shippingAgentOrganizationId);
+        Id = citizenId;
+        Update(name, nationality, email, phoneNumber, shippingAgentOrganizationId);
     }
 
     public void Update(
-        CitizenId citizenId,
         string name, 
         string nationality,
         Email email, 
@@ -36,13 +36,13 @@ public class Representative : Entity<CitizenId>, IAggregateRoot
             throw new ArgumentException("Name is required", nameof(name));
         if(string.IsNullOrWhiteSpace(nationality))
             throw new ArgumentException("Nationality is required", nameof(nationality));
-
-        Id = citizenId;
+        
         Name = name;
         Nationality = nationality;
         Email = email ?? throw new ArgumentNullException(nameof(email), "Email is required");
         PhoneNumber = phoneNumber ?? throw new ArgumentNullException(nameof(phoneNumber), "Phone number is required");
         ShippingAgentOrganizationId = shippingAgentOrganizationId;
+        
     }
     
     public void Deactivate()

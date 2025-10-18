@@ -32,8 +32,6 @@ public class VesselRecord : Entity<Imo>, IAggregateRoot
     {
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("Name is required", nameof(name));
-        if (Id is null)
-            throw new ArgumentNullException(nameof(Id));
 
         Name = name;
         VesselTypeId = typeId;
