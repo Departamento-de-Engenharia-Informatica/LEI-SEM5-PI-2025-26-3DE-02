@@ -20,6 +20,7 @@ entity StorageArea {
 package "Organization Aggregate" {
   entity Organization <<Aggregate Root>> {
   }
+  class OrganizationId <<Value Object>> {}
   class Address <<Value Object>> {}
   class TaxNumber <<Value Object>> {}
 }
@@ -27,6 +28,7 @@ package "Organization Aggregate" {
 package "Representative Aggregate" {
   entity Representative <<Aggregate Root>> {
   }
+  class CitizenId <<Value Object>> {}
   class Email <<Value Object>> {}
   class PhoneNumber <<Value Object>> {}
   enum RepresentativeStatus {
@@ -98,12 +100,15 @@ package "Qualifications Aggregate" {
 
 package "Vessel Type Aggregate" {
   entity VesselType <<Aggregate Root>> {}
+  class VesselTypeId <<Value Object>> {}
   class VesselDimensions <<Value Object>> {}
+  class VesselTypeMeasurements <<Value Object>> {}
 }
 
-package "Vessel Aggregate" {
-  entity Vessel <<Aggregate Root>> {}
-  class VesselIMO <<Value Object>> {}
+package "VesselRecord Aggregate" {
+  entity VesselRecord <<Aggregate Root>> {}
+  class IMO <<Value Object>> {}
+    class VesselMeasurements <<Value Object>> {}
 }
 
 package "Dock Aggregate" {
@@ -124,19 +129,24 @@ Container *-- ContainerID : identified by
 Container *-- CargoType : categorized as
 
 ' Organization Aggregate (internal)
+Organization *-- OrganizationId : identified by
 Organization *-- Address : has
 Organization *-- TaxNumber : has
 
 ' Representative Aggregate (internal)
+Representative *-- CitizenId : identified by
 Representative *-- Email : has
 Representative *-- PhoneNumber : has
 Representative *-- RepresentativeStatus : has
 
 ' Vessel Type Aggregate (internal)
 VesselType *-- VesselDimensions : has
+VesselType *-- VesselTypeId : identified by
+VesselType *-- VesselTypeMeasurements : has
 
-' Vessel Aggregate (internal)
-Vessel *-- VesselIMO : identified by
+' Vessel Record Aggregate (internal)
+VesselRecord *-- IMO : identified by
+VesselRecord *-- VesselMeasurements : has
 
 ' Dock Aggregate (internal)
 Dock *-- DockLocation : located at
@@ -160,8 +170,7 @@ Resource *-- SetupTime : has
 VesselVisitNotification ..> Vessel : references
 VesselVisitNotification ..> Representative : references 
 Representative ..> Organization : references 
-Vessel ..> VesselType : references 
-Vessel ..> Organization : references
+VesselRecord ..> VesselType : references 
 Dock ..> VesselType : allows 
 Dock ..> StorageArea : serves
 StaffMember ..> Resource : operates 

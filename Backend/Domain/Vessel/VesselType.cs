@@ -19,7 +19,6 @@ public class VesselType : Entity<VesselTypeId>, IAggregateRoot
         VesselDimensions dimensions,
         VesselMeasurements measurements)
     {
-        Dimensions = dimensions;
         Update(name,  description, capacity, dimensions, measurements);
     }
 
@@ -36,6 +35,11 @@ public class VesselType : Entity<VesselTypeId>, IAggregateRoot
             throw new ArgumentException("Description is required", nameof(description));
         if (capacity <= 0)
             throw new ArgumentException("Capacity must be positive", nameof(capacity));
+        
+        var maxPossible = dimensions.MaxNumberOfBays * 
+                          dimensions.MaxNumberOfRows * dimensions.MaxNumberOfTiers;
+        if (capacity > maxPossible)
+            throw new ArgumentException("Capacity exceeds possible container slots based on dimensions.");
 
         Name = name;
         Description = description;

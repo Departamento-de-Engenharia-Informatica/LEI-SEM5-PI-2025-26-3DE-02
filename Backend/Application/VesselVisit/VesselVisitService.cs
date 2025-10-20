@@ -54,6 +54,12 @@ public class VesselVisitService : IVesselVisitService
         var vesselVisits = await _vesselVisitRepository.GetByRepresentativeAsync(representativeId);
         return vesselVisits.Select(MapToDto).ToList();
     }
+    
+    public async Task<List<VesselVisitDto>> GetByTime(DateTime from, DateTime to)
+    {
+        var vesselVisits = await _vesselVisitRepository.GetByTimeAsync(from, to);
+        return vesselVisits.Select(MapToDto).ToList();
+    }
 
     public async Task<VesselVisitDto> Create(CreateVesselVisitDto dto, int createdBy)
     {
