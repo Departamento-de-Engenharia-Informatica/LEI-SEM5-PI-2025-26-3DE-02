@@ -3,6 +3,8 @@ using Domain.Common;
 using Domain.VesselVisit;
 using Domain.Vessel;
 using Domain.Shared;
+using Domain.Staff;
+using Domain.Dock;
 
 namespace Application.VesselVisit;
 
@@ -10,15 +12,23 @@ public class VesselVisitService : IVesselVisitService
 {
     private readonly IVesselVisitRepository _vesselVisitRepository;
     private readonly IVesselRecordRepository _vesselRecordRepository;
+    private readonly IStaffMemberRepository _staffMemberRepository;
+    private readonly IDocksRepository _docksRepository;
     private readonly IUnitOfWork _unitOfWork;
+
+    private const string PORT_AUTHORITY_OFFICER_QUALIFICATION = "PAO";
 
     public VesselVisitService(
         IVesselVisitRepository vesselVisitRepository,
         IVesselRecordRepository vesselRecordRepository,
+        IStaffMemberRepository staffMemberRepository,
+        IDocksRepository docksRepository,
         IUnitOfWork unitOfWork)
     {
         _vesselVisitRepository = vesselVisitRepository;
         _vesselRecordRepository = vesselRecordRepository;
+        _staffMemberRepository = staffMemberRepository;
+        _docksRepository = docksRepository;
         _unitOfWork = unitOfWork;
     }
 
@@ -59,7 +69,6 @@ public class VesselVisitService : IVesselVisitService
     {
         dto.Validate();
         
-        // Verify that the vessel exists
         var vessel = await _vesselRecordRepository.GetByIdAsync(new Imo(dto.ImoNumber));
         if (vessel == null)
             throw new NotFoundHttpException($"Vessel with IMO '{dto.ImoNumber}' not found.");
@@ -93,7 +102,6 @@ public class VesselVisitService : IVesselVisitService
             }
         }
 
-        // Add crew members if provided
         if (dto.CrewMembers != null)
         {
             foreach (var crewDto in dto.CrewMembers)
@@ -143,8 +151,9 @@ public class VesselVisitService : IVesselVisitService
         if (vesselVisit == null)
             throw new NotFoundHttpException($"Vessel visit with ID {id} not found.");
 
-        // TODO: Validate that the officer exists and is a Port Authority Officer
-        // TODO: Validate that the dock exists and is available during the vessel's arrival/departure window
+        await ValidatePortAuthorityOfficer(dto.OfficerId);
+
+        await ValidateDockAvailability(dto.DockId, vesselVisit.EstimatedArrival, vesselVisit.EstimatedDeparture, id);
 
         vesselVisit.Approve(dto.OfficerId, dto.DockId);
         await _unitOfWork.CommitAsync();
@@ -159,7 +168,7 @@ public class VesselVisitService : IVesselVisitService
         if (vesselVisit == null)
             throw new NotFoundHttpException($"Vessel visit with ID {id} not found.");
 
-        // TODO: Validate that the officer exists and is a Port Authority Officer
+        await ValidatePortAuthorityOfficer(dto.OfficerId);
 
         vesselVisit.Reject(dto.OfficerId, dto.RejectionReason);
         await _unitOfWork.CommitAsync();
@@ -228,6 +237,45 @@ public class VesselVisitService : IVesselVisitService
 
         await _unitOfWork.CommitAsync();
         return MapToDto(vesselVisit);
+    }
+
+    private async Task ValidatePortAuthorityOfficer(int officerId)
+    {
+        var officer = await _staffMemberRepository.FindByIdAsync(officerId.ToString());
+        
+        if (officer == null)
+            throw new NotFoundHttpException($"Staff member with ID {officerId} not found.");
+        
+        if (officer.Status == StaffStatus.INACTIVE)
+            throw new BadRequestHttpException($"Staff member with ID {officerId} is inactive.");
+        
+        if (officer.Qualifications == null || !officer.Qualifications.Contains(PORT_AUTHORITY_OFFICER_QUALIFICATION))
+            throw new BadRequestHttpException($"Staff member with ID {officerId} is not a Port Authority Officer.");
+    }
+
+    private async Task ValidateDockAvailability(int dockId, DateTimeOffset estimatedArrival, DateTimeOffset estimatedDeparture, int currentVesselVisitId)
+    {
+        var dock = await _docksRepository.GetDockById(dockId);
+        if (dock == null)
+            throw new NotFoundHttpException($"Dock with ID {dockId} not found.");
+
+        var allVesselVisits = await _vesselVisitRepository.GetAllAsync();
+        var overlappingVisits = allVesselVisits
+            .Where(vv => vv.Id.AsInt() != currentVesselVisitId
+                         && vv.Status == VesselVisitStatus.Approved
+                         && vv.AssignedDockId == dockId
+                         && vv.EstimatedArrival < estimatedDeparture
+                         && vv.EstimatedDeparture > estimatedArrival)
+            .ToList();
+
+        if (overlappingVisits.Any())
+        {
+            var conflictingVisit = overlappingVisits.First();
+            throw new ConflictHttpException(
+                $"Dock {dockId} is not available during the requested time window. " +
+                $"It is already assigned to vessel visit {conflictingVisit.Id.AsInt()} " +
+                $"from {conflictingVisit.EstimatedArrival:yyyy-MM-dd HH:mm} to {conflictingVisit.EstimatedDeparture:yyyy-MM-dd HH:mm}.");
+        }
     }
 
     private static VesselVisitDto MapToDto(Domain.VesselVisit.VesselVisit vesselVisit)
