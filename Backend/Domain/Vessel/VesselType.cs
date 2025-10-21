@@ -35,6 +35,10 @@ public class VesselType : Entity<VesselTypeId>, IAggregateRoot
             throw new ArgumentException("Description is required", nameof(description));
         if (capacity <= 0)
             throw new ArgumentException("Capacity must be positive", nameof(capacity));
+        if (measurements == null)
+            throw new ArgumentNullException(nameof(measurements));
+        if (dimensions == null)
+            throw new ArgumentNullException(nameof(dimensions));
         
         var maxPossible = dimensions.MaxNumberOfBays * 
                           dimensions.MaxNumberOfRows * dimensions.MaxNumberOfTiers;
@@ -44,7 +48,7 @@ public class VesselType : Entity<VesselTypeId>, IAggregateRoot
         Name = name;
         Description = description;
         Capacity = capacity;
-        Dimensions = dimensions ?? throw new ArgumentNullException(nameof(dimensions));
-        Measurements = measurements ?? throw new ArgumentNullException(nameof(measurements));
+        Dimensions = dimensions;
+        Measurements = measurements;
     }
 }

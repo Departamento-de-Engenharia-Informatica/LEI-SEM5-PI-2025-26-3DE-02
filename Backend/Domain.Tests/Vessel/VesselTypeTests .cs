@@ -7,13 +7,12 @@ public class VesselTypeTests
     private static VesselDimensions DefaultDimensions => new(10, 5, 2); // 10*5*2 = 100
     private static VesselMeasurements DefaultMeasurements => new(100, 20, 9);
     
-    [Fact]
-    public void Should_Create_VesselType_With_Valid_Data()
+    [Theory]
+    [InlineData("Container Ship", "A vessel for carrying containers.", 100)]
+    [InlineData("Bulk Carrier", "A vessel for carrying bulk cargo.", 50)]
+    [InlineData("Tanker", "A vessel for carrying liquids.", 30)]
+    public void Should_Create_VesselType_With_Valid_Data(string name, string description, int capacity)
     {
-        const string name = "Cargo Ship";
-        const string description = "A large vessel designed to carry goods and materials.";
-        const int capacity = 50;
-        
         var vesselType = new VesselType(name, description, capacity, DefaultDimensions, DefaultMeasurements);
         
         Assert.Equal(name, vesselType.Name);
@@ -102,5 +101,23 @@ public class VesselTypeTests
         
         Assert.Throws<ArgumentException>(() =>
             vesselType.Update("Valid name", "Valid desc", 200, DefaultDimensions, DefaultMeasurements));
+    }
+    
+    [Fact]
+    public void Should_Throw_When_Update_With_Null_Dimensions()
+    {
+        var vesselType = new VesselType("Valid", "Desc", 10, DefaultDimensions, DefaultMeasurements);
+        
+        Assert.Throws<ArgumentNullException>(() =>
+            vesselType.Update("Valid", "Desc", 10, null!, DefaultMeasurements));
+    }
+    
+    [Fact]
+    public void Should_Throw_When_Update_With_Null_Measurements()
+    {
+        var vesselType = new VesselType("Valid", "Desc", 10, DefaultDimensions, DefaultMeasurements);
+        
+        Assert.Throws<ArgumentNullException>(() =>
+            vesselType.Update("Valid", "Desc", 10, DefaultDimensions, null!));
     }
 }
