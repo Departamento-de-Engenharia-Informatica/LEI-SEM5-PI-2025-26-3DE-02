@@ -20,7 +20,9 @@ public class VesselVisitController : ControllerBase
     public async Task<ActionResult<List<VesselVisitDto>>> GetAll(
         [FromQuery] string? imoNumber,
         [FromQuery] VesselVisitStatus? status,
-        [FromQuery] int? representativeId)
+        [FromQuery] int? representativeId,
+        [FromQuery] DateTime? from,
+        [FromQuery] DateTime? to)
     {
         if (!string.IsNullOrWhiteSpace(imoNumber))
         {
@@ -38,6 +40,12 @@ public class VesselVisitController : ControllerBase
         {
             var byRepresentative = await _service.GetByRepresentative(representativeId.Value);
             return Ok(byRepresentative);
+        }
+        
+        if (from.HasValue && to.HasValue)
+        {
+            var byTime = await _service.GetByTime(from.Value, to.Value);
+            return Ok(byTime);
         }
 
         var all = await _service.GetAll();

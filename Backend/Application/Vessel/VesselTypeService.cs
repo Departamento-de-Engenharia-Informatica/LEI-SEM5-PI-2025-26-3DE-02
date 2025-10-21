@@ -36,7 +36,7 @@ public class VesselTypeService(
             newVesselType.MaxNumberOfRows,
             newVesselType.MaxNumberOfBays,
             newVesselType.MaxNumberOfTiers);
-        
+
         var measurements = new VesselMeasurements(
             newVesselType.Length,
             newVesselType.Beam,
@@ -67,7 +67,7 @@ public class VesselTypeService(
             dto.MaxNumberOfRows,
             dto.MaxNumberOfBays,
             dto.MaxNumberOfTiers);
-        
+
         var measurements = new VesselMeasurements(
             dto.Length,
             dto.Beam,
@@ -84,13 +84,13 @@ public class VesselTypeService(
 
         return MapToDto(vesselType);
     }
-    
+
     private static VesselTypeResponseDto MapToDto(VesselType vesselType)
     {
         return new VesselTypeResponseDto(
             vesselType.Id.AsInt(),
             vesselType.Name,
-            vesselType.Description,
+            vesselType.Description,  
             vesselType.Capacity,
             vesselType.Dimensions.MaxNumberOfRows,
             vesselType.Dimensions.MaxNumberOfBays,
