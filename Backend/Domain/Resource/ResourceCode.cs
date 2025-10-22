@@ -24,8 +24,7 @@ public class ResourceCode
 
         Value = code.Trim().ToUpperInvariant();
     }
-
-
+    
     public override string ToString()
     {
         return Value;

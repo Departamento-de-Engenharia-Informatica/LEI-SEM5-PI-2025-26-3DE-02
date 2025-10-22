@@ -4,9 +4,9 @@ namespace Domain.Vessel;
 
 public class VesselDimensions : IValueObject
 {
-    public int MaxNumberOfRows;
-    public int MaxNumberOfBays;
-    public int MaxNumberOfTiers;
+    public int MaxNumberOfRows { get; }
+    public int MaxNumberOfBays { get; }
+    public int MaxNumberOfTiers { get; }
 
     protected VesselDimensions() { }
     public VesselDimensions(

@@ -22,4 +22,5 @@ public record UpdateDockDto(
     int NumberOfSTSCranes,
     double X,
     double Y,
-    double Z);
+    double Z,
+    List<int>? AllowedVesselTypeIds);

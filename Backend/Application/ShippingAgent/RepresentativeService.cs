@@ -55,7 +55,6 @@ public class RepresentativeService(
         if (exists) throw new ConflictHttpException("Representative with the same citizen ID, email or phone number already exists");
         
         representative.Update(
-            new CitizenId(dto.CitizenId),
             dto.Name,
             dto.Nationality,
             new Email(dto.Email),
@@ -65,6 +64,41 @@ public class RepresentativeService(
         await unitOfWork.CommitAsync();
 
         return MapToDto(representative);
+    }
+    
+    public async Task<RepresentativeResponseDto?> ChangeCitizenId(CitizenId currentId, int newCitizenIdValue)
+    {
+        var representative = await representativeRepository.GetByIdAsync(currentId);
+        if (representative == null) throw new NotFoundHttpException("Representative not found");
+
+        var newCitizenId = new CitizenId(newCitizenIdValue);
+        
+        var existingWithNewId = await representativeRepository.GetByIdAsync(newCitizenId);
+        if (existingWithNewId != null)
+            throw new ConflictHttpException("Another representative with the target CitizenId already exists");
+        
+        var email = representative.Email;
+        var phone = representative.PhoneNumber;
+        var duplicateExists = await representativeRepository.RepresentativeExists(currentId, email, phone);
+        if (duplicateExists)
+            throw new ConflictHttpException("Representative with the same email or phone number already exists");
+        
+        var newRepresentative = new Representative(
+            newCitizenId,
+            representative.Name,
+            representative.Nationality,
+            representative.Email,
+            representative.PhoneNumber,
+            representative.ShippingAgentOrganizationId);
+        
+        representativeRepository.Remove(representative);
+        await unitOfWork.CommitAsync();
+        
+        await representativeRepository.AddAsync(newRepresentative);
+        await unitOfWork.CommitAsync();
+
+        var saved = await representativeRepository.GetByIdAsync(newCitizenId);
+        return saved == null ? throw new NotFoundHttpException("Representative not found after change") : MapToDto(saved);
     }
     
     public async Task<ActivateDeactivateRepresentativeDto> DeactivateRepresentative(CitizenId id)

@@ -39,6 +39,13 @@ public class RepresentativeController(IRepresentativeService service) : Controll
         await service.UpdateRepresentative(new CitizenId(id), dto);
         return NoContent();
     }
+    
+    [HttpPut("change-citizenId/{currentId}/{newId:int}")]
+    public async Task<IActionResult> ChangeRepresentativeCitizenId(int currentId, int newId)
+    {
+        await service.ChangeCitizenId(new CitizenId(currentId), newId);
+        return NoContent();
+    }
 
     [HttpPatch("deactivate/{id:int}")]
     public async Task<IActionResult> DeactivateRepresentative(int id)

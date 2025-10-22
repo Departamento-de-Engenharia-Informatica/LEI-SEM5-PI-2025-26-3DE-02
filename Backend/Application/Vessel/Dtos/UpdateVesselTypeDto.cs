@@ -16,4 +16,10 @@ public record UpdateVesselTypeDto(
     [Range(1, int.MaxValue, ErrorMessage = "Max number of bays must be a positive number")]
     int MaxNumberOfBays,
     [Range(1, int.MaxValue, ErrorMessage = "Max number of tiers must be a positive number")]
-    int MaxNumberOfTiers);
+    int MaxNumberOfTiers,
+    [Range(1, int.MaxValue, ErrorMessage = "Length must be a positive number")]
+    double Length,
+    [Range(1, int.MaxValue, ErrorMessage = "Beam must be a positive number")]
+    double Beam,
+    [Range(1, int.MaxValue, ErrorMessage = "Draft must be a positive number")]
+    double Draft);

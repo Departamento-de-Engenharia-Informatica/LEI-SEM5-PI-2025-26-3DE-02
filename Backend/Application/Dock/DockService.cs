@@ -73,6 +73,25 @@ public class DockService(IDocksRepository docksRepository, IVesselTypeRepository
         var exists = await docksRepository.DockExists(id, dto.Name, location);
         if (exists) throw new ConflictHttpException("Dock with the same name or location already exists");
 
+        // Fetch vessel types by IDs if provided
+        var vesselTypes = new List<VesselType>();
+        if (dto.AllowedVesselTypeIds != null && dto.AllowedVesselTypeIds.Any())
+        {
+            foreach (var vesselTypeId in dto.AllowedVesselTypeIds)
+            {
+                var vesselType = await vesselTypeRepository.GetByIdAsync(new VesselTypeId(vesselTypeId));
+                if (vesselType != null)
+                {
+                    vesselTypes.Add(vesselType);
+                }
+                else
+                {
+                    throw new NotFoundHttpException($"Vessel type with ID {vesselTypeId} not found");
+                }
+            }
+        }
+
+        // Update dock - this will validate vessel type compatibility with dimensions
         dock.Update(
             dto.Name,
             location,
@@ -80,7 +99,7 @@ public class DockService(IDocksRepository docksRepository, IVesselTypeRepository
             dto.Depth,
             dto.MaxDraft,
             dto.NumberOfSTSCranes,
-            dock.AllowedVesselTypes);
+            vesselTypes);
 
         await docksRepository.SaveChangesAsync();
 

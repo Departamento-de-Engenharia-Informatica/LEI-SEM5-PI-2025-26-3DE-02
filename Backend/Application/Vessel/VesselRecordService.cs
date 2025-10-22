@@ -1,8 +1,6 @@
 ﻿using Domain.Vessel;
 using Domain.Common;
 using Application.Vessel.Dtos;
-using Domain.ShippingAgent;
-using Application.ShippingAgent.Dtos;
 using Domain.Shared;
 
 namespace Application.Vessel;
@@ -10,7 +8,6 @@ namespace Application.Vessel;
 public class VesselRecordService(
     IVesselRecordRepository vesselRecordRepository,
     IVesselTypeRepository vesselTypeRepository,
-    IOrganizationRepository organizationRepository,
     IUnitOfWork unitOfWork) : IVesselRecordService
 {
     public async Task<List<VesselRecordDto>> GetVesselRecords()
@@ -36,18 +33,30 @@ public class VesselRecordService(
         var vesselType = await vesselTypeRepository.GetByIdAsync(new VesselTypeId(newVesselRecord.VesselTypeId));
         if (vesselType is null) throw new NotFoundHttpException("Vessel type not found");
 
-        var owner = await organizationRepository.GetByIdAsync(new OrganizationId(newVesselRecord.OwnerId));
-        if (owner is null) throw new NotFoundHttpException("Owner not found");
-
         var imo = new Imo(newVesselRecord.ImoNumber);
         var exists = await vesselRecordRepository.VesselRecordExists(imo, newVesselRecord.Name, null);
         if (exists) throw new ConflictHttpException("Vessel record with the same IMO Number or name already exists");
+
+        if (newVesselRecord.Length > vesselType.Measurements.Length ||
+            newVesselRecord.Beam > vesselType.Measurements.Beam ||
+            newVesselRecord.Draft > vesselType.Measurements.Draft)
+        {
+            throw new ConflictHttpException(
+                "Vessel measurements exceed the maximum allowed for the selected vessel type");
+        }
+
+        var measurements = new VesselMeasurements(
+            newVesselRecord.Length,
+            newVesselRecord.Beam,
+            newVesselRecord.Draft);
 
         var vesselRecord = new VesselRecord(
             imo,
             newVesselRecord.Name,
             new VesselTypeId(newVesselRecord.VesselTypeId),
-            new OrganizationId(newVesselRecord.OwnerId));
+            newVesselRecord.OwnerName,
+            newVesselRecord.OperatorName,
+            measurements);
 
         await vesselRecordRepository.AddAsync(vesselRecord);
         await unitOfWork.CommitAsync();
@@ -70,13 +79,17 @@ public class VesselRecordService(
         var vesselType = await vesselTypeRepository.GetByIdAsync(new VesselTypeId(dto.VesselTypeId));
         if (vesselType is null) throw new NotFoundHttpException("Vessel type not found");
 
-        var owner = await organizationRepository.GetByIdAsync(new OrganizationId(dto.OwnerId));
-        if (owner is null) throw new NotFoundHttpException("Owner not found");
+        var measurements = new VesselMeasurements(
+            dto.Length,
+            dto.Beam,
+            dto.Draft);
 
         vesselRecord.Update(
             dto.Name,
             new VesselTypeId(dto.VesselTypeId),
-            new OrganizationId(dto.OwnerId));
+            dto.OwnerName,
+            dto.OperatorName,
+            measurements);
 
         await unitOfWork.CommitAsync();
 
@@ -91,12 +104,11 @@ public class VesselRecordService(
         return new VesselRecordDto(
             vesselRecord.Id.Value,
             vesselRecord.Name!,
-            new OrganizationDto(
-                vesselRecord.VesselOwner.Id.Value,
-                vesselRecord.VesselOwner.LegalName,
-                vesselRecord.VesselOwner.AlternativeName,
-                vesselRecord.VesselOwner.Address,
-                vesselRecord.VesselOwner.TaxNumber.Value),
+            vesselRecord.VesselOwner,
+            vesselRecord.VesselOperator,
+            vesselRecord.Measurements.Length,
+            vesselRecord.Measurements.Beam,
+            vesselRecord.Measurements.Draft,
             new VesselTypeDto(
                 vesselRecord.VesselType.Name,
                 vesselRecord.VesselType.Description,

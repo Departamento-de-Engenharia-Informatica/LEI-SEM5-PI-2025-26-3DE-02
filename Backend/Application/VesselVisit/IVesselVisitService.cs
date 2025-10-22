@@ -10,6 +10,7 @@ public interface IVesselVisitService
     Task<List<VesselVisitDto>> GetByImoNumber(string imoNumber);
     Task<List<VesselVisitDto>> GetByStatus(VesselVisitStatus status);
     Task<List<VesselVisitDto>> GetByRepresentative(int representativeId);
+    Task<List<VesselVisitDto>> GetByTime(DateTime from, DateTime to);
     
     Task<VesselVisitDto> Create(CreateVesselVisitDto dto, int createdBy);
     Task<VesselVisitDto> Update(int id, UpdateVesselVisitDto dto);

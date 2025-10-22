@@ -7,4 +7,7 @@ public record VesselTypeResponseDto(
     int Capacity,
     int MaxNumberOfRows,
     int MaxNumberOfBays,
-    int MaxNumberOfTiers);
+    int MaxNumberOfTiers,
+    double Length,
+    double Beam,
+    double Draft);

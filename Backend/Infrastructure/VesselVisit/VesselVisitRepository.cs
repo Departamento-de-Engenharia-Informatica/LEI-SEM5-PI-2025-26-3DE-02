@@ -36,6 +36,13 @@ public class VesselVisitRepository(ApplicationDbContext context)
             .OrderByDescending(v => v.CreatedAt)
             .ToListAsync();
     }
+    
+    public async Task<IEnumerable<Domain.VesselVisit.VesselVisit>> GetByTimeAsync(DateTime from, DateTime to)
+    {
+        return await ApplyIncludes(_context.VesselVisits)
+            .Where(v => v.CreatedAt >= from && v.CreatedAt <= to || v.UpdatedAt >= from && v.UpdatedAt <= to)
+            .ToListAsync();
+    }
 
     public async Task<bool> ExistsAsync(VesselVisitId id)
     {

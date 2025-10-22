@@ -4,6 +4,8 @@ using Domain.Resource;
 using Microsoft.EntityFrameworkCore;
 using DockEntity = Domain.Dock.Dock;
 using Domain.ShippingAgent;
+using Infrastructure.ShippingAgent;
+using Infrastructure.Vessel;
 using StorageAreaEntity = Domain.StorageArea.StorageArea;
 using ResourceEntity = Domain.Resource.Resource;
 using VesselVisitEntity = Domain.VesselVisit.VesselVisit;
@@ -44,51 +46,10 @@ public class ApplicationDbContext : DbContext
 
         base.OnModelCreating(modelBuilder);
 
-        modelBuilder.Entity<VesselType>(entity =>
-        {
-            entity.HasKey(v => v.Id);
-            entity.Property(v => v.Name).IsRequired();
-            entity.Property(v => v.Description).IsRequired();
-            entity.Property(v => v.Capacity).IsRequired();
-            
-            entity.Property(v => v.Id)
-                .HasConversion(
-                    id => id.AsInt(),
-                    value => new VesselTypeId(value))
-                .ValueGeneratedOnAdd();
-
-            entity.OwnsOne(v => v.Dimensions, dimensions =>
-            {
-                dimensions.Property(d => d.MaxNumberOfRows)
-                    .HasColumnName("MaxNumberOfRows");
-                dimensions.Property(d => d.MaxNumberOfBays)
-                    .HasColumnName("MaxNumberOfBays");
-                dimensions.Property(d => d.MaxNumberOfTiers)
-                    .HasColumnName("MaxNumberOfTiers");
-            });
-        });
-
-        modelBuilder.Entity<VesselRecord>(entity =>
-        {
-            entity.HasKey(v => v.Id);
-            entity.Property(v => v.Name).IsRequired();
-
-            entity
-                .Property(v => v.Id)
-                .HasConversion(
-                    imo => imo.Value, 
-                    value => Imo.FromString(value))
-                .ValueGeneratedNever()
-                .HasColumnName("ImoNumber")
-                .IsRequired();
-            
-            entity.HasOne(v => v.VesselOwner)
-                .WithMany()
-                .HasForeignKey(v => v.VesselOwnerId);
-            entity.HasOne(v => v.VesselType)
-                .WithMany()
-                .HasForeignKey(v => v.VesselTypeId);
-        });
+        modelBuilder.ApplyConfiguration(new VesselTypeConfiguration());
+        modelBuilder.ApplyConfiguration(new VesselRecordConfiguration());
+        modelBuilder.ApplyConfiguration(new RepresentativeConfiguration());
+        modelBuilder.ApplyConfiguration(new OrganizationConfiguration());
 
         // StaffMember seeding removed due to value object and enum mapping issues
         // StaffMember mapping
@@ -138,74 +99,6 @@ public class ApplicationDbContext : DbContext
             entity.Property(d => d.NumberOfSTSCranes).IsRequired();
             entity.HasMany(d => d.AllowedVesselTypes)
                 .WithMany();
-        });
-        
-        modelBuilder.Entity<Organization>(entity =>
-        {
-            entity.HasKey(o => o.Id);
-            
-            entity.Property(o => o.Id)
-                .HasConversion(
-                    id => id.Value,
-                    value => new OrganizationId(value))
-                .HasMaxLength(50)
-                .IsRequired();
-
-            entity.Property(o => o.LegalName).IsRequired();
-            entity.Property(o => o.AlternativeName).IsRequired();
-
-            // Value Objects
-            entity.OwnsOne(o => o.Address, address =>
-            {
-                address.Property(a => a.Street).HasColumnName("Street").IsRequired();
-                address.Property(a => a.City).HasColumnName("City").IsRequired();
-                address.Property(a => a.Country).HasColumnName("Country").IsRequired();
-            });
-
-            entity.OwnsOne(o => o.TaxNumber, tax =>
-            {
-                tax.Property(t => t.Value)
-                    .HasColumnName("TaxNumber")
-                    .IsRequired();
-            });
-
-            entity.HasMany(o => o.Representatives)
-                .WithOne(r => r.ShippingAgentOrganization)
-                .HasForeignKey(r => r.ShippingAgentOrganizationId)
-                .OnDelete(DeleteBehavior.SetNull);
-        });
-
-        // === Shipping Agent: Representative ===
-        modelBuilder.Entity<Representative>(entity =>
-        {
-            entity.HasKey(r => r.Id);
-            
-            entity.Property(r => r.Id)
-                .HasConversion(
-                    id => id.AsInt(),
-                    value => new CitizenId(value))
-                .IsRequired();
-            
-            entity.Property(r => r.Name).IsRequired();
-            entity.Property(r => r.Nationality).IsRequired();
-            entity.Property(r => r.Status).IsRequired();
-                
-            entity.Property(r => r.ShippingAgentOrganizationId)
-                .HasConversion(
-                    id => id != null ? id.Value : null,
-                    value => value != null ? new OrganizationId(value) : null)
-                .HasMaxLength(50)
-                .IsRequired(false);
-
-            entity.OwnsOne(r => r.Email, email =>
-            {
-                email.Property(e => e.Value).HasColumnName("Email").IsRequired();
-            });
-
-            entity.OwnsOne(r => r.PhoneNumber, phone =>
-            {
-                phone.Property(p => p.Value).HasColumnName("PhoneNumber").IsRequired();
-            });
         });
 
         modelBuilder.Entity<StorageAreaEntity>(entity =>
