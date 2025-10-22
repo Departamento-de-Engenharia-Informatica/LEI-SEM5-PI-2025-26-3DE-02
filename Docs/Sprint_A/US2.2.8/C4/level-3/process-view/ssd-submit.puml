@@ -1,0 +1,92 @@
+﻿@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title Level 3 - Process View: Submit Vessel Visit Notification (US2.2.8)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+
+actor "Shipping Agent\nRepresentative" as Agent
+participant ":VesselVisitController" as Controller
+participant ":VesselVisitService" as Service
+participant ":VesselVisit" as Domain
+participant ":VesselVisitRepository" as Repository
+participant "Database" as DB
+
+Agent -> Controller : POST /api/vessel-visits/{id}/submit
+activate Controller
+
+Controller -> Service : SubmitVesselVisit(id)
+activate Service
+
+Service -> Repository : GetById(id)
+activate Repository
+
+Repository -> DB : SELECT VesselVisit\nWHERE id = {id}
+activate DB
+DB --> Repository : VesselVisit data
+deactivate DB
+
+Repository --> Service : vesselVisit
+deactivate Repository
+
+Service -> Domain : Submit()
+activate Domain
+
+Domain -> Domain : ValidateStatus()\n(must be InProgress)
+Domain -> Domain : ValidateHazmatCrewRule()
+Domain -> Domain : SetStatus(Submitted)
+Domain -> Domain : UpdateTimestamp()
+
+Domain --> Service : void
+deactivate Domain
+
+Service -> Repository : Update(vesselVisit)
+activate Repository
+
+Repository -> DB : UPDATE VesselVisit\nSET status = 'Submitted',\nupdatedAt = now()
+activate DB
+DB --> Repository : Success
+deactivate DB
+
+Repository --> Service : vesselVisit
+deactivate Repository
+
+Service --> Controller : VesselVisitDto
+deactivate Service
+
+Controller --> Agent : 200 OK\n(VesselVisitDto)
+deactivate Controller
+
+@enduml
+

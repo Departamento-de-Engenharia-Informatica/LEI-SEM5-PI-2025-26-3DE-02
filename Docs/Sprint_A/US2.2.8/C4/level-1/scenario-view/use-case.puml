@@ -1,0 +1,43 @@
+﻿@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+title Level 1 - Scenario View for Port Management System US2.2.8
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam rectangle {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam usecase {
+    BackgroundColor #FFF9C4
+    BorderColor #F57F17
+    BorderThickness 2
+}
+
+actor "Shipping Agent Representative" as agent
+actor "Port Authority Officer" as officer
+
+rectangle "Port Management System" as PMS {
+    usecase "Creates vessel visit notifications (VVNs) with cargo data" as UC1
+    usecase "Submit Vessel Visit Notification (VVNs)" as UC2
+}
+
+agent --> UC1
+officer --> UC2
+
+@enduml

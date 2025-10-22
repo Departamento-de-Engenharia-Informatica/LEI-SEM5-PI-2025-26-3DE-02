@@ -1,0 +1,50 @@
+﻿@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title Level 3 - Logical View: VesselVisit Component Architecture (US2.2.8)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam rectangle {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam component {
+    BackgroundColor #FFF9C4
+    BorderColor #F57F17
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+Person(agent, "Shipping Agent Representative", "Creates and submits VVNs")
+
+Container_Boundary(api, "API Application") {
+    Component(controller, "VesselVisitController", "ASP.NET Core Controller", "Handles HTTP requests for VVN operations")
+    Component(service, "VesselVisitService", "Application Service", "Orchestrates business logic and validations")
+    Component(repository, "VesselVisitRepository", "Repository", "Persists VVN aggregates")
+    Component(domain, "VesselVisit Aggregate", "Domain Model", "Enforces business rules and invariants")
+}
+
+ContainerDb(db, "Database", "SQL Server", "Stores vessel visit data")
+
+Rel(agent, controller, "Creates/Submits VVNs", "HTTPS/REST")
+Rel(controller, service, "Calls", "Method invocation")
+Rel(service, domain, "Creates/Validates", "Domain operations")
+Rel(service, repository, "Persists/Retrieves", "Repository pattern")
+Rel(repository, db, "Reads/Writes", "EF Core")
+
+@enduml
+

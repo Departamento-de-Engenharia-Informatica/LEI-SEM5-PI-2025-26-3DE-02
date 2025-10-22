@@ -1,0 +1,128 @@
+﻿@startuml
+!theme plain
+
+title Level 4 - Process View (Sequence Diagram): Submit Vessel Visit Notification (US2.2.8)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+}
+
+participant "VesselVisitService" as Service
+participant "VesselVisitRepository" as Repo
+participant "UnitOfWork" as UoW
+participant "VesselVisitNotification" as VVN
+participant "VesselVisitDto" as Dto
+
+Service -> Repo : GetByIdAsync(id)
+Repo --> Service : VesselVisitNotification entity
+
+alt Notification not found
+    Service -> Service : throw NotFoundHttpException\n("Vessel Visit Notification does not exist")
+else Notification found
+    Service -> VVN : CanBeModified()
+    activate VVN
+    
+    VVN -> VVN : Check status == InProgress
+    alt Status != InProgress
+        VVN --> Service : false
+        Service -> Service : throw BadRequestHttpException\n("Cannot submit: VVN is not InProgress")
+    else Status == InProgress
+        VVN --> Service : true
+        deactivate VVN
+        
+        Service -> VVN : ValidateHazmatCrew()
+        activate VVN
+        
+        VVN -> VVN : Check if any container is Hazmat
+        alt Has Hazmat and no Crew
+            VVN --> Service : false
+            Service -> Service : throw BadRequestHttpException\n("Crew information required for Hazmat cargo")
+        else Valid
+            VVN --> Service : true
+            deactivate VVN
+            
+            Service -> VVN : Submit()
+            activate VVN
+            
+            VVN -> VVN : SetStatus(Submitted)
+            VVN -> VVN : UpdateTimestamp()
+            
+            VVN --> Service : void
+            deactivate VVN
+            
+            Service -> Repo : UpdateAsync(vesselVisit)
+            Service -> UoW : CommitAsync()
+            Service -> Dto : new VesselVisitDto(vesselVisit)
+            Service --> Service : return VesselVisitDto
+        end
+    end
+end
+
+@enduml
+@startuml
+!theme plain
+
+title Level 4 - Physical View (Infrastructure Details): Create and Submit Vessel Visit Notifications (US2.2.8)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam node {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam component {
+    BackgroundColor #FFF9C4
+    BorderColor #F57F17
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+node "Client Machine" {
+    [Web Browser / Postman] as client
+}
+
+node "Application Server" {
+    [WebApi.dll\n(VesselVisitController)] as api
+    [Application.dll\n(VesselVisitService)] as app
+    [Infrastructure.dll\n(VesselVisitRepository, UnitOfWork, ApplicationDbContext)] as infra
+}
+
+node "Database Server\n(Microsoft SQL Server)" {
+    database "VesselVisits Table\nCargoManifests Table\nContainers Table\nCrewMembers Table\nSchema: dbo" as db
+}
+
+client --> api : HTTPS Requests\n(POST, PATCH, GET)
+api --> app : Internal Calls\n(Service Layer)
+app --> infra : Repository Pattern\n(IVesselVisitRepository)
+infra --> db : SQL Commands\n(INSERT, UPDATE, SELECT)
+
+@enduml
+

@@ -1,0 +1,48 @@
+﻿@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+title Level 1 - Process View: Create Vessel Visit Notification (US2.2.8)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+
+actor "Shipping Agent\nRepresentative" as Agent
+participant "Port Management\nSystem" as System
+
+Agent -> System : Create VVN with\nvessel and cargo data
+activate System
+
+alt Success
+    System --> Agent : Confirmation message\n(VVN created)
+else Validation Error
+    System --> Agent : Error message\n(invalid data)
+end
+
+deactivate System
+
+@enduml
+

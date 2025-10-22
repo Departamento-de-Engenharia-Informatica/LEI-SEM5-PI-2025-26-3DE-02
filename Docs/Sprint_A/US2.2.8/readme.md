@@ -1,64 +1,246 @@
-# User Story 2.2.8 – Vessel Visit Notification Creation & Submission
+# US 2.2.8 — Create/Submit Vessel Visit Notifications
 
-## Overview
+## 1. Context
 
-- **As a** Shipping Agent Representative  
-- **I want** to create and submit a Vessel Visit Notification (VVN)  
-- **So that** the vessel berthing and subsequent loading/unloading operations can be scheduled and planned in a timely manner.
+A Shipping Agent Representative creates a Vessel Visit Notification (VVN) with the required operational data (vessel, ETA/ETD, cargo manifest, crew) and later submits it for Port Authority review. While in progress, the representative can revise data; once submitted, the VVN becomes immutable for the representative.
 
-## Description
+This user story covers the process of **creating, editing, and submitting a Vessel Visit Notification (VVN)** by an authorized **Shipping Agent Representative**. A VVN informs the Port Authority of a vessel's planned arrival, departure, and cargo details so that berthing and logistics operations can be prepared.
 
-This user story covers the process of **creating, editing, and submitting a Vessel Visit Notification (VVN)** by an authorized **Shipping Agent Representative**.  
-A VVN informs the Port Authority of a vessel's planned arrival, departure, and cargo details so that berthing and logistics operations can be prepared.
+Each notification may include one or more **Cargo Manifests** describing containers to be unloaded or loaded. The system must validate container identifiers, ensure data consistency, and maintain a clear workflow from draft ("InProgress") to final submission ("Submitted").
 
-Each notification may include one or more **Cargo Manifests** describing containers to be unloaded or loaded.  
-The system must validate container identifiers, ensure data consistency, and maintain a clear workflow from draft ("InProgress") to final submission ("Submitted").
+### 1.1 List of Issues
 
-## Acceptance Criteria / Comments
+**Analysis:**
+- Identify entities, value objects and rules for VVN assembly and submission.
+- Validate cargo manifest (e.g., ISO 6346:2022 container identifiers) and readiness to submit.
+- Define aggregate boundaries and business rules.
 
-- The Cargo Manifest data for unloading and/or loading is included.  
-- The system must validate that container identifiers comply with ISO 6346:2022 (format: 3 uppercase letters + 'U' + 6 digits + 1 check digit, e.g., MSKU3881445).  
-- Information about the crew (name, citizen ID, nationality) is **mandatory** when handling hazardous cargo (CargoType = Hazmat).  
+**Design:**
+- Define service and repository API for create, update, and submit operations.
+- Model the flows and components in C4+1 diagrams (4 levels with multiple views).
+- Design domain model following DDD principles.
+
+**Implementation:**
+- Implement `VesselVisitService` with Create, Update, and Submit operations.
+- Implement `VesselVisit` aggregate root with business logic and invariants.
+- Persist via `VesselVisitRepository` and `UnitOfWork`.
+- Expose REST API endpoints via `VesselVisitController`.
+
+**Test:**
+- Validate create success and validation failures.
+- Validate submit rules (only allowed when complete/valid).
+- Test ISO 6346:2022 container ID validation.
+- Test Hazmat crew requirement enforcement.
+- Test manifest limit and duplicate prevention.
+
+---
+
+## 2. Client Clarifications
+
+- While status is "InProgress", all VVN data can be changed/added/removed.
+- After submission, no changes by the representative are allowed.
+- A VVN can have at most 2 cargo manifests: one for Loading and one for Unloading (no duplicates of the same type).
+- Container identifiers must comply with ISO 6346:2022 standard.
+- Crew information is mandatory when handling hazardous cargo (CargoType = Hazmat).
+- All state transitions and modifications are timestamped for audit trail.
+
+---
+
+## 3. Requirements
+
+**As a** Shipping Agent Representative  
+**I want** to create and submit a Vessel Visit Notification (VVN)  
+**So that** the vessel berthing and subsequent loading/unloading operations can be scheduled and planned in a timely manner.
+
+### Acceptance Criteria
+
+- The Cargo Manifest data for unloading and/or loading is included.
+- The system must validate that container identifiers comply with ISO 6346:2022 (format: 3 uppercase letters + 'U' + 6 digits + 1 check digit, e.g., MSKU3881445).
+- Information about the crew (name, citizen ID, nationality) is **mandatory** when handling hazardous cargo (CargoType = Hazmat).
 - Vessel Visit Notifications remain "InProgress" while incomplete and are editable by the agent.
 - Only VVNs with status "InProgress" can be modified (edited, manifests added/removed, crew updated).
-- When ready for approval, the agent must call the Submit method to change the state to "Submitted."  
+- When ready for approval, the agent must call the Submit method to change the state to "Submitted."
 - Once submitted, the VVN cannot be edited or reverted to "InProgress" status.
 - A VVN can have at most **2 cargo manifests**: one for Loading and one for Unloading (no duplicates of the same type).
 - All submissions and state changes are timestamped (UpdatedAt) and logged for traceability.
 
-## Dependencies / References
+### Dependencies / References
 
-- **US 2.2.2 – Vessel Registration:** Vessels must exist before creating a VVN.  
-- **US 2.2.5 / 2.2.6 – Shipping Agent and Representative Management:** Defines authorized users.  
-- **US 2.2.7 – Review and Approval of VVN:** Triggered after submission.  
+- **US 2.2.2 – Vessel Registration:** Vessels must exist before creating a VVN.
+- **US 2.2.5 / 2.2.6 – Shipping Agent and Representative Management:** Defines authorized users.
+- **US 2.2.7 – Review and Approval of VVN:** Triggered after submission.
 - **US 2.2.9 – Edit VVN (in progress)** and **US 2.2.10 – View VVN Status:** Complementary features.
 
-## Analysis
+---
 
-![System Sequence Diagram](svg/system-sequence-diagram-US2.2.8.svg)
+## 4. Analysis
 
-The diagram illustrates how a Shipping Agent Representative creates a new VVN, attaches cargo data, and submits it for Port Authority review.
+### 4.1 Domain Model
+
+**Entities:**
+- `VesselVisitNotification` (Aggregate Root) - Manages vessel visit data, cargo manifests, crew members, and status transitions.
+- `CargoManifest` - Represents loading or unloading cargo with containers.
+- `Container` - Individual container with ISO 6346 identifier and cargo details.
+- `CrewMember` - Crew member information (required for Hazmat cargo).
+
+**Value Objects:**
+- `ContainerID` - Validates ISO 6346:2022 format and check digit.
+- `CitizenID` - Validates crew member identification.
+
+**Enumerations:**
+- `VVNStatus` (InProgress, Submitted, Approved, Rejected)
+- `ManifestType` (Loading, Unloading)
+- `CargoType` (General, Reefer, Hazmat, Oversized, Electronics, Other)
+
+**Services:**
+- `VesselVisitService` (Application Layer) - Orchestrates use cases and validates cross-aggregate references.
+- `IVesselVisitService` - Service interface.
+
+**Repositories:**
+- `IVesselVisitRepository` (Domain Layer) - Persistence contract.
+- `VesselVisitRepository` (Infrastructure Layer) - EF Core implementation.
+
+**DTOs:**
+- `CreateVesselVisitDto` - Input for creating VVN.
+- `VesselVisitDto` - Output representation of VVN.
+- `CargoManifestDto`, `ContainerDto`, `CrewMemberDto` - Supporting DTOs.
+
+**Persistence:**
+- `ApplicationDbContext` - EF Core DbContext with DbSets for VesselVisits, CargoManifests, Containers, CrewMembers.
+- `UnitOfWork` - Manages database transactions.
+
+### 4.2 Business Rules
+
+**Domain-Level Validations (enforced by aggregate):**
+1. `vesselId`, `estimatedArrival`, and `estimatedDeparture` are mandatory; `estimatedDeparture > estimatedArrival`.
+2. Each `containerID` must be unique per manifest and ISO 6346:2022 compliant.
+3. A VVN may include **zero, one, or two Cargo Manifests** (max one Loading + max one Unloading).
+4. Duplicate manifest types are not allowed (e.g., two Loading manifests).
+5. Only VVNs with status `InProgress` can be modified (add/remove manifests, update times, add crew).
+6. **Status transitions:**
+   - `InProgress` → `Submitted` ✓ (via Submit method)
+   - `InProgress` → `Approved` ✗ (must submit first)
+   - `InProgress` → `Rejected` ✗ (must submit first)
+   - `Submitted` → `InProgress` ✗ (cannot revert)
+   - `Submitted` → `Approved` ✓ (via Approve method)
+   - `Submitted` → `Rejected` ✓ (via Reject method)
+   - `Approved` or `Rejected` → any ✗ (terminal states)
+7. If any container has `cargoType = Hazmat`, crew information must be provided before submission.
+8. Container positions (bay, row, tier) must all be positive integers (> 0).
+
+**Service-Level Validations:**
+- `vesselId` must reference an existing vessel in the system.
+- `createdBy` must reference a valid ShippingAgentRepresentative.
+- All changes are audited with timestamp and user ID.
 
 ---
 
-## Main API Endpoints
+## 5. Design
 
-| Method | Endpoint | Description |
-|---------|-----------|-------------|
-| `GET /api/vessel-visits` | List all VVNs for the logged-in representative (filter by status, vessel, date) |
-| `GET /api/vessel-visits/{id}` | Retrieve a specific VVN and its cargo manifests |
-| `POST /api/vessel-visits` | Create a new Vessel Visit Notification (status = `InProgress`) |
-| `PATCH /api/vessel-visits/{id}` | Update details of an "InProgress" VVN |
-| `POST /api/vessel-visits/{id}/submit` | Mark the VVN as `Submitted` for Port Authority review |
-| `POST /api/vessel-visits/{id}/cargo-manifests` | Add a new Cargo Manifest (Loading or Unloading) to a VVN |
-| `DELETE /api/vessel-visits/{id}/cargo-manifests/{type}` | Remove a Cargo Manifest from an "InProgress" VVN |
-| `POST /api/vessel-visits/{id}/crew-members` | Add crew member(s) to a VVN |
+### 5.1 Realization
 
----
+The implementation follows a layered DDD architecture:
 
-## Data Model
+**VesselVisitController** (WebApi)  
+↓ calls  
+**VesselVisitService** (Application)  
+↓ uses  
+**VesselVisitRepository** (Infrastructure)  
+↓ persists  
+**VesselVisit Aggregate** (Domain)  
+↓ stored in  
+**ApplicationDbContext** + **UnitOfWork** (Infrastructure)
 
-### Vessel Visit Notification (VesselVisit)
+### 5.2 Architecture Overview
+
+This feature belongs to the **Port Management System backend**, implemented in ASP.NET Core and C#. The architecture follows **Domain-Driven Design (DDD)** principles with a layered approach:
+
+- **Domain Layer:** Contains the `VesselVisit` aggregate root with encapsulated business logic, value objects (`ContainerID`, `CitizenID`), entities (`CargoManifest`, `Container`, `CrewMember`), and enums.
+- **Application Layer:** `VesselVisitService` orchestrates use cases and validates cross-aggregate references (vessel, representative).
+- **Infrastructure Layer:** `VesselVisitRepository` handles persistence using Entity Framework Core.
+- **API Layer:** `VesselVisitController` exposes RESTful endpoints.
+
+### 5.3 C4+1 Model Documentation
+
+The system architecture is documented using the **C4+1 model** across 4 levels of abstraction, each with multiple views:
+
+#### **Level 1 - Context (System Level)**
+High-level view showing the system as a black box and its interactions with external actors.
+
+- **Logical View:** `Docs/Sprint_A/US2.2.8/C4/level-1/logical-view/svg/components.svg`  
+  Shows the Port Management System and its relationship with external systems.
+
+- **Scenario View:** `Docs/Sprint_A/US2.2.8/C4/level-1/scenario-view/svg/use-case.svg`  
+  Shows use cases: Create VVN, Submit VVN.
+
+- **Process View:**
+  - Create: `Docs/Sprint_A/US2.2.8/C4/level-1/process-view/svg/ssd-create.svg`
+  - Submit: `Docs/Sprint_A/US2.2.8/C4/level-1/process-view/svg/ssd-submit.svg`
+
+#### **Level 2 - Container (Application Level)**
+Shows the main containers (applications) and their technologies.
+
+- **Logical View:** `Docs/Sprint_A/US2.2.8/C4/level-2/logical-view/svg/component.svg`  
+  Shows Web Application, API Application, and Database containers.
+
+- **Implementation View:** `Docs/Sprint_A/US2.2.8/C4/level-2/implementation-view/svg/architecture.svg`  
+  Shows package structure: Domain, Application, Infrastructure, WebApi.
+
+- **Scenario View:** `Docs/Sprint_A/US2.2.8/C4/level-2/scenario-view/svg/use-case.svg`  
+  Shows use cases organized by container.
+
+- **Process View:**
+  - Create: `Docs/Sprint_A/US2.2.8/C4/level-2/process-view/svg/ssd-create.svg`
+  - Submit: `Docs/Sprint_A/US2.2.8/C4/level-2/process-view/svg/ssd-submit.svg`
+
+#### **Level 3 - Component (Module Level)**
+Shows the main components within each container.
+
+- **Logical View:** `Docs/Sprint_A/US2.2.8/C4/level-3/logical-view/svg/components.svg`  
+  Shows VesselVisitController, VesselVisitService, VesselVisitRepository, and Domain components.
+
+- **Implementation View:** `Docs/Sprint_A/US2.2.8/C4/level-3/implementation-view/svg/packages.svg`  
+  Shows packages with main classes: VesselVisitNotification, CargoManifest, Container, CrewMember.
+
+- **Physical View:** `Docs/Sprint_A/US2.2.8/C4/level-3/physical-view/svg/deployment.svg`  
+  Shows deployment on Web Server, Application Server, and Database Server.
+
+- **Scenario View:** `Docs/Sprint_A/US2.2.8/C4/level-3/scenario-view/svg/use-case.svg`  
+  Shows use cases organized by component with dependencies.
+
+- **Process View:**
+  - Create: `Docs/Sprint_A/US2.2.8/C4/level-3/process-view/svg/ssd-create.svg`
+  - Submit: `Docs/Sprint_A/US2.2.8/C4/level-3/process-view/svg/ssd-submit.svg`
+
+#### **Level 4 - Code (Class Level)**
+Shows detailed class structure with attributes, methods, and relationships.
+
+- **Logical View:** `Docs/Sprint_A/US2.2.8/C4/level-4/logical-view/svg/detailed-components.svg`  
+  Shows detailed component diagram with responsibilities.
+
+- **Implementation View:** `Docs/Sprint_A/US2.2.8/C4/level-4/implementation-view/svg/detailed-classes.svg`  
+  Shows complete class diagram with all attributes, methods, and relationships.
+
+- **Physical View:** `Docs/Sprint_A/US2.2.8/C4/level-4/physical-view/svg/deployment.svg`  
+  Shows detailed infrastructure with DLLs (WebApi.dll, Application.dll, Infrastructure.dll) and database tables.
+
+- **Process View:**
+  - Create: `Docs/Sprint_A/US2.2.8/C4/level-4/process-view/svg/sd-create.svg`
+  - Submit: `Docs/Sprint_A/US2.2.8/C4/level-4/process-view/svg/sd-submit.svg`
+
+### 5.4 Applied Patterns
+
+- **DDD Aggregate Pattern:** `VesselVisit` is the aggregate root that ensures consistency and enforces invariants.
+- **Repository Pattern:** Abstracts data persistence with `IVesselVisitRepository`.
+- **Unit of Work Pattern:** Manages database transactions.
+- **Value Object Pattern:** Encapsulates validation logic (`ContainerID`, `CitizenID`).
+- **DTO Pattern:** Separates API contracts from domain models.
+- **Service Layer Pattern:** Orchestrates business operations and cross-aggregate validations.
+- **Dependency Injection:** Loose coupling between layers.
+
+### 5.5 Data Model
+
+#### Vessel Visit Notification (VesselVisit)
 
 | Field | Type | Validation & Comments |
 |--------|------|------------------------|
@@ -73,7 +255,7 @@ The diagram illustrates how a Shipping Agent Representative creates a new VVN, a
 | `createdAt` | DateTime | Auto-generated (UTC) |
 | `updatedAt` | DateTime | Auto-updated on every modification (UTC) |
 
-### Cargo Manifest (CargoManifest)
+#### Cargo Manifest (CargoManifest)
 
 | Field | Type | Validation & Comments |
 |--------|------|------------------------|
@@ -82,7 +264,7 @@ The diagram illustrates how a Shipping Agent Representative creates a new VVN, a
 | `containers` | IReadOnlyCollection\<Container> | Required; must contain ≥ 1 container; duplicate container IDs not allowed |
 | `vesselVisitId` | int (FK) | Auto-set by aggregate |
 
-### Container
+#### Container
 
 | Field | Type | Validation & Comments |
 |--------|------|------------------------|
@@ -95,7 +277,7 @@ The diagram illustrates how a Shipping Agent Representative creates a new VVN, a
 | `tier` | int | Required position (vertical stack); must be > 0 |
 | `cargoManifestId` | int (FK) | Auto-set |
 
-### Crew Member (CrewMember)
+#### Crew Member (CrewMember)
 
 | Field | Type | Validation & Comments |
 |--------|------|------------------------|
@@ -103,37 +285,20 @@ The diagram illustrates how a Shipping Agent Representative creates a new VVN, a
 | `citizenID` | CitizenID (Value Object) | Required; alphanumeric, max 20 characters, uppercase |
 | `nationality` | string | Required |
 
----
+### 5.6 API Endpoints
 
-## Validation Rules
+| Method | Endpoint | Description |
+|---------|-----------|-------------|
+| `GET` | `/api/vessel-visits` | List all VVNs for the logged-in representative (filter by status, vessel, date) |
+| `GET` | `/api/vessel-visits/{id}` | Retrieve a specific VVN and its cargo manifests |
+| `POST` | `/api/vessel-visits` | Create a new Vessel Visit Notification (status = `InProgress`) |
+| `PATCH` | `/api/vessel-visits/{id}` | Update details of an "InProgress" VVN |
+| `POST` | `/api/vessel-visits/{id}/submit` | Mark the VVN as `Submitted` for Port Authority review |
+| `POST` | `/api/vessel-visits/{id}/cargo-manifests` | Add a new Cargo Manifest (Loading or Unloading) to a VVN |
+| `DELETE` | `/api/vessel-visits/{id}/cargo-manifests/{type}` | Remove a Cargo Manifest from an "InProgress" VVN |
+| `POST` | `/api/vessel-visits/{id}/crew-members` | Add crew member(s) to a VVN |
 
-### Domain-Level Validations (enforced by aggregate)
-
-- `vesselId`, `estimatedArrival`, and `estimatedDeparture` are mandatory; `estimatedDeparture > estimatedArrival`.  
-- Each `containerID` must be unique per manifest and ISO 6346:2022 compliant.  
-- A VVN may include **zero, one, or two Cargo Manifests** (max one Loading + max one Unloading).
-- Duplicate manifest types are not allowed (e.g., two Loading manifests).
-- Only VVNs with status `InProgress` can be modified (add/remove manifests, update times, add crew).
-- Status transitions:
-  - `InProgress` → `Submitted` ✓ (via Submit method)
-  - `InProgress` → `Approved` ✗ (must submit first)
-  - `InProgress` → `Rejected` ✗ (must submit first)
-  - `Submitted` → `InProgress` ✗ (cannot revert)
-  - `Submitted` → `Approved` ✓ (via Approve method)
-  - `Submitted` → `Rejected` ✓ (via Reject method)
-  - `Approved` or `Rejected` → any ✗ (terminal states)
-- If any container has `cargoType = Hazmat`, crew information must be provided before submission.
-- Container positions (bay, row, tier) must all be positive integers (> 0).
-
-### Service-Level Validations
-
-- `vesselId` must reference an existing vessel in the system.
-- `createdBy` must reference a valid ShippingAgentRepresentative.
-- All changes are audited with timestamp and user ID.
-
----
-
-## Example Request (Create)
+### 5.7 Example Request (Create)
 
 ```json
 POST /api/vessel-visits
@@ -174,7 +339,7 @@ POST /api/vessel-visits
 }
 ```
 
-## Example Response (Success)
+### 5.8 Example Response (Success)
 
 ```json
 201 Created
@@ -190,13 +355,13 @@ POST /api/vessel-visits
 }
 ```
 
-## Example Request (Submit)
+### 5.9 Example Request (Submit)
 
 ```json
 POST /api/vessel-visits/45/submit
 ```
 
-## Example Response (Submit)
+### 5.10 Example Response (Submit)
 
 ```json
 200 OK
@@ -212,7 +377,17 @@ POST /api/vessel-visits/45/submit
 }
 ```
 
-## Example Error Response (Missing Crew for Hazmat)
+### 5.11 Error Handling
+
+- Missing or invalid fields → `400 Bad Request`.
+- Invalid ISO 6346 container ID → `422 Unprocessable Entity`.
+- Attempt to edit after submission → `403 Forbidden` or `InvalidOperationException`.
+- Non-existent vessel or agent → `404 Not Found` (validated in service layer).
+- Duplicate manifest type → `400 Bad Request` or `InvalidOperationException`.
+- Hazmat without crew info on submission → `400 Bad Request`.
+- Invalid state transitions → `400 Bad Request` or `InvalidOperationException`.
+
+**Example Error Response (Missing Crew for Hazmat):**
 
 ```json
 400 Bad Request
@@ -221,84 +396,64 @@ POST /api/vessel-visits/45/submit
 }
 ```
 
-## Architecture Overview
+### 5.12 Acceptance Tests
 
-This feature belongs to the **Port Management System backend**, implemented in ASP.NET Core and C#. The architecture follows **Domain-Driven Design (DDD)** principles with a layered approach:
-
-- **Domain Layer:** Contains the `VesselVisit` aggregate root with encapsulated business logic, value objects (`ContainerID`, `CitizenID`), entities (`CargoManifest`, `Container`, `CrewMember`), and enums.
-- **Application Layer:** `VesselVisitService` orchestrates use cases and validates cross-aggregate references (vessel, representative).
-- **Infrastructure Layer:** `VesselVisitRepository` handles persistence using Entity Framework Core.
-- **API Layer:** `VesselVisitController` exposes RESTful endpoints.
-- **Web Application (Frontend):** Allows Shipping Agent Representatives to fill and submit VVNs.
-
-### Aggregate Design
-
-`VesselVisit` is the aggregate root that ensures consistency for:
-- Cargo manifests and their containers
-- Crew member information
-- Status transitions and business rules
-
-External references (vesselId, createdBy) are stored as IDs only, maintaining aggregate boundaries.
-
-Refer to C4 diagrams in `C4/` folder:
-
-- **Context Diagram:** Shows interaction between Shipping Agents and Port Authority.  
-- **Container Diagram:** Displays Web App, API, and DB relationships.  
-- **Component Diagram:** Highlights the `VesselVisitController` and its data services.
+| Test | Description | Criteria |
+|------|-------------|----------|
+| T1 | Create VVN with valid data | Returns VVN DTO with status `InProgress`, HTTP 201 Created |
+| T2 | Create with invalid ISO 6346 container ID | Throws `BadRequestHttpException`, HTTP 422 Unprocessable Entity |
+| T3 | Create with invalid dates (departure before arrival) | Throws `BadRequestHttpException`, HTTP 400 Bad Request |
+| T4 | Submit complete VVN | Returns VVN DTO with status `Submitted`, HTTP 200 OK |
+| T5 | Submit incomplete VVN (Hazmat without crew) | Throws `BadRequestHttpException`, HTTP 400 Bad Request |
+| T6 | Submit VVN already submitted | Throws `BadRequestHttpException`, HTTP 400 Bad Request |
+| T7 | Add duplicate manifest type | Throws `BadRequestHttpException`, HTTP 400 Bad Request |
+| T8 | Modify VVN after submission | Throws `BadRequestHttpException`, HTTP 403 Forbidden |
+| T9 | Add more than 2 manifests | Throws `BadRequestHttpException`, HTTP 400 Bad Request |
+| T10 | Create with non-existent vessel | Throws `NotFoundHttpException`, HTTP 404 Not Found |
 
 ---
 
-## Usage Flow
+## 6. Implementation
 
-1. **Create VVN:** Agent starts a new notification via POST (status = `InProgress`).  
-2. **Add Cargo Manifest(s):** Agent adds containers with cargo details (Loading/Unloading).  
+The implementation follows the design specified in the C4+1 diagrams. Key components:
+
+- **Domain Layer:**
+  - `VesselVisitNotification.cs` - Aggregate root with business logic
+  - `CargoManifest.cs`, `Container.cs`, `CrewMember.cs` - Entities
+  - `ContainerID.cs`, `CitizenID.cs` - Value objects with validation
+  - `VVNStatus.cs`, `ManifestType.cs`, `CargoType.cs` - Enumerations
+  - `IVesselVisitRepository.cs` - Repository interface
+
+- **Application Layer:**
+  - `VesselVisitService.cs` - Application service orchestrating use cases
+  - `IVesselVisitService.cs` - Service interface
+  - DTOs: `CreateVesselVisitDto.cs`, `VesselVisitDto.cs`, etc.
+
+- **Infrastructure Layer:**
+  - `VesselVisitRepository.cs` - EF Core repository implementation
+  - `ApplicationDbContext.cs` - DbContext with DbSets
+  - `UnitOfWork.cs` - Transaction management
+
+- **WebApi Layer:**
+  - `VesselVisitController.cs` - REST API controller
+
+---
+
+## 7. Integration/Demonstration
+
+### Usage Flow
+
+1. **Create VVN:** Agent starts a new notification via POST (status = `InProgress`).
+2. **Add Cargo Manifest(s):** Agent adds containers with cargo details (Loading/Unloading).
 3. **Add Crew Info:** If Hazmat cargo is present, agent adds crew members.
-4. **Save Draft:** VVN can be saved and edited later while status is `InProgress`.  
-5. **Submit VVN:** Once complete, agent calls submit endpoint → status changes to `Submitted`.  
+4. **Save Draft:** VVN can be saved and edited later while status is `InProgress`.
+5. **Submit VVN:** Once complete, agent calls submit endpoint → status changes to `Submitted`.
 6. **Review:** Port Authority receives and evaluates the VVN (US 2.2.7 - Approve/Reject).
 
----
-
-## Business Rules Summary
-
-1. **Modification Restriction:** Only `InProgress` VVNs can be modified.
-2. **Manifest Limit:** Maximum 2 manifests per VVN (one Loading + one Unloading).
-3. **Hazmat Requirement:** Crew info mandatory for submission if any container is Hazmat.
-4. **ISO 6346 Compliance:** All container IDs must follow the standard format.
-5. **Unique Container IDs:** Within each manifest, container IDs must be unique.
-6. **Time Validation:** Estimated departure must be after estimated arrival.
-7. **State Transitions:** Enforced via explicit methods (Submit, Approve, Reject).
-8. **Audit Trail:** All changes tracked via `updatedAt` timestamp.
+This functionality enables Shipping Agents to digitally announce vessel visits and associated cargo, forming the starting point for all port logistics planning. It ensures that the Port Authority has accurate, validated data for dock assignment and that the entire process is traceable, secure, and aligned with real-world port operations.
 
 ---
 
-## Testing
+## 8. Observations
 
-- Verify container ID validation (ISO 6346:2022 compliance).  
-- Ensure status transition rules are enforced (cannot skip submission, cannot revert after approval).  
-- Confirm crew requirements trigger validation for Hazmat cargo before submission.
-- Test duplicate manifest type prevention.
-- Validate that modifications are blocked after submission.
-- Unit tests cover validation and state logic in the domain layer.  
-- Integration tests validate API endpoints, authentication flow, and cross-aggregate validations.
-
----
-
-## Error Handling
-
-- Missing or invalid fields → `400 Bad Request`.  
-- Invalid ISO 6346 container ID → `422 Unprocessable Entity`.  
-- Attempt to edit after submission → `403 Forbidden` or `InvalidOperationException`.  
-- Non-existent vessel or agent → `404 Not Found` (validated in service layer).
-- Duplicate manifest type → `400 Bad Request` or `InvalidOperationException`.
-- Hazmat without crew info on submission → `400 Bad Request`.
-- Invalid state transitions → `400 Bad Request` or `InvalidOperationException`.
-
----
-
-## Usage
-
-This functionality enables Shipping Agents to digitally announce vessel visits and associated cargo, forming the starting point for all port logistics planning.  
-It ensures that the Port Authority has accurate, validated data for dock assignment and that the entire process is traceable, secure, and aligned with real-world port operations.
-
-The implementation follows DDD principles with the `VesselVisit` aggregate root maintaining invariants and ensuring consistency within its boundaries, while the service layer validates cross-aggregate references.
+No observations.

@@ -1,0 +1,75 @@
+﻿@startuml
+!theme plain
+
+title Level 4 - Process View (Sequence Diagram): Create Vessel Visit Notification (US2.2.8)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+}
+
+participant "VesselVisitService" as Service
+participant "VesselVisitRepository" as Repo
+participant "UnitOfWork" as UoW
+participant "VesselVisitNotification" as VVN
+participant "ContainerID" as CID
+participant "VesselVisitDto" as Dto
+
+Service -> Service : ValidateVesselExists(dto.VesselId)
+Service -> Service : ValidateRepresentativeExists(createdBy)
+
+loop for each container in manifests
+    Service -> CID : ValidateISO6346(containerID)
+    alt Invalid Container ID
+        Service -> Service : throw BadRequestHttpException\n("Invalid ISO 6346 container identifier")
+    end
+end
+
+Service -> VVN : new VesselVisitNotification(vesselId, arrival, departure)\nstatus = InProgress
+activate VVN
+
+VVN -> VVN : ValidateDates()
+alt Invalid Dates
+    VVN -> VVN : throw BadRequestHttpException\n("Departure must be after Arrival")
+end
+
+loop for each manifest in dto.CargoManifests
+    VVN -> VVN : AddCargoManifest(manifestType)
+    alt Duplicate Manifest Type
+        VVN -> VVN : throw BadRequestHttpException\n("Duplicate manifest type")
+    end
+    
+    loop for each container in manifest
+        VVN -> VVN : AddContainer(container)
+        VVN -> VVN : ValidatePosition(bay, row, tier)
+    end
+end
+
+loop for each crew in dto.CrewMembers
+    VVN -> VVN : AddCrewMember(crew)
+end
+
+VVN --> Service : vesselVisit
+deactivate VVN
+
+Service -> Repo : AddAsync(vesselVisit)
+Service -> UoW : CommitAsync()
+Service -> Dto : new VesselVisitDto(vesselVisit)
+Service --> Service : return VesselVisitDto
+
+@enduml
+

@@ -1,0 +1,53 @@
+﻿@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title Level 2 - Scenario View: Vessel Visit Notification Use Cases (US2.2.8)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam usecase {
+    BackgroundColor #FFF9C4
+    BorderColor #F57F17
+    BorderThickness 2
+}
+
+skinparam rectangle {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+actor "Shipping Agent\nRepresentative" as agent
+
+rectangle "Web Application" as WebApp {
+    usecase "Create VVN" as UC1
+    usecase "Add Cargo Manifest\n(Loading/Unloading)" as UC2
+    usecase "Add Crew Members" as UC3
+    usecase "Submit VVN" as UC4
+    usecase "View VVN Status" as UC5
+}
+
+
+
+agent --> UC1
+agent --> UC2
+agent --> UC3
+agent --> UC4
+agent --> UC5
+
+
+
+@enduml
+

@@ -1,0 +1,241 @@
+﻿@startuml
+!theme plain
+
+title Level 4 - Implementation View: Vessel Visit Management Module (US2.2.8)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+    classAttributeIconSize 0
+}
+
+skinparam package {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam class {
+    BackgroundColor #FFF9C4
+    BorderColor #F57F17
+    BorderThickness 2
+}
+
+package "Domain.VesselVisit" {
+    class VesselVisitNotification {
+        - Id : int
+        - VesselId : int
+        - EstimatedArrival : DateTimeOffset
+        - EstimatedDeparture : DateTimeOffset
+        - Status : VVNStatus
+        - CreatedBy : int
+        - CreatedAt : DateTime
+        - UpdatedAt : DateTime
+        - CargoManifests : List<CargoManifest>
+        - CrewMembers : List<CrewMember>
+        --
+        + Submit()
+        + AddCargoManifest(type : ManifestType)
+        + RemoveCargoManifest(type : ManifestType)
+        + AddCrewMember(crew : CrewMember)
+        + CanBeModified() : bool
+        + ValidateHazmatCrew() : bool
+    }
+
+    class CargoManifest {
+        - Id : int
+        - ManifestType : ManifestType
+        - VesselVisitId : int
+        - Containers : List<Container>
+        --
+        + AddContainer(container : Container)
+        + RemoveContainer(id : int)
+        + ValidateNoDuplicates() : bool
+    }
+
+    class Container {
+        - Id : int
+        - ContainerID : ContainerID
+        - CargoDescription : string
+        - CargoType : CargoType
+        - Bay : int
+        - Row : int
+        - Tier : int
+        --
+        + ValidatePosition() : bool
+        + IsHazmat() : bool
+    }
+
+    class CrewMember {
+        - Name : string
+        - CitizenID : CitizenID
+        - Nationality : string
+        --
+        + Validate() : bool
+    }
+
+    class ContainerID {
+        - Value : string
+        --
+        + ValidateISO6346() : bool
+        + CalculateCheckDigit() : int
+    }
+
+    class CitizenID {
+        - Value : string
+        --
+        + Validate() : bool
+    }
+
+    enum VVNStatus {
+        InProgress
+        Submitted
+        Approved
+        Rejected
+    }
+
+    enum ManifestType {
+        Loading
+        Unloading
+    }
+
+    enum CargoType {
+        General
+        Reefer
+        Hazmat
+        Oversized
+        Electronics
+        Other
+    }
+}
+
+package "Application.VesselVisit.Dtos" {
+    class CreateVesselVisitDto {
+        + VesselId : int
+        + EstimatedArrival : DateTimeOffset
+        + EstimatedDeparture : DateTimeOffset
+        + CargoManifests : List<CargoManifestDto>
+        + CrewMembers : List<CrewMemberDto>
+    }
+
+    class VesselVisitDto {
+        + Id : int
+        + VesselId : int
+        + EstimatedArrival : DateTimeOffset
+        + EstimatedDeparture : DateTimeOffset
+        + Status : string
+        + CreatedBy : int
+        + CreatedAt : DateTime
+        + UpdatedAt : DateTime
+    }
+
+    class CargoManifestDto {
+        + ManifestType : string
+        + Containers : List<ContainerDto>
+    }
+
+    class ContainerDto {
+        + ContainerID : string
+        + CargoDescription : string
+        + CargoType : string
+        + Bay : int
+        + Row : int
+        + Tier : int
+    }
+
+    class CrewMemberDto {
+        + Name : string
+        + CitizenID : string
+        + Nationality : string
+    }
+}
+
+package "Domain.VesselVisit.Repositories" {
+    interface IVesselVisitRepository {
+        + AddAsync(vvn : VesselVisitNotification) : Task
+        + GetByIdAsync(id : int) : Task<VesselVisitNotification>
+        + UpdateAsync(vvn : VesselVisitNotification) : Task
+        + GetAllAsync() : Task<List<VesselVisitNotification>>
+    }
+}
+
+package "Application.VesselVisit.Services" {
+    class VesselVisitService {
+        - _repository : IVesselVisitRepository
+        - _unitOfWork : IUnitOfWork
+        --
+        + CreateAsync(dto : CreateVesselVisitDto) : Task<VesselVisitDto>
+        + SubmitAsync(id : int) : Task<VesselVisitDto>
+        + UpdateAsync(id : int, dto : UpdateVesselVisitDto) : Task<VesselVisitDto>
+        + GetByIdAsync(id : int) : Task<VesselVisitDto>
+        - ValidateVesselExists(vesselId : int) : Task
+        - ValidateRepresentativeExists(repId : int) : Task
+    }
+
+    interface IVesselVisitService {
+        + CreateAsync(dto : CreateVesselVisitDto) : Task<VesselVisitDto>
+        + SubmitAsync(id : int) : Task<VesselVisitDto>
+    }
+}
+
+package "Infrastructure.VesselVisit" {
+    class VesselVisitRepository {
+        - _context : ApplicationDbContext
+        --
+        + AddAsync(vvn : VesselVisitNotification) : Task
+        + GetByIdAsync(id : int) : Task<VesselVisitNotification>
+        + UpdateAsync(vvn : VesselVisitNotification) : Task
+    }
+
+    class UnitOfWork {
+        - _context : ApplicationDbContext
+        --
+        + CommitAsync() : Task<int>
+    }
+
+    class ApplicationDbContext {
+        + VesselVisits : DbSet<VesselVisitNotification>
+        + CargoManifests : DbSet<CargoManifest>
+        + Containers : DbSet<Container>
+        + CrewMembers : DbSet<CrewMember>
+        --
+        + SaveChangesAsync() : Task<int>
+    }
+}
+
+package "WebApi.Controllers" {
+    class VesselVisitController {
+        - _service : IVesselVisitService
+        --
+        + Create(dto : CreateVesselVisitDto) : Task<ActionResult<VesselVisitDto>>
+        + Submit(id : int) : Task<ActionResult<VesselVisitDto>>
+        + Update(id : int, dto : UpdateVesselVisitDto) : Task<ActionResult<VesselVisitDto>>
+        + GetById(id : int) : Task<ActionResult<VesselVisitDto>>
+    }
+}
+
+VesselVisitController --> IVesselVisitService
+IVesselVisitService <|.. VesselVisitService
+VesselVisitService --> IVesselVisitRepository
+VesselVisitService --> UnitOfWork
+VesselVisitRepository ..|> IVesselVisitRepository
+VesselVisitRepository --> ApplicationDbContext
+UnitOfWork --> ApplicationDbContext
+
+VesselVisitNotification --> VVNStatus
+VesselVisitNotification --> CargoManifest
+VesselVisitNotification --> CrewMember
+CargoManifest --> ManifestType
+CargoManifest --> Container
+Container --> ContainerID
+Container --> CargoType
+CrewMember --> CitizenID
+
+VesselVisitService --> CreateVesselVisitDto
+VesselVisitService --> VesselVisitDto
+
+@enduml
+

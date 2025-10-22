@@ -1,0 +1,66 @@
+﻿@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title Level 2 - Process View: Create Vessel Visit Notification (US2.2.8)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+
+actor "Shipping Agent\nRepresentative" as Agent
+participant "Web Application" as WebApp
+participant "API Application" as API
+participant "Database" as DB
+
+Agent -> WebApp : Fill VVN form with\nvessel and cargo data
+activate WebApp
+
+WebApp -> API : POST /api/vessel-visits\n(VVN data)
+activate API
+
+API -> API : Validate vessel exists
+API -> API : Validate container IDs\n(ISO 6346:2022)
+API -> API : Create VVN entity\n(status = InProgress)
+
+API -> DB : Store VVN,\nCargo Manifests,\nContainers
+activate DB
+DB --> API : Confirm
+deactivate DB
+
+API --> WebApp : 201 Created\n(VVN id, status)
+deactivate API
+
+WebApp --> Agent : Display success\nmessage
+deactivate WebApp
+
+@enduml
+
