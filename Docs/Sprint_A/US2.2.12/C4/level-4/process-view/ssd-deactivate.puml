@@ -3,25 +3,49 @@
 skinparam backgroundColor white
 skinparam shadowing false
 
-title Level 4 - Process View (Sequence Diagram): Deactivate Resource (US2.2.12)
+title Level 4 - Process View (Sequence Diagram): Update Resource Status (US2.2.12)
 
-actor "ResourceService" as Service
+actor "Port Manager" as Manager
+participant "ResourceController" as Controller
+participant "ResourceService" as Service
 participant "ResourceRepository" as Repo
 participant "UnitOfWork" as UoW
+participant "Database" as DB
 participant "Resource" as Resource
-participant "ResourceDto" as Dto
 
-Service -> Repo : GetByIdAsync(id)
-Repo --> Service : Resource entity
+Manager -> Controller : PATCH /api/resources/{id}/status\nUpdateResourceStatusDto { Status }
+activate Controller
+
+Controller -> Service : UpdateResourceStatus(id, dto)
+activate Service
+
+Service -> Repo : GetByIdAsync(new ResourceId(id))
+Repo -> DB : SELECT * FROM Resources WHERE Id = ?
+DB --> Repo : Resource row
+Repo --> Service : resource
+
 alt Resource not found
-    Service -> Service : throw BusinessRuleValidationException\n("Resource does not exist")
-else Resource found
-    Service -> Resource : Deactivate()
-    Service -> Repo : UpdateAsync(Resource)
-    Service -> UoW : CommitAsync()
-    Service -> Dto : new ResourceDto(Resource)
-    Service --> Service : return ResourceDto
+    Service -> Service : throw NotFoundHttpException\n("Resource not found")
 end
+
+Service -> Resource : ChangeStatus(dto.Status)
+activate Resource
+Resource -> Resource : Status = status
+Resource -> Resource : UpdatedAt = DateTime.UtcNow
+Resource --> Service : void
+deactivate Resource
+
+Service -> UoW : CommitAsync()
+UoW -> DB : UPDATE Resources SET Status = ?, UpdatedAt = ?\nWHERE Id = ?
+UoW -> DB : COMMIT TRANSACTION
+DB --> UoW : Success
+UoW --> Service : void
+
+Service --> Controller : void
+deactivate Service
+
+Controller --> Manager : 204 No Content
+deactivate Controller
 
 @enduml
 

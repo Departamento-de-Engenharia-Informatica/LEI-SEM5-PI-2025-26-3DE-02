@@ -32,23 +32,28 @@ package "Domain.Staff" {
         - CreatedAt : DateTime
         - UpdatedAt : DateTime
         --
-        + Qualification(code : string, name : string)
-        + Update(code : string, name : string)
-        - Validate(code : string, name : string)
-    }
-
-    class QualificationId {
-        - Value : Guid
-        --
-        + QualificationId(value : Guid)
+        + Qualification(code, name)
+        + Update(code, name) : void
+        - Validate(code, name) : void
     }
 
     class QualificationNotFoundException {
-        + QualificationNotFoundException(id : Guid)
+        + QualificationNotFoundException(id)
+        + Message : string
     }
 
     class QualificationAlreadyExistsException {
-        + QualificationAlreadyExistsException(code : string)
+        + QualificationAlreadyExistsException(code)
+        + Message : string
+    }
+
+    interface IQualificationRepository {
+        + GetByIdAsync(id) : Task<Qualification?>
+        + GetByCodeAsync(code) : Task<Qualification?>
+        + SearchAsync(code?, name?) : Task<List<Qualification>>
+        + AddAsync(qualification) : Task
+        + UpdateAsync(qualification) : Task
+        + CodeExistsAsync(code) : Task<bool>
     }
 }
 
@@ -65,23 +70,14 @@ package "Application.Staff.Dtos" {
     }
 }
 
-package "Domain.Staff.Repositories" {
-    interface IQualificationRepository {
-        + AddAsync(qualification : Qualification) : Task
-        + GetByIdAsync(id : Guid) : Task<Qualification>
-        + UpdateAsync(qualification : Qualification) : Task
-        + CodeExistsAsync(code : string) : Task<bool>
-        + SearchAsync(code : string, name : string) : Task<List<Qualification>>
-    }
-}
-
-package "Application.Staff.Services" {
+package "Application.Staff" {
     class QualificationService {
         - _repo : IQualificationRepository
         --
-        + CreateQualificationAsync(dto : CreateQualificationDto) : Task<Qualification>
-        + UpdateQualificationAsync(dto : UpdateQualificationDto) : Task<Qualification>
-        + SearchQualificationsAsync(code : string, name : string) : Task<List<Qualification>>
+        + QualificationService(repo)
+        + CreateQualificationAsync(dto) : Task<Qualification>
+        + UpdateQualificationAsync(dto) : Task<Qualification>
+        + SearchQualificationsAsync(code?, name?) : Task<List<Qualification>>
     }
 }
 
@@ -89,23 +85,20 @@ package "Infrastructure.Staff" {
     class QualificationRepository {
         - _context : ApplicationDbContext
         --
-        + AddAsync(qualification : Qualification) : Task
-        + GetByIdAsync(id : Guid) : Task<Qualification>
-        + UpdateAsync(qualification : Qualification) : Task
-        + CodeExistsAsync(code : string) : Task<bool>
-        + SearchAsync(code : string, name : string) : Task<List<Qualification>>
-    }
-
-    class UnitOfWork {
-        - _context : ApplicationDbContext
-        --
-        + CommitAsync() : Task<int>
+        + QualificationRepository(context)
+        + GetByIdAsync(id) : Task<Qualification?>
+        + GetByCodeAsync(code) : Task<Qualification?>
+        + SearchAsync(code?, name?) : Task<List<Qualification>>
+        + AddAsync(qualification) : Task
+        + UpdateAsync(qualification) : Task
+        + CodeExistsAsync(code) : Task<bool>
     }
 
     class ApplicationDbContext {
         + Qualifications : DbSet<Qualification>
         --
         + SaveChangesAsync() : Task<int>
+        + OnModelCreating(modelBuilder) : void
     }
 }
 
@@ -113,19 +106,18 @@ package "WebApi.Controllers" {
     class QualificationsController {
         - _service : QualificationService
         --
-        + Create(dto : CreateQualificationDto) : Task<ActionResult<Qualification>>
-        + Update(id : Guid, dto : UpdateQualificationDto) : Task<ActionResult<Qualification>>
-        + Search(code : string, name : string) : Task<ActionResult<List<Qualification>>>
-        + GetById(id : Guid) : Task<ActionResult<Qualification>>
+        + QualificationsController(service)
+        + Create(dto) : Task<IActionResult>
+        + Update(id, dto) : Task<IActionResult>
+        + Search(code?, name?) : Task<ActionResult<List<Qualification>>>
+        + GetById(id) : Task<ActionResult<Qualification>>
     }
 }
 
 QualificationsController --> QualificationService
 QualificationService --> IQualificationRepository
-QualificationService --> UnitOfWork
 QualificationRepository ..|> IQualificationRepository
 QualificationRepository --> ApplicationDbContext
-UnitOfWork --> ApplicationDbContext
 
 QualificationService --> CreateQualificationDto
 QualificationService --> UpdateQualificationDto

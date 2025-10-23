@@ -39,10 +39,8 @@ skinparam sequence {
 actor "Logistics\nOperator" as Operator
 participant ":QualificationsController" as Controller
 participant ":QualificationService" as Service
-participant ":IQualificationRepository" as IRepo
 participant ":QualificationRepository" as Repo
 participant ":Qualification" as Domain
-participant ":UnitOfWork" as UoW
 participant "ApplicationDbContext" as Context
 participant "Database" as DB
 
@@ -52,12 +50,14 @@ activate Controller
 Controller -> Controller : ValidateModelState()
 Controller -> Controller : Validate id == dto.Id
 
+alt Id mismatch
+    Controller --> Operator : 400 Bad Request\n("Id mismatch")
+end
+
 Controller -> Service : UpdateQualificationAsync(dto)
 activate Service
 
-Service -> IRepo : GetByIdAsync(id)
-activate IRepo
-IRepo -> Repo : GetByIdAsync(id)
+Service -> Repo : GetByIdAsync(id)
 activate Repo
 Repo -> Context : Qualifications.FindAsync(id)
 activate Context
@@ -67,10 +67,8 @@ DB --> Context : qualification row
 deactivate DB
 Context --> Repo : qualification entity
 deactivate Context
-Repo --> IRepo : qualification
+Repo --> Service : qualification
 deactivate Repo
-IRepo --> Service : qualification
-deactivate IRepo
 
 alt Qualification not found
     Service -> Service : throw QualificationNotFoundException(id)
@@ -78,23 +76,23 @@ end
 
 Service -> Service : Validate(code, name)\ncheck not null/empty
 
-alt Code changed
-    Service -> IRepo : CodeExistsAsync(newCode)
-    activate IRepo
-    IRepo -> Repo : CodeExistsAsync(newCode)
+alt Invalid input
+    Service -> Service : throw ArgumentException\n("Code and Name are required")
+end
+
+alt Code changed (qualification.Code != dto.Code)
+    Service -> Repo : CodeExistsAsync(newCode)
     activate Repo
     Repo -> Context : Qualifications.AnyAsync(q => q.Code == newCode)
     activate Context
-    Context -> DB : SELECT COUNT(*) FROM Qualifications\nWHERE Code = ? AND Id != ?
+    Context -> DB : SELECT COUNT(*) FROM Qualifications\nWHERE Code = ?
     activate DB
     DB --> Context : 0
     deactivate DB
     Context --> Repo : false
     deactivate Context
-    Repo --> IRepo : false
+    Repo --> Service : false
     deactivate Repo
-    IRepo --> Service : false
-    deactivate IRepo
     
     alt New code already exists
         Service -> Service : throw QualificationAlreadyExistsException(code)
@@ -104,37 +102,31 @@ end
 Service -> Domain : Update(code, name)
 activate Domain
 Domain -> Domain : Validate(code, name)
+alt Invalid input
+    Domain -> Domain : throw ArgumentException
+end
 Domain -> Domain : Code = code
 Domain -> Domain : Name = name
 Domain -> Domain : UpdatedAt = DateTime.UtcNow
 Domain --> Service : void
 deactivate Domain
 
-Service -> IRepo : UpdateAsync(qualification)
-activate IRepo
-IRepo -> Repo : UpdateAsync(qualification)
+Service -> Repo : UpdateAsync(qualification)
 activate Repo
 Repo -> Context : Qualifications.Update(qualification)
 activate Context
 Context --> Repo : EntityEntry
 deactivate Context
-Repo --> IRepo : Task
-deactivate Repo
-IRepo --> Service : Task
-deactivate IRepo
-
-Service -> UoW : CommitAsync()
-activate UoW
-UoW -> Context : SaveChangesAsync()
+Repo -> Context : SaveChangesAsync()
 activate Context
 Context -> DB : UPDATE Qualifications\nSET Code = ?, Name = ?, UpdatedAt = ?\nWHERE Id = ?
 activate DB
 DB --> Context : 1 row affected
 deactivate DB
-Context --> UoW : 1
+Context --> Repo : 1
 deactivate Context
-UoW --> Service : 1
-deactivate UoW
+Repo --> Service : void
+deactivate Repo
 
 Service --> Controller : qualification
 deactivate Service

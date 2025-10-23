@@ -22,107 +22,62 @@ skinparam sequence {
     ArrowThickness 2
 }
 
+actor "Shipping Agent" as Agent
+participant "VesselVisitController" as Controller
 participant "VesselVisitService" as Service
 participant "VesselVisitRepository" as Repo
 participant "UnitOfWork" as UoW
-participant "VesselVisitNotification" as VVN
-participant "VesselVisitDto" as Dto
+participant "Database" as DB
+participant "VesselVisit" as VV
 
-Service -> Repo : GetByIdAsync(id)
-Repo --> Service : VesselVisitNotification entity
+Agent -> Controller : POST /api/vessel-visits/{id}/submit
+activate Controller
 
-alt Notification not found
-    Service -> Service : throw NotFoundHttpException\n("Vessel Visit Notification does not exist")
-else Notification found
-    Service -> VVN : CanBeModified()
-    activate VVN
+Controller -> Service : Submit(id)
+activate Service
+
+Service -> Repo : GetByIdAsync(new VesselVisitId(id))
+Repo -> DB : SELECT * FROM VesselVisits WHERE Id = ?\nINCLUDE CargoManifests, Containers, CrewMembers
+DB --> Repo : VesselVisit entity with related data
+Repo --> Service : vesselVisit
+
+alt Vessel Visit not found
+    Service -> Service : throw NotFoundHttpException\n("Vessel visit not found")
+else Vessel Visit found
+    Service -> VV : Submit()
+    activate VV
     
-    VVN -> VVN : Check status == InProgress
+    VV -> VV : Check Status == InProgress
     alt Status != InProgress
-        VVN --> Service : false
-        Service -> Service : throw BadRequestHttpException\n("Cannot submit: VVN is not InProgress")
-    else Status == InProgress
-        VVN --> Service : true
-        deactivate VVN
-        
-        Service -> VVN : ValidateHazmatCrew()
-        activate VVN
-        
-        VVN -> VVN : Check if any container is Hazmat
-        alt Has Hazmat and no Crew
-            VVN --> Service : false
-            Service -> Service : throw BadRequestHttpException\n("Crew information required for Hazmat cargo")
-        else Valid
-            VVN --> Service : true
-            deactivate VVN
-            
-            Service -> VVN : Submit()
-            activate VVN
-            
-            VVN -> VVN : SetStatus(Submitted)
-            VVN -> VVN : UpdateTimestamp()
-            
-            VVN --> Service : void
-            deactivate VVN
-            
-            Service -> Repo : UpdateAsync(vesselVisit)
-            Service -> UoW : CommitAsync()
-            Service -> Dto : new VesselVisitDto(vesselVisit)
-            Service --> Service : return VesselVisitDto
-        end
+        VV -> VV : throw InvalidOperationException\n("Only vessel visits in progress can be submitted")
     end
+    
+    VV -> VV : RequiresCrewInfo()
+    VV -> VV : Check if any cargo manifest has hazardous cargo
+    
+    alt Has Hazmat and no Crew
+        VV -> VV : throw InvalidOperationException\n("Crew information required for hazardous cargo")
+    end
+    
+    VV -> VV : Status = Submitted
+    VV -> VV : UpdatedAt = DateTime.UtcNow
+    
+    VV --> Service : void
+    deactivate VV
+    
+    Service -> UoW : CommitAsync()
+    UoW -> DB : UPDATE VesselVisits SET Status = ?, UpdatedAt = ? WHERE Id = ?
+    UoW -> DB : COMMIT TRANSACTION
+    DB --> UoW : Success
+    UoW --> Service : void
+    
+    Service -> Service : MapToDto(vesselVisit)
+    Service --> Controller : VesselVisitDto
+    deactivate Service
+    
+    Controller --> Agent : 200 OK\nVesselVisitDto
+    deactivate Controller
 end
-
-@enduml
-@startuml
-!theme plain
-
-title Level 4 - Physical View (Infrastructure Details): Create and Submit Vessel Visit Notifications (US2.2.8)
-
-skinparam {
-    backgroundColor #FFFFFF
-    shadowing false
-    roundcorner 10
-    defaultFontSize 12
-    defaultFontName Arial
-}
-
-skinparam node {
-    BackgroundColor #E1F5FE
-    BorderColor #01579B
-    BorderThickness 2
-}
-
-skinparam component {
-    BackgroundColor #FFF9C4
-    BorderColor #F57F17
-    BorderThickness 2
-}
-
-skinparam database {
-    BackgroundColor #C8E6C9
-    BorderColor #2E7D32
-    BorderThickness 2
-}
-
-node "Client Machine" {
-    [Web Browser / Postman] as client
-}
-
-node "Application Server" {
-    [WebApi.dll\n(VesselVisitController)] as api
-    [Application.dll\n(VesselVisitService)] as app
-    [Infrastructure.dll\n(VesselVisitRepository, UnitOfWork, ApplicationDbContext)] as infra
-}
-
-node "Database Server\n(Microsoft SQL Server)" {
-    database "VesselVisits Table\nCargoManifests Table\nContainers Table\nCrewMembers Table\nSchema: dbo" as db
-}
-
-client --> api : HTTPS Requests\n(POST, PATCH, GET)
-api --> app : Internal Calls\n(Service Layer)
-app --> infra : Repository Pattern\n(IVesselVisitRepository)
-infra --> db : SQL Commands\n(INSERT, UPDATE, SELECT)
 
 @enduml
 

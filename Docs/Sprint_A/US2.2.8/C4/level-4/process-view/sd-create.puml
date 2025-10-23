@@ -22,54 +22,114 @@ skinparam sequence {
     ArrowThickness 2
 }
 
+actor "Shipping Agent" as Agent
+participant "VesselVisitController" as Controller
 participant "VesselVisitService" as Service
+participant "VesselRecordRepository" as VesselRepo
 participant "VesselVisitRepository" as Repo
 participant "UnitOfWork" as UoW
-participant "VesselVisitNotification" as VVN
+participant "Database" as DB
+participant "VesselVisit" as VV
+participant "CargoManifest" as CM
+participant "Container" as C
 participant "ContainerID" as CID
-participant "VesselVisitDto" as Dto
 
-Service -> Service : ValidateVesselExists(dto.VesselId)
-Service -> Service : ValidateRepresentativeExists(createdBy)
+Agent -> Controller : POST /api/vessel-visits\nCreateVesselVisitDto
+activate Controller
 
-loop for each container in manifests
-    Service -> CID : ValidateISO6346(containerID)
-    alt Invalid Container ID
-        Service -> Service : throw BadRequestHttpException\n("Invalid ISO 6346 container identifier")
-    end
+Controller -> Service : Create(dto, createdBy)
+activate Service
+
+Service -> Service : dto.Validate()
+
+Service -> VesselRepo : GetByIdAsync(new Imo(dto.ImoNumber))
+VesselRepo -> DB : SELECT * FROM VesselRecords WHERE Imo = ?
+DB --> VesselRepo : VesselRecord
+VesselRepo --> Service : vessel
+
+alt Vessel not found
+    Service -> Service : throw NotFoundHttpException\n("Vessel with IMO not found")
 end
 
-Service -> VVN : new VesselVisitNotification(vesselId, arrival, departure)\nstatus = InProgress
-activate VVN
+Service -> VV : new VesselVisit(dto.ImoNumber, dto.EstimatedArrival,\ndto.EstimatedDeparture, createdBy)
+activate VV
 
-VVN -> VVN : ValidateDates()
+VV -> VV : Validate dates
 alt Invalid Dates
-    VVN -> VVN : throw BadRequestHttpException\n("Departure must be after Arrival")
+    VV -> VV : throw ArgumentException\n("Estimated departure must be after estimated arrival")
 end
 
-loop for each manifest in dto.CargoManifests
-    VVN -> VVN : AddCargoManifest(manifestType)
-    alt Duplicate Manifest Type
-        VVN -> VVN : throw BadRequestHttpException\n("Duplicate manifest type")
+VV -> VV : Status = InProgress
+VV -> VV : CreatedAt = DateTime.UtcNow
+VV --> Service : vesselVisit
+deactivate VV
+
+loop for each manifestDto in dto.CargoManifests
+    Service -> CM : new CargoManifest(manifestDto.ManifestType)
+    activate CM
+    
+    loop for each containerDto in manifestDto.Containers
+        Service -> CID : new ContainerID(containerDto.ContainerID)
+        activate CID
+        CID -> CID : ValidateISO6346()
+        alt Invalid Container ID
+            CID -> CID : throw ArgumentException
+        end
+        CID --> Service : containerID
+        deactivate CID
+        
+        Service -> C : new Container(containerID, cargoDescription,\ncargoType, bay, row, tier)
+        activate C
+        C -> C : Validate position (bay, row, tier > 0)
+        C --> Service : container
+        deactivate C
+        
+        Service -> CM : AddContainer(container)
+        CM -> CM : Check for duplicates
+        alt Duplicate Container ID
+            CM -> CM : throw InvalidOperationException
+        end
     end
     
-    loop for each container in manifest
-        VVN -> VVN : AddContainer(container)
-        VVN -> VVN : ValidatePosition(bay, row, tier)
+    CM --> Service : manifest
+    deactivate CM
+    
+    Service -> VV : AddCargoManifest(manifest)
+    activate VV
+    VV -> VV : Check manifest count < 2
+    VV -> VV : Check duplicate manifest type
+    alt Duplicate Manifest Type
+        VV -> VV : throw InvalidOperationException
     end
+    VV -> VV : UpdatedAt = DateTime.UtcNow
+    deactivate VV
 end
 
-loop for each crew in dto.CrewMembers
-    VVN -> VVN : AddCrewMember(crew)
+loop for each crewDto in dto.CrewMembers
+    Service -> VV : AddCrewMember(name, new CitizenID(citizenID), nationality)
+    activate VV
+    VV -> VV : EnsureCanBeModified()
+    VV -> VV : Check if member already exists
+    VV -> VV : UpdatedAt = DateTime.UtcNow
+    deactivate VV
 end
-
-VVN --> Service : vesselVisit
-deactivate VVN
 
 Service -> Repo : AddAsync(vesselVisit)
+Repo -> DB : INSERT INTO VesselVisits, CargoManifests, Containers, CrewMembers
+DB --> Repo : Success
+Repo --> Service : savedVesselVisit
+
 Service -> UoW : CommitAsync()
-Service -> Dto : new VesselVisitDto(vesselVisit)
-Service --> Service : return VesselVisitDto
+UoW -> DB : COMMIT TRANSACTION
+DB --> UoW : Success
+UoW --> Service : void
+
+Service -> Service : MapToDto(savedVesselVisit)
+Service --> Controller : VesselVisitDto
+deactivate Service
+
+Controller --> Agent : 201 Created\nVesselVisitDto
+deactivate Controller
 
 @enduml
 

@@ -41,46 +41,28 @@ participant ":VesselVisitController" as Controller
 participant ":VesselVisitService" as Service
 participant ":VesselVisit" as Domain
 participant ":VesselVisitRepository" as Repository
-participant "Database" as DB
 
 Agent -> Controller : POST /api/vessel-visits/{id}/submit
 activate Controller
 
-Controller -> Service : SubmitVesselVisit(id)
+Controller -> Service : Submit(id)
 activate Service
 
-Service -> Repository : GetById(id)
+Service -> Repository : GetByIdAsync(id)
 activate Repository
-
-Repository -> DB : SELECT VesselVisit\nWHERE id = {id}
-activate DB
-DB --> Repository : VesselVisit data
-deactivate DB
-
 Repository --> Service : vesselVisit
 deactivate Repository
 
 Service -> Domain : Submit()
 activate Domain
-
-Domain -> Domain : ValidateStatus()\n(must be InProgress)
-Domain -> Domain : ValidateHazmatCrewRule()
-Domain -> Domain : SetStatus(Submitted)
-Domain -> Domain : UpdateTimestamp()
-
+Domain -> Domain : Validate status = InProgress
+Domain -> Domain : Validate crew if hazmat
+Domain -> Domain : Set status = Submitted
+Domain -> Domain : Update timestamp
 Domain --> Service : void
 deactivate Domain
 
-Service -> Repository : Update(vesselVisit)
-activate Repository
-
-Repository -> DB : UPDATE VesselVisit\nSET status = 'Submitted',\nupdatedAt = now()
-activate DB
-DB --> Repository : Success
-deactivate DB
-
-Repository --> Service : vesselVisit
-deactivate Repository
+Service -> Service : CommitAsync()
 
 Service --> Controller : VesselVisitDto
 deactivate Service

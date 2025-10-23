@@ -25,61 +25,93 @@ skinparam class {
 }
 
 package "Domain.VesselVisit" {
-    class VesselVisitNotification {
-        - Id : int
-        - VesselId : int
+    class VesselVisit {
+        - Id : VesselVisitId
+        - ImoNumber : string
         - EstimatedArrival : DateTimeOffset
         - EstimatedDeparture : DateTimeOffset
-        - Status : VVNStatus
+        - Status : VesselVisitStatus
+        - AssignedDockId : int?
+        - RejectionReason : string?
         - CreatedBy : int
         - CreatedAt : DateTime
         - UpdatedAt : DateTime
-        - CargoManifests : List<CargoManifest>
-        - CrewMembers : List<CrewMember>
+        - _crewMembers : List<CrewMember>
+        - _cargoManifests : List<CargoManifest>
+        - _decisionLog : List<VesselVisitDecision>
         --
-        + Submit()
-        + AddCargoManifest(type : ManifestType)
-        + RemoveCargoManifest(type : ManifestType)
-        + AddCrewMember(crew : CrewMember)
-        + CanBeModified() : bool
-        + ValidateHazmatCrew() : bool
+        + VesselVisit(imoNumber, estimatedArrival, estimatedDeparture, createdBy)
+        + Submit() : void
+        + Approve(officerId, dockId) : void
+        + Reject(officerId, rejectionReason) : void
+        + AddCargoManifest(manifest) : void
+        + RemoveCargoManifest(manifestType) : void
+        + AddCrewMember(name, citizenId, nationality) : void
+        + AddCrewMember(crewMember) : void
+        + AddCrewMembers(crewMembers) : void
+        + UpdateEstimatedTimes(newArrival, newDeparture) : void
+        + RequiresCrewInfo() : bool
+        + HasCargoManifest(manifestType) : bool
+        + GetTotalContainerCount() : int
+        - EnsureCanBeModified() : void
     }
 
     class CargoManifest {
-        - Id : int
+        - Id : CargoManifestId
         - ManifestType : ManifestType
-        - VesselVisitId : int
-        - Containers : List<Container>
+        - VesselVisitId : VesselVisitId?
+        - _containers : List<Container>
         --
-        + AddContainer(container : Container)
-        + RemoveContainer(id : int)
-        + ValidateNoDuplicates() : bool
+        + CargoManifest(manifestType)
+        + AddContainer(container) : void
+        + AddContainers(containers) : void
+        + RemoveContainer(containerId) : void
+        + HasHazardousCargo() : bool
+        + GetContainerCount() : int
     }
 
     class Container {
-        - Id : int
+        - Id : ContainerEntityId
         - ContainerID : ContainerID
         - CargoDescription : string
         - CargoType : CargoType
         - Bay : int
         - Row : int
         - Tier : int
+        - CargoManifestId : CargoManifestId?
         --
-        + ValidatePosition() : bool
-        + IsHazmat() : bool
+        + Container(containerID, cargoDescription, cargoType, bay, row, tier)
+        + IsHazardous() : bool
+        + UpdatePosition(bay, row, tier) : void
     }
 
     class CrewMember {
         - Name : string
-        - CitizenID : CitizenID
+        - CitizenId : CitizenID
         - Nationality : string
         --
-        + Validate() : bool
+        + CrewMember(name, citizenId, nationality)
+        + ToString() : string
+        + Equals(obj) : bool
+        + GetHashCode() : int
+    }
+
+    class VesselVisitDecision {
+        - Id : VesselVisitDecisionId
+        - VesselVisitId : VesselVisitId
+        - DecisionType : DecisionType
+        - OfficerId : int
+        - AssignedDockId : int?
+        - RejectionReason : string?
+        - DecisionTimestamp : DateTime
+        --
+        + VesselVisitDecision(vesselVisitId, decisionType, officerId, dockId?, reason?)
     }
 
     class ContainerID {
         - Value : string
         --
+        + ContainerID(value)
         + ValidateISO6346() : bool
         + CalculateCheckDigit() : int
     }
@@ -87,10 +119,39 @@ package "Domain.VesselVisit" {
     class CitizenID {
         - Value : string
         --
+        + CitizenID(value)
         + Validate() : bool
     }
 
-    enum VVNStatus {
+    class VesselVisitId {
+        - Value : int
+        --
+        + VesselVisitId(value)
+        + AsInt() : int
+    }
+
+    class CargoManifestId {
+        - Value : int
+        --
+        + CargoManifestId(value)
+        + AsInt() : int
+    }
+
+    class ContainerEntityId {
+        - Value : int
+        --
+        + ContainerEntityId(value)
+        + AsInt() : int
+    }
+
+    class VesselVisitDecisionId {
+        - Value : int
+        --
+        + VesselVisitDecisionId(value)
+        + AsInt() : int
+    }
+
+    enum VesselVisitStatus {
         InProgress
         Submitted
         Approved
@@ -110,40 +171,73 @@ package "Domain.VesselVisit" {
         Electronics
         Other
     }
+
+    enum DecisionType {
+        Approved
+        Rejected
+    }
 }
 
 package "Application.VesselVisit.Dtos" {
     class CreateVesselVisitDto {
-        + VesselId : int
+        + ImoNumber : string
         + EstimatedArrival : DateTimeOffset
         + EstimatedDeparture : DateTimeOffset
-        + CargoManifests : List<CargoManifestDto>
-        + CrewMembers : List<CrewMemberDto>
+        + CargoManifests : List<CreateCargoManifestDto>?
+        + CrewMembers : List<CreateCrewMemberDto>?
+        --
+        + Validate() : void
     }
 
     class VesselVisitDto {
         + Id : int
-        + VesselId : int
+        + ImoNumber : string
         + EstimatedArrival : DateTimeOffset
         + EstimatedDeparture : DateTimeOffset
-        + Status : string
+        + Status : VesselVisitStatus
+        + AssignedDockId : int?
+        + RejectionReason : string?
+        + CrewMembers : List<CrewMemberDto>
+        + CargoManifests : List<CargoManifestDto>
+        + DecisionLog : List<VesselVisitDecisionDto>
         + CreatedBy : int
         + CreatedAt : DateTime
         + UpdatedAt : DateTime
     }
 
+    class CreateCargoManifestDto {
+        + ManifestType : ManifestType
+        + Containers : List<CreateContainerDto>
+    }
+
     class CargoManifestDto {
-        + ManifestType : string
+        + Id : int
+        + ManifestType : ManifestType
         + Containers : List<ContainerDto>
+    }
+
+    class CreateContainerDto {
+        + ContainerID : string
+        + CargoDescription : string
+        + CargoType : CargoType
+        + Bay : int
+        + Row : int
+        + Tier : int
     }
 
     class ContainerDto {
         + ContainerID : string
         + CargoDescription : string
-        + CargoType : string
+        + CargoType : CargoType
         + Bay : int
         + Row : int
         + Tier : int
+    }
+
+    class CreateCrewMemberDto {
+        + Name : string
+        + CitizenID : string
+        + Nationality : string
     }
 
     class CrewMemberDto {
@@ -151,33 +245,84 @@ package "Application.VesselVisit.Dtos" {
         + CitizenID : string
         + Nationality : string
     }
+
+    class UpdateVesselVisitDto {
+        + EstimatedArrival : DateTimeOffset
+        + EstimatedDeparture : DateTimeOffset
+        --
+        + Validate() : void
+    }
+
+    class ApproveVesselVisitDto {
+        + OfficerId : int
+        + DockId : int
+        --
+        + Validate() : void
+    }
+
+    class RejectVesselVisitDto {
+        + OfficerId : int
+        + RejectionReason : string
+        --
+        + Validate() : void
+    }
+
+    class VesselVisitDecisionDto {
+        + Id : int
+        + DecisionType : DecisionType
+        + OfficerId : int
+        + AssignedDockId : int?
+        + RejectionReason : string?
+        + DecisionTimestamp : DateTime
+    }
 }
 
 package "Domain.VesselVisit.Repositories" {
     interface IVesselVisitRepository {
-        + AddAsync(vvn : VesselVisitNotification) : Task
-        + GetByIdAsync(id : int) : Task<VesselVisitNotification>
-        + UpdateAsync(vvn : VesselVisitNotification) : Task
-        + GetAllAsync() : Task<List<VesselVisitNotification>>
+        + AddAsync(vesselVisit) : Task<VesselVisit>
+        + GetByIdAsync(id) : Task<VesselVisit?>
+        + GetAllAsync() : Task<List<VesselVisit>>
+        + GetByImoNumberAsync(imoNumber) : Task<List<VesselVisit>>
+        + GetByStatusAsync(status) : Task<List<VesselVisit>>
+        + GetByRepresentativeAsync(repId) : Task<List<VesselVisit>>
+        + GetByTimeAsync(from, to) : Task<List<VesselVisit>>
     }
 }
 
 package "Application.VesselVisit.Services" {
     class VesselVisitService {
-        - _repository : IVesselVisitRepository
+        - _vesselVisitRepository : IVesselVisitRepository
+        - _vesselRecordRepository : IVesselRecordRepository
+        - _staffMemberRepository : IStaffMemberRepository
+        - _docksRepository : IDocksRepository
         - _unitOfWork : IUnitOfWork
         --
-        + CreateAsync(dto : CreateVesselVisitDto) : Task<VesselVisitDto>
-        + SubmitAsync(id : int) : Task<VesselVisitDto>
-        + UpdateAsync(id : int, dto : UpdateVesselVisitDto) : Task<VesselVisitDto>
-        + GetByIdAsync(id : int) : Task<VesselVisitDto>
-        - ValidateVesselExists(vesselId : int) : Task
-        - ValidateRepresentativeExists(repId : int) : Task
+        + GetAll() : Task<List<VesselVisitDto>>
+        + GetById(id) : Task<VesselVisitDto>
+        + GetByImoNumber(imoNumber) : Task<List<VesselVisitDto>>
+        + GetByStatus(status) : Task<List<VesselVisitDto>>
+        + GetByRepresentative(repId) : Task<List<VesselVisitDto>>
+        + GetByTime(from, to) : Task<List<VesselVisitDto>>
+        + Create(dto, createdBy) : Task<VesselVisitDto>
+        + Update(id, dto) : Task<VesselVisitDto>
+        + Submit(id) : Task<VesselVisitDto>
+        + Approve(id, dto) : Task<VesselVisitDto>
+        + Reject(id, dto) : Task<VesselVisitDto>
+        + GetDecisionLog(id) : Task<List<VesselVisitDecisionDto>>
+        + AddCargoManifest(id, dto) : Task<VesselVisitDto>
+        + RemoveCargoManifest(id, type) : Task<VesselVisitDto>
+        + AddCrewMembers(id, crew) : Task<VesselVisitDto>
+        - ValidatePortAuthorityOfficer(officerId) : Task
+        - ValidateDockAvailability(dockId, arrival, departure, currentId) : Task
     }
 
     interface IVesselVisitService {
-        + CreateAsync(dto : CreateVesselVisitDto) : Task<VesselVisitDto>
-        + SubmitAsync(id : int) : Task<VesselVisitDto>
+        + GetAll() : Task<List<VesselVisitDto>>
+        + GetById(id) : Task<VesselVisitDto>
+        + Create(dto, createdBy) : Task<VesselVisitDto>
+        + Submit(id) : Task<VesselVisitDto>
+        + Approve(id, dto) : Task<VesselVisitDto>
+        + Reject(id, dto) : Task<VesselVisitDto>
     }
 }
 
@@ -185,24 +330,30 @@ package "Infrastructure.VesselVisit" {
     class VesselVisitRepository {
         - _context : ApplicationDbContext
         --
-        + AddAsync(vvn : VesselVisitNotification) : Task
-        + GetByIdAsync(id : int) : Task<VesselVisitNotification>
-        + UpdateAsync(vvn : VesselVisitNotification) : Task
+        + AddAsync(vesselVisit) : Task<VesselVisit>
+        + GetByIdAsync(id) : Task<VesselVisit?>
+        + GetAllAsync() : Task<List<VesselVisit>>
+        + GetByImoNumberAsync(imoNumber) : Task<List<VesselVisit>>
+        + GetByStatusAsync(status) : Task<List<VesselVisit>>
+        + GetByRepresentativeAsync(repId) : Task<List<VesselVisit>>
+        + GetByTimeAsync(from, to) : Task<List<VesselVisit>>
     }
 
     class UnitOfWork {
         - _context : ApplicationDbContext
         --
         + CommitAsync() : Task<int>
+        + Rollback() : Task
     }
 
     class ApplicationDbContext {
-        + VesselVisits : DbSet<VesselVisitNotification>
+        + VesselVisits : DbSet<VesselVisit>
         + CargoManifests : DbSet<CargoManifest>
         + Containers : DbSet<Container>
-        + CrewMembers : DbSet<CrewMember>
+        + VesselVisitDecisions : DbSet<VesselVisitDecision>
         --
         + SaveChangesAsync() : Task<int>
+        + OnModelCreating(modelBuilder) : void
     }
 }
 
@@ -210,10 +361,19 @@ package "WebApi.Controllers" {
     class VesselVisitController {
         - _service : IVesselVisitService
         --
-        + Create(dto : CreateVesselVisitDto) : Task<ActionResult<VesselVisitDto>>
-        + Submit(id : int) : Task<ActionResult<VesselVisitDto>>
-        + Update(id : int, dto : UpdateVesselVisitDto) : Task<ActionResult<VesselVisitDto>>
-        + GetById(id : int) : Task<ActionResult<VesselVisitDto>>
+        + GetAll() : Task<ActionResult<List<VesselVisitDto>>>
+        + GetById(id) : Task<ActionResult<VesselVisitDto>>
+        + GetByImoNumber(imoNumber) : Task<ActionResult<List<VesselVisitDto>>>
+        + GetByStatus(status) : Task<ActionResult<List<VesselVisitDto>>>
+        + Create(dto, createdBy) : Task<ActionResult<VesselVisitDto>>
+        + Update(id, dto) : Task<ActionResult<VesselVisitDto>>
+        + Submit(id) : Task<ActionResult<VesselVisitDto>>
+        + Approve(id, dto) : Task<ActionResult<VesselVisitDto>>
+        + Reject(id, dto) : Task<ActionResult<VesselVisitDto>>
+        + GetDecisionLog(id) : Task<ActionResult<List<VesselVisitDecisionDto>>>
+        + AddCargoManifest(id, dto) : Task<ActionResult<VesselVisitDto>>
+        + RemoveCargoManifest(id, type) : Task<ActionResult<VesselVisitDto>>
+        + AddCrewMembers(id, crew) : Task<ActionResult<VesselVisitDto>>
     }
 }
 
@@ -225,9 +385,11 @@ VesselVisitRepository ..|> IVesselVisitRepository
 VesselVisitRepository --> ApplicationDbContext
 UnitOfWork --> ApplicationDbContext
 
-VesselVisitNotification --> VVNStatus
-VesselVisitNotification --> CargoManifest
-VesselVisitNotification --> CrewMember
+VesselVisit --> VesselVisitStatus
+VesselVisit --> VesselVisitId
+VesselVisit --> CargoManifest
+VesselVisit --> CrewMember
+VesselVisit --> VesselVisitDecision
 CargoManifest --> ManifestType
 CargoManifest --> Container
 Container --> ContainerID

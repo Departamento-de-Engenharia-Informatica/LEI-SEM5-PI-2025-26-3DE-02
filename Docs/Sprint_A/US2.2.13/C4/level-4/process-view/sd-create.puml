@@ -39,10 +39,8 @@ skinparam sequence {
 actor "Logistics\nOperator" as Operator
 participant ":QualificationsController" as Controller
 participant ":QualificationService" as Service
-participant ":IQualificationRepository" as IRepo
 participant ":QualificationRepository" as Repo
 participant ":Qualification" as Domain
-participant ":UnitOfWork" as UoW
 participant "ApplicationDbContext" as Context
 participant "Database" as DB
 
@@ -56,9 +54,11 @@ activate Service
 
 Service -> Service : Validate(code, name)\ncheck not null/empty
 
-Service -> IRepo : CodeExistsAsync(code)
-activate IRepo
-IRepo -> Repo : CodeExistsAsync(code)
+alt Invalid input
+    Service -> Service : throw ArgumentException\n("Code and Name are required")
+end
+
+Service -> Repo : CodeExistsAsync(code)
 activate Repo
 Repo -> Context : Qualifications.AnyAsync(q => q.Code == code)
 activate Context
@@ -68,10 +68,8 @@ DB --> Context : 0
 deactivate DB
 Context --> Repo : false
 deactivate Context
-Repo --> IRepo : false
+Repo --> Service : false
 deactivate Repo
-IRepo --> Service : false
-deactivate IRepo
 
 alt Code already exists
     Service -> Service : throw QualificationAlreadyExistsException(code)
@@ -80,37 +78,33 @@ end
 Service -> Domain : new Qualification(code, name)
 activate Domain
 Domain -> Domain : Validate(code, name)
+alt Invalid input
+    Domain -> Domain : throw ArgumentException
+end
 Domain -> Domain : Id = Guid.NewGuid()
+Domain -> Domain : Code = code
+Domain -> Domain : Name = name
 Domain -> Domain : CreatedAt = DateTime.UtcNow
 Domain -> Domain : UpdatedAt = DateTime.UtcNow
 Domain --> Service : qualification
 deactivate Domain
 
-Service -> IRepo : AddAsync(qualification)
-activate IRepo
-IRepo -> Repo : AddAsync(qualification)
+Service -> Repo : AddAsync(qualification)
 activate Repo
 Repo -> Context : Qualifications.Add(qualification)
 activate Context
 Context --> Repo : EntityEntry
 deactivate Context
-Repo --> IRepo : Task
-deactivate Repo
-IRepo --> Service : Task
-deactivate IRepo
-
-Service -> UoW : CommitAsync()
-activate UoW
-UoW -> Context : SaveChangesAsync()
+Repo -> Context : SaveChangesAsync()
 activate Context
 Context -> DB : INSERT INTO Qualifications\n(Id, Code, Name, CreatedAt, UpdatedAt)\nVALUES (?, ?, ?, ?, ?)
 activate DB
 DB --> Context : 1 row affected
 deactivate DB
-Context --> UoW : 1
+Context --> Repo : 1
 deactivate Context
-UoW --> Service : 1
-deactivate UoW
+Repo --> Service : void
+deactivate Repo
 
 Service --> Controller : qualification
 deactivate Service

@@ -39,9 +39,8 @@ skinparam sequence {
 actor "Logistics\nOperator" as Operator
 participant ":QualificationsController" as Controller
 participant ":QualificationService" as Service
-participant ":Qualification" as Domain
 participant ":QualificationRepository" as Repository
-participant "Database" as DB
+participant ":Qualification" as Domain
 
 Operator -> Controller : POST /api/qualifications\n(CreateQualificationDto)
 activate Controller
@@ -52,34 +51,26 @@ activate Service
 Service -> Service : Validate(code, name)
 
 Service -> Repository : CodeExistsAsync(code)
-activate Repository
-Repository -> DB : SELECT COUNT(*) WHERE Code = ?
-activate DB
-DB --> Repository : 0
-deactivate DB
 Repository --> Service : false
-deactivate Repository
+
+alt Code already exists
+    Service -> Service : throw QualificationAlreadyExistsException(code)
+end
 
 Service -> Domain : new Qualification(code, name)
 activate Domain
 Domain -> Domain : Validate(code, name)
-Domain -> Domain : Generate Id\nSet timestamps
+Domain -> Domain : Id = Guid.NewGuid()
+Domain -> Domain : Set timestamps
 Domain --> Service : qualification
 deactivate Domain
 
 Service -> Repository : AddAsync(qualification)
-activate Repository
-Repository -> DB : INSERT INTO Qualifications
-activate DB
-DB --> Repository : Success
-deactivate DB
-Repository --> Service : void
-deactivate Repository
 
 Service --> Controller : qualification
 deactivate Service
 
-Controller --> Operator : 201 Created\n(Qualification)
+Controller --> Operator : 201 Created\nLocation: /api/qualifications/{id}\n(Qualification)
 deactivate Controller
 
 @enduml

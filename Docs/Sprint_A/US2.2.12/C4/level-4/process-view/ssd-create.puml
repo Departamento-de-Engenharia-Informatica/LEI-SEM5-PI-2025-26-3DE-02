@@ -5,23 +5,87 @@ skinparam shadowing false
 
 title Level 4 - Process View (Sequence Diagram): Create Resource (US2.2.12)
 
-actor "ResourceService" as Service
+actor "Port Manager" as Manager
+participant "ResourceController" as Controller
+participant "ResourceService" as Service
 participant "ResourceRepository" as Repo
-participant "QualificationService" as QualService
 participant "UnitOfWork" as UoW
+participant "Database" as DB
 participant "Resource" as Resource
-participant "ResourceDto" as Dto
+participant "ResourceCode" as Code
+participant "OperationalCapacity" as Capacity
+participant "SetupTime" as Setup
 
-Service -> QualService : ValidateQualifications(dto.RequiredQualificationCodes)
-alt Invalid Qualifications
-    Service -> Service : throw BusinessRuleValidationException\n("Invalid qualification codes")
-else Valid Qualifications
-    Service -> Resource : new Resource(code, description, kind, capacity, area, status, setupTime, qualifications)
-    Service -> Repo : AddAsync(Resource)
-    Service -> UoW : CommitAsync()
-    Service -> Dto : new ResourceDto(Resource)
-    Service --> Service : return ResourceDto
+Manager -> Controller : POST /api/resources\nCreateResourceDto
+activate Controller
+
+Controller -> Service : CreateResource(dto)
+activate Service
+
+Service -> Code : new ResourceCode(dto.Code)
+activate Code
+Code -> Code : Validate format
+Code --> Service : resourceCode
+deactivate Code
+
+Service -> Repo : ExistsAsync(resourceCode)
+Repo -> DB : SELECT COUNT(*) FROM Resources WHERE Code = ?
+DB --> Repo : 0
+Repo --> Service : false
+
+alt Resource already exists
+    Service -> Service : throw ConflictHttpException\n("Resource with code already exists")
 end
+
+Service -> Service : CreateOperationalCapacity(dto)
+activate Service
+
+alt Crane (Fixed/Mobile)
+    Service -> Capacity : new CraneCapacity(dto.ContainersPerHour)
+else Truck
+    Service -> Capacity : new TruckCapacity(dto.ContainersPerTrip,\ndto.AverageSpeedKmPerHour)
+else Other
+    Service -> Capacity : new GenericCapacity(dto.CapacityDescription)
+end
+
+Capacity --> Service : operationalCapacity
+deactivate Service
+
+Service -> Setup : new SetupTime(dto.SetupTimeMinutes)
+Setup --> Service : setupTime
+
+Service -> Resource : new Resource(resourceCode, dto.Description,\ndto.Kind, operationalCapacity, dto.AssignedArea,\nsetupTime, dto.RequiredQualificationCodes)
+activate Resource
+
+Resource -> Resource : ChangeDescription(description)
+Resource -> Resource : ChangeKind(kind)
+Resource -> Resource : ChangeOperationalCapacity(capacity)
+Resource -> Resource : ChangeAssignedArea(assignedArea)
+Resource -> Resource : ChangeSetupTime(setupTime)
+Resource -> Resource : ChangeRequiredQualifications(qualifications)
+Resource -> Resource : Status = Active
+Resource -> Resource : CreatedAt = DateTime.UtcNow
+Resource -> Resource : UpdatedAt = DateTime.UtcNow
+
+Resource --> Service : resource
+deactivate Resource
+
+Service -> Repo : AddAsync(resource)
+Repo -> DB : INSERT INTO Resources (Code, Description, Kind,\nOperationalCapacity, AssignedArea, Status, SetupTime,\nRequiredQualificationCodes, CreatedAt, UpdatedAt)
+DB --> Repo : Success
+Repo --> Service : resource
+
+Service -> UoW : CommitAsync()
+UoW -> DB : COMMIT TRANSACTION
+DB --> UoW : Success
+UoW --> Service : void
+
+Service -> Service : MapToDto(resource)
+Service --> Controller : ResourceDto
+deactivate Service
+
+Controller --> Manager : 201 Created\nLocation: /api/resources/{id}\nResourceDto
+deactivate Controller
 
 @enduml
 

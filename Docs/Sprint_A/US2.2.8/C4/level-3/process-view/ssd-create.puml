@@ -41,38 +41,34 @@ participant ":VesselVisitController" as Controller
 participant ":VesselVisitService" as Service
 participant ":VesselVisit" as Domain
 participant ":VesselVisitRepository" as Repository
-participant "Database" as DB
 
 Agent -> Controller : POST /api/vessel-visits\n(CreateVesselVisitDto)
 activate Controller
 
-Controller -> Service : CreateVesselVisit(dto)
+Controller -> Service : Create(dto, createdBy)
 activate Service
 
-Service -> Service : ValidateVesselExists(vesselId)
-Service -> Service : ValidateRepresentativeExists(createdBy)
+Service -> Repository : GetByIdAsync(imoNumber)
+activate Repository
+Repository --> Service : vessel
+deactivate Repository
 
-Service -> Domain : new VesselVisit(vesselId,\narrival, departure, manifests, crew)
+Service -> Domain : new VesselVisit(imoNumber,\narrival, departure, createdBy)
 activate Domain
-
-Domain -> Domain : ValidateContainerIDs()\n(ISO 6346:2022)
-Domain -> Domain : ValidateManifestCount()\n(max 2)
-Domain -> Domain : ValidateDates()
-Domain -> Domain : SetStatus(InProgress)
-
+Domain -> Domain : Validate dates
+Domain -> Domain : Set status = InProgress
 Domain --> Service : vesselVisit
 deactivate Domain
 
-Service -> Repository : Save(vesselVisit)
+Service -> Domain : AddCargoManifest(manifest)
+Service -> Domain : AddCrewMember(crew)
+
+Service -> Repository : AddAsync(vesselVisit)
 activate Repository
-
-Repository -> DB : INSERT VesselVisit,\nCargoManifests, Containers,\nCrewMembers
-activate DB
-DB --> Repository : Success
-deactivate DB
-
 Repository --> Service : vesselVisit
 deactivate Repository
+
+Service -> Service : CommitAsync()
 
 Service --> Controller : VesselVisitDto
 deactivate Service
