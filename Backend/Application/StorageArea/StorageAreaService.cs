@@ -1,11 +1,12 @@
 using Application.StorageArea.Dtos;
 using Domain.Common;
 using Domain.StorageArea;
+using Domain.Shared;
 using StorageAreaEntity = Domain.StorageArea.StorageArea;
 
 namespace Application.StorageArea;
 
-public class StorageAreaService(IStorageAreaRepository repository) : IStorageAreaService
+public class StorageAreaService(IStorageAreaRepository repository, IUnitOfWork unitOfWork) : IStorageAreaService
 {
     public async Task<List<StorageAreaEntity>> GetAllStorageAreas()
     {
@@ -14,7 +15,7 @@ public class StorageAreaService(IStorageAreaRepository repository) : IStorageAre
 
     public async Task<StorageAreaEntity> GetStorageAreaById(Guid id)
     {
-        var storageArea = await repository.GetStorageAreaById(id);
+        var storageArea = await repository.GetByIdAsync(new StorageAreaId(id));
         return storageArea ?? throw new NotFoundHttpException($"Storage area with ID {id} not found");
     }
 
@@ -57,15 +58,15 @@ public class StorageAreaService(IStorageAreaRepository repository) : IStorageAre
             dto.DistanceToDock
         );
 
-        await repository.RegisterStorageArea(storageArea);
-        await repository.SaveChangesAsync();
+        await repository.AddAsync(storageArea);
+        await unitOfWork.CommitAsync();
 
         return storageArea;
     }
 
     public async Task UpdateStorageArea(Guid id, UpdateStorageAreaDto dto)
     {
-        var storageArea = await repository.GetStorageAreaById(id);
+        var storageArea = await repository.GetByIdAsync(new StorageAreaId(id));
         if (storageArea == null)
         {
             throw new NotFoundHttpException($"Storage area with ID {id} not found");
@@ -103,7 +104,7 @@ public class StorageAreaService(IStorageAreaRepository repository) : IStorageAre
             dto.DistanceToDock
         );
 
-        await repository.SaveChangesAsync();
+        await unitOfWork.CommitAsync();
     }
 
     private async Task<List<int>> ValidateAssociatedDocks(List<int> dockIds)

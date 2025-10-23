@@ -1,10 +1,10 @@
 using Domain.Common;
+using Domain.Shared;
 
 namespace Domain.StorageArea;
 
-public class StorageArea
+public class StorageArea : Entity<StorageAreaId>
 {
-    public Guid Id { get; private set; }
     public StorageAreaType Type { get; private set; }
     public string Location { get; private set; } = string.Empty;
     public int MaxCapacityTEU { get; private set; }
@@ -24,7 +24,7 @@ public class StorageArea
         List<int>? associatedDocks = null,
         Dictionary<int, double>? distanceToDock = null)
     {
-        Id = Guid.NewGuid();
+        Id = StorageAreaId.NewId();
         Update(type, location, maxCapacityTEU, currentOccupancyTEU, servesAllDocks, associatedDocks, distanceToDock);
     }
 

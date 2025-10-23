@@ -31,7 +31,8 @@ public class StorageAreaController(IStorageAreaService service) : ControllerBase
     public async Task<ActionResult<Domain.StorageArea.StorageArea>> RegisterStorageArea([FromBody] CreateStorageAreaDto dto)
     {
         var storageArea = await service.RegisterStorageArea(dto);
-        return CreatedAtAction(nameof(GetStorageAreaById), new { id = storageArea.Id }, storageArea);
+        // supply id as string (GUID) so the route constraint {id:guid} matches
+        return CreatedAtAction(nameof(GetStorageAreaById), new { id = storageArea.Id.AsString() }, storageArea);
     }
 
     [HttpPut("{id:guid}")]
