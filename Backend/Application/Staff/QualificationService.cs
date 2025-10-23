@@ -7,10 +7,12 @@ namespace Application.Staff;
 public class QualificationService
 {
     private readonly IQualificationRepository _repo;
+    private readonly Domain.Shared.IUnitOfWork _unitOfWork;
     
-    public QualificationService(IQualificationRepository repo)
+    public QualificationService(IQualificationRepository repo, Domain.Shared.IUnitOfWork unitOfWork)
     {
         _repo = repo;
+        _unitOfWork = unitOfWork;
     }
 
     public async Task<Qualification> CreateQualificationAsync(CreateQualificationDto dto)
@@ -20,22 +22,24 @@ public class QualificationService
         if (await _repo.CodeExistsAsync(dto.Code))
             throw new QualificationAlreadyExistsException(dto.Code);
         var qualification = new Qualification(dto.Code, dto.Name);
-        await _repo.AddAsync(qualification);
-        return qualification;
+    await _repo.AddAsync(qualification);
+    await _unitOfWork.CommitAsync();
+    return qualification;
     }
 
     public async Task<Qualification> UpdateQualificationAsync(UpdateQualificationDto dto)
     {
-        var qualification = await _repo.GetByIdAsync(dto.Id);
+            var qualification = await _repo.GetByIdAsync(new QualificationId(dto.Id));
         if (qualification == null)
-            throw new QualificationNotFoundException(dto.Id);
+                throw new QualificationNotFoundException(new QualificationId(dto.Id));
         if (string.IsNullOrWhiteSpace(dto.Code) || string.IsNullOrWhiteSpace(dto.Name))
             throw new ArgumentException("Code and Name are required.");
         if (qualification.Code != dto.Code && await _repo.CodeExistsAsync(dto.Code))
             throw new QualificationAlreadyExistsException(dto.Code);
-        qualification.Update(dto.Code, dto.Name);
-        await _repo.UpdateAsync(qualification);
-        return qualification;
+    qualification.Update(dto.Code, dto.Name);
+    await _repo.UpdateAsync(qualification);
+    await _unitOfWork.CommitAsync();
+    return qualification;
     }
 
     public async Task<List<Qualification>> SearchQualificationsAsync(string? code, string? name)

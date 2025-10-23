@@ -1,13 +1,25 @@
 namespace Domain.Staff;
 
-public class QualificationId
+using Shared;
+
+public class QualificationId : EntityId
 {
-    public string Value { get; }
-    public QualificationId(string value)
+    public QualificationId(System.Guid value) : base(value)
     {
-        if (string.IsNullOrWhiteSpace(value))
-            throw new ArgumentException("QualificationId is required");
-        Value = value;
     }
-    public override string ToString() => Value;
+
+    public QualificationId(string value) : base(value)
+    {
+    }
+
+    protected override object createFromString(string text)
+    {
+        return System.Guid.Parse(text);
+    }
+
+    public override string AsString()
+    {
+        return ((System.Guid)ObjValue).ToString();
+    }
 }
+ 

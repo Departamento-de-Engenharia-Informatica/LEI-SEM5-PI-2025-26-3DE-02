@@ -1,8 +1,9 @@
 namespace Domain.Staff;
 
-public class Qualification
+using Shared;
+
+public class Qualification : Entity<QualificationId>
 {
-    public Guid Id { get; private set; }
     public string Code { get; private set; } = null!;
     public string Name { get; private set; } = null!;
     public DateTime CreatedAt { get; private set; }
@@ -14,7 +15,7 @@ public class Qualification
     public Qualification(string code, string name)
     {
         Validate(code, name);
-        Id = Guid.NewGuid();
+        Id = new QualificationId(Guid.NewGuid());
         Code = code;
         Name = name;
         CreatedAt = DateTime.UtcNow;

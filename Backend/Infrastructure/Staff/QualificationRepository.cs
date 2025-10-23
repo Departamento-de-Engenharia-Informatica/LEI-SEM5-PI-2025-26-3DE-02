@@ -1,29 +1,25 @@
 using Domain.Staff;
+using Domain.Shared;
 using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure.Staff;
 
-public class QualificationRepository : IQualificationRepository
+public class QualificationRepository : BaseRepository<Qualification, QualificationId>, IQualificationRepository
 {
     private readonly ApplicationDbContext _context;
-    public QualificationRepository(ApplicationDbContext context)
+    public QualificationRepository(ApplicationDbContext context) : base(context.Qualifications)
     {
         _context = context;
     }
 
-    public async Task<Qualification?> GetByIdAsync(Guid id)
-    {
-        return await _context.Qualifications.FindAsync(id);
-    }
-
     public async Task<Qualification?> GetByCodeAsync(string code)
     {
-        return await _context.Qualifications.FirstOrDefaultAsync(q => q.Code == code);
+        return await DbSet.FirstOrDefaultAsync(q => q.Code == code);
     }
 
     public async Task<List<Qualification>> SearchAsync(string? code, string? name)
     {
-        var query = _context.Qualifications.AsQueryable();
+        var query = DbSet.AsQueryable();
         if (!string.IsNullOrWhiteSpace(code))
             query = query.Where(q => q.Code.Contains(code));
         if (!string.IsNullOrWhiteSpace(name))
@@ -31,20 +27,16 @@ public class QualificationRepository : IQualificationRepository
         return await query.ToListAsync();
     }
 
-    public async Task AddAsync(Qualification qualification)
-    {
-        _context.Qualifications.Add(qualification);
-        await _context.SaveChangesAsync();
-    }
+
 
     public async Task UpdateAsync(Qualification qualification)
     {
-        _context.Qualifications.Update(qualification);
-        await _context.SaveChangesAsync();
+        DbSet.Update(qualification);
+        // UnitOfWork at service layer owns transactions/commits
     }
 
     public async Task<bool> CodeExistsAsync(string code)
     {
-        return await _context.Qualifications.AnyAsync(q => q.Code == code);
+        return await DbSet.AnyAsync(q => q.Code == code);
     }
 }
