@@ -1,0 +1,69 @@
+﻿@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title Level 3 - Process View: Update Vessel Type (US2.2.1)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+
+actor "Port Authority Officer" as Agent
+participant ":VesselTypeController" as Controller
+participant ":VesselTypeService" as Service
+participant ":VesselType" as Domain
+participant ":UnitOfWork" as UnitOfWork
+participant "Database" as DB
+
+Agent -> Controller : PUT /api/vessel-type/{id:int}\n(int, UpdateVesselTypeDto)
+activate Controller
+
+Controller -> Service : UpdateVesselType(id, dto)
+activate Service
+
+Service -> Domain : Update(name, description, capacity, vesselDimensions, vesselMeasurements)
+activate Domain
+Domain --> Service : updated VesselType
+deactivate Domain
+
+Service -> UnitOfWork : CommitAsync()
+activate UnitOfWork
+UnitOfWork -> DB : COMMIT
+activate DB
+DB --> UnitOfWork : Success
+deactivate DB
+UnitOfWork --> Service : Success
+deactivate UnitOfWork
+Service --> Controller : updated VesselTypeResponseDto
+deactivate Service
+Controller --> Agent : 204 No Content
+
+@enduml

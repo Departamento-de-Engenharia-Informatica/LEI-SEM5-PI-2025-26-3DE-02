@@ -1,0 +1,52 @@
+﻿@startuml
+!theme plain
+
+title Level 4 - Process View (Sequence Diagram): Search Vessel Type (US2.2.1)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+
+participant "VesselTypeService" as Service
+participant "VesselTypeRepository" as Repo
+
+activate Service
+Service --> Repo: SearchVesselTypes(nameOrDescription)
+activate Repo
+alt nameOrDescription is NullOrWhitespace
+    Repo --> Service: return all VesselTypes
+else nameOrDescription is not NullOrWhitespace
+    Repo --> Service : return matching VesselTypes
+    Service --> Service : MapToDto
+end
+    
+@enduml

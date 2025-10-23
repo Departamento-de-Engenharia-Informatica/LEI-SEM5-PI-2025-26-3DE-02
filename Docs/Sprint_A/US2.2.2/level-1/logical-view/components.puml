@@ -1,0 +1,38 @@
+﻿@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+title Level 1 - Logical View for Port Management System US2.2.2
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam rectangle {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+actor "Port Authority Officer" as officer
+
+rectangle "Port Management System" as PMS {
+}
+
+rectangle "Port Management System API" as API {
+}
+
+officer -down-> PMS : Create, Update and Search\nVessel Records
+
+PMS -down-> API : Store Vessel Records Data
+
+@enduml

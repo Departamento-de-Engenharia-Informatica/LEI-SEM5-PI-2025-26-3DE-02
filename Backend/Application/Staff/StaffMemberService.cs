@@ -1,66 +1,79 @@
 using Domain.Staff;
-using Application.Staff.Mappers;
+using Domain.Shared;
+using Domain.Common;
 
 namespace Application.Staff;
 
 public class StaffMemberService
 {
     private readonly IStaffMemberRepository _repository;
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly QualificationService _qualificationService;
 
-    public StaffMemberService(IStaffMemberRepository repository)
+    public StaffMemberService(IStaffMemberRepository repository, IUnitOfWork unitOfWork, QualificationService qualificationService)
     {
         _repository = repository;
+        _unitOfWork = unitOfWork;
+        _qualificationService = qualificationService;
     }
 
     public async Task<StaffMember> RegisterStaffMemberAsync(
-        string id, 
+        Domain.Staff.StaffMemberId id, 
         string shortName, 
-        Email email, 
-        Phone phone,
+        Domain.Shared.Email email, 
+        Domain.Shared.Phone phone,
         List<string> qualifications,
         OperationalWindow operationalWindow)
     {
         // Prevent duplicate IDs
         var existing = await _repository.FindByIdAsync(id);
         if (existing != null)
-            throw new Exception("Duplicate mecanographic number");
+            throw new Domain.Common.ConflictHttpException("Duplicate mecanographic number");
 
         var staff = new StaffMember(id, shortName, email, phone, qualifications, operationalWindow);
         await _repository.SaveAsync(staff);
+        await _unitOfWork.CommitAsync();
         return staff;
     }
 
-    public async Task<StaffMember> UpdateStaffMemberAsync(string id, string shortName, Email email, Phone phone,
+    public async Task<StaffMember> UpdateStaffMemberAsync(Domain.Staff.StaffMemberId id, string shortName, Domain.Shared.Email email, Domain.Shared.Phone phone,
         List<string> qualifications, OperationalWindow operationalWindow)
     {
         var staff = await _repository.FindByIdAsync(id);
         if (staff == null)
-            throw new Exception("Staff member not found");
+            throw new Domain.Common.NotFoundHttpException("Staff member not found");
 
-        staff.Update(shortName, email, phone, qualifications, operationalWindow);
+    // Validate qualification codes exist
+    var safeQualifications = qualifications ?? new List<string>();
+    await _qualificationService.ValidateQualificationCodesExistAsync(safeQualifications);
+
+    staff.Update(shortName, email, phone, safeQualifications, operationalWindow);
         await _repository.UpdateAsync(staff);
+        await _unitOfWork.CommitAsync();
         return staff;
     }
 
-    public async Task DeactivateStaffMemberAsync(string id)
+    public async Task DeactivateStaffMemberAsync(Domain.Staff.StaffMemberId id)
     {
         var staff = await _repository.FindByIdAsync(id);
         if (staff == null)
-            throw new Exception("Staff member not found");
+            throw new Domain.Common.NotFoundHttpException("Staff member not found");
         staff.Deactivate();
         await _repository.UpdateAsync(staff);
+        await _unitOfWork.CommitAsync();
     }
 
-    public async Task ReactivateStaffMemberAsync(string id)
+    public async Task ReactivateStaffMemberAsync(Domain.Staff.StaffMemberId id)
     {
         var staff = await _repository.FindByIdAsync(id);
         if (staff == null)
-            throw new Exception("Staff member not found");
+            throw new Domain.Common.NotFoundHttpException("Staff member not found");
         staff.Reactivate();
         await _repository.UpdateAsync(staff);
+        await _unitOfWork.CommitAsync();
     }
 
-    public async Task<StaffMember?> GetStaffMemberByIdAsync(string id)
+    public async Task<StaffMember?> GetStaffMemberByIdAsync(Domain.Staff.StaffMemberId id)
     {
         return await _repository.FindByIdAsync(id);
     }
@@ -73,24 +86,28 @@ public class StaffMemberService
     // Convenience overloads that accept DTOs (keeps controller thin)
     public async Task<StaffMember> RegisterStaffMemberAsync(Application.Staff.Dtos.CreateStaffMemberDto dto)
     {
+        // Convert dto.Id (string) to StaffMemberId
+        var id = new Domain.Staff.StaffMemberId(dto.Id);
+
         // Prevent duplicate IDs
-        var existing = await _repository.FindByIdAsync(dto.Id);
+        var existing = await _repository.FindByIdAsync(id);
         if (existing != null)
-            throw new Exception("Duplicate mecanographic number");
+            throw new ConflictHttpException("Duplicate mecanographic number");
 
-        var staff = dto.ToDomain();
+        var staff = new StaffMember(
+            id,
+            dto.ShortName,
+            new Domain.Shared.Email(dto.Email),
+            new Domain.Shared.Phone(dto.Phone),
+            dto.Qualifications ?? new List<string>(),
+            new OperationalWindow(dto.DaysOfWeek, dto.StartHour, dto.EndHour)
+        );
+    // Validate qualifications exist before saving
+    await _qualificationService.ValidateQualificationCodesExistAsync(dto.Qualifications ?? new List<string>());
         await _repository.SaveAsync(staff);
+        await _unitOfWork.CommitAsync();
         return staff;
     }
 
-    public async Task<StaffMember> UpdateStaffMemberAsync(string id, Application.Staff.Dtos.UpdateStaffMemberDto dto)
-    {
-        var staff = await _repository.FindByIdAsync(id);
-        if (staff == null)
-            throw new Exception("Staff member not found");
-
-        staff.UpdateDomain(dto);
-        await _repository.UpdateAsync(staff);
-        return staff;
-    }
+    // Note: callers should use the typed overloads. Controllers convert incoming route string ids to StaffMemberId.
 }

@@ -3,34 +3,36 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure.Staff;
 
-public class StaffMemberRepository : IStaffMemberRepository
+public class StaffMemberRepository : BaseRepository<StaffMember, StaffMemberId>, IStaffMemberRepository
 {
-    private readonly ApplicationDbContext _context;
     public StaffMemberRepository(ApplicationDbContext context)
+        : base(context.StaffMembers)
     {
-        _context = context;
     }
 
     public async Task SaveAsync(StaffMember staffMember)
     {
-        _context.StaffMembers.Add(staffMember);
-        await _context.SaveChangesAsync();
+        // AddAsync from BaseRepository returns the entity and is awaited
+        await AddAsync(staffMember);
     }
 
-    public async Task<StaffMember?> FindByIdAsync(string id)
+    public async Task<StaffMember?> FindByIdAsync(Domain.Staff.StaffMemberId id)
     {
-        return await _context.StaffMembers.FindAsync(id);
+        // Use base GetByIdAsync which delegates to the DbSet and ApplyIncludes
+        return await GetByIdAsync(id);
     }
 
     public async Task<IEnumerable<StaffMember>> FindAllAsync(StaffMemberFilter filter)
     {
-        var query = _context.StaffMembers.AsQueryable();
+        var query = Query();
         var id = filter.Id;
         var name = filter.Name;
         var status = filter.Status;
 
-        if (!string.IsNullOrWhiteSpace(id))
+        if (id is not null)
+        {
             query = query.Where(s => s.Id == id);
+        }
         if (!string.IsNullOrWhiteSpace(name))
             query = query.Where(s => s.ShortName != null && s.ShortName.Contains(name));
         if (status.HasValue)
@@ -39,9 +41,9 @@ public class StaffMemberRepository : IStaffMemberRepository
         return await query.ToListAsync();
     }
 
-    public async Task UpdateAsync(StaffMember staffMember)
+    public Task UpdateAsync(StaffMember staffMember)
     {
-        _context.StaffMembers.Update(staffMember);
-        await _context.SaveChangesAsync();
+        DbSet.Update(staffMember);
+        return Task.CompletedTask;
     }
 }

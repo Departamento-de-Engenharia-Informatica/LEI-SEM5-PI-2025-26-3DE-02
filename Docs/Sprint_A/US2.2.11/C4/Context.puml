@@ -1,8 +1,0 @@
-@startuml Context
-!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
-
-Person(logisticsOperator, "Logistics Operator", "Registers and manages staff members and qualifications.")
-System(system, "Port Operations Management System", "Manages staff, qualifications, and scheduling.")
-
-Rel(logisticsOperator, system, "Uses")
-@enduml

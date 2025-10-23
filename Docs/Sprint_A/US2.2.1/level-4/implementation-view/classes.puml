@@ -1,0 +1,218 @@
+﻿@startuml
+!theme plain
+
+title Level 4 - Implementation View: Vessel Type Management Module (US2.2.1)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+    classAttributeIconSize 0
+}
+
+skinparam package {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam class {
+    BackgroundColor #FFF9C4
+    BorderColor #F57F17
+    BorderThickness 2
+}
+
+package "Domain.Shared" {
+    interface IUnitOfWork {
+        + CommitAsync() : Task<int>
+    }
+    
+    interface IRepository {
+        + GetAllAsync() : Task<List<TEntity>>
+        + GetByIdAsync(id : TEntityId) : Task<TEntity>
+        + GetByIdsAsync(ids : List<TEntityId>) : Task<List<TEntity>> 
+        + AddAsync(obj : TEntity) : Task<TEntity>
+        + Remove(obj : TEntity) : void
+    }
+}
+
+package "Domain.Vessel" {
+    class VesselType {
+        - Id : VesselTypeId
+        - Name : string
+        - Description : string
+        - Capacity : int
+        - Dimensions : VesselDimensions
+        - Measurements : VesselMeasurements
+        --
+        + Update()
+    }
+
+    class VesselDimensions {
+        - MaxNumberOfRows : int
+        - MaxNumberOfBays : int
+        - MaxNumberOfTiers : int
+    }
+
+    class VesselMeasurements {
+        - Length : double
+        - Beam : double
+        - Draft : double
+    }
+
+    class VesselTypeId {
+        - Value : int
+        --
+        + createFromString()
+        + AsString()
+        + AsInt()
+    }
+    
+    interface IVesselTypeRepository {
+            + SearchVesselTypes(nameOrDescription : string) : Task<List<VesselType>>
+            + VesselTypeExists(name : string, description : string) : Task<bool>
+            + VesselTypeExists(id : VesselTypeId, name : string, description : string) : Task<bool>
+        }
+}
+
+package "Application.Vessel.Dtos" {
+    class CreateVesselTypeDto {
+        + Name : string
+        + Description : string
+        + Capacity : int
+        + MaxNumberOfRows : int
+        + MaxNumberOfBays : int
+        + MaxNumberOfTiers : int
+        + Length : double
+        + Beam : double
+        + Draft : double
+    }
+
+    class VesselTypeDto {
+        + Name : string
+        + Description : string
+        + Capacity : int
+        + MaxNumberOfRows : int
+        + MaxNumberOfBays : int
+        + MaxNumberOfTiers : int
+    }
+    
+    class UpdateVesselTypeDto {
+        + Name : string
+        + Description : string
+        + Capacity : int
+        + MaxNumberOfRows : int
+        + MaxNumberOfBays : int
+        + MaxNumberOfTiers : int
+        + Length : double
+        + Beam : double
+        + Draft : double
+    }
+    
+    class VesselTypeResponseDto {
+        + Id : int
+        + Name : string
+        + Description : string
+        + Capacity : int
+        + MaxNumberOfRows : int
+        + MaxNumberOfBays : int
+        + MaxNumberOfTiers : int
+        + Length : double
+        + Beam : double
+        + Draft : double
+    }
+}
+
+package "Application.Vessel" {
+    class VesselTypeService {
+        - _repository : IVesselTypeRepository
+        - _unitOfWork : IUnitOfWork
+        --
+        + GetVesselTypes() : Task<List<VesselTypeResponseDto>>
+        + GetVesselTypeById(id : VesselTypeId) : Task<VesselTypeResponseDto>
+        + SearchVesselTypes(nameOrDescription : string) : Task<List<VesselTypeResponseDto>>
+        + RegisterVesselType(newVesselType : CreateVesselTypeDto) : Task<VesselTypeResponseDto>
+        + UpdateVesselType(id : VesselTypeId, dto : UpdateVesselTypeDto) : Task<VesselTypeResponseDto>
+        + MapToDto(vesselType : VesselType) : VesselTypeResponseDto
+    }
+
+    interface IVesselTypeService {
+        + GetVesselTypes() : Task<List<VesselTypeResponseDto>>
+        + GetVesselTypeById(id : VesselTypeId) : Task<VesselTypeResponseDto>
+        + SearchVesselTypes(nameOrDescription : string) : Task<List<VesselTypeResponseDto>>
+        + RegisterVesselType(newVesselType : CreateVesselTypeDto) : Task<VesselTypeResponseDto>
+        + UpdateVesselType(id : VesselTypeId, dto : UpdateVesselTypeDto) : Task<VesselTypeResponseDto>
+    }
+}
+
+package "Infrastructure.Vessel" {
+    class VesselTypeRepository {
+        - _context : ApplicationDbContext
+        --
+        + SearchVesselTypes(nameOrDescription : string) : Task<List<VesselType>>
+        + VesselTypeExists(name : string, description : string) : Task<bool>
+        + VesselTypeExists(id : VesselTypeId, name : string, description : string)
+    }
+}
+
+package "Infrastructure" {
+    class UnitOfWork {
+        - _context : ApplicationDbContext
+        --
+        + CommitAsync() : Task<int>
+    }
+
+    class ApplicationDbContext {
+        + VesselTypes : DbSet<VesselType>
+    }
+    
+    class BaseRepository {
+        + GetAllAsync() : Task<List<TEntity>>
+        + GetByIdAsync(id : TEntityId) : Task<TEntity>
+        + GetByIdsAsync(ids : List<TEntityId>) : Task<List<TEntity>> 
+        + AddAsync(obj : TEntity) : Task<TEntity>
+        + Remove(obj : TEntity) : void
+    }
+}
+
+package "WebApi.Controllers" {
+    class VesselTypeController {
+        - _service : IVesselTypeService
+        --
+        + GetVesselTypes() : Task<IActionResult<List<VesselTypeResponseDto>>>
+        + GetVesselTypeById(id : int) : Task<IActionResult<VesselTypeResponseDto>>
+        + SearchVesselTypes(nameOrDescription : string) : Task<IActionResult>
+        + RegisterVesselType(dto : CreateVesselTypeDto) : Task<IActionResult<VesselTypeResponseDto>>
+        + UpdateVesselType(id : int, dto : UpdateVesselTypeDto) : Task<IActionResult<VesselTypeResponseDto>>
+    }
+}
+
+
+VesselTypeController --> IVesselTypeService
+IVesselTypeService <|.. VesselTypeService
+VesselTypeService --> IVesselTypeRepository
+VesselTypeService --> IUnitOfWork
+IUnitOfWork <|.. UnitOfWork
+IRepository <|.. BaseRepository
+BaseRepository --> ApplicationDbContext
+IVesselTypeRepository <|.. VesselTypeRepository
+VesselTypeRepository --> ApplicationDbContext
+IVesselTypeRepository --> IRepository
+UnitOfWork --> ApplicationDbContext
+
+VesselType --> VesselDimensions
+VesselType --> VesselMeasurements
+VesselType --> VesselTypeId
+
+VesselTypeService --> CreateVesselTypeDto
+VesselTypeService --> UpdateVesselTypeDto
+VesselTypeService --> VesselTypeResponseDto
+VesselTypeService --> VesselTypeDto
+VesselTypeRepository --> VesselType
+
+
+
+@enduml
+

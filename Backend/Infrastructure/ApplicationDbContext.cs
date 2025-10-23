@@ -34,15 +34,8 @@ public class ApplicationDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.Entity<Qualification>(entity =>
-        {
-            entity.HasKey(q => q.Id);
-            entity.Property(q => q.Code).IsRequired();
-            entity.Property(q => q.Name).IsRequired();
-            entity.Property(q => q.CreatedAt).IsRequired();
-            entity.Property(q => q.UpdatedAt).IsRequired();
-            entity.HasIndex(q => q.Code).IsUnique();
-        });
+        // Qualification mapping moved to configuration class
+        modelBuilder.ApplyConfiguration(new Infrastructure.Staff.QualificationConfiguration());
 
         base.OnModelCreating(modelBuilder);
 
@@ -51,35 +44,11 @@ public class ApplicationDbContext : DbContext
         modelBuilder.ApplyConfiguration(new RepresentativeConfiguration());
         modelBuilder.ApplyConfiguration(new OrganizationConfiguration());
 
-        // StaffMember seeding removed due to value object and enum mapping issues
-        // StaffMember mapping
-        modelBuilder.Entity<StaffMember>(entity =>
-        {
-            entity.HasKey(e => e.Id);
-            entity.Property(e => e.ShortName).IsRequired();
-            entity.Property(e => e.Status).IsRequired();
-            entity.Property(e => e.CreatedAt).IsRequired();
-            entity.Property(e => e.UpdatedAt).IsRequired();
-            entity.HasIndex(e => e.Id).IsUnique();
-            
-            entity.OwnsOne(e => e.Email, email =>
-            {
-                email.Property(em => em.Value).HasColumnName("Email").IsRequired();
-            });
-            
-            entity.OwnsOne(e => e.Phone, phone =>
-            {
-                phone.Property(p => p.Value).HasColumnName("Phone").IsRequired();
-            });
-            
-            entity.OwnsOne(e => e.OperationalWindow);
-            // Map StatusChangeHistory as owned collection
-            entity.OwnsMany(e => e.StatusChangeHistory, b =>
-            {
-                b.WithOwner().HasForeignKey("StaffMemberId");
-                b.HasKey("StaffMemberId", "ChangedAt"); // Composite key: parent + timestamp
-            });
-        });
+        // StaffMember mapping moved to configuration class
+        modelBuilder.ApplyConfiguration(new Infrastructure.Staff.StaffMemberConfiguration());
+        
+    // StorageArea mapping
+    modelBuilder.ApplyConfiguration(new Infrastructure.StorageArea.StorageAreaConfiguration());
 
         modelBuilder.Entity<DockEntity>(entity =>
         {

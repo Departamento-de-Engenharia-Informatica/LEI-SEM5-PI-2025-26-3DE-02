@@ -3,21 +3,23 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure.StorageArea;
 
-public class StorageAreaRepository(ApplicationDbContext context) : IStorageAreaRepository
+public class StorageAreaRepository : BaseRepository<Domain.StorageArea.StorageArea, StorageAreaId>, IStorageAreaRepository
 {
-    public async Task<List<Domain.StorageArea.StorageArea>> GetAllStorageAreas()
+    private readonly ApplicationDbContext _context;
+
+    public StorageAreaRepository(ApplicationDbContext context) : base(context.StorageAreas)
     {
-        return await context.StorageAreas.ToListAsync();
+        _context = context;
     }
 
-    public async Task<Domain.StorageArea.StorageArea?> GetStorageAreaById(Guid id)
+    public async Task<List<Domain.StorageArea.StorageArea>> GetAllStorageAreas()
     {
-        return await context.StorageAreas.FindAsync(id);
+        return await GetAllAsync();
     }
 
     public async Task<List<Domain.StorageArea.StorageArea>> SearchStorageAreas(string? location, StorageAreaType? type)
     {
-        var query = context.StorageAreas.AsQueryable();
+        var query = Query();
 
         if (!string.IsNullOrWhiteSpace(location))
         {
@@ -33,25 +35,16 @@ public class StorageAreaRepository(ApplicationDbContext context) : IStorageAreaR
         return await query.ToListAsync();
     }
 
-    public async Task RegisterStorageArea(Domain.StorageArea.StorageArea storageArea)
-    {
-        context.StorageAreas.Add(storageArea);
-        await context.SaveChangesAsync();
-    }
-
-    public async Task SaveChangesAsync()
-    {
-        await context.SaveChangesAsync();
-    }
+    // Use BaseRepository.AddAsync directly for adding entities
 
     public async Task<bool> DockExists(int dockId)
     {
-        return await context.Docks.AnyAsync(d => d.Id == dockId);
+        return await _context.Docks.AnyAsync(d => d.Id == dockId);
     }
 
     public async Task<List<int>> ValidateDockIds(List<int> dockIds)
     {
-        var existingDockIds = await context.Docks
+        var existingDockIds = await _context.Docks
             .Where(d => dockIds.Contains(d.Id))
             .Select(d => d.Id)
             .ToListAsync();

@@ -1,0 +1,61 @@
+﻿@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Deployment.puml
+
+title Level 3 - Physical View: Port Management System Deployment (US2.2.2)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam node {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam rectangle {
+    BackgroundColor #FFF9C4
+    BorderColor #F57F17
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+skinparam cloud {
+    BackgroundColor #F3E5F5
+    BorderColor #6A1B9A
+    BorderThickness 2
+}
+
+actor "Port Authority Officer" as agent
+
+cloud "Internet" as internet {
+}
+
+node "Web Server" as webserver {
+    rectangle "Web Application\n(ASP.NET Core MVC)" as webapp
+}
+
+node "Application Server" as appserver {
+    rectangle "API Application\n(ASP.NET Core Web API)" as api
+}
+
+node "Database Server" as dbserver {
+    database "SQL Server Database\n(VesselRecords" as db
+}
+
+agent -down-> internet : HTTPS
+internet -down-> webserver : HTTPS
+webserver -down-> appserver : HTTPS/REST
+appserver -down-> dbserver : TCP/SQL
+
+@enduml
+

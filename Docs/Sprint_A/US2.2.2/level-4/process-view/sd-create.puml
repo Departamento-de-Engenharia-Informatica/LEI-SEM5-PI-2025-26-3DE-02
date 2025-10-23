@@ -1,0 +1,97 @@
+﻿@startuml
+!theme plain
+
+title Level 4 - Process View (Sequence Diagram): Create Vessel Record (US2.2.2)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+
+participant "VesselRecordService" as Service
+participant "VesselRecordRepository" as Repo
+participant "VesselTypeRepository" as TypeRepo
+participant "UnitOfWork" as UoW
+participant "VesselRecord" as VR
+participant "VesselMeasurements" as VM
+participant "Imo" as Imo
+
+
+activate Service
+Service --> TypeRepo : GetByIdAsync(vesselTypeId)
+activate TypeRepo
+alt VesselType Not Found
+    TypeRepo --> Service : null
+    Service --> Service : Throw NotFoundHttpException\n("Vessel type not found")
+else VesselType Found
+    TypeRepo --> Service : VesselType
+    deactivate TypeRepo
+    Service --> Imo : new Imo(imoNumber)
+    activate Imo
+    Imo --> Imo : calculateCheckDigit(number)
+    Imo --> Service : imo
+    deactivate Imo
+    Service --> Repo : VesselRecordExists(imo, name, null)
+    activate Repo
+    alt VesselRecord Already Exists
+        Repo --> Service : true
+        Service --> Service : Throw ConflictHttpException("Vessel record\n with the same IMO Number or name already exists")
+    else VesselRecord Does Not Exist
+        Repo --> Service : false
+        deactivate Repo
+        Service --> Service : Validate if Vessel Record Measurements\n does not exceed Vessel Type limits 
+        Service --> VM : new VesselMeasurements(length, beam, draft)
+        activate VM
+        VM --> Service : vesselMeasurements
+        deactivate VM
+        Service --> VR : new VesselRecord(imo, name, vesselType, ownerName, operatorName, vesselMeasurements)
+        activate VR
+        VR --> Service : vesselRecord
+        deactivate VR
+        Service --> Repo : AddAsync(vesselRecord)
+        Service --> UoW : CommitAsync()
+        Service --> Repo : GetByIdAsync(imo)
+        activate Repo
+        alt Vessel Record Not Found After Creation
+            Repo --> Service : null
+            Service --> Service : Throw NotFoundHttpException\n("Vessel record not found")
+        else Vessel Record Found After Creation
+            Repo --> Service : savedVesselRecord
+            deactivate Repo
+            Service --> Service : MapToDto
+        end
+    end
+end
+
+deactivate Service
+    
+@enduml
+

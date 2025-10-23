@@ -24,7 +24,7 @@ public class QualificationsController : ControllerBase
         try
         {
             var qualification = await _service.CreateQualificationAsync(cmd);
-            return CreatedAtAction(nameof(GetById), new { id = qualification.Id }, qualification);
+            return CreatedAtAction(nameof(GetById), new { id = System.Guid.Parse(qualification.Id.AsString()) }, qualification);
         }
         catch (QualificationAlreadyExistsException ex)
         {
@@ -73,8 +73,8 @@ public class QualificationsController : ControllerBase
     [HttpGet("{id}")]
     public async Task<ActionResult<Qualification>> GetById(Guid id)
     {
-        var result = await _service.SearchQualificationsAsync(null, null);
-        var qualification = result.Find(q => q.Id == id);
+    var result = await _service.SearchQualificationsAsync(null, null);
+    var qualification = result.Find(q => q.Id.Equals(new QualificationId(id)));
         if (qualification == null)
             return NotFound();
         return Ok(qualification);
