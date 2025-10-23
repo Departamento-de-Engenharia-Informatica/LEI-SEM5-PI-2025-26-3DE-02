@@ -1,0 +1,81 @@
+﻿@startuml
+!theme plain
+
+title Level 4 - Logical View (Detailed Components): Vessel Record Management Module (US2.2.2)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+    componentStyle uml2
+}
+
+skinparam rectangle {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam component {
+    BackgroundColor #FFF9C4
+    BorderColor #F57F17
+    BorderThickness 2
+}
+
+rectangle "Vessel Record Management API (Backend)" {
+
+    component "VesselRecordController\n(Interface Layer)\n- GetVesselRecords()\n- GetVesselRecordByImo(imo)\n- SearchVesselRecords(imoOrNameOrOperator)\n- RegisterVesselRecord(newVesselRecord)\n- UpdateVesselRecord(imo, dto)" as Controller
+    
+    component "IVesselRecordService\n(Application Contract)\n- GetVesselRecords()\n- GetVesselRecordByImo(imo)\n- SearchVesselRecords(imoOrNameOrOperator)\n- RegisterVesselRecord(newVesselRecord)\n- UpdateVesselRecord(imo, dto)" as IService
+    
+    component "VesselRecordService\n(Application Service)\n- GetVesselRecords()\n- GetVesselRecordByImo(imo)\n- SearchVesselRecords(imoOrNameOrOperator)\n- RegisterVesselRecord(newVesselRecord)\n- UpdateVesselRecord(imo, dto)\n- MapToDto(vesselRecord)" as Service
+    
+    component "IVesselTypeRepository\n(Domain Contract)\n- SearchVesselTypes(nameOrDescription)\n- VesselTypeExists(name, description)\n- VesselTypeExists(id, name, description)" as IRepo
+    
+    component "IVesselRecordRepository\n(Domain Contract)\n- SearchVesselRecords(imoOrNameOrOperator)\n- VesselRecordExists(imo, name, currentImoNumber)" as IRecordRepo
+    
+    component "IRepository\n(Domain Shared)\n- GetAllAsync()\n- GetByIdAsync(id)\n- GetByIdsAsync(ids)\n- AddAsync(obj)\n- Remove(obj)" as IBaseRepo
+    
+    component "BaseRepository<objs>\n(Infrastructure Shared)\n- Implements IRepository\n- Uses EF Core" as BaseRepo
+    
+    component "VesselTypeRepository\n(Infrastructure Adapter)\n- Implements persistence\n- Uses EF Core" as Repo
+    
+    component "VesselRecordRepository\n(Infrastructure Adapter)\n- Implements persistence\n- Uses EF Core" as RecordRepo
+    
+    component "UnitOfWork\n(Transaction Manager)\n- CommitAsync()\n- Manages DB transactions" as UoW
+    
+    component "IUnitOfWork\n(Transaction Contract)\n- CommitAsync()" as IUoW
+    
+    component "VesselType\n(Domain Aggregate Root)\n- Update()" as Entity
+    
+    component "Vessel Record\n(Domain Aggregate Root)\n- Update()" as RecordEntity
+    
+    component "DTOs\n(CreateVesselRecordDto, UpdateVesselRecordDto, VesselRecordDto)" as DTOs
+    
+    component "Value Objects\n(Imo, VesselMeasurements)" as VOs
+    
+    component "ApplicationDbContext\n(Persistence Context)\n- VesselRecord DbSet" as Context
+}
+
+Controller --> IService : calls
+IService <.. Service : implements
+Service --> IRepo : uses
+Service --> IRecordRepo : uses
+IRecordRepo --> IBaseRepo : extends
+IRepo --> IBaseRepo : extends
+BaseRepo ..|> IBaseRepo : implements
+Service --> IUoW : manages transaction
+Service --> DTOs : creates/uses
+Repo ..|> IRepo : implements
+Repo --> Context : persistence access
+RecordRepo ..|> IRecordRepo : implements
+RecordRepo --> Context : persistence access
+Service --> RecordEntity : creates/manipulates
+RecordEntity --> VOs : composed of
+RecordEntity --> Entity : associated with
+UoW ..|> IUoW : implements
+
+@enduml
+

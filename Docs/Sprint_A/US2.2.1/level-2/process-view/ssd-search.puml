@@ -1,0 +1,61 @@
+﻿@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title Level 2 - Process View: Search Vessel Type (US2.2.1)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+
+actor "Port Authority Officer" as Officer
+participant "Web Application" as WebApp
+participant "API Application" as API
+participant "Database" as DB
+
+Officer -> WebApp : Search Vessel Type by name or description)
+activate WebApp
+
+WebApp -> API : GET /api/vessel-type/search
+activate API
+
+API -> DB : Retrieve Vessel type(s) by search criteria
+activate DB
+DB --> API : Vessel type(s) data
+deactivate DB
+
+API --> WebApp : 200 Ok
+deactivate API
+
+WebApp --> Officer : Display success\n(Vessel type(s) data)
+deactivate WebApp
+
+@enduml

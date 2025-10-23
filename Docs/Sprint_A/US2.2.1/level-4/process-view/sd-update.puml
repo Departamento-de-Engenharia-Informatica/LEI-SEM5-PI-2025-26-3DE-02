@@ -1,0 +1,81 @@
+﻿@startuml
+!theme plain
+
+title Level 4 - Process View (Sequence Diagram): Update Vessel Type (US2.2.1)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+
+participant "VesselTypeService" as Service
+participant "VesselTypeRepository" as Repo
+participant "UnitOfWork" as UoW
+participant "VesselType" as VT
+participant "VesselDimensions" as VD
+participant "VesselMeasurements" as VM
+
+activate Service
+Service --> Repo : GetByIdAsync(id)
+activate Repo
+alt Vessel Type Not Found
+    Repo --> Service : null
+    Service --> Service : throw NotFoundHttpException("Vessel type not found")
+else Vessel Type Found
+    Repo --> Service : VesselType Object
+    deactivate Repo
+Service --> Repo : VesselTypeExists(name, description)
+alt Vessel Type Already Exists
+    activate Repo
+    Repo --> Service : true
+    Service --> Service : Throw ConflictHttpException("Vessel type with \nthe same name or description already exists")
+else Vessel Type Does Not Exist
+    Repo --> Service : false
+    deactivate Repo
+    Service --> VD : new VesselDimensions(maxNumberOfRows,\n maxNumberOfBays, maxNumberOfTiers)
+    activate VD
+    VD --> Service : VesselDimensions Object
+    deactivate VD
+    Service --> VM : new VesselMeasurements(length, beam, draft)
+    activate VM
+    VM --> Service : VesselMeasurements Object
+    deactivate VM
+    Service --> VT : Update(name, description, capacity,\n vesselDimensions, vesselMeasurements)
+    activate VT
+    VT --> Service : Updated VesselType Object
+    deactivate VT
+    Service --> UoW : CommitAsync()
+    Service --> Service : MapToDto
+end
+end
+deactivate Service
+    
+@enduml

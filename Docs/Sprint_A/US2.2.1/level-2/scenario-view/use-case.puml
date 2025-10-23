@@ -1,0 +1,47 @@
+﻿@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title Level 2 - Scenario View: Vessel Type Use Cases (US2.2.1)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam usecase {
+    BackgroundColor #FFF9C4
+    BorderColor #F57F17
+    BorderThickness 2
+}
+
+skinparam rectangle {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+actor "Port Authority Officer" as Officer
+
+rectangle "Web Application" as WebApp {
+    usecase "Creates vessel type with vessel type details" as UC1
+    usecase "Update vessel type" as UC2
+    usecase "Search vessel type by name and description" as UC3
+}
+
+
+
+Officer --> UC1
+Officer --> UC2
+Officer --> UC3
+
+@enduml
+

@@ -3,20 +3,27 @@
 ## Overview
 
 - **As a** Port Authority Officer
-- **I want** to create and update vessel type (create, update)  
+- **I want** to create and update vessel type (create, update)
 - **So that** that vessels can be classified consistently and their operational constraints are properly defined.
 
 ## Description
-    This user story focuses on the management of **the possible vessel types** within the Port Management System.  
+
+    This user story focuses on the management of **the possible vessel types** within the Port Management System.
     The goal is to maintain an up-to-date record of existing vessel types.
 
 ## Acceptance Criteria / Comments
 
-- Vessel types must include attributes such as name, description capacity, and operational constraints (e.g.: maximum number of rows bays, and tiers).
+- Vessel types must include attributes such as name, description, capacity, and operational constraints (e.g.: maximum number of rows, bays, and tiers).
+
+- Vessel types must include physical measurements (length, beam, and draft) to define vessel dimensions.
 
 - Vessel types must be available for reference when registering vessel records.
 
 - Vessel types must be searchable and filterable by name and description.
+
+- The system must validate that capacity does not exceed the physical container slot limit based on dimensions.
+
+- The system must validate realistic vessel proportions (beam < length, draft < beam/2).
 
 ## Dependencies/References
 
@@ -25,44 +32,54 @@
 
 ## Analysis
 
-![System Sequence Diagram](svg\SSD_UserStory_2.2.1_VesselTypeManagement.svg)
+![System Sequence Diagram](svg\US2.2.1-System_Sequence_Diagram_Manage_Vessel_Types.svg)
 
 ## Main API Endpoints
 
-- `GET /api/vesseltype` — List all vessel types
-- `GET /api/vesseltype/{id}` — Get details of a specific vessel type
-- `GET /api/vesseltype/search?nameOrDescription=...` — Search and filter vessel types by name or description
-- `POST /api/vesseltype` — Create a new vessel type
-- `PUT /api/vesseltype/{id}` — Update an existing vessel type
+- `GET /api/vessel-type` — List all vessel types
+- `GET /api/vessel-type/{id}` — Get details of a specific vessel type
+- `GET /api/vessel-type/search?nameOrDescription=...` — Search and filter vessel types by name or description
+- `POST /api/vessel-type` — Create a new vessel type
+- `PUT /api/vessel-type/{id}` — Update an existing vessel type
 
 ## VesselType Model
 
-| Field            | Type   | Validation                          |
-|------------------|--------|-------------------------------------|
-| Id               | int    | Auto-generated                      |
-| Name             | string | Required                            |
-| Description      | string | Required                            |
-| Capacity         | int    | Required, must be a positive number |
-| MaxNumberOfRows  | int    | Required, must be a positive number |
-| MaxNumberOfBays  | int    | Required, must be a positive number |
-| MaxNumberOfTiers | int    | Required, must be a positive number |
+| Field            | Type   | Validation                                                       |
+| ---------------- | ------ | ---------------------------------------------------------------- |
+| Id               | int    | Auto-generated                                                   |
+| Name             | string | Required                                                         |
+| Description      | string | Required                                                         |
+| Capacity         | int    | Required, must be positive, cannot exceed dimensions capacity    |
+| MaxNumberOfRows  | int    | Required, must be a positive number                              |
+| MaxNumberOfBays  | int    | Required, must be a positive number                              |
+| MaxNumberOfTiers | int    | Required, must be a positive number                              |
+| Length           | double | Required, must be positive (in meters)                           |
+| Beam             | double | Required, must be positive, must be less than Length (in meters) |
+| Draft            | double | Required, must be positive, must be less than Beam/2 (in meters) |
 
 ## Validation Rules
 
 - All fields except Id are required when creating or updating a vessel type.
 - Capacity, MaxNumberOfRows, MaxNumberOfBays, and MaxNumberOfTiers must be positive integers.
+- Capacity cannot exceed the maximum possible container slots (MaxNumberOfBays × MaxNumberOfRows × MaxNumberOfTiers).
+- Length, Beam, and Draft must be positive numbers.
+- Beam must be less than Length.
+- Draft must be less than Beam/2 (to ensure realistic vessel proportions).
 
 ## Example Request (Create)
 
 ```
-POST /api/vesseltype
+POST /api/vessel-type
 {
 	"name": "Container Ship",
 	"description": "Vessel designed to carry containers.",
 	"capacity": 5000,
 	"maxNumberOfRows": 20,
 	"maxNumberOfBays": 10,
-	"maxNumberOfTiers": 8
+	"maxNumberOfTiers": 8,
+	"length": 300.0,
+	"beam": 40.0,
+	"draft": 15.0
 }
 ```
 
@@ -77,14 +94,17 @@ POST /api/vesseltype
 	"capacity": 5000,
 	"maxNumberOfRows": 20,
 	"maxNumberOfBays": 10,
-	"maxNumberOfTiers": 8
+	"maxNumberOfTiers": 8,
+	"length": 300.0,
+	"beam": 40.0,
+	"draft": 15.0
 }
 ```
 
 ## Example Request (Get All)
 
 ```
-GET /api/vesseltype
+GET /api/vessel-type
 ```
 
 ## Example Response (Get All)
@@ -99,7 +119,10 @@ GET /api/vesseltype
     "capacity": 5000,
     "maxNumberOfRows": 20,
     "maxNumberOfBays": 10,
-    "maxNumberOfTiers": 8
+    "maxNumberOfTiers": 8,
+    "length": 300.0,
+    "beam": 40.0,
+    "draft": 15.0
   },
   {
     "id": 2,
@@ -108,7 +131,10 @@ GET /api/vesseltype
     "capacity": 3000,
     "maxNumberOfRows": 15,
     "maxNumberOfBays": 8,
-    "maxNumberOfTiers": 6
+    "maxNumberOfTiers": 6,
+    "length": 250.0,
+    "beam": 35.0,
+    "draft": 12.0
   }
 ]
 ```
@@ -116,7 +142,7 @@ GET /api/vesseltype
 ## Example Request (Get by Id)
 
 ```
-GET /api/vesseltype/1
+GET /api/vessel-type/1
 ```
 
 ## Example Response (Get by Id)
@@ -130,14 +156,17 @@ GET /api/vesseltype/1
   "capacity": 5000,
   "maxNumberOfRows": 20,
   "maxNumberOfBays": 10,
-  "maxNumberOfTiers": 8
+  "maxNumberOfTiers": 8,
+  "length": 300.0,
+  "beam": 40.0,
+  "draft": 15.0
 }
 ```
 
 ## Example Request (Search)
 
 ```
-GET /api/vesseltype/search?nameOrDescription=container
+GET /api/vessel-type/search?nameOrDescription=container
 ```
 
 ## Example Response (Search)
@@ -152,7 +181,10 @@ GET /api/vesseltype/search?nameOrDescription=container
     "capacity": 5000,
     "maxNumberOfRows": 20,
     "maxNumberOfBays": 10,
-    "maxNumberOfTiers": 8
+    "maxNumberOfTiers": 8,
+    "length": 300.0,
+    "beam": 40.0,
+    "draft": 15.0
   }
 ]
 ```
@@ -160,14 +192,17 @@ GET /api/vesseltype/search?nameOrDescription=container
 ## Example Request (Update)
 
 ```
-PUT /api/vesseltype/1
+PUT /api/vessel-type/1
 {
   "name": "Container Ship XL",
   "description": "Large container vessel.",
   "capacity": 7000,
   "maxNumberOfRows": 25,
   "maxNumberOfBays": 12,
-  "maxNumberOfTiers": 10
+  "maxNumberOfTiers": 10,
+  "length": 350.0,
+  "beam": 45.0,
+  "draft": 18.0
 }
 ```
 

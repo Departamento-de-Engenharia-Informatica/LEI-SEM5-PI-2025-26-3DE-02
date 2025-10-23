@@ -1,0 +1,67 @@
+﻿@startuml
+!theme plain
+
+title Level 4 - Logical View (Detailed Components): Vessel Type Management Module (US2.2.1)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+    componentStyle uml2
+}
+
+skinparam rectangle {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam component {
+    BackgroundColor #FFF9C4
+    BorderColor #F57F17
+    BorderThickness 2
+}
+
+rectangle "Vessel Type Management API (Backend)" {
+
+    component "VesselTypeController\n(Interface Layer)\n- GetVesselTypes()\n- GetVesselTypeById(id)\n- SearchVesselTypes(nameOrDescription)\n- RegisterVesselType(newVesselType)\n- UpdateVesselType(id, dto)" as Controller
+    
+    component "IVesselTypeService\n(Application Contract)\n- GetVesselTypes()\n- GetVesselTypeById(id)\n- SearchVesselTypes(nameOrDescription)\n- RegisterVesselType(newVesselType)\n- UpdateVesselType(id, dto)" as IService
+    
+    component "VesselTypeService\n(Application Service)\n- GetVesselTypes()\n- GetVesselTypeById(id)\n- SearchVesselTypes(nameOrDescription)\n- RegisterVesselType(newVesselType)\n- UpdateVesselType(id, dto)\n- MapToDto(vesselType)" as Service
+    
+    component "IVesselTypeRepository\n(Domain Contract)\n- SearchVesselTypes(nameOrDescription)\n- VesselTypeExists(name, description)\n- VesselTypeExists(id, name, description)" as IRepo
+    
+    component "IRepository\n(Domain Shared)\n- GetAllAsync()\n- GetByIdAsync(id)\n- GetByIdsAsync(ids)\n- AddAsync(obj)\n- Remove(obj)" as IBaseRepo
+    
+    component "BaseRepository<objs>\n(Infrastructure Shared)\n- Implements IRepository\n- Uses EF Core" as BaseRepo
+    
+    component "VesselTypeRepository\n(Infrastructure Adapter)\n- Implements persistence\n- Uses EF Core" as Repo
+    
+    component "UnitOfWork\n(Transaction Manager)\n- CommitAsync()\n- Manages DB transactions" as UoW
+    
+    component "VesselType\n(Domain Aggregate Root)\n- Update()" as Entity
+    
+    component "DTOs\n(CreateVesselTypeDto, UpdateVesselTypeDto, VesselTypeDto, VesselTypeResponseDto)" as DTOs
+    
+    component "Value Objects\n(VesselTypeId, VesselDimensions, VesselMeasurements)" as VOs
+    
+    component "ApplicationDbContext\n(Persistence Context)\n- VesselTypes DbSet" as Context
+}
+
+Controller --> IService : calls
+IService <.. Service : implements
+Service --> IRepo : uses
+IRepo --> IBaseRepo : extends
+BaseRepo ..|> IBaseRepo : implements
+Service --> UoW : manages transaction
+Service --> DTOs : creates/uses
+Repo ..|> IRepo : implements
+Repo --> Context : persistence access
+Service --> Entity : creates/manipulates
+Entity --> VOs : composed of
+
+@enduml
+

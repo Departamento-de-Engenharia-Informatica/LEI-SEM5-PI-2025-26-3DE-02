@@ -1,0 +1,78 @@
+﻿@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title Level 3 - Process View: Create Vessel Record (US2.2.2)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+
+actor "Port Authority Officer" as Agent
+participant ":VesselRecordController" as Controller
+participant ":VesselRecordService" as Service
+participant ":VesselRecordRepository" as Repository
+participant ":UnitOfWork" as UnitOfWork
+participant "Database" as DB
+
+Agent -> Controller : POST /api/vessel-record\n(CreateVesselRecordDto)
+activate Controller
+
+Controller -> Service : RegisterVesselRecord(newVesselRecord)
+activate Service
+
+Service -> Repository : AddAsync(vesselRecord)
+activate Repository
+
+Repository -> DB : INSERT VesselRecord
+activate DB
+DB --> Repository : Success
+deactivate DB
+
+Repository --> Service : Success
+deactivate Repository
+
+Service -> UnitOfWork : CommitAsync()
+activate UnitOfWork
+UnitOfWork -> DB : COMMIT
+activate DB
+DB --> UnitOfWork : Success
+deactivate DB
+UnitOfWork --> Service : Success
+deactivate UnitOfWork
+
+Service --> Controller : VesselRecordDto
+deactivate Service
+
+Controller --> Agent : 201 Created\n(VesselRecordDto)
+deactivate Controller
+
+@enduml

@@ -1,0 +1,78 @@
+﻿@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title Level 3 - Process View: Create Vessel Type (US2.2.1)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+
+actor "Port Authority Officer" as Agent
+participant ":VesselTypeController" as Controller
+participant ":VesselTypeService" as Service
+participant ":VesselTypeRepository" as Repository
+participant ":UnitOfWork" as UnitOfWork
+participant "Database" as DB
+
+Agent -> Controller : POST /api/vessel-type\n(CreateVesselTypeDto)
+activate Controller
+
+Controller -> Service : RegisterVesselType(newVesselType)
+activate Service
+
+Service -> Repository : AddAsync(vesselType)
+activate Repository
+
+Repository -> DB : INSERT VesselType
+activate DB
+DB --> Repository : Success
+deactivate DB
+
+Repository --> Service : Success
+deactivate Repository
+
+Service -> UnitOfWork : CommitAsync()
+activate UnitOfWork
+UnitOfWork -> DB : COMMIT
+activate DB
+DB --> UnitOfWork : Success
+deactivate DB
+UnitOfWork --> Service : Success
+deactivate UnitOfWork
+
+Service --> Controller : VesselTypeResponseDto
+deactivate Service
+
+Controller --> Agent : 201 Created\n(VesselTypeResponseDto)
+deactivate Controller
+
+@enduml
