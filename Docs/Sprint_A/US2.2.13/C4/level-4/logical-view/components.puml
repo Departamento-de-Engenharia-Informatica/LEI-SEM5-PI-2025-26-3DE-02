@@ -1,0 +1,57 @@
+@startuml
+!theme plain
+
+title Level 4 - Logical View (Detailed Components): Qualification Management Module (US2.2.13)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+    componentStyle uml2
+}
+
+skinparam rectangle {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam component {
+    BackgroundColor #FFF9C4
+    BorderColor #F57F17
+    BorderThickness 2
+}
+
+rectangle "Qualification Management API (Backend)" {
+
+    component "QualificationsController\n(Interface Layer)\n- Create(dto)\n- Update(id, dto)\n- Search(code, name)\n- GetById(id)" as Controller
+    
+    component "QualificationService\n(Application Service)\n- CreateQualificationAsync(dto)\n- UpdateQualificationAsync(dto)\n- SearchQualificationsAsync(code, name)" as Service
+    
+    component "IQualificationRepository\n(Domain Contract)\n- AddAsync(qualification)\n- GetByIdAsync(id)\n- UpdateAsync(qualification)\n- CodeExistsAsync(code)\n- SearchAsync(code, name)" as IRepo
+    
+    component "QualificationRepository\n(Infrastructure Adapter)\n- Implements persistence\n- Uses EF Core" as Repo
+    
+    component "UnitOfWork\n(Transaction Manager)\n- CommitAsync()\n- Manages DB transactions" as UoW
+    
+    component "Qualification\n(Domain Entity)\n- Id: Guid\n- Code: string\n- Name: string\n- Update(code, name)\n- Validate()" as Entity
+    
+    component "DTOs\n(CreateQualificationDto,\nUpdateQualificationDto)" as DTOs
+    
+    component "Exceptions\n(QualificationNotFoundException,\nQualificationAlreadyExistsException)" as Exceptions
+    
+    component "ApplicationDbContext\n(Persistence Context)\n- Qualifications DbSet" as Context
+}
+
+Controller --> Service : calls
+Service --> IRepo : uses
+Service --> UoW : manages transaction
+Service --> DTOs : creates/uses
+Repo ..|> IRepo : implements
+Repo --> Context : persistence access
+Service --> Entity : creates/manipulates
+Service --> Exceptions : throws
+
+@enduml

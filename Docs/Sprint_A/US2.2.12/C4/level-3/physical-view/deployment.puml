@@ -1,0 +1,26 @@
+﻿@startuml
+!theme plain
+skinparam backgroundColor white
+skinparam shadowing false
+
+title Level 3 - Physical View (Deployment): Resource Management (US2.2.12)
+
+node "Client Machine" {
+  [Web Browser / API Client] as client
+}
+
+node "Application Server" {
+  [DDDSample1.API.dll\n(ResourceController, ResourceService)] as api
+  [DDDSample1.Infrastructure.dll\n(ResourceRepository, UnitOfWork, DbContext)] as infra
+}
+
+node "Database Server\n(Microsoft SQL Server)" {
+  database "Resources Table\nSchema: dbo.Resources" as db
+}
+
+client --> api : HTTPS Requests (POST / PUT / PATCH / GET)
+api --> infra : Internal Calls (Repository / UnitOfWork)
+infra --> db : SQL (INSERT, UPDATE, SELECT)
+
+@enduml
+

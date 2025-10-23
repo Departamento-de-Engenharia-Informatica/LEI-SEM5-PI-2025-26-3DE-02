@@ -1,0 +1,33 @@
+﻿@startuml
+!theme plain
+skinparam backgroundColor white
+skinparam shadowing false
+
+title Level 2 - Process View: Update Resource (US2.2.12)
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+actor "Logistics Operator" as operator
+participant "API Application" as api
+participant "Database" as db
+
+operator -> api : PUT /api/resources/{id}\n(updated data)
+api -> api : Validate input data
+api -> db : Query existing resource
+db --> api : Resource data
+api -> db : Update resource record
+db --> api : Confirmation
+api --> operator : 200 OK\n(Updated Resource DTO)
+
+@enduml
+

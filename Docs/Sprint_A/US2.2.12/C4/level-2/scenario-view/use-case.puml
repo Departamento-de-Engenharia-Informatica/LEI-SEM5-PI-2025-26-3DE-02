@@ -1,0 +1,47 @@
+﻿@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+title Level 2 - Scenario View: Port Management System (US2.2.12)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam rectangle {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam usecase {
+    BackgroundColor #FFF9C4
+    BorderColor #F57F17
+    BorderThickness 2
+}
+
+actor "Logistics Operator" as operator
+
+rectangle "Port Management System" as PMS {
+    usecase "Create physical resource with qualifications" as UC1
+    usecase "Update resource details and status" as UC2
+    usecase "Deactivate resource preserving data" as UC3
+    usecase "Search by code, kind, status" as UC4
+}
+
+operator --> UC1
+operator --> UC2
+operator --> UC3
+operator --> UC4
+
+@enduml
+

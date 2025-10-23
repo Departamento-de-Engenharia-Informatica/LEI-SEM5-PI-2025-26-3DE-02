@@ -1,0 +1,145 @@
+@startuml
+!theme plain
+
+title Level 4 - Process View (Sequence Diagram): Update Qualification (US2.2.13)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+
+actor "Logistics\nOperator" as Operator
+participant ":QualificationsController" as Controller
+participant ":QualificationService" as Service
+participant ":IQualificationRepository" as IRepo
+participant ":QualificationRepository" as Repo
+participant ":Qualification" as Domain
+participant ":UnitOfWork" as UoW
+participant "ApplicationDbContext" as Context
+participant "Database" as DB
+
+Operator -> Controller : PUT /api/qualifications/{id}\n(UpdateQualificationDto: id, code, name)
+activate Controller
+
+Controller -> Controller : ValidateModelState()
+Controller -> Controller : Validate id == dto.Id
+
+Controller -> Service : UpdateQualificationAsync(dto)
+activate Service
+
+Service -> IRepo : GetByIdAsync(id)
+activate IRepo
+IRepo -> Repo : GetByIdAsync(id)
+activate Repo
+Repo -> Context : Qualifications.FindAsync(id)
+activate Context
+Context -> DB : SELECT * FROM Qualifications WHERE Id = ?
+activate DB
+DB --> Context : qualification row
+deactivate DB
+Context --> Repo : qualification entity
+deactivate Context
+Repo --> IRepo : qualification
+deactivate Repo
+IRepo --> Service : qualification
+deactivate IRepo
+
+alt Qualification not found
+    Service -> Service : throw QualificationNotFoundException(id)
+end
+
+Service -> Service : Validate(code, name)\ncheck not null/empty
+
+alt Code changed
+    Service -> IRepo : CodeExistsAsync(newCode)
+    activate IRepo
+    IRepo -> Repo : CodeExistsAsync(newCode)
+    activate Repo
+    Repo -> Context : Qualifications.AnyAsync(q => q.Code == newCode)
+    activate Context
+    Context -> DB : SELECT COUNT(*) FROM Qualifications\nWHERE Code = ? AND Id != ?
+    activate DB
+    DB --> Context : 0
+    deactivate DB
+    Context --> Repo : false
+    deactivate Context
+    Repo --> IRepo : false
+    deactivate Repo
+    IRepo --> Service : false
+    deactivate IRepo
+    
+    alt New code already exists
+        Service -> Service : throw QualificationAlreadyExistsException(code)
+    end
+end
+
+Service -> Domain : Update(code, name)
+activate Domain
+Domain -> Domain : Validate(code, name)
+Domain -> Domain : Code = code
+Domain -> Domain : Name = name
+Domain -> Domain : UpdatedAt = DateTime.UtcNow
+Domain --> Service : void
+deactivate Domain
+
+Service -> IRepo : UpdateAsync(qualification)
+activate IRepo
+IRepo -> Repo : UpdateAsync(qualification)
+activate Repo
+Repo -> Context : Qualifications.Update(qualification)
+activate Context
+Context --> Repo : EntityEntry
+deactivate Context
+Repo --> IRepo : Task
+deactivate Repo
+IRepo --> Service : Task
+deactivate IRepo
+
+Service -> UoW : CommitAsync()
+activate UoW
+UoW -> Context : SaveChangesAsync()
+activate Context
+Context -> DB : UPDATE Qualifications\nSET Code = ?, Name = ?, UpdatedAt = ?\nWHERE Id = ?
+activate DB
+DB --> Context : 1 row affected
+deactivate DB
+Context --> UoW : 1
+deactivate Context
+UoW --> Service : 1
+deactivate UoW
+
+Service --> Controller : qualification
+deactivate Service
+
+Controller --> Operator : 200 OK\n(Qualification)
+deactivate Controller
+
+@enduml

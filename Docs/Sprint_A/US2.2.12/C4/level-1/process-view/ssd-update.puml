@@ -1,0 +1,37 @@
+﻿@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+title Level 1 - Process View: Update Resource (US2.2.12)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+actor "Logistics Operator" as operator
+participant "Port Management System" as system
+
+operator -> system : Update resource data
+alt Success
+    system --> operator : Resource updated confirmation
+else Error
+    system --> operator : Error message
+end
+
+@enduml
+

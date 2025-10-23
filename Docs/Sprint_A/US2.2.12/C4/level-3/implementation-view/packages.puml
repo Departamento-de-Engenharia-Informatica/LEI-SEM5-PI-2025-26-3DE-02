@@ -1,0 +1,41 @@
+﻿@startuml
+!theme plain
+skinparam backgroundColor white
+skinparam shadowing false
+
+title Level 3 - Implementation View (Packages): Resource Management (US2.2.12)
+
+package "DDDSample1" {
+
+  package "Domain" {
+    package "ResourceManagement" {
+      class Resource
+      class ResourceCode
+      class ResourceId
+      class ResourceStatus
+      class RecourseKind
+      class OperationalCapacity
+    }
+  }
+
+  package "Application" {
+    class ResourceService
+    class QualificationService
+  }
+
+  package "Infrastructure" {
+    class ResourceRepository
+  }
+
+  package "Interface (API)" {
+    class ResourceController
+  }
+}
+
+ResourceController --> ResourceService
+ResourceService --> QualificationService
+ResourceService --> ResourceRepository
+ResourceRepository --> Resource
+
+@enduml
+

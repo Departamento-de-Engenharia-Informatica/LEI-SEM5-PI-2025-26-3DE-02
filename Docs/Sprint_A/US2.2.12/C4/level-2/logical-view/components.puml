@@ -1,0 +1,48 @@
+﻿@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title Level 2 - Logical View: Port Management System Architecture (US2.2.12)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam rectangle {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+actor "Logistics Operator" as operator
+
+rectangle "Web Application\n(Frontend)" as frontend {
+}
+
+rectangle "API Application\n(Backend)" as backend {
+}
+
+database "Database\n(SQL Server)" as db {
+}
+
+operator -down-> frontend : Manage Resources
+frontend -down-> backend : API Calls\n(Create/Update/Deactivate)
+backend -down-> db : Store/Retrieve\nResource Data
+
+@enduml
+

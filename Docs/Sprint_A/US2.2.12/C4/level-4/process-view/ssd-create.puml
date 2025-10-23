@@ -1,0 +1,27 @@
+﻿@startuml
+!theme plain
+skinparam backgroundColor white
+skinparam shadowing false
+
+title Level 4 - Process View (Sequence Diagram): Create Resource (US2.2.12)
+
+actor "ResourceService" as Service
+participant "ResourceRepository" as Repo
+participant "QualificationService" as QualService
+participant "UnitOfWork" as UoW
+participant "Resource" as Resource
+participant "ResourceDto" as Dto
+
+Service -> QualService : ValidateQualifications(dto.RequiredQualificationCodes)
+alt Invalid Qualifications
+    Service -> Service : throw BusinessRuleValidationException\n("Invalid qualification codes")
+else Valid Qualifications
+    Service -> Resource : new Resource(code, description, kind, capacity, area, status, setupTime, qualifications)
+    Service -> Repo : AddAsync(Resource)
+    Service -> UoW : CommitAsync()
+    Service -> Dto : new ResourceDto(Resource)
+    Service --> Service : return ResourceDto
+end
+
+@enduml
+

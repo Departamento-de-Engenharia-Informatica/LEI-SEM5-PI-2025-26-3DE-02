@@ -1,0 +1,33 @@
+﻿@startuml
+!theme plain
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam componentStyle uml2
+
+title Level 4 - Logical View (Detailed Components): Resource Management Module (US2.2.12)
+
+rectangle "Resource Management API (Backend)" {
+
+  component "ResourceController\n(Interface Layer)" as Controller
+  component "ResourceService\n(Application Service)" as Service
+  component "IResourceRepository\n(Domain Contract)" as IRepo
+  component "ResourceRepository\n(Infrastructure Adapter)" as Repo
+  component "UnitOfWork\n(Transaction Manager)" as UoW
+  component "Resource\n(Domain Entity)" as Entity
+  component "DTOs\n(CreateResourceDto, UpdateResourceDto, ResourceDto)" as DTOs
+  component "Value Objects\n(ResourceCode, ResourceStatus, RecourseKind, OperationalCapacity)" as VOs
+  component "QualificationService\n(Validation Service)" as Validator
+  component "ApplicationDbContext\n(Persistence Context)" as Context
+}
+
+Controller --> Service : calls
+Service --> IRepo : uses
+Service --> UoW : manages transaction
+Repo ..|> IRepo
+Repo --> Context : persistence access
+Service --> Validator : validates qualifications
+Service --> DTOs : creates
+Entity --> VOs : composed of
+
+@enduml
+

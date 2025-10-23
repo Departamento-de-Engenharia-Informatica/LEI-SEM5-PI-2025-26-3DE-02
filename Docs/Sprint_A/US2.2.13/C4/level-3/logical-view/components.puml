@@ -1,0 +1,49 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title Level 3 - Logical View: Qualification Component Architecture (US2.2.13)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam rectangle {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam component {
+    BackgroundColor #FFF9C4
+    BorderColor #F57F17
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+Person(operator, "Logistics Operator", "Manages qualifications")
+
+Container_Boundary(api, "API Application") {
+    Component(controller, "QualificationsController", "ASP.NET Core Controller", "Handles HTTP requests for qualification operations")
+    Component(service, "QualificationService", "Application Service", "Orchestrates business logic and validations")
+    Component(repository, "QualificationRepository", "Repository", "Persists Qualification entities")
+    Component(domain, "Qualification Entity", "Domain Model", "Enforces business rules and invariants")
+}
+
+ContainerDb(db, "Database", "SQL Server", "Stores qualification data")
+
+Rel(operator, controller, "Creates/Updates Qualifications", "HTTPS/REST")
+Rel(controller, service, "Calls", "Method invocation")
+Rel(service, domain, "Creates/Validates", "Domain operations")
+Rel(service, repository, "Persists/Retrieves", "Repository pattern")
+Rel(repository, db, "Reads/Writes", "EF Core")
+
+@enduml

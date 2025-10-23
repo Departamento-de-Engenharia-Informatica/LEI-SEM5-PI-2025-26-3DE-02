@@ -1,0 +1,34 @@
+@startuml
+!theme plain
+skinparam backgroundColor white
+skinparam shadowing false
+
+title Level 2 - Process View: Update Qualification (US2.2.13)
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+actor "Logistics Operator" as operator
+participant "API Application" as api
+participant "Database" as db
+
+operator -> api : PUT /api/qualifications/{id}\n(updated code, name)
+api -> api : Validate input data
+api -> db : Query existing qualification
+db --> api : Qualification data
+api -> db : Check if new code exists
+db --> api : Not found
+api -> db : Update qualification record
+db --> api : Confirmation
+api --> operator : 200 OK\n(Updated Qualification DTO)
+
+@enduml

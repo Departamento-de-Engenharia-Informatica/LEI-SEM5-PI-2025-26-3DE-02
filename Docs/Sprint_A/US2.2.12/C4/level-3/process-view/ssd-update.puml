@@ -1,0 +1,33 @@
+﻿@startuml
+!theme plain
+skinparam backgroundColor white
+skinparam shadowing false
+
+title Level 3 - Process View: Update Resource (US2.2.12)
+
+actor "ResourceService" as Service
+participant "ResourceRepository" as Repo
+participant "QualificationService" as QualService
+participant "UnitOfWork" as UoW
+participant "Resource" as Resource
+participant "ResourceDto" as Dto
+
+Service -> Repo : GetByIdAsync(id)
+Repo --> Service : Resource entity
+alt Resource not found
+    Service -> Service : throw BusinessRuleValidationException\n("Resource does not exist")
+else Resource found
+    Service -> QualService : ValidateQualifications(dto.RequiredQualificationCodes)
+    alt Invalid Qualifications
+        Service -> Service : throw BusinessRuleValidationException\n("Invalid qualification codes")
+    else Valid
+        Service -> Resource : Update(description, capacity, area, status, setupTime, qualifications)
+        Service -> Repo : UpdateAsync(Resource)
+        Service -> UoW : CommitAsync()
+        Service -> Dto : new ResourceDto(Resource)
+        Service --> Service : return ResourceDto
+    end
+end
+
+@enduml
+

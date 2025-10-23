@@ -1,0 +1,121 @@
+@startuml
+!theme plain
+
+title Level 4 - Process View (Sequence Diagram): Create Qualification (US2.2.13)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+
+actor "Logistics\nOperator" as Operator
+participant ":QualificationsController" as Controller
+participant ":QualificationService" as Service
+participant ":IQualificationRepository" as IRepo
+participant ":QualificationRepository" as Repo
+participant ":Qualification" as Domain
+participant ":UnitOfWork" as UoW
+participant "ApplicationDbContext" as Context
+participant "Database" as DB
+
+Operator -> Controller : POST /api/qualifications\n(CreateQualificationDto: code, name)
+activate Controller
+
+Controller -> Controller : ValidateModelState()
+
+Controller -> Service : CreateQualificationAsync(dto)
+activate Service
+
+Service -> Service : Validate(code, name)\ncheck not null/empty
+
+Service -> IRepo : CodeExistsAsync(code)
+activate IRepo
+IRepo -> Repo : CodeExistsAsync(code)
+activate Repo
+Repo -> Context : Qualifications.AnyAsync(q => q.Code == code)
+activate Context
+Context -> DB : SELECT COUNT(*) FROM Qualifications WHERE Code = ?
+activate DB
+DB --> Context : 0
+deactivate DB
+Context --> Repo : false
+deactivate Context
+Repo --> IRepo : false
+deactivate Repo
+IRepo --> Service : false
+deactivate IRepo
+
+alt Code already exists
+    Service -> Service : throw QualificationAlreadyExistsException(code)
+end
+
+Service -> Domain : new Qualification(code, name)
+activate Domain
+Domain -> Domain : Validate(code, name)
+Domain -> Domain : Id = Guid.NewGuid()
+Domain -> Domain : CreatedAt = DateTime.UtcNow
+Domain -> Domain : UpdatedAt = DateTime.UtcNow
+Domain --> Service : qualification
+deactivate Domain
+
+Service -> IRepo : AddAsync(qualification)
+activate IRepo
+IRepo -> Repo : AddAsync(qualification)
+activate Repo
+Repo -> Context : Qualifications.Add(qualification)
+activate Context
+Context --> Repo : EntityEntry
+deactivate Context
+Repo --> IRepo : Task
+deactivate Repo
+IRepo --> Service : Task
+deactivate IRepo
+
+Service -> UoW : CommitAsync()
+activate UoW
+UoW -> Context : SaveChangesAsync()
+activate Context
+Context -> DB : INSERT INTO Qualifications\n(Id, Code, Name, CreatedAt, UpdatedAt)\nVALUES (?, ?, ?, ?, ?)
+activate DB
+DB --> Context : 1 row affected
+deactivate DB
+Context --> UoW : 1
+deactivate Context
+UoW --> Service : 1
+deactivate UoW
+
+Service --> Controller : qualification
+deactivate Service
+
+Controller --> Operator : 201 Created\nLocation: /api/qualifications/{id}\n(Qualification)
+deactivate Controller
+
+@enduml

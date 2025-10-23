@@ -1,0 +1,32 @@
+﻿@startuml
+!theme plain
+skinparam backgroundColor white
+skinparam shadowing false
+
+title Level 2 - Implementation View (Packages): Resource Management (US2.2.12)
+
+package "DDDSample1" {
+
+  package "Domain" as domain {
+
+  }
+
+  package "Application" as app {
+
+  }
+
+  package "Infrastructure" as infra{
+
+  }
+
+  package "Interface (API)" as api{
+
+  }
+}
+
+api --> app
+app --> infra
+infra --> domain
+
+@enduml
+

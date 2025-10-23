@@ -1,0 +1,47 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+title Level 1 - Process View: Create Qualification (US2.2.13)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+
+actor "Logistics\nOperator" as Operator
+participant "Port Management\nSystem" as System
+
+Operator -> System : Create qualification with\ncode and name
+activate System
+
+alt Success
+    System --> Operator : Confirmation message\n(Qualification created)
+else Validation Error
+    System --> Operator : Error message\n(invalid data or duplicate code)
+end
+
+deactivate System
+
+@enduml

@@ -1,0 +1,96 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title Level 3 - Process View: Update Qualification (US2.2.13)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+
+actor "Logistics\nOperator" as Operator
+participant ":QualificationsController" as Controller
+participant ":QualificationService" as Service
+participant ":Qualification" as Domain
+participant ":QualificationRepository" as Repository
+participant "Database" as DB
+
+Operator -> Controller : PUT /api/qualifications/{id}\n(UpdateQualificationDto)
+activate Controller
+
+Controller -> Service : UpdateQualificationAsync(dto)
+activate Service
+
+Service -> Repository : GetByIdAsync(id)
+activate Repository
+Repository -> DB : SELECT * WHERE Id = ?
+activate DB
+DB --> Repository : qualification data
+deactivate DB
+Repository --> Service : qualification
+deactivate Repository
+
+Service -> Service : Validate(code, name)
+
+alt Code changed
+    Service -> Repository : CodeExistsAsync(newCode)
+    activate Repository
+    Repository -> DB : SELECT COUNT(*) WHERE Code = ?
+    activate DB
+    DB --> Repository : 0
+    deactivate DB
+    Repository --> Service : false
+    deactivate Repository
+end
+
+Service -> Domain : Update(code, name)
+activate Domain
+Domain -> Domain : Validate(code, name)
+Domain -> Domain : Update timestamp
+Domain --> Service : void
+deactivate Domain
+
+Service -> Repository : UpdateAsync(qualification)
+activate Repository
+Repository -> DB : UPDATE Qualifications
+activate DB
+DB --> Repository : Success
+deactivate DB
+Repository --> Service : void
+deactivate Repository
+
+Service --> Controller : qualification
+deactivate Service
+
+Controller --> Operator : 200 OK\n(Qualification)
+deactivate Controller
+
+@enduml
