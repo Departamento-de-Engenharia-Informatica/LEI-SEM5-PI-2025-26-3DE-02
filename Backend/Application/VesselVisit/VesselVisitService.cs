@@ -247,7 +247,7 @@ public class VesselVisitService : IVesselVisitService
 
     private async Task ValidatePortAuthorityOfficer(int officerId)
     {
-        var officer = await _staffMemberRepository.FindByIdAsync(officerId.ToString());
+        var officer = await _staffMemberRepository.FindByIdAsync(new Domain.Staff.StaffMemberId(officerId.ToString()));
         
         if (officer == null)
             throw new NotFoundHttpException($"Staff member with ID {officerId} not found.");

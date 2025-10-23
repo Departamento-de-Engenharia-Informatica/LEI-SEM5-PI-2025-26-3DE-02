@@ -1,6 +1,6 @@
 using Application.Staff;
 using Application.Staff.Dtos;
-using Application.Staff.Mappers;
+// Mapping inlined — removed dependency on Application.Staff.Mappers
 using Domain.Staff;
 using Microsoft.AspNetCore.Mvc;
 
@@ -16,10 +16,47 @@ public class StaffMemberController(StaffMemberService service) : ControllerBase
         if (!ModelState.IsValid)
             return BadRequest(ModelState);
 
-        var staff = await service.RegisterStaffMemberAsync(dto);
+        // Validate and convert incoming DTO fields to domain value objects here so
+        // malformed inputs produce a clean 400 Bad Request instead of an exception
+        // bubbling up to the global middleware (which logs stack traces).
+        try
+        {
+            var typedId = new Domain.Staff.StaffMemberId(dto.Id);
+            var email = new Domain.Shared.Email(dto.Email);
+            var phone = new Domain.Shared.Phone(dto.Phone);
+            var operationalWindow = new Domain.Staff.OperationalWindow(dto.DaysOfWeek, dto.StartHour, dto.EndHour);
 
-        var response = StaffMemberMapper.ToResponseDto(staff);
-        return CreatedAtAction(nameof(GetById), new { id = staff.Id }, response);
+            var staff = await service.RegisterStaffMemberAsync(
+                typedId,
+                dto.ShortName,
+                email,
+                phone,
+                dto.Qualifications ?? new List<string>(),
+                operationalWindow
+            );
+
+            var response = new Application.Staff.Dtos.StaffMemberResponseDto(
+                staff?.Id ?? string.Empty,
+                staff?.ShortName ?? string.Empty,
+                staff?.Email?.ToString() ?? string.Empty,
+                staff?.Phone?.ToString() ?? string.Empty,
+                staff?.Qualifications ?? new List<string>(),
+                staff?.OperationalWindow?.DaysOfWeek ?? new List<DayOfWeek>(),
+                staff?.OperationalWindow?.StartHour ?? TimeSpan.Zero,
+                staff?.OperationalWindow?.EndHour ?? TimeSpan.Zero,
+                staff?.Status ?? Domain.Staff.StaffStatus.INACTIVE,
+                staff?.CreatedAt ?? DateTime.MinValue,
+                staff?.UpdatedAt ?? DateTime.MinValue
+            );
+
+            return CreatedAtAction(nameof(GetById), new { id = staff?.Id }, response);
+        }
+        catch (ArgumentException ex)
+        {
+            // Bad format for id/email/phone/operational window — return 400 without
+            // bubbling a full exception to the global handler (avoids error-level logs)
+            return BadRequest(new { error = ex.Message });
+        }
     }
 
     [HttpPut("{id}")]
@@ -28,31 +65,70 @@ public class StaffMemberController(StaffMemberService service) : ControllerBase
         if (!ModelState.IsValid)
             return BadRequest(ModelState);
 
-        var staff = await service.UpdateStaffMemberAsync(id, dto);
-        var response = StaffMemberMapper.ToResponseDto(staff);
+        var typedId = new Domain.Staff.StaffMemberId(id);
+        var staff = await service.UpdateStaffMemberAsync(
+            typedId,
+            dto.ShortName,
+            new Domain.Shared.Email(dto.Email),
+            new Domain.Shared.Phone(dto.Phone),
+            dto.Qualifications ?? new List<string>(),
+            new Domain.Staff.OperationalWindow(dto.DaysOfWeek, dto.StartHour, dto.EndHour)
+        );
+        var response = new Application.Staff.Dtos.StaffMemberResponseDto(
+            staff?.Id ?? string.Empty,
+            staff?.ShortName ?? string.Empty,
+            staff?.Email?.ToString() ?? string.Empty,
+            staff?.Phone?.ToString() ?? string.Empty,
+            staff?.Qualifications ?? new List<string>(),
+            staff?.OperationalWindow?.DaysOfWeek ?? new List<DayOfWeek>(),
+            staff?.OperationalWindow?.StartHour ?? TimeSpan.Zero,
+            staff?.OperationalWindow?.EndHour ?? TimeSpan.Zero,
+            staff?.Status ?? Domain.Staff.StaffStatus.INACTIVE,
+            staff?.CreatedAt ?? DateTime.MinValue,
+            staff?.UpdatedAt ?? DateTime.MinValue
+        );
+
         return Ok(response);
     }
 
     [HttpPatch("{id}/deactivate")]
     public async Task<IActionResult> Deactivate(string id)
     {
-        await service.DeactivateStaffMemberAsync(id);
+        var typedId = new Domain.Staff.StaffMemberId(id);
+        await service.DeactivateStaffMemberAsync(typedId);
         return Ok();
     }
 
     [HttpPatch("{id}/reactivate")]
     public async Task<IActionResult> Reactivate(string id)
     {
-        await service.ReactivateStaffMemberAsync(id);
+        var typedId = new Domain.Staff.StaffMemberId(id);
+        await service.ReactivateStaffMemberAsync(typedId);
         return Ok();
     }
 
     [HttpGet("{id}")]
     public async Task<IActionResult> GetById(string id)
     {
-        var staff = await service.GetStaffMemberByIdAsync(id);
+        var typedId = new Domain.Staff.StaffMemberId(id);
+        var staff = await service.GetStaffMemberByIdAsync(typedId);
         if (staff == null) return NotFound();
-        return Ok(StaffMemberMapper.ToResponseDto(staff));
+
+        var dto = new Application.Staff.Dtos.StaffMemberResponseDto(
+            staff.Id ?? string.Empty,
+            staff.ShortName ?? string.Empty,
+            staff.Email?.ToString() ?? string.Empty,
+            staff.Phone?.ToString() ?? string.Empty,
+            staff.Qualifications ?? new List<string>(),
+            staff.OperationalWindow?.DaysOfWeek ?? new List<DayOfWeek>(),
+            staff.OperationalWindow?.StartHour ?? TimeSpan.Zero,
+            staff.OperationalWindow?.EndHour ?? TimeSpan.Zero,
+            staff.Status,
+            staff.CreatedAt,
+            staff.UpdatedAt
+        );
+
+        return Ok(dto);
     }
 
     [HttpGet]
@@ -61,9 +137,21 @@ public class StaffMemberController(StaffMemberService service) : ControllerBase
         [FromQuery] string? name = null,
         [FromQuery] StaffStatus? status = null)
     {
-        var filter = new StaffMemberFilter { Id = id, Name = name, Status = status };
+    var filter = new StaffMemberFilter { Id = id is null ? null : new Domain.Staff.StaffMemberId(id), Name = name, Status = status };
         var result = await service.SearchStaffMembersAsync(filter);
-        var dtos = result.Select(StaffMemberMapper.ToResponseDto);
+        var dtos = result.Select(s => new Application.Staff.Dtos.StaffMemberResponseDto(
+            s.Id ?? string.Empty,
+            s.ShortName ?? string.Empty,
+            s.Email?.ToString() ?? string.Empty,
+            s.Phone?.ToString() ?? string.Empty,
+            s.Qualifications ?? new List<string>(),
+            s.OperationalWindow?.DaysOfWeek ?? new List<DayOfWeek>(),
+            s.OperationalWindow?.StartHour ?? TimeSpan.Zero,
+            s.OperationalWindow?.EndHour ?? TimeSpan.Zero,
+            s.Status,
+            s.CreatedAt,
+            s.UpdatedAt
+        ));
         return Ok(dtos);
     }
 }

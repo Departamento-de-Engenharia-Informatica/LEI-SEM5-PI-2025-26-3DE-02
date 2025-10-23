@@ -188,7 +188,8 @@ namespace Infrastructure.Migrations
             modelBuilder.Entity("Domain.Staff.StaffMember", b =>
                 {
                     b.Property<string>("Id")
-                        .HasColumnType("nvarchar(450)");
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("Id");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
@@ -563,31 +564,15 @@ namespace Infrastructure.Migrations
 
             modelBuilder.Entity("Domain.Staff.StaffMember", b =>
                 {
-                    b.OwnsOne("Domain.Staff.Email", "Email", b1 =>
-                        {
-                            b1.Property<string>("StaffMemberId")
-                                .HasColumnType("nvarchar(450)");
-
-                            b1.Property<string>("Value")
-                                .IsRequired()
-                                .HasColumnType("nvarchar(max)")
-                                .HasColumnName("Email");
-
-                            b1.HasKey("StaffMemberId");
-
-                            b1.ToTable("StaffMembers");
-
-                            b1.WithOwner()
-                                .HasForeignKey("StaffMemberId");
-                        });
-
                     b.OwnsOne("Domain.Staff.OperationalWindow", "OperationalWindow", b1 =>
                         {
                             b1.Property<string>("StaffMemberId")
-                                .HasColumnType("nvarchar(450)");
+                                .HasColumnType("nvarchar(50)");
 
-                            b1.PrimitiveCollection<string>("DaysOfWeek")
-                                .HasColumnType("nvarchar(max)");
+                            b1.Property<string>("DaysOfWeek")
+                                .IsRequired()
+                                .HasColumnType("nvarchar(max)")
+                                .HasColumnName("OperationalDays");
 
                             b1.Property<TimeSpan>("EndHour")
                                 .HasColumnType("time");
@@ -603,10 +588,28 @@ namespace Infrastructure.Migrations
                                 .HasForeignKey("StaffMemberId");
                         });
 
-                    b.OwnsOne("Domain.Staff.Phone", "Phone", b1 =>
+                    b.OwnsOne("Domain.Shared.Email", "Email", b1 =>
                         {
                             b1.Property<string>("StaffMemberId")
-                                .HasColumnType("nvarchar(450)");
+                                .HasColumnType("nvarchar(50)");
+
+                            b1.Property<string>("Value")
+                                .IsRequired()
+                                .HasColumnType("nvarchar(max)")
+                                .HasColumnName("Email");
+
+                            b1.HasKey("StaffMemberId");
+
+                            b1.ToTable("StaffMembers");
+
+                            b1.WithOwner()
+                                .HasForeignKey("StaffMemberId");
+                        });
+
+                    b.OwnsOne("Domain.Shared.Phone", "Phone", b1 =>
+                        {
+                            b1.Property<string>("StaffMemberId")
+                                .HasColumnType("nvarchar(50)");
 
                             b1.Property<string>("Value")
                                 .IsRequired()
@@ -624,7 +627,7 @@ namespace Infrastructure.Migrations
                     b.OwnsMany("Domain.Staff.StatusChangeHistory", "StatusChangeHistory", b1 =>
                         {
                             b1.Property<string>("StaffMemberId")
-                                .HasColumnType("nvarchar(450)");
+                                .HasColumnType("nvarchar(50)");
 
                             b1.Property<DateTime>("ChangedAt")
                                 .HasColumnType("datetime2");

@@ -42,4 +42,17 @@ public class QualificationService
     {
         return await _repo.SearchAsync(code, name);
     }
+
+    public async Task ValidateQualificationCodesExistAsync(IEnumerable<string> codes)
+    {
+        if (codes == null) return;
+        foreach (var code in codes)
+        {
+            if (string.IsNullOrWhiteSpace(code))
+                throw new ArgumentException("Qualification code cannot be empty");
+            var exists = await _repo.CodeExistsAsync(code);
+            if (!exists)
+                throw new ArgumentException($"Qualification code not found: {code}");
+        }
+    }
 }

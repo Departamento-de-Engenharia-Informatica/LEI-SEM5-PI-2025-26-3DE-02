@@ -23,13 +23,21 @@ public class BaseRepository<TEntity,TEntityId> : IRepository<TEntity,TEntityId>
     {
         return query;
     }
+
+    // Allow derived repositories to access the underlying DbSet and a query pre-applied with includes
+    protected DbSet<TEntity> DbSet => _objs;
+
+    protected IQueryable<TEntity> Query()
+    {
+        return ApplyIncludes(_objs);
+    }
     
     public async Task<List<TEntity>> GetAllAsync()
     {
         return await ApplyIncludes(_objs).ToListAsync();
     }
         
-    public async Task<TEntity> GetByIdAsync(TEntityId id)
+    public async Task<TEntity?> GetByIdAsync(TEntityId id)
     {
         return await ApplyIncludes(_objs)
             .Where(x => id.Equals(x.Id))

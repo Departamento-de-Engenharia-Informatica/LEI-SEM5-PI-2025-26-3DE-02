@@ -1,4 +1,5 @@
 namespace Domain.Staff;
+using Domain.Shared;
 
 public enum StaffStatus
 {
@@ -7,29 +8,28 @@ public enum StaffStatus
     INACTIVE
 }
 
-public class StaffMember
+public class StaffMember : Domain.Shared.Entity<StaffMemberId>, IAggregateRoot
 {
-    public string? Id { get; set; } // Mecanographic number
-    public string? ShortName { get; set; }
-    public Email? Email { get; set; }
-    public Phone? Phone { get; set; }
-    public List<string>? Qualifications { get; set; } // List of QualificationIds
-    public OperationalWindow? OperationalWindow { get; set; }
-    public StaffStatus Status { get; set; }
-    public DateTime CreatedAt { get; set; }
-    public DateTime UpdatedAt { get; set; }
+    // Id is inherited from Entity<StaffMemberId>
+    public string? ShortName { get; private set; }
+    public Domain.Shared.Email? Email { get; private set; }
+    public Domain.Shared.Phone? Phone { get; private set; }
+    public List<string>? Qualifications { get; private set; } // List of QualificationIds
+    public OperationalWindow? OperationalWindow { get; private set; }
+    public StaffStatus Status { get; private set; }
+    public DateTime CreatedAt { get; private set; }
+    public DateTime UpdatedAt { get; private set; }
 
     // Audit trail for status changes
-    public List<StatusChangeHistory>? StatusChangeHistory { get; set; }
+    public List<StatusChangeHistory>? StatusChangeHistory { get; private set; }
 
     // Parameterless constructor for EF Core
-    public StaffMember() { }
+    protected StaffMember() { }
 
-    public StaffMember(string id, string shortName, Email email, Phone phone, List<string> qualifications, OperationalWindow operationalWindow)
+    public StaffMember(StaffMemberId id, string shortName, Domain.Shared.Email email, Domain.Shared.Phone phone, List<string> qualifications, OperationalWindow operationalWindow)
     {
-        if (string.IsNullOrWhiteSpace(id)) throw new ArgumentException("Id is required");
+        if (id is null) throw new ArgumentNullException(nameof(id));
         if (string.IsNullOrWhiteSpace(shortName)) throw new ArgumentException("ShortName is required");
-
         Id = id;
         ShortName = shortName;
         Email = email ?? throw new ArgumentNullException(nameof(email));
@@ -42,7 +42,13 @@ public class StaffMember
         StatusChangeHistory = new List<StatusChangeHistory> { new StatusChangeHistory(Status, CreatedAt) };
     }
 
-    public void Update(string shortName, Email email, Phone phone, List<string> qualifications, OperationalWindow operationalWindow)
+    // Convenience ctor accepting string id for minimal friction
+    public StaffMember(string id, string shortName, Domain.Shared.Email email, Domain.Shared.Phone phone, List<string> qualifications, OperationalWindow operationalWindow)
+        : this(new StaffMemberId(id), shortName, email, phone, qualifications, operationalWindow)
+    {
+    }
+
+    public void Update(string shortName, Domain.Shared.Email email, Domain.Shared.Phone phone, List<string> qualifications, OperationalWindow operationalWindow)
     {
         ShortName = shortName;
         Email = email;
@@ -77,8 +83,11 @@ public class StaffMember
 
 public class StatusChangeHistory
 {
-    public StaffStatus Status { get; set; }
-    public DateTime ChangedAt { get; set; }
+    public StaffStatus Status { get; private set; }
+    public DateTime ChangedAt { get; private set; }
+
+    protected StatusChangeHistory() { }
+
     public StatusChangeHistory(StaffStatus status, DateTime changedAt)
     {
         Status = status;
