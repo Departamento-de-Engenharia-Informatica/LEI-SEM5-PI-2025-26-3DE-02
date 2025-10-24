@@ -5,6 +5,7 @@ using Domain.Vessel;
 using Domain.Shared;
 using Domain.Staff;
 using Domain.Dock;
+using Domain.ShippingAgent;
 
 namespace Application.VesselVisit;
 
@@ -14,6 +15,7 @@ public class VesselVisitService : IVesselVisitService
     private readonly IVesselRecordRepository _vesselRecordRepository;
     private readonly IStaffMemberRepository _staffMemberRepository;
     private readonly IDocksRepository _docksRepository;
+    private readonly IRepresentativeRepository _representativeRepository;
     private readonly IUnitOfWork _unitOfWork;
 
     private const string PORT_AUTHORITY_OFFICER_QUALIFICATION = "PAO";
@@ -23,12 +25,14 @@ public class VesselVisitService : IVesselVisitService
         IVesselRecordRepository vesselRecordRepository,
         IStaffMemberRepository staffMemberRepository,
         IDocksRepository docksRepository,
+        IRepresentativeRepository representativeRepository,
         IUnitOfWork unitOfWork)
     {
         _vesselVisitRepository = vesselVisitRepository;
         _vesselRecordRepository = vesselRecordRepository;
         _staffMemberRepository = staffMemberRepository;
         _docksRepository = docksRepository;
+        _representativeRepository = representativeRepository;
         _unitOfWork = unitOfWork;
     }
 
@@ -65,6 +69,12 @@ public class VesselVisitService : IVesselVisitService
         return vesselVisits.Select(MapToDto).ToList();
     }
     
+    public async Task<List<VesselVisitDto>> GetByRepresentativeOrganization(CitizenId representativeId)
+    {
+        var vesselVisits = await _vesselVisitRepository.GetByRepresentativeOrganizationAsync(representativeId);
+        return vesselVisits.Select(MapToDto).ToList();
+    }
+    
     public async Task<List<VesselVisitDto>> GetByTime(DateTime from, DateTime to)
     {
         var vesselVisits = await _vesselVisitRepository.GetByTimeAsync(from, to);
@@ -75,6 +85,14 @@ public class VesselVisitService : IVesselVisitService
     {
         dto.Validate();
         
+        // Validate representative exists and is active
+        var representative = await _representativeRepository.GetByIdAsync(new CitizenId(dto.ShippingAgentRepresentativeId));
+        if (representative == null)
+            throw new NotFoundHttpException($"Shipping agent representative with ID '{dto.ShippingAgentRepresentativeId}' not found.");
+        
+        if (representative.Status == RepresentativeStatus.Inactive)
+            throw new BadRequestHttpException($"Shipping agent representative with ID '{dto.ShippingAgentRepresentativeId}' is inactive.");
+        
         var vessel = await _vesselRecordRepository.GetByIdAsync(new Imo(dto.ImoNumber));
         if (vessel == null)
             throw new NotFoundHttpException($"Vessel with IMO '{dto.ImoNumber}' not found.");
@@ -83,7 +101,7 @@ public class VesselVisitService : IVesselVisitService
             dto.ImoNumber,
             dto.EstimatedArrival,
             dto.EstimatedDeparture,
-            createdBy);
+            dto.ShippingAgentRepresentativeId);
         
         if (dto.CargoManifests != null)
         {
@@ -124,25 +142,31 @@ public class VesselVisitService : IVesselVisitService
         return MapToDto(savedVesselVisit);
     }
 
-    public async Task<VesselVisitDto> Update(int id, UpdateVesselVisitDto dto)
+    public async Task<VesselVisitDto> Update(int id, UpdateVesselVisitDto dto, int representativeId)
     {
         dto.Validate();
 
         var vesselVisit = await _vesselVisitRepository.GetByIdAsync(new VesselVisitId(id));
         if (vesselVisit == null)
             throw new NotFoundHttpException($"Vessel visit with ID {id} not found.");
-        
+
+        if (vesselVisit.CreatedBy != representativeId)
+            throw new BadRequestHttpException("Representative does not have permission to modify this vessel visit.");
+
         vesselVisit.UpdateEstimatedTimes(dto.EstimatedArrival, dto.EstimatedDeparture);
 
         await _unitOfWork.CommitAsync();
         return MapToDto(vesselVisit);
     }
 
-    public async Task<VesselVisitDto> Submit(int id)
+    public async Task<VesselVisitDto> Submit(int id, int representativeId)
     {
         var vesselVisit = await _vesselVisitRepository.GetByIdAsync(new VesselVisitId(id));
         if (vesselVisit == null)
             throw new NotFoundHttpException($"Vessel visit with ID {id} not found.");
+
+        if (vesselVisit.CreatedBy != representativeId)
+            throw new BadRequestHttpException("Representative does not have permission to submit this vessel visit.");
 
         vesselVisit.Submit();
         await _unitOfWork.CommitAsync();
@@ -190,14 +214,17 @@ public class VesselVisitService : IVesselVisitService
         return vesselVisit.DecisionLog.Select(MapDecisionToDto).ToList();
     }
 
-    public async Task<VesselVisitDto> AddCargoManifest(int vesselVisitId, CreateCargoManifestDto dto)
+    public async Task<VesselVisitDto> AddCargoManifest(int vesselVisitId, CreateCargoManifestDto dto, int representativeId)
     {
         var vesselVisit = await _vesselVisitRepository.GetByIdAsync(new VesselVisitId(vesselVisitId));
         if (vesselVisit == null)
             throw new NotFoundHttpException($"Vessel visit with ID {vesselVisitId} not found.");
 
+        if (vesselVisit.CreatedBy != representativeId)
+            throw new BadRequestHttpException("Representative does not have permission to modify this vessel visit.");
+
         var manifest = new CargoManifest(dto.ManifestType);
-        
+
         foreach (var containerDto in dto.Containers)
         {
             var container = new Container(
@@ -216,22 +243,28 @@ public class VesselVisitService : IVesselVisitService
         return MapToDto(vesselVisit);
     }
 
-    public async Task<VesselVisitDto> RemoveCargoManifest(int vesselVisitId, ManifestType manifestType)
+    public async Task<VesselVisitDto> RemoveCargoManifest(int vesselVisitId, ManifestType manifestType, int representativeId)
     {
         var vesselVisit = await _vesselVisitRepository.GetByIdAsync(new VesselVisitId(vesselVisitId));
         if (vesselVisit == null)
             throw new NotFoundHttpException($"Vessel visit with ID {vesselVisitId} not found.");
+
+        if (vesselVisit.CreatedBy != representativeId)
+            throw new BadRequestHttpException("Representative does not have permission to modify this vessel visit.");
 
         vesselVisit.RemoveCargoManifest(manifestType);
         await _unitOfWork.CommitAsync();
         return MapToDto(vesselVisit);
     }
 
-    public async Task<VesselVisitDto> AddCrewMembers(int vesselVisitId, List<CreateCrewMemberDto> crewMembers)
+    public async Task<VesselVisitDto> AddCrewMembers(int vesselVisitId, List<CreateCrewMemberDto> crewMembers, int representativeId)
     {
         var vesselVisit = await _vesselVisitRepository.GetByIdAsync(new VesselVisitId(vesselVisitId));
         if (vesselVisit == null)
             throw new NotFoundHttpException($"Vessel visit with ID {vesselVisitId} not found.");
+
+        if (vesselVisit.CreatedBy != representativeId)
+            throw new BadRequestHttpException("Representative does not have permission to modify this vessel visit.");
 
         foreach (var crewDto in crewMembers)
         {

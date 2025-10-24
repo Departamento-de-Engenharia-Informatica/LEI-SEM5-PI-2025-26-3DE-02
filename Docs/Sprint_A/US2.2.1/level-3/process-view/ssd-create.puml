@@ -43,16 +43,31 @@ participant ":VesselTypeRepository" as Repository
 participant ":UnitOfWork" as UnitOfWork
 participant "Database" as DB
 
-Agent -> Controller : POST /api/vessel-type\n(CreateVesselTypeDto)
+Agent --> Controller : POST /api/vessel-type\n(CreateVesselTypeDto)
 activate Controller
 
-Controller -> Service : RegisterVesselType(newVesselType)
+Controller --> Service : RegisterVesselType(newVesselType)
 activate Service
 
-Service -> Repository : AddAsync(vesselType)
+Service --> Repository : VesselTypeExists(name, description)
+activate Repository
+Repository --> DB : Execute SELECT SQL
+activate DB
+alt Vessel Type Already Exists
+DB --> Repository : true
+Repository --> Service : true
+Service --> Controller : Throw ConflictHttpException("Vessel type with the same\n name or description already exists")
+Controller --> Agent : 409 Conflict
+
+else Vessel Type Does Not Exist
+DB --> Repository : false
+deactivate DB
+Repository --> Service : false
+deactivate Repository
+Service --> Repository : AddAsync(vesselType)
 activate Repository
 
-Repository -> DB : INSERT VesselType
+Repository --> DB : INSERT VesselType
 activate DB
 DB --> Repository : Success
 deactivate DB
@@ -60,9 +75,9 @@ deactivate DB
 Repository --> Service : Success
 deactivate Repository
 
-Service -> UnitOfWork : CommitAsync()
+Service --> UnitOfWork : CommitAsync()
 activate UnitOfWork
-UnitOfWork -> DB : COMMIT
+UnitOfWork --> DB : COMMIT
 activate DB
 DB --> UnitOfWork : Success
 deactivate DB
@@ -73,6 +88,7 @@ Service --> Controller : VesselTypeResponseDto
 deactivate Service
 
 Controller --> Agent : 201 Created\n(VesselTypeResponseDto)
+end
 deactivate Controller
 
 @enduml

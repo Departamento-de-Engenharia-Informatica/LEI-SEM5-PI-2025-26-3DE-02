@@ -37,18 +37,19 @@ skinparam sequence {
 }
 
 participant "VesselTypeService" as Service
-participant "VesselTypeRepository" as Repo
-participant "UnitOfWork" as UoW
+participant "IVesselTypeRepository" as Repo
+participant "IUnitOfWork" as UoW
 participant "VesselType" as VT
 participant "VesselDimensions" as VD
 participant "VesselMeasurements" as VM
 
+--> Service : UpdateVesselType(id, dto)
 activate Service
 Service --> Repo : GetByIdAsync(id)
 activate Repo
 alt Vessel Type Not Found
     Repo --> Service : null
-    Service --> Service : throw NotFoundHttpException("Vessel type not found")
+    <-- Service : throw NotFoundHttpException("Vessel type not found")
 else Vessel Type Found
     Repo --> Service : VesselType Object
     deactivate Repo
@@ -56,16 +57,18 @@ Service --> Repo : VesselTypeExists(name, description)
 alt Vessel Type Already Exists
     activate Repo
     Repo --> Service : true
-    Service --> Service : Throw ConflictHttpException("Vessel type with \nthe same name or description already exists")
+    <-- Service : Throw ConflictHttpException("Vessel type with \nthe same name or description already exists")
 else Vessel Type Does Not Exist
     Repo --> Service : false
     deactivate Repo
     Service --> VD : new VesselDimensions(maxNumberOfRows,\n maxNumberOfBays, maxNumberOfTiers)
     activate VD
+    VD --> VD : dimensions validation
     VD --> Service : VesselDimensions Object
     deactivate VD
     Service --> VM : new VesselMeasurements(length, beam, draft)
     activate VM
+    VM --> VM : measurements validation
     VM --> Service : VesselMeasurements Object
     deactivate VM
     Service --> VT : Update(name, description, capacity,\n vesselDimensions, vesselMeasurements)
@@ -73,7 +76,8 @@ else Vessel Type Does Not Exist
     VT --> Service : Updated VesselType Object
     deactivate VT
     Service --> UoW : CommitAsync()
-    Service --> Service : MapToDto
+    Service --> Service : MapToDto(vesselType)
+    <-- Service : VesselTypeResponseDto
 end
 end
 deactivate Service

@@ -40,19 +40,52 @@ actor "Port Authority Officer" as Agent
 participant ":VesselRecordController" as Controller
 participant ":VesselRecordService" as Service
 participant ":VesselRecordRepository" as Repository
+participant ":VesselTypeRepository" as VesselTypeRepository
 participant ":UnitOfWork" as UnitOfWork
 participant "Database" as DB
 
-Agent -> Controller : POST /api/vessel-record\n(CreateVesselRecordDto)
+Agent --> Controller : POST /api/vessel-record\n(CreateVesselRecordDto)
 activate Controller
 
-Controller -> Service : RegisterVesselRecord(newVesselRecord)
+Controller --> Service : RegisterVesselRecord(newVesselRecord)
 activate Service
+Service --> VesselTypeRepository : GetByIdAsync(id)
+activate VesselTypeRepository
+VesselTypeRepository --> DB : Execute SELECT SQL
+alt Vessel Type Not Found
+    activate DB
+    DB --> VesselTypeRepository : null
+    VesselTypeRepository --> Service : null
+    Service --> Controller : Throw NotFoundHttpException("Vessel type not found")
+    Controller --> Agent : 404 Not Found
+else Vessel Type Found
+    DB --> VesselTypeRepository : VesselType
+    deactivate DB
+    VesselTypeRepository --> Service : VesselType
+    deactivate VesselTypeRepository
+    
+    Service --> Repository : VesselRecordExists(imo, name, null)
+            activate Repository
+            Repository --> DB : Execute SELECT SQL
+    alt Vessel Record Already Exists
+        activate DB
+        DB --> Repository : true
+        Repository --> Service : true
+        Service --> Controller : Throw ConflictHttpException("Vessel record with the same IMO Number or name already exists")
+        Controller --> Agent : 409 Conflict
+    else Vessel Record Does Not Exist
+        DB --> Repository : false
+        deactivate DB
+        Repository --> Service : false
+        deactivate Repository
+    
+        
+    
 
-Service -> Repository : AddAsync(vesselRecord)
+Service --> Repository : AddAsync(vesselRecord)
 activate Repository
 
-Repository -> DB : INSERT VesselRecord
+Repository --> DB : INSERT VesselRecord
 activate DB
 DB --> Repository : Success
 deactivate DB
@@ -60,7 +93,7 @@ deactivate DB
 Repository --> Service : Success
 deactivate Repository
 
-Service -> UnitOfWork : CommitAsync()
+Service --> UnitOfWork : CommitAsync()
 activate UnitOfWork
 UnitOfWork -> DB : COMMIT
 activate DB
@@ -74,5 +107,8 @@ deactivate Service
 
 Controller --> Agent : 201 Created\n(VesselRecordDto)
 deactivate Controller
+
+    end
+end
 
 @enduml

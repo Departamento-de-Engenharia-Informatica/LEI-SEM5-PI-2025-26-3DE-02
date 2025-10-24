@@ -112,7 +112,7 @@ Each notification may include one or more **Cargo Manifests** describing contain
 ### 4.2 Business Rules
 
 **Domain-Level Validations (enforced by aggregate):**
-1. `vesselId`, `estimatedArrival`, and `estimatedDeparture` are mandatory; `estimatedDeparture > estimatedArrival`.
+1. `imoNumber`, `estimatedArrival`, and `estimatedDeparture` are mandatory; `estimatedDeparture > estimatedArrival`.
 2. Each `containerID` must be unique per manifest and ISO 6346:2022 compliant.
 3. A VVN may include **zero, one, or two Cargo Manifests** (max one Loading + max one Unloading).
 4. Duplicate manifest types are not allowed (e.g., two Loading manifests).
@@ -129,8 +129,8 @@ Each notification may include one or more **Cargo Manifests** describing contain
 8. Container positions (bay, row, tier) must all be positive integers (> 0).
 
 **Service-Level Validations:**
-- `vesselId` must reference an existing vessel in the system.
-- `createdBy` must reference a valid ShippingAgentRepresentative.
+- `imoNumber` must reference an existing vessel in the system.
+- `shippingAgentRepresentativeId` must reference a valid and active ShippingAgentRepresentative.
 - All changes are audited with timestamp and user ID.
 
 ---
@@ -245,13 +245,13 @@ Shows detailed class structure with attributes, methods, and relationships.
 | Field | Type | Validation & Comments |
 |--------|------|------------------------|
 | `id` | int | Auto-generated |
-| `vesselId` | int (FK) | Required; must reference an existing vessel |
+| `imoNumber` | string | Required; must match format 'IMO XXXXXXX' and reference an existing vessel |
 | `estimatedArrival` | DateTimeOffset | Required; expected time of arrival with timezone |
 | `estimatedDeparture` | DateTimeOffset | Required; must be later than estimatedArrival |
 | `status` | enum(`InProgress`,`Submitted`,`Approved`,`Rejected`) | Default = `InProgress` |
 | `crewMembers` | IReadOnlyCollection\<CrewMember> | Optional; mandatory if any cargo manifest contains Hazmat cargo |
 | `cargoManifests` | IReadOnlyCollection\<CargoManifest> | 0-2 manifests (one Loading and/or one Unloading) |
-| `createdBy` | int (FK to ShippingAgentRepresentative) | Required; validated in service layer |
+| `createdBy` | int (ShippingAgentRepresentative ID) | Required; validated in service layer to ensure representative exists and is active |
 | `createdAt` | DateTime | Auto-generated (UTC) |
 | `updatedAt` | DateTime | Auto-updated on every modification (UTC) |
 
@@ -303,9 +303,10 @@ Shows detailed class structure with attributes, methods, and relationships.
 ```json
 POST /api/vessel-visits
 {
-  "vesselId": 101,
+  "imoNumber": "IMO 9074729",
   "estimatedArrival": "2025-11-10T08:00:00Z",
   "estimatedDeparture": "2025-11-11T20:00:00Z",
+  "shippingAgentRepresentativeId": 123456,
   "cargoManifests": [
     {
       "manifestType": "Unloading",
@@ -345,11 +346,11 @@ POST /api/vessel-visits
 201 Created
 {
   "id": 45,
-  "vesselId": 101,
+  "imoNumber": "IMO 9074729",
   "estimatedArrival": "2025-11-10T08:00:00Z",
   "estimatedDeparture": "2025-11-11T20:00:00Z",
   "status": "InProgress",
-  "createdBy": 23,
+  "createdBy": 123456,
   "createdAt": "2025-10-14T14:00:00Z",
   "updatedAt": "2025-10-14T14:00:00Z"
 }
@@ -367,11 +368,11 @@ POST /api/vessel-visits/45/submit
 200 OK
 {
   "id": 45,
-  "vesselId": 101,
+  "imoNumber": "IMO 9074729",
   "estimatedArrival": "2025-11-10T08:00:00Z",
   "estimatedDeparture": "2025-11-11T20:00:00Z",
   "status": "Submitted",
-  "createdBy": 23,
+  "createdBy": 123456,
   "createdAt": "2025-10-14T14:00:00Z",
   "updatedAt": "2025-10-14T14:05:30Z"
 }

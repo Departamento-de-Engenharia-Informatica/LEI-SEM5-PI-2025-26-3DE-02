@@ -37,19 +37,19 @@ skinparam sequence {
 }
 
 participant "VesselRecordService" as Service
-participant "VesselRecordRepository" as Repo
-participant "VesselTypeRepository" as TypeRepo
-participant "UnitOfWork" as UoW
+participant "IVesselRecordRepository" as Repo
+participant "IVesselTypeRepository" as TypeRepo
+participant "IUnitOfWork" as UoW
 participant "VesselRecord" as VR
 participant "VesselMeasurements" as VM
 
-
+--> Service : UpdateVesselRecord(imo, dto)
 activate Service
 Service --> Repo : GetByIdAsync(imo)
 activate Repo
 alt Vessel Record Not Found
     Repo --> Service : null
-    Service --> Service : Throw NotFoundHttpException("Vessel record not found")
+    <-- Service : Throw NotFoundHttpException("Vessel record not found")
 else Vessel Record Found
     Repo --> Service : VesselRecord
     deactivate Repo
@@ -57,7 +57,7 @@ else Vessel Record Found
     activate Repo
     alt Vessel Record with invalid data
     Repo --> Service : true
-    Service --> Service : Throw ConflictHttpException("Vessel record with\n the same IMO Number or name already exists")
+    <-- Service : Throw ConflictHttpException("Vessel record with\n the same IMO Number or name already exists")
     else Vessel Record with valid data
     Repo --> Service : false
     deactivate Repo
@@ -65,16 +65,18 @@ else Vessel Record Found
     activate TypeRepo
     alt Vessel Type Not Found
         TypeRepo --> Service : null
-        Service --> Service : Throw NotFoundHttpException("Vessel type not found")
+        <-- Service : Throw NotFoundHttpException("Vessel type not found")
     else Vessel Type Found
         TypeRepo --> Service : VesselType
         deactivate TypeRepo
         Service --> VM : new VesselMeasurements(length, beam, draft)
         activate VM
+        VM --> VM : measurements validations
         VM --> Service : vesselMeasurements
         deactivate VM
         Service --> VR : Update(name, vesselType, ownerName, operatorName, vesselMeasurements)
         activate VR
+        VR --> VR : update validations
         VR --> Service : updatedVesselRecord
         deactivate VR
         Service --> UoW : CommitAsync()
@@ -86,7 +88,8 @@ else Vessel Record Found
         else Updated Vessel Record Found
             Repo --> Service : savedVesselRecord
             deactivate 
-            Service --> Service : MapToDto
+            Service --> Service : MapToDto(savedVesselRecord)
+            <-- Service : VesselRecordDto
         end
     end
 end
