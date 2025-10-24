@@ -5,6 +5,7 @@ using Domain.Vessel;
 using Domain.Shared;
 using Domain.Staff;
 using Domain.Dock;
+using Domain.ShippingAgent;
 
 namespace Application.VesselVisit;
 
@@ -62,6 +63,12 @@ public class VesselVisitService : IVesselVisitService
     public async Task<List<VesselVisitDto>> GetByRepresentative(int representativeId)
     {
         var vesselVisits = await _vesselVisitRepository.GetByRepresentativeAsync(representativeId);
+        return vesselVisits.Select(MapToDto).ToList();
+    }
+    
+    public async Task<List<VesselVisitDto>> GetByRepresentativeOrganization(CitizenId representativeId)
+    {
+        var vesselVisits = await _vesselVisitRepository.GetByRepresentativeOrganizationAsync(representativeId);
         return vesselVisits.Select(MapToDto).ToList();
     }
     

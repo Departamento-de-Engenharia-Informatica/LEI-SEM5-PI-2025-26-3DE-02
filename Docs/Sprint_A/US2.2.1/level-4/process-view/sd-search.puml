@@ -37,16 +37,19 @@ skinparam sequence {
 }
 
 participant "VesselTypeService" as Service
-participant "VesselTypeRepository" as Repo
+participant "IVesselTypeRepository" as Repo
 
+--> Service : SearchVesselTypes(nameOrDescription)
 activate Service
 Service --> Repo: SearchVesselTypes(nameOrDescription)
 activate Repo
 alt nameOrDescription is NullOrWhitespace
     Repo --> Service: return all VesselTypes
+    <-- Service : return List<VesselTypeResponseDto>
 else nameOrDescription is not NullOrWhitespace
     Repo --> Service : return matching VesselTypes
-    Service --> Service : MapToDto
+    Service --> Service : MapToDto(vesselTypes)
+    <-- Service : return List<VesselTypeResponseDto>
 end
     
 @enduml

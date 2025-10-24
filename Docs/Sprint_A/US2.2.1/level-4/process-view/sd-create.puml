@@ -37,36 +37,41 @@ skinparam sequence {
 }
 
 participant "VesselTypeService" as Service
-participant "VesselTypeRepository" as Repo
-participant "UnitOfWork" as UoW
+participant "IVesselTypeRepository" as Repo
+participant "IUnitOfWork" as UoW
 participant "VesselType" as VT
 participant "VesselDimensions" as VD
 participant "VesselMeasurements" as VM
 
-Service --> Repo : VesselTypeExists(name, description)
+--> Service : RegisterVesselType(newVesselRecord)
 activate Service
+Service --> Repo : VesselTypeExists(name, description)
 alt Vessel Type Already Exists
     activate Repo
     Repo --> Service : true
-    Service --> Service : Throw ConflictHttpException("Vessel type with \nthe same name or description already exists")
+    <-- Service : Throw ConflictHttpException("Vessel type with \nthe same name or description already exists")
 else Vessel Type Does Not Exist
     Repo --> Service : false
     deactivate Repo
     Service --> VD : new VesselDimensions(maxNumberOfRows,\n maxNumberOfBays, maxNumberOfTiers)
     activate VD
+    VD --> VD : dimensions validations
     VD --> Service : VesselDimensions Object
     deactivate VD
     Service --> VM : new VesselMeasurements(length, beam, draft)
     activate VM
+    VM --> VM : measurements validations
     VM --> Service : VesselMeasurements Object
     deactivate VM
     Service --> VT : new VesselType(name, description, capacity,\n vesselDimensions, vesselMeasurements)
     activate VT
+    VT --> VT : Update(name, description, capacity,\n vesselDimensions, vesselMeasurements)
     VT --> Service : VesselType Object
     deactivate VT
     Service --> Repo : AddAsync(vesselType)
     Service --> UoW : CommitAsync()
-    Service --> Service : MapToDto
+    Service --> Service : MapToDto(vesselType)
+    <-- Service : VesselTypeResponseDto
 end
 deactivate Service
     

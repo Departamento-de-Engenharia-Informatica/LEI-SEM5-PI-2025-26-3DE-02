@@ -37,8 +37,9 @@ skinparam sequence {
 }
 
 participant "VesselRecordService" as Service
-participant "VesselRecordRepository" as Repo
+participant "IVesselRecordRepository" as Repo
 
+--> Service : SearchVesselRecords(imoOrNameOrOperator)
 activate Service
 Service --> Repo: SearchVesselRecords(imoOrNameOrOperator)
 activate Repo
@@ -46,7 +47,8 @@ alt imoOrNameOrOperator is NullOrWhitespace
     Repo --> Service: return all VesselRecords
 else imoOrNameOrOperator is not NullOrWhitespace
     Repo --> Service : return matching VesselRecords
-    Service --> Service : MapToDto
+    Service --> Service : MapToDto(vesselRecords)
+    <-- Service : return List<VesselRecordDto>
 end
     
 @enduml

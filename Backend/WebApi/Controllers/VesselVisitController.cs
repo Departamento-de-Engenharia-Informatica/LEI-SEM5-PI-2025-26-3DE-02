@@ -1,5 +1,6 @@
 ﻿using Application.VesselVisit;
 using Application.VesselVisit.Dtos;
+using Domain.ShippingAgent;
 using Domain.VesselVisit;
 using Microsoft.AspNetCore.Mvc;
 
@@ -50,6 +51,14 @@ public class VesselVisitController : ControllerBase
 
         var all = await _service.GetAll();
         return Ok(all);
+    }
+    
+    [HttpGet]
+    public async Task<ActionResult<List<VesselVisitDto>>> GetByRepresentativeOrganization(
+        [FromQuery] int representativeId)
+    {
+        var byOrg = await _service.GetByRepresentativeOrganization(new CitizenId(representativeId));
+        return Ok(byOrg);
     }
     
     [HttpGet("{id}")]
