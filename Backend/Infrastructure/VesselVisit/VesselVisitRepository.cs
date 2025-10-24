@@ -1,5 +1,6 @@
 ﻿using Domain.VesselVisit;
 using Microsoft.EntityFrameworkCore;
+using Domain.ShippingAgent;
 
 namespace Infrastructure.VesselVisit;
 
@@ -42,6 +43,26 @@ public class VesselVisitRepository(ApplicationDbContext context)
         return await ApplyIncludes(_context.VesselVisits)
             .Where(v => v.CreatedAt >= from && v.CreatedAt <= to || v.UpdatedAt >= from && v.UpdatedAt <= to)
             .ToListAsync();
+    }
+    
+    public async Task<IEnumerable<Domain.VesselVisit.VesselVisit>> GetByRepresentativeOrganizationAsync(CitizenId representativeId)
+    {
+        var organizationId = await _context.Representatives
+            .Where(r => r.Id == representativeId)
+            .Select(r => r.ShippingAgentOrganizationId)
+            .FirstOrDefaultAsync();
+        if (organizationId is null) return [];
+
+        var representativeIds = await _context.Representatives
+            .Where(r => r.ShippingAgentOrganizationId == organizationId)
+            .Select(r => r.Id.AsInt())
+            .ToListAsync();
+        
+        var vesselVisits = await ApplyIncludes(_context.VesselVisits)
+            .Where(v => representativeIds.Contains(v.CreatedBy))
+            .ToListAsync();
+
+        return vesselVisits;
     }
 
     public async Task<bool> ExistsAsync(VesselVisitId id)

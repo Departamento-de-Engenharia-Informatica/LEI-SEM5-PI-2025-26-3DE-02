@@ -37,20 +37,20 @@ skinparam sequence {
 }
 
 participant "VesselRecordService" as Service
-participant "VesselRecordRepository" as Repo
-participant "VesselTypeRepository" as TypeRepo
-participant "UnitOfWork" as UoW
+participant "IVesselRecordRepository" as Repo
+participant "IVesselTypeRepository" as TypeRepo
+participant "IUnitOfWork" as UoW
 participant "VesselRecord" as VR
 participant "VesselMeasurements" as VM
 participant "Imo" as Imo
 
-
+--> Service : RegisterVesselRecord(newVesselRecord)
 activate Service
 Service --> TypeRepo : GetByIdAsync(vesselTypeId)
 activate TypeRepo
 alt VesselType Not Found
     TypeRepo --> Service : null
-    Service --> Service : Throw NotFoundHttpException\n("Vessel type not found")
+    <-- Service : Throw NotFoundHttpException\n("Vessel type not found")
 else VesselType Found
     TypeRepo --> Service : VesselType
     deactivate TypeRepo
@@ -63,17 +63,19 @@ else VesselType Found
     activate Repo
     alt VesselRecord Already Exists
         Repo --> Service : true
-        Service --> Service : Throw ConflictHttpException("Vessel record\n with the same IMO Number or name already exists")
+        <-- Service : Throw ConflictHttpException("Vessel record\n with the same IMO Number or name already exists")
     else VesselRecord Does Not Exist
         Repo --> Service : false
         deactivate Repo
         Service --> Service : Validate if Vessel Record Measurements\n does not exceed Vessel Type limits 
         Service --> VM : new VesselMeasurements(length, beam, draft)
         activate VM
+        VM --> VM : measurements validations
         VM --> Service : vesselMeasurements
         deactivate VM
         Service --> VR : new VesselRecord(imo, name, vesselType, ownerName, operatorName, vesselMeasurements)
         activate VR
+        VR --> VR : vesselRecord validations
         VR --> Service : vesselRecord
         deactivate VR
         Service --> Repo : AddAsync(vesselRecord)
@@ -86,7 +88,8 @@ else VesselType Found
         else Vessel Record Found After Creation
             Repo --> Service : savedVesselRecord
             deactivate Repo
-            Service --> Service : MapToDto
+            Service --> Service : MapToDto(savedVesselRecord)
+            <-- Service : vesselRecordDto
         end
     end
 end

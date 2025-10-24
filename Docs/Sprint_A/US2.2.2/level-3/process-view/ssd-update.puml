@@ -39,24 +39,74 @@ skinparam sequence {
 actor "Port Authority Officer" as Agent
 participant ":VesselRecordController" as Controller
 participant ":VesselRecordService" as Service
+participant ":VesselRecordRepository" as Repository
+participant ":VesselTypeRepository" as VesselTypeRepo
 participant ":VesselRecord" as Domain
 participant ":UnitOfWork" as UnitOfWork
 participant "Database" as DB
 
-Agent -> Controller : PUT /api/vessel-record/{imo}\n(string, UpdateVesselRecordDto)
+Agent --> Controller : PUT /api/vessel-record/{imo}\n(string, UpdateVesselRecordDto)
 activate Controller
 
-Controller -> Service : UpdateVesselRecord(imo, dto)
+Controller --> Service : UpdateVesselRecord(imo, dto)
 activate Service
+Service --> Repository : GetByIdAsync(imo)
+activate Repository
+Repository --> DB : Execute SELECT SQL
+alt Vessel Record Not Found
+    activate DB
+    DB --> Repository : null
+    Repository --> Service : null
+    Service --> Controller : Throw NotFoundHttpException("Vessel record not found")
+    Controller --> Agent : 404 Not Found
+    
+    else Vessel Record Found
+    DB --> Repository : vesselRecord
+    deactivate DB
+    Repository --> Service : vesselRecord
+    deactivate Repository
+    
+    Service --> Repository : VesselRecordExists(imo, name, vesselRecord.Id.Value)
+    activate Repository
+    Repository --> DB : Execute SELECT SQL
+    alt Vessel Record with invalid data
+    activate DB
+    DB --> Repository : true
+    Repository --> Service : true
+    Service --> Controller : Throw ConflictHttpException("Vessel record with the same IMO Number or name already exists")
+    Controller --> Agent : 409 Conflict
+    
+    else Valid Vessel Record
+    DB --> Repository : false
+    deactivate DB
+    Repository --> Service : false
+    deactivate Repository
+    
+    Service --> VesselTypeRepo : GetByIdAsync(new VesselTypeId(dto.VesselTypeId))
+    activate VesselTypeRepo
+    VesselTypeRepo --> DB : Execute SELECT SQL
+    alt Vessel Type Not Found
+    activate DB
+    DB --> VesselTypeRepo : null
+    VesselTypeRepo --> Service : null
+    Service --> Controller : Throw NotFoundHttpException("Vessel type not found")
+    Controller --> Agent : 404 Not Found
+    
+    else Vessel Type Found
+    DB --> VesselTypeRepo : vesselType
+    deactivate DB
+    VesselTypeRepo --> Service : vesselType
+    deactivate VesselTypeRepo
+    
 
-Service -> Domain : Update(name, vesselType, owner, operator, vesselMeasurements)
+Service --> Domain : Update(name, vesselType, owner, operator, vesselMeasurements)
 activate Domain
 Domain --> Service : updated VesselRecord
 deactivate Domain
 
-Service -> UnitOfWork : CommitAsync()
+Service --> UnitOfWork : CommitAsync()
 activate UnitOfWork
-UnitOfWork -> DB : COMMIT
+UnitOfWork --> DB : COMMIT
 activate DB
 DB --> UnitOfWork : Success
 deactivate DB
@@ -65,5 +115,9 @@ deactivate UnitOfWork
 Service --> Controller : updated VesselRecordDto
 deactivate Service
 Controller --> Agent : 204 No Content
+
+end
+end
+end
 
 @enduml

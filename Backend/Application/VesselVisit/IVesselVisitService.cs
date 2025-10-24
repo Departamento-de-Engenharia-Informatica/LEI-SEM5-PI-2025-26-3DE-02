@@ -1,4 +1,5 @@
 ﻿using Application.VesselVisit.Dtos;
+using Domain.ShippingAgent;
 using Domain.VesselVisit;
 
 namespace Application.VesselVisit;
@@ -11,6 +12,7 @@ public interface IVesselVisitService
     Task<List<VesselVisitDto>> GetByStatus(VesselVisitStatus status);
     Task<List<VesselVisitDto>> GetByRepresentative(int representativeId);
     Task<List<VesselVisitDto>> GetByTime(DateTime from, DateTime to);
+    Task<List<VesselVisitDto>> GetByRepresentativeOrganization(CitizenId representativeId);
     
     Task<VesselVisitDto> Create(CreateVesselVisitDto dto, int createdBy);
     Task<VesselVisitDto> Update(int id, UpdateVesselVisitDto dto);

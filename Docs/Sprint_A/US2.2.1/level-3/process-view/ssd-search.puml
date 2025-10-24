@@ -49,7 +49,7 @@ Controller -> Service : SearchVesselTypes(nameOrDescription)
 activate Service
 Service -> Repository : SearchVesselTypes(nameOrDescription)
 activate Repository
-Repository -> DB : Execute SQL Query
+Repository -> DB : Execute SELECT SQL
 activate DB
 DB --> Repository : Return Result Set
 deactivate DB
