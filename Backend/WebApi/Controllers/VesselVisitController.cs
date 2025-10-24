@@ -53,14 +53,6 @@ public class VesselVisitController : ControllerBase
         return Ok(all);
     }
     
-    [HttpGet]
-    public async Task<ActionResult<List<VesselVisitDto>>> GetByRepresentativeOrganization(
-        [FromQuery] int representativeId)
-    {
-        var byOrg = await _service.GetByRepresentativeOrganization(new CitizenId(representativeId));
-        return Ok(byOrg);
-    }
-    
     [HttpGet("{id}")]
     public async Task<ActionResult<VesselVisitDto>> GetById(int id)
     {
