@@ -62,10 +62,7 @@ public class VesselVisitController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<VesselVisitDto>> Create([FromBody] CreateVesselVisitDto dto)
     {
-        // TODO: Get createdBy from authenticated user context
-        int createdBy = 1; // This should come from the authenticated user
-
-        var vesselVisit = await _service.Create(dto, createdBy);
+        var vesselVisit = await _service.Create(dto, dto.ShippingAgentRepresentativeId);
         
         return CreatedAtAction(
             nameof(GetById),

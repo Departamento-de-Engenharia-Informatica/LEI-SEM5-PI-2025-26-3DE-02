@@ -5,6 +5,7 @@ using Domain.Vessel;
 using Domain.Shared;
 using Domain.Staff;
 using Domain.Dock;
+using Domain.ShippingAgent;
 
 namespace Application.VesselVisit;
 
@@ -14,6 +15,7 @@ public class VesselVisitService : IVesselVisitService
     private readonly IVesselRecordRepository _vesselRecordRepository;
     private readonly IStaffMemberRepository _staffMemberRepository;
     private readonly IDocksRepository _docksRepository;
+    private readonly IRepresentativeRepository _representativeRepository;
     private readonly IUnitOfWork _unitOfWork;
 
     private const string PORT_AUTHORITY_OFFICER_QUALIFICATION = "PAO";
@@ -23,12 +25,14 @@ public class VesselVisitService : IVesselVisitService
         IVesselRecordRepository vesselRecordRepository,
         IStaffMemberRepository staffMemberRepository,
         IDocksRepository docksRepository,
+        IRepresentativeRepository representativeRepository,
         IUnitOfWork unitOfWork)
     {
         _vesselVisitRepository = vesselVisitRepository;
         _vesselRecordRepository = vesselRecordRepository;
         _staffMemberRepository = staffMemberRepository;
         _docksRepository = docksRepository;
+        _representativeRepository = representativeRepository;
         _unitOfWork = unitOfWork;
     }
 
@@ -75,6 +79,14 @@ public class VesselVisitService : IVesselVisitService
     {
         dto.Validate();
         
+        // Validate representative exists and is active
+        var representative = await _representativeRepository.GetByIdAsync(new CitizenId(dto.ShippingAgentRepresentativeId));
+        if (representative == null)
+            throw new NotFoundHttpException($"Shipping agent representative with ID '{dto.ShippingAgentRepresentativeId}' not found.");
+        
+        if (representative.Status == RepresentativeStatus.Inactive)
+            throw new BadRequestHttpException($"Shipping agent representative with ID '{dto.ShippingAgentRepresentativeId}' is inactive.");
+        
         var vessel = await _vesselRecordRepository.GetByIdAsync(new Imo(dto.ImoNumber));
         if (vessel == null)
             throw new NotFoundHttpException($"Vessel with IMO '{dto.ImoNumber}' not found.");
@@ -83,7 +95,7 @@ public class VesselVisitService : IVesselVisitService
             dto.ImoNumber,
             dto.EstimatedArrival,
             dto.EstimatedDeparture,
-            createdBy);
+            dto.ShippingAgentRepresentativeId);
         
         if (dto.CargoManifests != null)
         {
