@@ -1,0 +1,62 @@
+
+@startuml
+!theme plain
+
+title Level 3 - Implementation View (Packages): Storage Area (US2.2.4)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam package {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam class {
+    BackgroundColor #FFF9C4
+    BorderColor #F57F17
+    BorderThickness 2
+}
+
+package "Port Management System" {
+
+    package "Domain" {
+            package "StorageArea" {
+            class "StorageArea" as Domain_StorageArea
+            class "StorageAreaId" as Domain_StorageAreaId
+            class "StorageAreaType" as Domain_StorageAreaType
+            interface "IStorageAreaRepository" as Domain_IStorageAreaRepository
+        }
+    }
+
+    package "Application" {
+        package "StorageArea" {
+            class StorageAreaService
+        }
+    }
+
+    package "Infrastructure" {
+        package "StorageArea" {
+            class "StorageAreaRepository" as Infra_StorageAreaRepository
+            class "StorageAreaConfiguration" as Infra_StorageAreaConfiguration
+        }
+    }
+
+    package "WebApi" {
+        package "Controllers" {
+            class StorageAreaController
+        }
+    }
+}
+
+StorageAreaController --> StorageAreaService
+StorageAreaService --> Infra_StorageAreaRepository
+Infra_StorageAreaRepository --> Domain_StorageArea
+
+@enduml

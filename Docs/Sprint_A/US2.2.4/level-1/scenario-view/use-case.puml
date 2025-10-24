@@ -1,0 +1,46 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+title Level 1 - Scenario View for Port Management System US2.2.4
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam rectangle {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam usecase {
+    BackgroundColor #FFF9C4
+    BorderColor #F57F17
+    BorderThickness 2
+}
+
+actor "Port Authority Officer" as officer
+
+rectangle "Port Management System" as PMS {
+    usecase "Register Storage Area with\ncapacity and dock associations" as UC1
+    usecase "Update Storage Area details\nand capacity" as UC2
+    usecase "Search Storage Areas by\nlocation or type" as UC3
+    usecase "View Storage Area details\nand occupancy" as UC4
+}
+
+officer --> UC1
+officer --> UC2
+officer --> UC3
+officer --> UC4
+
+@enduml

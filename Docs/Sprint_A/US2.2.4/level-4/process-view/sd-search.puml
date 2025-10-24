@@ -1,0 +1,173 @@
+@startuml US2.2.4_Level4_DetailedSequence_SearchStorageAreas
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam backgroundColor WhiteSmoke
+
+actor "User" as User
+participant ":StorageAreaController" as Controller
+participant ":StorageAreaService" as Service
+participant ":UnitOfWork" as UoW
+participant ":StorageAreaRepository" as Repo
+participant ":ApplicationDbContext" as DbContext
+database "SQL Database" as DB
+
+activate User
+User -> Controller : GET /api/storage-areas\n?location={location}&type={type}
+activate Controller
+
+' Extract query parameters
+Controller -> Controller : location = Request.Query["location"]
+Controller -> Controller : type = Request.Query["type"]
+
+' Call service
+Controller -> Service : SearchStorageAreas(location, type)
+activate Service
+
+' Get repository
+Service -> UoW : StorageAreas
+activate UoW
+UoW --> Service : repository
+deactivate UoW
+
+' Determine query strategy
+alt location != null && type != null
+    note right of Service
+        Search by both location and type
+    end note
+    
+    Service -> Repo : FindByLocationAsync(location)
+    activate Repo
+    Repo -> DbContext : StorageAreas\n.Where(sa => sa.Location.Contains(location))\n.ToListAsync()
+    activate DbContext
+    DbContext -> DB : SELECT * FROM StorageAreas\nWHERE Location LIKE '%' + @location + '%'
+    activate DB
+    DB --> DbContext : List<StorageArea>
+    deactivate DB
+    DbContext --> Repo : storageAreas
+    deactivate DbContext
+    Repo --> Service : storageAreas
+    deactivate Repo
+    
+    ' Filter by type in memory
+    Service -> Service : storageAreas.Where(sa => sa.Type == type)
+    Service -> Service : filteredStorageAreas
+
+else location != null
+    note right of Service
+        Search by location only
+    end note
+    
+    Service -> Repo : FindByLocationAsync(location)
+    activate Repo
+    Repo -> DbContext : StorageAreas\n.Where(sa => sa.Location.Contains(location))\n.ToListAsync()
+    activate DbContext
+    DbContext -> DB : SELECT * FROM StorageAreas\nWHERE Location LIKE '%' + @location + '%'
+    activate DB
+    DB --> DbContext : List<StorageArea>
+    deactivate DB
+    DbContext --> Repo : storageAreas
+    deactivate DbContext
+    Repo --> Service : storageAreas
+    deactivate Repo
+
+else type != null
+    note right of Service
+        Search by type only
+    end note
+    
+    Service -> Repo : FindByTypeAsync(type)
+    activate Repo
+    Repo -> DbContext : StorageAreas\n.Where(sa => sa.Type == type)\n.ToListAsync()
+    activate DbContext
+    DbContext -> DB : SELECT * FROM StorageAreas\nWHERE Type = @type
+    activate DB
+    DB --> DbContext : List<StorageArea>
+    deactivate DB
+    DbContext --> Repo : storageAreas
+    deactivate DbContext
+    Repo --> Service : storageAreas
+    deactivate Repo
+
+else no filters
+    note right of Service
+        Get all storage areas
+    end note
+    
+    Service -> Repo : GetAllAsync()
+    activate Repo
+    Repo -> DbContext : StorageAreas.ToListAsync()
+    activate DbContext
+    DbContext -> DB : SELECT * FROM StorageAreas
+    activate DB
+    DB --> DbContext : List<StorageArea>
+    deactivate DB
+    DbContext --> Repo : storageAreas
+    deactivate DbContext
+    Repo --> Service : storageAreas
+    deactivate Repo
+end
+
+Service --> Controller : storageAreas
+deactivate Service
+
+' Map to DTOs
+Controller -> Controller : storageAreas.Select(sa => StorageAreaDto.FromEntity(sa))
+activate Controller
+
+loop for each storageArea in storageAreas
+    Controller -> Controller : new StorageAreaDto {\n    Id = storageArea.Id.Value,\n    Type = storageArea.Type,\n    Location = storageArea.Location,\n    MaxCapacityTEU = storageArea.MaxCapacityTEU,\n    CurrentOccupancyTEU = storageArea.CurrentOccupancyTEU,\n    ServesAllDocks = storageArea.ServesAllDocks,\n    AssociatedDocks = storageArea.AssociatedDocks,\n    DistanceToDock = storageArea.DistanceToDock,\n    CreatedAt = storageArea.CreatedAt,\n    UpdatedAt = storageArea.UpdatedAt\n}
+end
+
+deactivate Controller
+
+Controller --> User : 200 OK\n[{StorageAreaDto}, ...]
+deactivate Controller
+deactivate User
+
+note right of DB
+    **Index Usage:**
+    - IX_StorageAreas_Location for location searches
+    - IX_StorageAreas_Type for type filters
+    - Both indexes improve query performance
+    
+    **Query Performance:**
+    - Location uses LIKE with wildcards (partial match)
+    - Type uses exact equality match
+    - Combined filters may benefit from composite index
+end note
+
+@enduml

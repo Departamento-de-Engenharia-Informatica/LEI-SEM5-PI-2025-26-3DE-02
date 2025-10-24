@@ -1,0 +1,87 @@
+@startuml
+
+title Level 3 - Process View: Register Storage Area - Detailed (US2.2.4)
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+
+actor "Port Authority Officer" as officer
+participant ":StorageAreaController" as controller
+participant ":StorageAreaService" as service
+participant ":StorageAreaRepository" as repo
+participant ":UnitOfWork" as uow
+database "Database" as db
+
+officer -> controller : POST /api/storage-areas\n(CreateStorageAreaDto)
+activate controller
+
+controller -> service : RegisterStorageArea(dto)
+activate service
+
+service -> repo : ValidateDockIds(associatedDocks)
+activate repo
+repo -> db : SELECT * FROM Docks\nWHERE Id IN (...)
+activate db
+db --> repo : Valid docks
+deactivate db
+repo --> service : All docks exist
+deactivate repo
+
+service -> service : Create StorageArea aggregate
+
+service -> repo : AddAsync(storageArea)
+activate repo
+repo -> db : INSERT INTO StorageAreas
+activate db
+db --> repo : Success
+deactivate db
+repo --> service : StorageArea entity
+deactivate repo
+
+service -> uow : CommitAsync()
+activate uow
+uow -> db : COMMIT TRANSACTION
+activate db
+db --> uow : Success
+deactivate db
+uow --> service : Success
+deactivate uow
+
+service --> controller : StorageArea entity
+deactivate service
+
+controller --> officer : 201 Created
+deactivate controller
+
+@enduml

@@ -1,0 +1,95 @@
+@startuml
+
+title Level 3 - Process View: Update Storage Area - Detailed (US2.2.4)
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+
+actor "Port Authority Officer" as officer
+participant ":StorageAreaController" as controller
+participant ":StorageAreaService" as service
+participant ":StorageAreaRepository" as repo
+participant "storageArea:StorageArea" as aggregate
+participant ":UnitOfWork" as uow
+database "Database" as db
+
+officer -> controller : PUT /api/storage-areas/{id}\n(UpdateStorageAreaDto)
+activate controller
+
+controller -> service : UpdateStorageArea(id, dto)
+activate service
+
+service -> repo : GetByIdAsync(id)
+activate repo
+repo -> db : SELECT * FROM StorageAreas\nWHERE Id = {id}
+activate db
+db --> repo : StorageArea record
+deactivate db
+repo --> service : StorageArea entity
+deactivate repo
+
+service -> repo : ValidateDockIds(associatedDocks)
+activate repo
+repo --> service : Docks valid
+deactivate repo
+
+service -> aggregate : Update(type, location, capacity, ...)
+activate aggregate
+note right
+  StorageArea.Update() enforces:
+  - Capacity > 0
+  - Occupancy >= 0
+  - Occupancy <= Capacity
+  - Location not empty
+  - Dock association rules
+end note
+aggregate --> service : void
+deactivate aggregate
+
+service -> uow : CommitAsync()
+activate uow
+uow -> db : COMMIT TRANSACTION
+activate db
+db --> uow : Success
+deactivate db
+uow --> service : Success
+deactivate uow
+
+service --> controller : void
+deactivate service
+
+controller --> officer : 200 OK
+deactivate controller
+
+@enduml

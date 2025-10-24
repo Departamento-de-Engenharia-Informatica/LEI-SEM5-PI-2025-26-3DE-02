@@ -1,0 +1,38 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title Level 2 - Implementation View: Package Structure (US2.2.4)
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam package {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+package "Port Management System" {
+
+    package "Domain" as domain {
+    }
+
+    package "Application" as app {
+    }
+
+    package "Infrastructure" as infra {
+    }
+
+    package "WebApi" as api {
+    }
+}
+
+api --> app
+app --> infra
+infra --> domain
+
+@enduml

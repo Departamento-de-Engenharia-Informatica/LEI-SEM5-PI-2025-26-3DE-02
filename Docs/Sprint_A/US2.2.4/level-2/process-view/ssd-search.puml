@@ -1,0 +1,61 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title Level 2 - Process View: Search Storage Areas (US2.2.4)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+
+actor "Port Authority Officer" as officer
+participant "Web Application" as webapp
+participant "API Application" as api
+database "Database" as db
+
+officer -> webapp : Enter search criteria\n(Location, Type)
+activate webapp
+
+webapp -> api : GET /api/storage-areas?location={loc}&type={type}
+activate api
+
+api -> db : Query StorageAreas with filters
+activate db
+db --> api : List of matching StorageAreas
+deactivate db
+
+api --> webapp : 200 OK (List<StorageArea>)
+deactivate api
+
+webapp --> officer : Display search results
+deactivate webapp
+
+@enduml

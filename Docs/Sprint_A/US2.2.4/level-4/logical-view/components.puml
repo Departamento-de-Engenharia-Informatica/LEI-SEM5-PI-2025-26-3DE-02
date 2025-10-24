@@ -1,0 +1,73 @@
+@startuml US2.2.4_Level4_DetailedComponents
+!theme plain
+
+title Level 4 - Logical View (Detailed Components): Storage Area Management Module (US2.2.4)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+    componentStyle uml2
+}
+
+skinparam rectangle {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam component {
+    BackgroundColor #FFF9C4
+    BorderColor #F57F17
+    BorderThickness 2
+}
+
+rectangle "Storage Area Management API (Backend)" {
+
+    component "StorageAreaController\n(Interface Layer)\n- GetStorageAreas()\n- GetStorageAreaById(id)\n- SearchStorageAreas(name,type)\n- RegisterStorageArea(dto)\n- UpdateStorageArea(id,dto)" as Controller
+    
+    component "IStorageAreaService\n(Application Contract)\n- GetStorageAreas()\n- GetStorageAreaById(id)\n- SearchStorageAreas(filter)\n- RegisterStorageArea(dto)\n- UpdateStorageArea(id,dto)" as IService
+    
+    component "StorageAreaService\n(Application Service)\n- GetStorageAreas()\n- GetStorageAreaById(id)\n- SearchStorageAreas(filter)\n- RegisterStorageArea(dto)\n- UpdateStorageArea(id,dto)\n- ValidateAssociatedDocks(list)\n- MapToDto(entity)" as Service
+    
+    component "IStorageAreaRepository\n(Domain Contract)\n- GetByIdAsync(id)\n- GetAllAsync()\n- FindByLocationAsync(location)\n- FindByTypeAsync(type)\n- AddAsync(entity)\n- UpdateAsync(entity)" as IRepo
+    
+    component "IRepository<T>\n(Domain Shared)\n- GetAllAsync()\n- GetByIdAsync(id)\n- AddAsync(obj)\n- UpdateAsync(obj)" as IBaseRepo
+    
+    component "BaseRepository<T>\n(Infrastructure Shared)\n- Implements IRepository\n- Uses EF Core" as BaseRepo
+    
+    component "StorageAreaRepository\n(Infrastructure Adapter)\n- Implements persistence\n- Uses EF Core" as Repo
+    
+    component "UnitOfWork\n(Transaction Manager)\n- CommitAsync()\n- Manages DB transactions" as UoW
+    
+    component "IUnitOfWork\n(Transaction Contract)\n- CommitAsync()" as IUoW
+    
+    component "StorageArea\n(Domain Aggregate Root)\n- Update()\n- UpdateOccupancy()" as Entity
+    
+    component "StorageAreaDto(s)\n(Create/Update/Response)" as DTOs
+    
+    component "Value Objects\n(StorageAreaId, DistanceToDock)" as VOs
+    
+    component "ApplicationDbContext\n(Persistence Context)\n- DbSet<StorageArea>" as Context
+}
+
+Controller --> IService : calls
+IService <.. Service : implements
+Service --> IRepo : uses
+Service --> UoW : uses (transactional boundary)
+BaseRepo ..|> IBaseRepo : implements
+Repo ..|> IRepo : implements
+Repo --|> BaseRepo : extends
+Repo --> Context : persistence access
+Service --> Entity : creates/manipulates
+Entity --> VOs : composed of
+UoW ..|> IUoW : implements
+UoW --> Context : uses
+Service --> DTOs : creates/Uses
+Controller ..> DTOs : receives
+Controller --> Entity : returns
+
+
+@enduml

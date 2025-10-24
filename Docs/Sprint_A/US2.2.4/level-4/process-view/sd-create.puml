@@ -1,0 +1,219 @@
+@startuml US2.2.4_Level4_DetailedSequence_RegisterStorageArea
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam backgroundColor WhiteSmoke
+
+actor "Administrator" as Admin
+participant ":StorageAreaController" as Controller
+participant ":StorageAreaService" as Service
+participant ":UnitOfWork" as UoW
+participant ":StorageAreaRepository" as Repo
+participant ":DockRepository" as DockRepo
+participant ":StorageArea" as Aggregate
+participant ":ApplicationDbContext" as DbContext
+database "SQL Database" as DB
+
+activate Admin
+Admin -> Controller : POST /api/storage-areas\n{CreateStorageAreaDto}
+activate Controller
+
+' Request validation
+Controller -> Controller : ValidateModelState()
+alt Invalid model state
+    Controller --> Admin : 400 Bad Request\n{ValidationErrors}
+    deactivate Controller
+end
+
+' Call service
+Controller -> Service : RegisterStorageArea(dto)
+activate Service
+
+' Dock validation for non-universal storage areas
+alt dto.ServesAllDocks == false && dto.AssociatedDocks.Any()
+    Service -> Service : ValidateAssociatedDocks(dto.AssociatedDocks)
+    activate Service
+    
+    Service -> UoW : Docks
+    activate UoW
+    UoW --> Service : dockRepository
+    deactivate UoW
+    
+    loop for each dockId in AssociatedDocks
+        Service -> DockRepo : GetByIdAsync(dockId)
+        activate DockRepo
+        DockRepo -> DbContext : Docks.FindAsync(dockId)
+        activate DbContext
+        DbContext -> DB : SELECT * FROM Docks\nWHERE Id = @dockId
+        activate DB
+        DB --> DbContext : dock or null
+        deactivate DB
+        DbContext --> DockRepo : dock or null
+        deactivate DbContext
+        DockRepo --> Service : dock or null
+        deactivate DockRepo
+        
+        alt dock == null
+            Service -> Service : invalidDocks.Add(dockId)
+        end
+    end
+    
+    alt invalidDocks.Any()
+        Service --> Controller : throw BadRequestHttpException\n"Dock IDs do not exist: {ids}"
+        deactivate Service
+        Controller --> Admin : 400 Bad Request\n{ErrorMessage}
+        deactivate Controller
+    end
+    
+    deactivate Service
+end
+
+' Validate DistanceToDock references
+alt dto.DistanceToDock.Any()
+    Service -> Service : ValidateAssociatedDocks(dto.DistanceToDock.Keys)
+    activate Service
+    
+    Service -> UoW : Docks
+    activate UoW
+    UoW --> Service : dockRepository
+    deactivate UoW
+    
+    loop for each dockId in DistanceToDock.Keys
+        Service -> DockRepo : GetByIdAsync(dockId)
+        activate DockRepo
+        DockRepo -> DbContext : Docks.FindAsync(dockId)
+        activate DbContext
+        DbContext -> DB : SELECT * FROM Docks\nWHERE Id = @dockId
+        activate DB
+        DB --> DbContext : dock or null
+        deactivate DB
+        DbContext --> DockRepo : dock or null
+        deactivate DbContext
+        DockRepo --> Service : dock or null
+        deactivate DockRepo
+        
+        alt dock == null
+            Service -> Service : invalidDockIds.Add(dockId)
+        end
+    end
+    
+    alt invalidDockIds.Any()
+        Service --> Controller : throw BadRequestHttpException\n"Dock IDs in distanceToDock do not exist"
+        deactivate Service
+        Controller --> Admin : 400 Bad Request\n{ErrorMessage}
+        deactivate Controller
+    end
+    
+    deactivate Service
+end
+
+' Get repository
+Service -> UoW : StorageAreas
+activate UoW
+UoW --> Service : repository
+deactivate UoW
+
+' Create aggregate
+Service -> Aggregate : new StorageArea(dto.Type, dto.Location,\ndto.MaxCapacityTEU, dto.CurrentOccupancyTEU,\ndto.ServesAllDocks, dto.AssociatedDocks,\ndto.DistanceToDock)
+activate Aggregate
+
+' Validate capacity in constructor
+Aggregate -> Aggregate : ValidateCapacity(currentOccupancy, maxCapacity)
+alt currentOccupancy > maxCapacity
+    Aggregate --> Service : throw BadRequestHttpException\n"Current occupancy cannot exceed max capacity"
+    deactivate Aggregate
+    Service --> Controller : exception
+    deactivate Service
+    Controller --> Admin : 400 Bad Request\n{ErrorMessage}
+    deactivate Controller
+end
+
+Aggregate -> Aggregate : Id = StorageAreaId.NewId()
+Aggregate -> Aggregate : CreatedAt = DateTime.UtcNow
+Aggregate -> Aggregate : UpdatedAt = DateTime.UtcNow
+Aggregate --> Service : storageArea
+deactivate Aggregate
+
+' Persist entity
+Service -> Repo : AddAsync(storageArea)
+activate Repo
+Repo -> DbContext : StorageAreas.Add(storageArea)
+activate DbContext
+DbContext --> Repo : void
+deactivate DbContext
+Repo --> Service : Task.CompletedTask
+deactivate Repo
+
+' Commit transaction
+Service -> UoW : CommitAsync()
+activate UoW
+UoW -> DbContext : SaveChangesAsync()
+activate DbContext
+DbContext -> DB : BEGIN TRANSACTION
+activate DB
+
+DbContext -> DB : INSERT INTO StorageAreas\n(Id, Type, Location, MaxCapacityTEU,\nCurrentOccupancyTEU, ServesAllDocks,\nAssociatedDocks, DistanceToDock,\nCreatedAt, UpdatedAt)\nVALUES (@id, @type, @location, @maxCapacity,\n@currentOccupancy, @servesAllDocks,\n@associatedDocks, @distanceToDock,\n@createdAt, @updatedAt)
+
+alt Constraint violation (e.g., capacity check)
+    DB --> DbContext : SQLException
+    DbContext --> UoW : DbUpdateException
+    deactivate DbContext
+    UoW --> Service : exception
+    deactivate UoW
+    Service --> Controller : exception
+    deactivate Service
+    Controller --> Admin : 400 Bad Request\n{ErrorMessage}
+    deactivate Controller
+end
+
+DB -> DB : COMMIT TRANSACTION
+DB --> DbContext : 1 row affected
+deactivate DB
+DbContext --> UoW : 1
+deactivate DbContext
+UoW --> Service : 1
+deactivate UoW
+
+Service --> Controller : storageArea
+deactivate Service
+
+' Map to DTO
+Controller -> Controller : StorageAreaDto.FromEntity(storageArea)
+Controller --> Admin : 201 Created\nLocation: /api/storage-areas/{id}\n{StorageAreaDto}
+deactivate Controller
+deactivate Admin
+
+@enduml

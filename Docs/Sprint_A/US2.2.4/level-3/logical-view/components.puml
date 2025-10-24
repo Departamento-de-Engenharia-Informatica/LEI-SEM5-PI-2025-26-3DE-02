@@ -1,0 +1,52 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title Level 3 - Logical View: Storage Area Component Architecture (US2.2.4)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam rectangle {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam component {
+    BackgroundColor #FFF9C4
+    BorderColor #F57F17
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+Person(officer, "Port Authority Officer", "Manages storage areas")
+
+Container_Boundary(api, "API Application") {
+    Component(controller, "StorageAreaController", "ASP.NET Core Controller", "Handles HTTP requests for Storage Area operations")
+    Component(service, "StorageAreaService", "Application Service", "Orchestrates business logic, validates docks")
+    Component(repository, "StorageAreaRepository", "Repository", "Persists StorageArea aggregate")
+    Component(domain, "StorageArea Aggregate", "Domain Model", "Enforces business rules and capacity constraints")
+    Component(unitOfWork, "UnitOfWork", "Infrastructure", "Manages transaction boundaries")
+}
+
+ContainerDb(db, "Database", "SQL Server", "Stores storage areas and associations")
+
+Rel(officer, controller, "Register, Update, Search", "HTTPS/REST")
+Rel(controller, service, "Calls", "Method invocation")
+Rel(service, domain, "Creates/Validates", "Domain operations")
+Rel(service, repository, "Persists/Retrieves", "Repository pattern")
+Rel(service, unitOfWork, "Commits transactions", "Transaction control")
+Rel(repository, db, "Reads/Writes", "EF Core")
+Rel(unitOfWork, db, "Commits", "EF Core")
+
+@enduml

@@ -1,0 +1,241 @@
+@startuml US2.2.4_Level4_Classes
+!theme plain
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+    classAttributeIconSize 0
+}
+
+skinparam package {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam class {
+    BackgroundColor #FFF9C4
+    BorderColor #F57F17
+    BorderThickness 2
+}
+
+
+' Domain Layer - Aggregates and Value Objects
+package "Domain.StorageArea" {
+    class StorageArea <<Aggregate>> {
+        - StorageAreaId Id
+        - StorageAreaType Type
+        - string Location
+        - int MaxCapacityTEU
+        - int CurrentOccupancyTEU
+        - bool ServesAllDocks
+        - List<int> AssociatedDocks
+        - Dictionary<int,double> DistanceToDock
+        - DateTime CreatedAt
+        - DateTime UpdatedAt
+        + StorageArea(type, location, maxCapacity, currentOccupancy, servesAllDocks, associatedDocks, distanceToDock)
+        + void Update(type, location, maxCapacity, currentOccupancy, servesAllDocks, associatedDocks, distanceToDock)
+        + void UpdateOccupancy(newOccupancy)
+        + bool CanAccommodate(teuAmount)
+        + double? GetDistanceToDock(dockId)
+    }
+
+    class StorageAreaId <<ValueObject>> {
+        - Guid Value
+        + StorageAreaId(value)
+        + static StorageAreaId NewId()
+        + bool Equals(other)
+        + int GetHashCode()
+    }
+
+    enum StorageAreaType {
+        YARD
+        WAREHOUSE
+    }
+
+    StorageArea *-- StorageAreaId : has
+    StorageArea --> StorageAreaType : uses
+}
+
+' Application Layer - Services and DTOs
+package "Application.StorageArea" {
+    interface IStorageAreaService <<Service>> {
+        + Task<StorageAreaEntity> RegisterStorageArea(CreateStorageAreaDto)
+        + Task UpdateStorageArea(Guid, UpdateStorageAreaDto)
+        + Task<IEnumerable<StorageAreaEntity>> SearchStorageAreas(string?, StorageAreaType?)
+        + Task<StorageAreaEntity?> GetByIdAsync(Guid)
+    }
+
+    class StorageAreaService <<Service>> {
+        - IUnitOfWork unitOfWork
+        - IStorageAreaRepository repository
+        - IDockRepository dockRepository
+        + StorageAreaService(unitOfWork)
+        + Task<StorageAreaEntity> RegisterStorageArea(CreateStorageAreaDto)
+        + Task UpdateStorageArea(Guid, UpdateStorageAreaDto)
+        + Task<IEnumerable<StorageAreaEntity>> SearchStorageAreas(string?, StorageAreaType?)
+        + Task<StorageAreaEntity?> GetByIdAsync(Guid)
+        - Task<List<int>> ValidateAssociatedDocks(List<int>)
+    }
+
+    class CreateStorageAreaDto <<DTO>> {
+        + StorageAreaType Type
+        + string Location
+        + int MaxCapacityTEU
+        + int CurrentOccupancyTEU
+        + bool ServesAllDocks
+        + List<int> AssociatedDocks
+        + Dictionary<int,double> DistanceToDock
+    }
+
+    class UpdateStorageAreaDto <<DTO>> {
+        + StorageAreaType Type
+        + string Location
+        + int MaxCapacityTEU
+        + int CurrentOccupancyTEU
+        + bool ServesAllDocks
+        + List<int> AssociatedDocks
+        + Dictionary<int,double> DistanceToDock
+    }
+
+    class StorageAreaDto <<DTO>> {
+        + Guid Id
+        + StorageAreaType Type
+        + string Location
+        + int MaxCapacityTEU
+        + int CurrentOccupancyTEU
+        + bool ServesAllDocks
+        + List<int> AssociatedDocks
+        + Dictionary<int,double> DistanceToDock
+        + DateTime CreatedAt
+        + DateTime UpdatedAt
+        + static StorageAreaDto FromEntity(StorageAreaEntity)
+    }
+
+    IStorageAreaService <|.. StorageAreaService
+    StorageAreaService ..> CreateStorageAreaDto : uses
+    StorageAreaService ..> UpdateStorageAreaDto : uses
+    StorageAreaService ..> StorageArea : manages
+}
+
+' Infrastructure Layer - Repositories
+package "Infrastructure.StorageArea" {
+    interface IStorageAreaRepository <<Repository>> {
+        + Task<StorageAreaEntity?> GetByIdAsync(StorageAreaId)
+        + Task<IEnumerable<StorageAreaEntity>> GetAllAsync()
+        + Task<IEnumerable<StorageAreaEntity>> FindByLocationAsync(string)
+        + Task<IEnumerable<StorageAreaEntity>> FindByTypeAsync(StorageAreaType)
+        + Task AddAsync(StorageAreaEntity)
+        + Task UpdateAsync(StorageAreaEntity)
+    }
+
+    class StorageAreaRepository <<Repository>> {
+        - ApplicationDbContext context
+        + StorageAreaRepository(context)
+        + Task<StorageAreaEntity?> GetByIdAsync(StorageAreaId)
+        + Task<IEnumerable<StorageAreaEntity>> GetAllAsync()
+        + Task<IEnumerable<StorageAreaEntity>> FindByLocationAsync(string)
+        + Task<IEnumerable<StorageAreaEntity>> FindByTypeAsync(StorageAreaType)
+        + Task AddAsync(StorageAreaEntity)
+        + Task UpdateAsync(StorageAreaEntity)
+    }
+
+    class StorageAreaEntityTypeConfiguration {
+        + void Configure(EntityTypeBuilder<StorageAreaEntity>)
+    }
+
+    IStorageAreaRepository <|.. StorageAreaRepository
+    StorageAreaRepository ..> StorageArea : persists
+    StorageAreaEntityTypeConfiguration ..> StorageArea : configures
+}
+
+' Web API Layer - Controllers
+package "WebApi.Controllers" {
+    class StorageAreaController <<Controller>> {
+        - IStorageAreaService service
+        + StorageAreaController(service)
+        + Task<ActionResult<StorageAreaDto>> GetStorageArea(Guid)
+        + Task<ActionResult<IEnumerable<StorageAreaDto>>> GetStorageAreas(string?, StorageAreaType?)
+        + Task<ActionResult<StorageAreaDto>> CreateStorageArea(CreateStorageAreaDto)
+        + Task<IActionResult> UpdateStorageArea(Guid, UpdateStorageAreaDto)
+    }
+
+    StorageAreaController ..> IStorageAreaService : uses
+    StorageAreaController ..> CreateStorageAreaDto : receives
+    StorageAreaController ..> UpdateStorageAreaDto : receives
+    StorageAreaController ..> StorageAreaDto : returns
+}
+
+' Infrastructure - Unit of Work
+package "Infrastructure" {
+    interface IUnitOfWork {
+        + IStorageAreaRepository StorageAreas
+        + IDockRepository Docks
+        + Task<int> CommitAsync()
+        + Task RollbackAsync()
+    }
+
+    class UnitOfWork {
+        - ApplicationDbContext context
+        - IStorageAreaRepository? storageAreaRepository
+        - IDockRepository? dockRepository
+        + UnitOfWork(context)
+        + IStorageAreaRepository StorageAreas
+        + IDockRepository Docks
+        + Task<int> CommitAsync()
+        + Task RollbackAsync()
+    }
+
+    class ApplicationDbContext {
+        + DbSet<StorageAreaEntity> StorageAreas
+        + DbSet<DockEntity> Docks
+        + ApplicationDbContext(options)
+        # override void OnModelCreating(ModelBuilder)
+    }
+
+    IUnitOfWork <|.. UnitOfWork
+    UnitOfWork --> ApplicationDbContext : uses
+    UnitOfWork --> IStorageAreaRepository : provides
+    StorageAreaService --> IUnitOfWork : uses
+}
+
+' Cross-cutting - Base Types
+package "Domain.Shared" {
+    abstract class Entity<TId> {
+        + TId Id
+        # Entity(id)
+        + bool Equals(other)
+        + int GetHashCode()
+    }
+
+    interface IRepository<T, TId> {
+        + Task<T?> GetByIdAsync(TId)
+        + Task<IEnumerable<T>> GetAllAsync()
+        + Task AddAsync(T)
+        + Task UpdateAsync(T)
+    }
+
+    StorageArea --|> Entity
+    IStorageAreaRepository --|> IRepository
+}
+
+' Exception Handling
+package "Domain.Common" {
+    class BadRequestHttpException {
+        + string Message
+        + BadRequestHttpException(message)
+    }
+
+    class NotFoundHttpException {
+        + string Message
+        + NotFoundHttpException(message)
+    }
+
+    StorageAreaService ..> BadRequestHttpException : throws
+    StorageAreaService ..> NotFoundHttpException : throws
+}
+
+@enduml

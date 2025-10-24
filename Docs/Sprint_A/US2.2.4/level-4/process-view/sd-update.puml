@@ -1,0 +1,246 @@
+@startuml US2.2.4_Level4_DetailedSequence_UpdateStorageArea
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam backgroundColor WhiteSmoke
+
+actor "Administrator" as Admin
+participant ":StorageAreaController" as Controller
+participant ":StorageAreaService" as Service
+participant ":UnitOfWork" as UoW
+participant ":StorageAreaRepository" as Repo
+participant ":DockRepository" as DockRepo
+participant ":StorageArea" as Aggregate
+participant ":ApplicationDbContext" as DbContext
+database "SQL Database" as DB
+
+activate Admin
+Admin -> Controller : PUT /api/storage-areas/{id}\n{UpdateStorageAreaDto}
+activate Controller
+
+' Request validation
+Controller -> Controller : ValidateModelState()
+alt Invalid model state
+    Controller --> Admin : 400 Bad Request\n{ValidationErrors}
+    deactivate Controller
+end
+
+' Call service
+Controller -> Service : UpdateStorageArea(id, dto)
+activate Service
+
+' Get repository
+Service -> UoW : StorageAreas
+activate UoW
+UoW --> Service : repository
+deactivate UoW
+
+' Retrieve existing entity
+Service -> Repo : GetByIdAsync(new StorageAreaId(id))
+activate Repo
+Repo -> DbContext : StorageAreas.FindAsync(id)
+activate DbContext
+DbContext -> DB : SELECT * FROM StorageAreas\nWHERE Id = @id
+activate DB
+DB --> DbContext : storageArea or null
+deactivate DB
+DbContext --> Repo : storageArea or null
+deactivate DbContext
+Repo --> Service : storageArea or null
+deactivate Repo
+
+' Check if entity exists
+alt storageArea == null
+    Service --> Controller : throw NotFoundHttpException\n"Storage area with ID {id} not found"
+    deactivate Service
+    Controller --> Admin : 404 Not Found\n{ErrorMessage}
+    deactivate Controller
+end
+
+' Validate associated docks if not serving all docks
+alt dto.ServesAllDocks == false && dto.AssociatedDocks.Any()
+    Service -> Service : ValidateAssociatedDocks(dto.AssociatedDocks)
+    activate Service
+    
+    Service -> UoW : Docks
+    activate UoW
+    UoW --> Service : dockRepository
+    deactivate UoW
+    
+    loop for each dockId in AssociatedDocks
+        Service -> DockRepo : GetByIdAsync(dockId)
+        activate DockRepo
+        DockRepo -> DbContext : Docks.FindAsync(dockId)
+        activate DbContext
+        DbContext -> DB : SELECT * FROM Docks\nWHERE Id = @dockId
+        activate DB
+        DB --> DbContext : dock or null
+        deactivate DB
+        DbContext --> DockRepo : dock or null
+        deactivate DbContext
+        DockRepo --> Service : dock or null
+        deactivate DockRepo
+        
+        alt dock == null
+            Service -> Service : invalidDocks.Add(dockId)
+        end
+    end
+    
+    alt invalidDocks.Any()
+        Service --> Controller : throw BadRequestHttpException\n"Dock IDs do not exist: {ids}"
+        deactivate Service
+        Controller --> Admin : 400 Bad Request\n{ErrorMessage}
+        deactivate Controller
+    end
+    
+    deactivate Service
+end
+
+' Validate DistanceToDock references
+alt dto.DistanceToDock.Any()
+    Service -> Service : ValidateAssociatedDocks(dto.DistanceToDock.Keys)
+    activate Service
+    
+    Service -> UoW : Docks
+    activate UoW
+    UoW --> Service : dockRepository
+    deactivate UoW
+    
+    loop for each dockId in DistanceToDock.Keys
+        Service -> DockRepo : GetByIdAsync(dockId)
+        activate DockRepo
+        DockRepo -> DbContext : Docks.FindAsync(dockId)
+        activate DbContext
+        DbContext -> DB : SELECT * FROM Docks\nWHERE Id = @dockId
+        activate DB
+        DB --> DbContext : dock or null
+        deactivate DB
+        DbContext --> DockRepo : dock or null
+        deactivate DbContext
+        DockRepo --> Service : dock or null
+        deactivate DockRepo
+        
+        alt dock == null
+            Service -> Service : invalidDockIds.Add(dockId)
+        end
+    end
+    
+    alt invalidDockIds.Any()
+        Service --> Controller : throw BadRequestHttpException\n"Dock IDs in distanceToDock do not exist"
+        deactivate Service
+        Controller --> Admin : 400 Bad Request\n{ErrorMessage}
+        deactivate Controller
+    end
+    
+    deactivate Service
+end
+
+' Update aggregate
+Service -> Aggregate : Update(dto.Type, dto.Location,\ndto.MaxCapacityTEU, dto.CurrentOccupancyTEU,\ndto.ServesAllDocks, dto.AssociatedDocks,\ndto.DistanceToDock)
+activate Aggregate
+
+' Validate capacity
+Aggregate -> Aggregate : ValidateCapacity(currentOccupancy, maxCapacity)
+alt currentOccupancy > maxCapacity
+    Aggregate --> Service : throw BadRequestHttpException\n"Current occupancy cannot exceed max capacity"
+    deactivate Aggregate
+    Service --> Controller : exception
+    deactivate Service
+    Controller --> Admin : 400 Bad Request\n{ErrorMessage}
+    deactivate Controller
+end
+
+' Update properties
+Aggregate -> Aggregate : Type = dto.Type
+Aggregate -> Aggregate : Location = dto.Location
+Aggregate -> Aggregate : MaxCapacityTEU = dto.MaxCapacityTEU
+Aggregate -> Aggregate : CurrentOccupancyTEU = dto.CurrentOccupancyTEU
+Aggregate -> Aggregate : ServesAllDocks = dto.ServesAllDocks
+Aggregate -> Aggregate : AssociatedDocks = dto.AssociatedDocks
+Aggregate -> Aggregate : DistanceToDock = dto.DistanceToDock
+Aggregate -> Aggregate : UpdatedAt = DateTime.UtcNow
+Aggregate --> Service : void
+deactivate Aggregate
+
+' Update in repository
+Service -> Repo : UpdateAsync(storageArea)
+activate Repo
+Repo -> DbContext : StorageAreas.Update(storageArea)
+activate DbContext
+DbContext -> DbContext : ChangeTracker.DetectChanges()
+DbContext --> Repo : void
+deactivate DbContext
+Repo --> Service : Task.CompletedTask
+deactivate Repo
+
+' Commit transaction
+Service -> UoW : CommitAsync()
+activate UoW
+UoW -> DbContext : SaveChangesAsync()
+activate DbContext
+DbContext -> DB : BEGIN TRANSACTION
+activate DB
+
+DbContext -> DB : UPDATE StorageAreas\nSET Type = @type,\n    Location = @location,\n    MaxCapacityTEU = @maxCapacity,\n    CurrentOccupancyTEU = @currentOccupancy,\n    ServesAllDocks = @servesAllDocks,\n    AssociatedDocks = @associatedDocks,\n    DistanceToDock = @distanceToDock,\n    UpdatedAt = @updatedAt\nWHERE Id = @id
+
+alt Constraint violation
+    DB --> DbContext : SQLException
+    DbContext --> UoW : DbUpdateException
+    deactivate DbContext
+    UoW --> Service : exception
+    deactivate UoW
+    Service --> Controller : exception
+    deactivate Service
+    Controller --> Admin : 400 Bad Request\n{ErrorMessage}
+    deactivate Controller
+end
+
+DB -> DB : COMMIT TRANSACTION
+DB --> DbContext : 1 row affected
+deactivate DB
+DbContext --> UoW : 1
+deactivate DbContext
+UoW --> Service : 1
+deactivate UoW
+
+Service --> Controller : void
+deactivate Service
+
+Controller --> Admin : 204 No Content
+deactivate Controller
+deactivate Admin
+
+@enduml

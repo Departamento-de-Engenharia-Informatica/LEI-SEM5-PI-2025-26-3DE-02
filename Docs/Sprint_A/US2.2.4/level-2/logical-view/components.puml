@@ -1,0 +1,39 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title Level 2 - Logical View: Port Management System Architecture (US2.2.4)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam rectangle {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+Person(officer, "Port Authority Officer", "Manages storage areas and their capacity")
+
+System_Boundary(pms, "Port Management System") {
+    Container(webapp, "Web Application", "ASP.NET Core MVC / SPA", "Provides UI for managing storage areas")
+    Container(api, "API Application", "ASP.NET Core Web API", "Handles business logic for storage area operations")
+    ContainerDb(db, "Database", "SQL Server", "Stores storage areas and dock associations")
+}
+
+
+Rel(officer, webapp, "Uses", "HTTPS")
+Rel(webapp, api, "Makes API calls to", "HTTPS/REST")
+Rel(api, db, "Reads from and writes to", "EF Core")
+
+@enduml

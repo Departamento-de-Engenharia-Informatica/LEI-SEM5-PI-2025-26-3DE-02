@@ -1,0 +1,53 @@
+@startuml
+!theme plain
+
+title Level 4 - Physical View (Infrastructure Details): Storage Area (US2.2.4)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam node {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam component {
+    BackgroundColor #FFF9C4
+    BorderColor #F57F17
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+node "Client Machine" {
+    [Web Browser / Postman] as client
+}
+
+node "Application Server" {
+    [WebApi.dll\n(StorageAreaController)] as api
+    [Application.dll\n(StorageAreaService, IStorageAreaService)] as app
+    [Infrastructure.dll\n(StorageAreaRepository,\n UnitOfWork, ApplicationDbContext)] as infra
+}
+
+node "Database Server\n(Microsoft SQL Server)" {
+    database "StorageAreas \nSchema: dbo" as db
+}
+
+client --> api : HTTPS Requests\n(POST, PUT, GET)
+api --> app : Internal Calls\n(Service Layer)
+app --> infra : Repository Pattern\n(IStorageAreaRepository)
+infra --> db : SQL Commands\n(INSERT, UPDATE, SELECT)
+
+
+
+@enduml
