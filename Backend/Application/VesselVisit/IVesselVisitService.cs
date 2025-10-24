@@ -15,15 +15,15 @@ public interface IVesselVisitService
     Task<List<VesselVisitDto>> GetByRepresentativeOrganization(CitizenId representativeId);
     
     Task<VesselVisitDto> Create(CreateVesselVisitDto dto, int createdBy);
-    Task<VesselVisitDto> Update(int id, UpdateVesselVisitDto dto);
-    Task<VesselVisitDto> Submit(int id);
+    Task<VesselVisitDto> Update(int id, UpdateVesselVisitDto dto, int representativeId);
+    Task<VesselVisitDto> Submit(int id, int representativeId);
     Task<VesselVisitDto> Approve(int id, ApproveVesselVisitDto dto);
     Task<VesselVisitDto> Reject(int id, RejectVesselVisitDto dto);
     
     Task<List<VesselVisitDecisionDto>> GetDecisionLog(int vesselVisitId);
     
-    Task<VesselVisitDto> AddCargoManifest(int vesselVisitId, CreateCargoManifestDto dto);
-    Task<VesselVisitDto> RemoveCargoManifest(int vesselVisitId, ManifestType manifestType);
+    Task<VesselVisitDto> AddCargoManifest(int vesselVisitId, CreateCargoManifestDto dto, int representativeId);
+    Task<VesselVisitDto> RemoveCargoManifest(int vesselVisitId, ManifestType manifestType, int representativeId);
     
-    Task<VesselVisitDto> AddCrewMembers(int vesselVisitId, List<CreateCrewMemberDto> crewMembers);
+    Task<VesselVisitDto> AddCrewMembers(int vesselVisitId, List<CreateCrewMemberDto> crewMembers, int representativeId);
 }

@@ -142,25 +142,31 @@ public class VesselVisitService : IVesselVisitService
         return MapToDto(savedVesselVisit);
     }
 
-    public async Task<VesselVisitDto> Update(int id, UpdateVesselVisitDto dto)
+    public async Task<VesselVisitDto> Update(int id, UpdateVesselVisitDto dto, int representativeId)
     {
         dto.Validate();
 
         var vesselVisit = await _vesselVisitRepository.GetByIdAsync(new VesselVisitId(id));
         if (vesselVisit == null)
             throw new NotFoundHttpException($"Vessel visit with ID {id} not found.");
-        
+
+        if (vesselVisit.CreatedBy != representativeId)
+            throw new BadRequestHttpException("Representative does not have permission to modify this vessel visit.");
+
         vesselVisit.UpdateEstimatedTimes(dto.EstimatedArrival, dto.EstimatedDeparture);
 
         await _unitOfWork.CommitAsync();
         return MapToDto(vesselVisit);
     }
 
-    public async Task<VesselVisitDto> Submit(int id)
+    public async Task<VesselVisitDto> Submit(int id, int representativeId)
     {
         var vesselVisit = await _vesselVisitRepository.GetByIdAsync(new VesselVisitId(id));
         if (vesselVisit == null)
             throw new NotFoundHttpException($"Vessel visit with ID {id} not found.");
+
+        if (vesselVisit.CreatedBy != representativeId)
+            throw new BadRequestHttpException("Representative does not have permission to submit this vessel visit.");
 
         vesselVisit.Submit();
         await _unitOfWork.CommitAsync();
@@ -208,14 +214,17 @@ public class VesselVisitService : IVesselVisitService
         return vesselVisit.DecisionLog.Select(MapDecisionToDto).ToList();
     }
 
-    public async Task<VesselVisitDto> AddCargoManifest(int vesselVisitId, CreateCargoManifestDto dto)
+    public async Task<VesselVisitDto> AddCargoManifest(int vesselVisitId, CreateCargoManifestDto dto, int representativeId)
     {
         var vesselVisit = await _vesselVisitRepository.GetByIdAsync(new VesselVisitId(vesselVisitId));
         if (vesselVisit == null)
             throw new NotFoundHttpException($"Vessel visit with ID {vesselVisitId} not found.");
 
+        if (vesselVisit.CreatedBy != representativeId)
+            throw new BadRequestHttpException("Representative does not have permission to modify this vessel visit.");
+
         var manifest = new CargoManifest(dto.ManifestType);
-        
+
         foreach (var containerDto in dto.Containers)
         {
             var container = new Container(
@@ -234,22 +243,28 @@ public class VesselVisitService : IVesselVisitService
         return MapToDto(vesselVisit);
     }
 
-    public async Task<VesselVisitDto> RemoveCargoManifest(int vesselVisitId, ManifestType manifestType)
+    public async Task<VesselVisitDto> RemoveCargoManifest(int vesselVisitId, ManifestType manifestType, int representativeId)
     {
         var vesselVisit = await _vesselVisitRepository.GetByIdAsync(new VesselVisitId(vesselVisitId));
         if (vesselVisit == null)
             throw new NotFoundHttpException($"Vessel visit with ID {vesselVisitId} not found.");
+
+        if (vesselVisit.CreatedBy != representativeId)
+            throw new BadRequestHttpException("Representative does not have permission to modify this vessel visit.");
 
         vesselVisit.RemoveCargoManifest(manifestType);
         await _unitOfWork.CommitAsync();
         return MapToDto(vesselVisit);
     }
 
-    public async Task<VesselVisitDto> AddCrewMembers(int vesselVisitId, List<CreateCrewMemberDto> crewMembers)
+    public async Task<VesselVisitDto> AddCrewMembers(int vesselVisitId, List<CreateCrewMemberDto> crewMembers, int representativeId)
     {
         var vesselVisit = await _vesselVisitRepository.GetByIdAsync(new VesselVisitId(vesselVisitId));
         if (vesselVisit == null)
             throw new NotFoundHttpException($"Vessel visit with ID {vesselVisitId} not found.");
+
+        if (vesselVisit.CreatedBy != representativeId)
+            throw new BadRequestHttpException("Representative does not have permission to modify this vessel visit.");
 
         foreach (var crewDto in crewMembers)
         {

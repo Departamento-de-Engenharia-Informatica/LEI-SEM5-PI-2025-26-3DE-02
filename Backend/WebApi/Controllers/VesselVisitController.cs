@@ -75,14 +75,16 @@ public class VesselVisitController : ControllerBase
     [HttpPatch("{id}")]
     public async Task<ActionResult<VesselVisitDto>> Update(int id, [FromBody] UpdateVesselVisitDto dto)
     {
-        var updated = await _service.Update(id, dto);
+        int representativeId = 1;
+        var updated = await _service.Update(id, dto, representativeId);
         return Ok(updated);
     }
     
     [HttpPost("{id}/submit")]
     public async Task<ActionResult<VesselVisitDto>> Submit(int id)
     {
-        var submitted = await _service.Submit(id);
+        int representativeId = 1;
+        var submitted = await _service.Submit(id, representativeId);
         return Ok(submitted);
     }
     
@@ -112,7 +114,8 @@ public class VesselVisitController : ControllerBase
         int id, 
         [FromBody] CreateCargoManifestDto dto)
     {
-        var updated = await _service.AddCargoManifest(id, dto);
+        int representativeId = 1;
+        var updated = await _service.AddCargoManifest(id, dto, representativeId);
         return Ok(updated);
     }
     
@@ -121,7 +124,8 @@ public class VesselVisitController : ControllerBase
         int id, 
         ManifestType type)
     {
-        var updated = await _service.RemoveCargoManifest(id, type);
+        int representativeId = 1;
+        var updated = await _service.RemoveCargoManifest(id, type, representativeId);
         return Ok(updated);
     }
     
@@ -130,7 +134,8 @@ public class VesselVisitController : ControllerBase
         int id, 
         [FromBody] List<CreateCrewMemberDto> crewMembers)
     {
-        var updated = await _service.AddCrewMembers(id, crewMembers);
+        int representativeId = 1;
+        var updated = await _service.AddCrewMembers(id, crewMembers, representativeId);
         return Ok(updated);
     }
 }
