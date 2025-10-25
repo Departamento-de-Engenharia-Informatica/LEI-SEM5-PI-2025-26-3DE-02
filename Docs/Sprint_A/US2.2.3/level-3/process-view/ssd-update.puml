@@ -1,0 +1,106 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title Level 3 - Process View: Update Dock (US2.2.3)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+
+actor "Port Authority Officer" as Officer
+participant ":DockController" as Controller
+participant ":DockService" as Service
+participant ":DocksRepository" as Repository
+participant "Database" as DB
+
+Officer --> Controller : PUT /api/dock/{id}\n(UpdateDockDto)
+activate Controller
+
+Controller --> Service : UpdateDock(id, dto)
+activate Service
+
+Service --> Repository : GetDockById(id)
+activate Repository
+Repository --> DB : Execute SELECT SQL
+activate DB
+
+alt Dock Not Found
+DB --> Repository : null
+Repository --> Service : null
+Service --> Controller : Throw NotFoundHttpException("Dock not found")
+Controller --> Officer : 404 Not Found
+
+else Dock Found
+DB --> Repository : Dock entity
+deactivate DB
+Repository --> Service : Dock entity
+deactivate Repository
+
+Service --> Repository : DockExists(id, name, location)
+activate Repository
+Repository --> DB : Execute SELECT SQL
+activate DB
+
+alt Duplicate Exists
+DB --> Repository : true
+deactivate DB
+Repository --> Service : true
+deactivate Repository
+Service --> Controller : Throw ConflictHttpException("Dock with the same\n name or location already exists")
+Controller --> Officer : 409 Conflict
+
+else No Duplicate
+DB --> Repository : false
+deactivate DB
+Repository --> Service : false
+deactivate Repository
+
+Service --> Service : Fetch vessel types by IDs\nValidate compatibility\nUpdate dock entity
+
+Service --> Repository : SaveChangesAsync()
+activate Repository
+Repository --> DB : UPDATE Dock
+activate DB
+DB --> Repository : Success
+deactivate DB
+Repository --> Service : Success
+deactivate Repository
+
+Service --> Controller : DockDto
+deactivate Service
+
+Controller --> Officer : 204 No Content
+end
+end
+deactivate Controller
+
+@enduml

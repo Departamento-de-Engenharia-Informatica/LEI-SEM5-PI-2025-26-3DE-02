@@ -1,0 +1,47 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+title Level 1 - Process View: Update Dock (US2.2.3)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+
+actor "Port Authority Officer" as officer
+participant "Port Management\nSystem" as System
+
+officer -> System : Update Dock with new dock details (name, location, physical characteristics,\n number of STS cranes, and allowed vessel types)
+activate System
+
+alt Success
+    System --> officer : Confirmation message\n(Dock updated)
+else Validation Error
+    System --> officer : Error message\n(cannot update with invalid data or incompatible vessel types)
+end
+
+deactivate System
+
+@enduml
