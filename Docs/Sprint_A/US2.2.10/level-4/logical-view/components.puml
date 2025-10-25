@@ -1,0 +1,64 @@
+﻿@startuml
+!theme plain
+
+title Level 4 - Logical View (Detailed Components): Vessel Visit Management Module (US2.2.10)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+    componentStyle uml2
+}
+
+skinparam rectangle {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam component {
+    BackgroundColor #FFF9C4
+    BorderColor #F57F17
+    BorderThickness 2
+}
+
+rectangle "Vessel Visit Management API (Backend)" {
+
+    component "VesselVisitController\n(Interface Layer)\n- Create(dto)\n- Submit(id)\n- Update(id, dto)\n- GetById(id)" as Controller
+    
+    component "IVesselVisitService\n(Application Contract)" as IService
+    
+    component "VesselVisitService\n(Application Service)\n- CreateAsync(dto)\n- SubmitAsync(id)\n- ValidateVesselExists()\n- ValidateRepresentativeExists()" as Service
+    
+    component "IVesselVisitRepository\n(Domain Contract)\n- AddAsync(vvn)\n- GetByIdAsync(id)\n- UpdateAsync(vvn)" as IRepo
+    
+    component "VesselVisitRepository\n(Infrastructure Adapter)\n- Implements persistence\n- Uses EF Core" as Repo
+    
+    component "UnitOfWork\n(Transaction Manager)\n- CommitAsync()\n- Manages DB transactions" as UoW
+    
+    component "VesselVisitNotification\n(Domain Aggregate Root)\n- Submit()\n- AddCargoManifest()\n- ValidateHazmatCrew()\n- CanBeModified()" as Entity
+    
+    component "DTOs\n(CreateVesselVisitDto,\nVesselVisitDto,\nCargoManifestDto,\nContainerDto,\nCrewMemberDto)" as DTOs
+    
+    component "Value Objects\n(ContainerID - ISO 6346,\nCitizenID)" as VOs
+    
+    component "Enums\n(VVNStatus,\nManifestType,\nCargoType)" as Enums
+    
+    component "ApplicationDbContext\n(Persistence Context)\n- VesselVisits DbSet\n- CargoManifests DbSet\n- Containers DbSet\n- CrewMembers DbSet" as Context
+}
+
+Controller --> IService : calls
+IService <.. Service : implements
+Service --> IRepo : uses
+Service --> UoW : manages transaction
+Service --> DTOs : creates/uses
+Repo ..|> IRepo : implements
+Repo --> Context : persistence access
+Service --> Entity : creates/manipulates
+Entity --> VOs : composed of
+Entity --> Enums : uses
+
+@enduml
+

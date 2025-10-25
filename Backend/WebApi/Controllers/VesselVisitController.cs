@@ -53,6 +53,13 @@ public class VesselVisitController : ControllerBase
         return Ok(all);
     }
     
+    [HttpGet("{representativeId:int}/by-organization")]
+    public async Task<ActionResult<List<VesselVisitDto>>> GetByRepresentativeOrganization(int representativeId)
+    {
+        var byOrg = await _service.GetByRepresentativeOrganization(new CitizenId(representativeId));
+        return Ok(byOrg);
+    }
+    
     [HttpGet("{id}")]
     public async Task<ActionResult<VesselVisitDto>> GetById(int id)
     {
@@ -81,12 +88,14 @@ public class VesselVisitController : ControllerBase
     }
     
     [HttpPost("{id}/submit")]
-    public async Task<ActionResult<VesselVisitDto>> Submit(int id)
+    public async Task<ActionResult<VesselVisitDto>> Submit(
+        int id,
+        [FromQuery] int representativeId)
     {
-        int representativeId = 1;
         var submitted = await _service.Submit(id, representativeId);
         return Ok(submitted);
     }
+
     
     [HttpPost("{id}/approve")]
     public async Task<ActionResult<VesselVisitDto>> Approve(int id, [FromBody] ApproveVesselVisitDto dto)
