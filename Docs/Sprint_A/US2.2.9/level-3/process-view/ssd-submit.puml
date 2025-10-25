@@ -1,0 +1,87 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title Level 3 - Process View: Submit Vessel Visit Notification (US2.2.9)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+
+actor "Shipping Agent\nRepresentative" as rep
+participant ":VesselVisitController" as Controller
+participant ":VesselVisitService" as Service
+participant ":VesselVisitRepository" as Repo
+participant ":VesselVisit" as Aggregate
+database "Database" as DB
+
+rep -> Controller : POST /api/vessel-visits/{id}/submit\n?representativeId={id}
+activate Controller
+
+Controller -> Service : Submit(id, representativeId)
+activate Service
+
+Service -> Repo : GetByIdAsync(id)
+activate Repo
+Repo -> DB : SELECT VesselVisit with cargo/crew
+activate DB
+DB --> Repo : VesselVisit data
+deactivate DB
+Repo --> Service : VesselVisit aggregate
+deactivate Repo
+
+Service -> Service : Validate representative is creator
+
+Service -> Aggregate : Submit()
+activate Aggregate
+Aggregate -> Aggregate : Validate status = InProgress
+Aggregate -> Aggregate : Check RequiresCrewInfo()
+Aggregate -> Aggregate : Validate crew if hazmat
+Aggregate -> Aggregate : Update status to Submitted
+Aggregate --> Service : Status changed
+deactivate Aggregate
+
+Service -> Repo : UnitOfWork.CommitAsync()
+activate Repo
+Repo -> DB : UPDATE VesselVisits
+activate DB
+DB --> Repo : Success
+deactivate DB
+Repo --> Service : Changes saved
+deactivate Repo
+
+Service --> Controller : VesselVisitDto
+deactivate Service
+
+Controller --> rep : 200 OK (VesselVisitDto)
+deactivate Controller
+
+@enduml

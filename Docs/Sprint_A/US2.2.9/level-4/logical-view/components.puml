@@ -1,0 +1,57 @@
+@startuml
+!theme plain
+
+title Level 4 - Logical View (Detailed Components): Vessel Visit Update Module (US2.2.9)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+    componentStyle uml2
+}
+
+skinparam rectangle {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam component {
+    BackgroundColor #FFF9C4
+    BorderColor #F57F17
+    BorderThickness 2
+}
+
+rectangle "Vessel Visit Update API (Backend)" {
+
+    component "VesselVisitController\n(Interface Layer)\n- UpdateVisit(id, dto)\n- SubmitVisit(id, representativeId)\n- ManageCargo(id, dto)\n- ManageCrew(id, crew)" as Controller
+    
+    component "IVesselVisitService\n(Application Contract)\n- Update(id, dto, representativeId)\n- Submit(id, representativeId)\n- ManageCargo(id, dto, representativeId)\n- ManageCrew(id, crew, representativeId)" as IService
+    
+    component "VesselVisitService\n(Application Service)\n- Update(id, dto, representativeId)\n- Submit(id, representativeId)\n- ManageCargo(id, dto, representativeId)\n- ManageCrew(id, crew, representativeId)\n- Validates representative permission\n- Orchestrates workflow" as Service
+    
+    component "IVesselVisitRepository\n(Domain Contract)\n- GetByIdAsync(id)\n- UpdateAsync(vesselVisit)\n- SaveChangesAsync()\n- Includes eager loading" as IRepo
+    
+    component "VesselVisitRepository\n(Infrastructure Adapter)\n- Implements persistence\n- Uses EF Core\n- Eager loading of cargo/crew\n- Handles SaveChangesAsync()" as Repo
+    
+    component "VesselVisit\n(Domain Aggregate Root)\n- UpdateEstimatedTimes(arrival, departure)\n- AddCargoManifest(manifest)\n- RemoveCargoManifest(type)\n- AddCrewMember(member)\n- Submit()\n- ValidateStatusTransition()" as Entity
+    
+    component "DTOs\n(UpdateVesselVisitDto,\nVesselVisitDto, CargoManifestDto)" as DTOs
+    
+    component "Value Objects\n(CargoManifest, CrewMember)" as VOs
+    
+    component "ApplicationDbContext\n(Persistence Context)\n- VesselVisits DbSet\n- CargoManifests DbSet" as Context
+}
+
+Controller --> IService : calls
+IService <.. Service : implements
+Service --> IRepo : uses
+Service --> DTOs : creates/uses
+Repo ..|> IRepo : implements
+Repo --> Context : persistence access
+Service --> Entity : creates/manipulates
+Entity --> VOs : composed of
+
+@enduml

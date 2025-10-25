@@ -1,0 +1,38 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+title Level 1 - Logical View for Port Management System US2.2.9
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam rectangle {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+actor "Shipping Agent Representative" as rep
+
+rectangle "Port Management System" as PMS {
+}
+
+rectangle "Port Management System API" as API {
+}
+
+rep -down-> PMS : Update VVN Times,\nAdd/Remove Cargo Manifests,\nAdd Crew Members,\nSubmit for Review
+
+PMS -down-> API : Store VVN Updates,\nCargo and Crew Data
+
+@enduml

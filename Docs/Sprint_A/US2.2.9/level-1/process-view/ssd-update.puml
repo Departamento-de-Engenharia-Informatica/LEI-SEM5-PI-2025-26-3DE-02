@@ -1,0 +1,54 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+title Level 1 - Process View: Update Vessel Visit Notification (US2.2.9)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+
+actor "Shipping Agent Representative" as rep
+participant "Port Management\nSystem" as System
+
+rep -> System : View VVN (status = "InProgress")
+activate System
+System --> rep : VVN details
+deactivate System
+
+rep -> System : Update VVN estimated times (vesselVisitId, arrival, departure)
+activate System
+
+alt Success
+    System --> rep : Confirmation (VVN updated, timestamps refreshed)
+else Validation Error (Invalid Status)
+    System --> rep : Error message (VVN not in InProgress status)
+else Validation Error (Permission Denied)
+    System --> rep : Error message (Representative is not the creator)
+end
+
+deactivate System
+
+@enduml
