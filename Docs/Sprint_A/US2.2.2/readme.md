@@ -326,7 +326,7 @@ For base number 123456:
 
 ### 5.7 Example Request (Create)
 
-```json
+```
 POST /api/vessel-record
 {
   "imoNumber": 123456,
@@ -344,7 +344,7 @@ POST /api/vessel-record
 
 ### 5.8 Example Response (Create Success)
 
-```json
+```
 201 Created
 Location: /api/vessel-record/IMO 1234567
 {
@@ -368,13 +368,13 @@ Location: /api/vessel-record/IMO 1234567
 
 ### 5.9 Example Request (Get All)
 
-```json
+```
 GET /api/vessel-record
 ```
 
 ### 5.10 Example Response (Get All)
 
-```json
+```
 200 OK
 [
   {
@@ -416,13 +416,13 @@ GET /api/vessel-record
 
 ### 5.11 Example Request (Get by IMO)
 
-```json
+```
 GET /api/vessel-record/IMO 1234567
 ```
 
 ### 5.12 Example Response (Get by IMO)
 
-```json
+```
 200 OK
 {
   "imoNumber": "IMO 1234567",
@@ -445,13 +445,13 @@ GET /api/vessel-record/IMO 1234567
 
 ### 5.13 Example Request (Search)
 
-```json
+```
 GET /api/vessel-record/search?imoOrNameOrOperator=pacific
 ```
 
 ### 5.14 Example Response (Search)
 
-```json
+```
 200 OK
 [
   {
@@ -476,7 +476,7 @@ GET /api/vessel-record/search?imoOrNameOrOperator=pacific
 
 ### 5.15 Example Request (Update)
 
-```json
+```
 PUT /api/vessel-record/IMO 1234567
 {
   "name": "Pacific Carrier II",
@@ -491,7 +491,7 @@ PUT /api/vessel-record/IMO 1234567
 
 ### 5.16 Example Response (Update Success)
 
-```json
+```
 204 No Content
 ```
 
@@ -510,7 +510,7 @@ PUT /api/vessel-record/IMO 1234567
 
 **Example Error Response (Invalid IMO Check Digit):**
 
-```json
+```
 400 Bad Request
 {
   "error": "Invalid IMO check digit"
@@ -519,7 +519,7 @@ PUT /api/vessel-record/IMO 1234567
 
 **Example Error Response (Measurements Exceed Limits):**
 
-```json
+```
 409 Conflict
 {
   "error": "Vessel measurements exceed the maximum allowed for the selected vessel type"
@@ -528,7 +528,7 @@ PUT /api/vessel-record/IMO 1234567
 
 **Example Error Response (Duplicate Name):**
 
-```json
+```
 409 Conflict
 {
   "error": "Vessel record with the same IMO Number or name already exists"

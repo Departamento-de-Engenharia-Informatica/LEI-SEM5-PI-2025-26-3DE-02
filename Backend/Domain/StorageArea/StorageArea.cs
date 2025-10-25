@@ -1,5 +1,6 @@
 using Domain.Common;
 using Domain.Shared;
+using System.Text.Json.Serialization;
 
 namespace Domain.StorageArea;
 
@@ -15,7 +16,9 @@ public class StorageArea : Entity<StorageAreaId>
 
     private StorageArea() { }
 
+    [JsonConstructor]
     public StorageArea(
+        StorageAreaId id,
         StorageAreaType type,
         string location,
         int maxCapacityTEU,
@@ -24,8 +27,22 @@ public class StorageArea : Entity<StorageAreaId>
         List<int>? associatedDocks = null,
         Dictionary<int, double>? distanceToDock = null)
     {
-        Id = StorageAreaId.NewId();
+        if (id is null) throw new ArgumentNullException(nameof(id));
+        Id = id;
         Update(type, location, maxCapacityTEU, currentOccupancyTEU, servesAllDocks, associatedDocks, distanceToDock);
+    }
+
+    // Convenience ctor that generates new ID
+    public StorageArea(
+        StorageAreaType type,
+        string location,
+        int maxCapacityTEU,
+        int currentOccupancyTEU,
+        bool servesAllDocks,
+        List<int>? associatedDocks = null,
+        Dictionary<int, double>? distanceToDock = null)
+        : this(StorageAreaId.NewId(), type, location, maxCapacityTEU, currentOccupancyTEU, servesAllDocks, associatedDocks, distanceToDock)
+    {
     }
 
     public void Update(

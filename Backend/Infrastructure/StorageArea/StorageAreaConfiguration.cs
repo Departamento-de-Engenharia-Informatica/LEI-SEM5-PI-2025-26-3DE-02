@@ -12,9 +12,9 @@ public class StorageAreaConfiguration : IEntityTypeConfiguration<StorageArea>
 
         builder.Property(sa => sa.Id)
             .HasConversion(
-                id => System.Guid.Parse(id.AsString()),
+                id => id.AsGuid(),  // Extract the Guid directly
                 value => new StorageAreaId(value))
-            .ValueGeneratedOnAdd();
+            .ValueGeneratedNever();
 
         builder.Property(sa => sa.Type).IsRequired();
         builder.Property(sa => sa.Location).IsRequired().HasMaxLength(200);

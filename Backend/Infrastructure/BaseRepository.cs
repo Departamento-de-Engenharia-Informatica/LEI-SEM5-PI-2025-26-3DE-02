@@ -37,7 +37,7 @@ public class BaseRepository<TEntity,TEntityId> : IRepository<TEntity,TEntityId>
         return await ApplyIncludes(_objs).ToListAsync();
     }
         
-    public async Task<TEntity?> GetByIdAsync(TEntityId id)
+    public virtual async Task<TEntity?> GetByIdAsync(TEntityId id)
     {
         return await ApplyIncludes(_objs)
             .Where(x => id.Equals(x.Id))
