@@ -293,7 +293,7 @@ Shows detailed class structure with attributes, methods, and relationships.
 
 ### 5.7 Example Request (Create)
 
-```json
+```
 POST /api/vessel-type
 {
   "name": "Container Ship",
@@ -310,7 +310,7 @@ POST /api/vessel-type
 
 ### 5.8 Example Response (Create Success)
 
-```json
+```
 201 Created
 Location: /api/vessel-type/1
 {
@@ -329,13 +329,13 @@ Location: /api/vessel-type/1
 
 ### 5.9 Example Request (Get All)
 
-```json
+```
 GET /api/vessel-type
 ```
 
 ### 5.10 Example Response (Get All)
 
-```json
+```
 200 OK
 [
   {
@@ -367,13 +367,13 @@ GET /api/vessel-type
 
 ### 5.11 Example Request (Get by Id)
 
-```json
+```
 GET /api/vessel-type/1
 ```
 
 ### 5.12 Example Response (Get by Id)
 
-```json
+```
 200 OK
 {
   "id": 1,
@@ -391,13 +391,13 @@ GET /api/vessel-type/1
 
 ### 5.13 Example Request (Search)
 
-```json
+```
 GET /api/vessel-type/search?nameOrDescription=container
 ```
 
 ### 5.14 Example Response (Search)
 
-```json
+```
 200 OK
 [
   {
@@ -417,7 +417,7 @@ GET /api/vessel-type/search?nameOrDescription=container
 
 ### 5.15 Example Request (Update)
 
-```json
+```
 PUT /api/vessel-type/1
 {
   "name": "Container Ship XL",
@@ -434,7 +434,7 @@ PUT /api/vessel-type/1
 
 ### 5.16 Example Response (Update Success)
 
-```json
+```
 204 No Content
 ```
 
@@ -449,7 +449,7 @@ PUT /api/vessel-type/1
 
 **Example Error Response (Invalid Capacity):**
 
-```json
+```
 400 Bad Request
 {
   "error": "Capacity exceeds possible container slots based on dimensions."
@@ -458,7 +458,7 @@ PUT /api/vessel-type/1
 
 **Example Error Response (Duplicate Name):**
 
-```json
+```
 409 Conflict
 {
   "error": "Vessel type with the same name or description already exists"

@@ -1,0 +1,57 @@
+@startuml
+!theme plain
+
+title Level 4 - Logical View (Detailed Components): Dock Management Module (US2.2.3)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+    componentStyle uml2
+}
+
+skinparam rectangle {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam component {
+    BackgroundColor #FFF9C4
+    BorderColor #F57F17
+    BorderThickness 2
+}
+
+rectangle "Dock Management API (Backend)" {
+
+    component "DockController\n(Interface Layer)\n- GetDocks()\n- GetDockById(id)\n- SearchDocks(nameOrLocation, vesselTypeId)\n- RegisterDock(newDock)\n- UpdateDock(id, dto)" as Controller
+    
+    component "IDockService\n(Application Contract)\n- GetDocks()\n- GetDockById(id)\n- SearchDocks(nameOrLocation)\n- SearchDocksByVesselType(vesselTypeId)\n- RegisterDock(newDock)\n- UpdateDock(id, dto)" as IService
+    
+    component "DockService\n(Application Service)\n- GetDocks()\n- GetDockById(id)\n- SearchDocks(nameOrLocation)\n- SearchDocksByVesselType(vesselTypeId)\n- RegisterDock(newDock)\n- UpdateDock(id, dto)" as Service
+    
+    component "IDocksRepository\n(Domain Contract)\n- GetDocks()\n- GetDockById(id)\n- SearchDocks(nameOrLocation)\n- SearchDocksByVesselType(vesselTypeId)\n- RegisterDock(dock)\n- SaveChangesAsync()\n- DockExists(name, location)\n- DockExists(id, name, location)" as IRepo
+    
+    component "DocksRepository\n(Infrastructure Adapter)\n- Implements persistence\n- Uses EF Core\n- Eager loading of vessel types\n- Handles SaveChangesAsync()" as Repo
+    
+    component "Dock\n(Domain Aggregate Root)\n- Update()\n- ValidateVesselTypeCompatibility()" as Entity
+    
+    component "DTOs\n(CreateDockDto, UpdateDockDto, DockDto)" as DTOs
+    
+    component "Value Objects\n(DockLocation)" as VOs
+    
+    component "ApplicationDbContext\n(Persistence Context)\n- Docks DbSet" as Context
+}
+
+Controller --> IService : calls
+IService <.. Service : implements
+Service --> IRepo : uses
+Service --> DTOs : creates/uses
+Repo ..|> IRepo : implements
+Repo --> Context : persistence access
+Service --> Entity : creates/manipulates
+Entity --> VOs : composed of
+
+@enduml

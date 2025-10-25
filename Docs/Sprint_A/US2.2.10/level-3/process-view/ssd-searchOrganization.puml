@@ -1,0 +1,65 @@
+﻿@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title Level 3 - Process View: Search by Representative's Organization Vessel Visit Notification (US2.2.10)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+
+actor "Shipping Agent\nRepresentative" as Agent
+participant ":VesselVisitController" as Controller
+participant ":VesselVisitService" as Service
+participant ":VesselVisitRepository" as Repository
+participant "Database" as DB
+
+Agent --> Controller : GET /api/vessel-visits/representativeId:int}/by-organization
+activate Controller
+
+Controller --> Service : GetByRepresentativeOrganization(representativeId)
+activate Service
+
+Service --> Repository : GetByRepresentativeOrganizationAsync(representativeId)
+activate Repository
+
+Repository --> DB : Execute SELECT SQL
+activate DB
+DB --> Repository : Return Result Set
+deactivate DB
+Repository --> Service : vesselVisits
+deactivate Repository
+Service --> Controller : Return List<VesselVisitDto>
+deactivate Service
+Controller --> Agent : 200 OK (List<VesselVisitDto>)
+
+@enduml
+

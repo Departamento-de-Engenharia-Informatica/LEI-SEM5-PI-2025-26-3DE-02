@@ -1,0 +1,39 @@
+﻿@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title Level 2 - Logical View: Port Management System Architecture (US2.2.10)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam rectangle {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+Person(agent, "Shipping Agent Representative", "Searches/Views VVNs")
+
+System_Boundary(pms, "Port Management System") {
+    Container(webapp, "Web Application", "ASP.NET Core MVC", "Provides UI for managing vessel visits")
+    Container(api, "API Application", "ASP.NET Core Web API", "Handles business logic and data operations")
+    ContainerDb(db, "Database", "SQL Server", "Stores vessel visits, cargo manifests, and crew data")
+}
+
+Rel(agent, webapp, "Uses", "HTTPS")
+Rel(webapp, api, "Makes API calls to", "HTTPS/REST")
+Rel(api, db, "Reads from and writes to", "ADO.NET/EF Core")
+
+@enduml
+

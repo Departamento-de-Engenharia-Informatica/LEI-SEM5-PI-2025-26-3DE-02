@@ -1,0 +1,177 @@
+@startuml
+!theme plain
+
+title Level 4 - Implementation View: Dock Management Module (US2.2.3)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+    classAttributeIconSize 0
+}
+
+skinparam package {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam class {
+    BackgroundColor #FFF9C4
+    BorderColor #F57F17
+    BorderThickness 2
+}
+
+package "Domain.Dock" {
+    class Docks {
+        - Id : int
+        - Name : string
+        - Location : DockLocation
+        - Length : double
+        - Depth : double
+        - MaxDraft : double
+        - NumberOfSTSCranes : int
+        - AllowedVesselTypes : List<VesselType>
+        --
+        + Update()
+        - ValidateVesselTypeCompatibility()
+    }
+
+    class DockLocation <<record>> {
+        - Terminal : string
+        - Berth : string
+        - X : double
+        - Y : double
+        - Z : double
+    }
+    
+    interface IDocksRepository {
+        + GetDocks() : Task<List<Dock>>
+        + GetDockById(id : int) : Task<Dock>
+        + SearchDocks(nameOrLocation : string) : Task<List<Dock>>
+        + SearchDocksByVesselType(vesselTypeId : int) : Task<List<Dock>>
+        + RegisterDock(dock : Dock) : Task
+        + SaveChangesAsync() : Task
+        + DockExists(name : string, location : DockLocation) : Task<bool>
+        + DockExists(id : int, name : string, location : DockLocation) : Task<bool>
+    }
+}
+
+package "Application.Dock.Dtos" {
+    class CreateDockDto {
+        + Name : string
+        + Terminal : string
+        + Berth : string
+        + Length : double
+        + Depth : double
+        + MaxDraft : double
+        + NumberOfSTSCranes : int
+        + X : double
+        + Y : double
+        + Z : double
+        + AllowedVesselTypeIds : List<int>
+    }
+    
+    class UpdateDockDto {
+        + Name : string
+        + Terminal : string
+        + Berth : string
+        + Length : double
+        + Depth : double
+        + MaxDraft : double
+        + NumberOfSTSCranes : int
+        + X : double
+        + Y : double
+        + Z : double
+        + AllowedVesselTypeIds : List<int>
+    }
+    
+    class DockDto {
+        + Name : string
+        + Terminal : string
+        + Berth : string
+        + Length : double
+        + Depth : double
+        + MaxDraft : double
+        + NumberOfSTSCranes : int
+        + X : double
+        + Y : double
+        + Z : double
+        + AllowedVesselTypeIds : List<int>
+    }
+}
+
+package "Application.Dock" {
+    class DockService {
+        - _docksRepository : IDocksRepository
+        - _vesselTypeRepository : IVesselTypeRepository
+        --
+        + GetDocks() : Task<List<Dock>>
+        + GetDockById(id : int) : Task<Dock>
+        + SearchDocks(nameOrLocation : string) : Task<List<Dock>>
+        + SearchDocksByVesselType(vesselTypeId : int) : Task<List<Dock>>
+        + RegisterDock(newDock : CreateDockDto) : Task<Dock>
+        + UpdateDock(id : int, dto : UpdateDockDto) : Task<DockDto>
+    }
+
+    interface IDockService {
+        + GetDocks() : Task<List<Dock>>
+        + GetDockById(id : int) : Task<Dock>
+        + SearchDocks(nameOrLocation : string) : Task<List<Dock>>
+        + SearchDocksByVesselType(vesselTypeId : int) : Task<List<Dock>>
+        + RegisterDock(newDock : CreateDockDto) : Task<Dock>
+        + UpdateDock(id : int, dto : UpdateDockDto) : Task<DockDto>
+    }
+}
+
+package "Infrastructure.Dock" {
+    class DocksRepository {
+        - _context : ApplicationDbContext
+        --
+        + GetDocks() : Task<List<Dock>>
+        + GetDockById(id : int) : Task<Dock>
+        + SearchDocks(nameOrLocation : string) : Task<List<Dock>>
+        + SearchDocksByVesselType(vesselTypeId : int) : Task<List<Dock>>
+        + RegisterDock(dock : Dock) : Task
+        + SaveChangesAsync() : Task
+        + DockExists(name : string, location : DockLocation) : Task<bool>
+        + DockExists(id : int, name : string, location : DockLocation) : Task<bool>
+    }
+}
+
+package "Infrastructure" {
+    class ApplicationDbContext {
+        + Docks : DbSet<Dock>
+        + VesselTypes : DbSet<VesselType>
+    }
+}
+
+package "WebApi.Controllers" {
+    class DockController {
+        - _service : IDockService
+        --
+        + GetDocks() : Task<ActionResult<List<Dock>>>
+        + GetDockById(id : int) : Task<ActionResult<Dock>>
+        + SearchDocks(nameOrLocation : string, vesselTypeId : int) : Task<IActionResult>
+        + RegisterDock(dto : CreateDockDto) : Task<ActionResult<Dock>>
+        + UpdateDock(id : int, dto : UpdateDockDto) : Task<IActionResult>
+    }
+}
+
+DockController --> IDockService
+IDockService <|.. DockService
+DockService --> IDocksRepository
+IDocksRepository <|.. DocksRepository
+DocksRepository --> ApplicationDbContext
+
+Docks --> DockLocation
+Docks --> "VesselType" : references
+
+DockService --> CreateDockDto
+DockService --> UpdateDockDto
+DockService --> DockDto
+DocksRepository --> Docks
+
+@enduml

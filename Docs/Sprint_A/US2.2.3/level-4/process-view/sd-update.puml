@@ -1,0 +1,110 @@
+@startuml
+!theme plain
+
+title Level 4 - Process View (Sequence Diagram): Update Dock (US2.2.3)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+
+participant "DockService" as Service
+participant "IDocksRepository" as DockRepo
+participant "IVesselTypeRepository" as VesselRepo
+participant "Dock" as DockEntity
+participant "DockLocation" as Location
+
+--> Service : UpdateDock(id, dto)
+activate Service
+
+Service --> DockRepo : GetDockById(id)
+activate DockRepo
+
+alt Dock Not Found
+    DockRepo --> Service : null
+    <-- Service : Throw NotFoundHttpException("Dock not found")
+else Dock Found
+    DockRepo --> Service : Dock entity
+    deactivate DockRepo
+    
+    Service --> Location : new DockLocation(terminal, berth, x, y, z)
+    activate Location
+    Location --> Location : validate terminal and berth
+    Location --> Service : DockLocation Object
+    deactivate Location
+    
+    Service --> DockRepo : DockExists(id, name, location)
+    activate DockRepo
+    
+    alt Duplicate Exists
+        DockRepo --> Service : true
+        <-- Service : Throw ConflictHttpException("Dock with the same\n name or location already exists")
+    else No Duplicate
+        DockRepo --> Service : false
+        deactivate DockRepo
+        
+        Service --> VesselRepo : GetByIdAsync(vesselTypeId) for each ID
+        activate VesselRepo
+        
+        alt Vessel Type Not Found
+            VesselRepo --> Service : null
+            <-- Service : Throw NotFoundHttpException("Vessel type with ID X not found")
+        else All Vessel Types Found
+            VesselRepo --> Service : List<VesselType>
+            deactivate VesselRepo
+            
+            Service --> DockEntity : Update(name, location, length, depth,\n maxDraft, numberOfSTSCranes, allowedVesselTypes)
+            activate DockEntity
+            DockEntity --> DockEntity : validate all fields
+            DockEntity --> DockEntity : ValidateVesselTypeCompatibility()\n(check vessel dimensions vs dock capacity)
+            
+            alt Incompatible Vessel Types
+                DockEntity --> Service : Throw ArgumentException("Incompatible vessel types...")
+                <-- Service : Throw ArgumentException
+            else All Vessel Types Compatible
+                DockEntity --> Service : Success
+                deactivate DockEntity
+                
+                Service --> DockRepo : SaveChangesAsync()
+                activate DockRepo
+                DockRepo --> DockRepo : Save changes to context
+                DockRepo --> Service : Success
+                deactivate DockRepo
+                
+                Service --> Service : Create DockDto
+                <-- Service : DockDto
+            end
+        end
+    end
+end
+deactivate Service
+    
+@enduml

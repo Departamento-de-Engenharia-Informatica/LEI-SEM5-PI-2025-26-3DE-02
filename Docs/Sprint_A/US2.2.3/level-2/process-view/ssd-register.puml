@@ -1,0 +1,63 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title Level 2 - Process View: Register Dock (US2.2.3)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+
+actor "Port Authority Officer" as Officer
+participant "Web Application" as WebApp
+participant "API Application" as API
+participant "Database" as DB
+
+Officer -> WebApp : Fill Dock form with dock details (name, location, physical characteristics,\n number of STS cranes, and allowed vessel types)
+activate WebApp
+
+WebApp -> API : POST /api/dock\n(Dock data)
+activate API
+
+API -> API : Create Dock entity\nValidate vessel type compatibility
+
+API -> DB : Store Dock
+activate DB
+DB --> API : Confirm
+deactivate DB
+
+API --> WebApp : 201 Created\n (Dock registered)
+deactivate API
+
+WebApp --> Officer : Display success\n (Shows registered Dock data)
+deactivate WebApp
+
+@enduml

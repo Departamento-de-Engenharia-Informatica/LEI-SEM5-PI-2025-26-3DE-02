@@ -1,0 +1,92 @@
+@startuml
+!theme plain
+
+title Level 4 - Process View (Sequence Diagram): Register Dock (US2.2.3)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+
+participant "DockService" as Service
+participant "IDocksRepository" as DockRepo
+participant "IVesselTypeRepository" as VesselRepo
+participant "Dock" as DockEntity
+participant "DockLocation" as Location
+
+--> Service : RegisterDock(newDock)
+activate Service
+
+Service --> Location : new DockLocation(terminal, berth, x, y, z)
+activate Location
+Location --> Location : validate terminal and berth
+Location --> Service : DockLocation Object
+deactivate Location
+
+Service --> DockRepo : DockExists(name, location)
+activate DockRepo
+
+alt Dock Already Exists
+    DockRepo --> Service : true
+    <-- Service : Throw ConflictHttpException("Dock with the same\n name or location already exists")
+else Dock Does Not Exist
+    DockRepo --> Service : false
+    deactivate DockRepo
+    
+    Service --> VesselRepo : GetByIdAsync(vesselTypeId) for each ID
+    activate VesselRepo
+    VesselRepo --> Service : List<VesselType>
+    deactivate VesselRepo
+    
+    Service --> DockEntity : new Dock(name, location, length, depth,\n maxDraft, numberOfSTSCranes, allowedVesselTypes)
+    activate DockEntity
+    DockEntity --> DockEntity : Update() - validate all fields
+    DockEntity --> DockEntity : ValidateVesselTypeCompatibility()\n(check vessel dimensions vs dock capacity)
+    
+    alt Incompatible Vessel Types
+        DockEntity --> Service : Throw ArgumentException("Incompatible vessel types...")
+        <-- Service : Throw ArgumentException
+    else All Vessel Types Compatible
+        DockEntity --> Service : Dock Object
+        deactivate DockEntity
+        
+        Service --> DockRepo : RegisterDock(dock)
+        activate DockRepo
+        DockRepo --> DockRepo : Add dock to context\nSaveChangesAsync()
+        DockRepo --> Service : Success
+        deactivate DockRepo
+        
+        <-- Service : Dock entity
+    end
+end
+deactivate Service
+    
+@enduml

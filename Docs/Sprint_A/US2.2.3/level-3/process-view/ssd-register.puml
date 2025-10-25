@@ -1,0 +1,88 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title Level 3 - Process View: Register Dock (US2.2.3)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+
+actor "Port Authority Officer" as Officer
+participant ":DockController" as Controller
+participant ":DockService" as Service
+participant ":DocksRepository" as Repository
+participant "Database" as DB
+
+Officer --> Controller : POST /api/dock\n(CreateDockDto)
+activate Controller
+
+Controller --> Service : RegisterDock(newDock)
+activate Service
+
+Service --> Repository : DockExists(name, location)
+activate Repository
+Repository --> DB : Execute SELECT SQL
+activate DB
+
+alt Dock Already Exists
+DB --> Repository : true
+Repository --> Service : true
+Service --> Controller : Throw ConflictHttpException("Dock with the same\n name or location already exists")
+Controller --> Officer : 409 Conflict
+
+else Dock Does Not Exist
+DB --> Repository : false
+deactivate DB
+Repository --> Service : false
+deactivate Repository
+
+Service --> Service : Fetch vessel types by IDs\nValidate compatibility
+
+Service --> Repository : RegisterDock(dock)
+activate Repository
+
+Repository --> DB : INSERT Dock
+activate DB
+DB --> Repository : Success
+deactivate DB
+
+Repository --> Service : Success
+deactivate Repository
+
+Service --> Controller : Dock entity
+deactivate Service
+
+Controller --> Officer : 201 Created\n(Dock registered)
+end
+deactivate Controller
+
+@enduml
