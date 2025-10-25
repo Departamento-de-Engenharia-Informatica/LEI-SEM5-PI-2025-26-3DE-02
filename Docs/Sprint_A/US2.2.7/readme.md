@@ -41,15 +41,9 @@ All decisions are permanently logged with timestamp, officer ID, and decision ou
 - **US 2.2.5 / 2.2.6 – Shipping Agent and Representative Management:** Representatives can resubmit rejected VVNs.
 - **US 2.2.10 – View VVN Status:** Representatives can track approval/rejection status.
 
-## Analysis
-
-![System Sequence Diagram](svg/system-sequence-diagram-US2.2.7.svg)
-
-The diagram illustrates how a Port Authority Officer reviews a submitted VVN and either approves it with a dock assignment or rejects it with a reason.
-
 ---
 
-## Main API Endpoints
+## 4. Analysis
 
 | Method | Endpoint | Description |
 |---------|-----------|-------------|
