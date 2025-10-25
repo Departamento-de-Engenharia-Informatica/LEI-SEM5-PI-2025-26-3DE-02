@@ -14,15 +14,10 @@ using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
-namespace Application.Tests.Dock;
+namespace WebApi.Tests.Dock;
 
 [Collection("Sequential")]
-/// <summary>
-/// Testes funcionais de caixa opaca com SUT = sistema (isolamento do exterior)
-/// Black-box functional E2E tests with SUT = System (isolated from external dependencies)
-/// Tests the complete API stack: HTTP → Controller → Service → Repository → Database
-/// Uses WebApplicationFactory to host the API in-process with in-memory database
-/// </summary>
+
 public class DockSystemTests : IClassFixture<DockSystemTestsFixture>
 {
     private readonly HttpClient _client;
@@ -84,10 +79,8 @@ public class DockSystemTests : IClassFixture<DockSystemTestsFixture>
             AllowedVesselTypeIds = new List<int> { 1 } // From seeded data
         };
 
-        // Act
         var response = await _client.PostAsJsonAsync("/api/dock", dto);
 
-        // Assert
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var content = await response.Content.ReadFromJsonAsync<Domain.Dock.Dock>(DockSystemTestsFixture.JsonOptions);
         Assert.NotNull(content);
