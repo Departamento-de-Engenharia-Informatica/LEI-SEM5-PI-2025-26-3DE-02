@@ -1,0 +1,95 @@
+@startuml
+
+title Level 3 - Process View: Update Staff Member - Detailed (US2.2.11)
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+
+actor "Logistics Operator" as operator
+participant ":StaffMemberController" as controller
+participant ":StaffMemberService" as service
+participant ":QualificationService" as qualService
+participant ":StaffMemberRepository" as repo
+participant ":UnitOfWork" as uow
+database "Database" as db
+
+operator -> controller : PUT /api/staffmember/{id}\n(UpdateStaffMemberDto)
+activate controller
+
+controller -> service : UpdateStaffMemberAsync(id, shortName,\nemail, phone, qualifications, operationalWindow)
+activate service
+
+service -> repo : FindByIdAsync(id)
+activate repo
+repo -> db : SELECT * FROM StaffMembers\nWHERE Id = {id}
+activate db
+db --> repo : StaffMember record
+deactivate db
+repo --> service : StaffMember entity
+deactivate repo
+
+service -> qualService : ValidateQualificationCodesExistAsync(qualifications)
+activate qualService
+qualService --> service : Validation passed
+deactivate qualService
+
+service -> service : staff.Update(shortName, email,\nphone, qualifications, operationalWindow)
+
+service -> repo : UpdateAsync(staff)
+activate repo
+repo -> db : UPDATE StaffMembers SET ...\nWHERE Id = {id}
+activate db
+db --> repo : Success
+deactivate db
+repo --> service : Success
+deactivate repo
+
+service -> uow : CommitAsync()
+activate uow
+uow -> db : COMMIT TRANSACTION
+activate db
+db --> uow : Success
+deactivate db
+uow --> service : Success
+deactivate uow
+
+service --> controller : Updated StaffMember
+deactivate service
+
+controller -> controller : Map to StaffMemberResponseDto
+
+controller --> operator : 200 OK\n(StaffMemberResponseDto)
+deactivate controller
+
+@enduml

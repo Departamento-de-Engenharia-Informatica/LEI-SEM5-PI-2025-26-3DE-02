@@ -1,0 +1,90 @@
+@startuml
+!theme plain
+
+title Level 4 - Logical View (Detailed Components): Staff Member Management Module (US2.2.11)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+    componentStyle uml2
+}
+
+skinparam rectangle {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam component {
+    BackgroundColor #FFF9C4
+    BorderColor #F57F17
+    BorderThickness 2
+}
+
+rectangle "Staff Member Management API (Backend)" {
+
+    component "StaffMemberController\n(Interface Layer)\n- GetAllStaffMembers()\n- GetStaffMemberById(id)\n- SearchStaffMembers(id, name, status)\n- RegisterStaffMember(dto)\n- UpdateStaffMember(id, dto)\n- DeactivateStaffMember(id)\n- ReactivateStaffMember(id)" as Controller
+    
+    component "IStaffMemberService\n(Application Contract)\n- GetAllStaffMembers()\n- GetStaffMemberById(id)\n- SearchStaffMembers(id, name, status)\n- RegisterStaffMember(dto)\n- UpdateStaffMember(id, dto)\n- DeactivateStaffMember(id)\n- ReactivateStaffMember(id)" as IService
+    
+    component "StaffMemberService\n(Application Service)\n- GetAllStaffMembers()\n- GetStaffMemberById(id)\n- SearchStaffMembers(id, name, status)\n- RegisterStaffMember(dto)\n- UpdateStaffMember(id, dto)\n- DeactivateStaffMember(id)\n- ReactivateStaffMember(id)\n- MapToDto(staffMember)" as Service
+    
+    component "IQualificationService\n(Application Contract)\n- ValidateQualificationCodesExistAsync(codes)" as IQualService
+    
+    component "QualificationService\n(Application Service)\n- ValidateQualificationCodesExistAsync(codes)\n- GetQualificationsByCodes(codes)" as QualService
+    
+    component "IStaffMemberRepository\n(Domain Contract)\n- SearchStaffMembers(id, name, status)\n- StaffMemberExists(id)" as IRepo
+    
+    component "IQualificationRepository\n(Domain Contract)\n- GetQualificationsByCodes(codes)\n- QualificationsExist(codes)" as IQualRepo
+    
+    component "IRepository\n(Domain Shared)\n- GetAllAsync()\n- GetByIdAsync(id)\n- GetByIdsAsync(ids)\n- AddAsync(obj)\n- Remove(obj)" as IBaseRepo
+    
+    component "BaseRepository<TEntity, TId>\n(Infrastructure Shared)\n- Implements IRepository\n- Uses EF Core" as BaseRepo
+    
+    component "StaffMemberRepository\n(Infrastructure Adapter)\n- Implements persistence\n- Uses EF Core" as Repo
+    
+    component "QualificationRepository\n(Infrastructure Adapter)\n- Implements persistence\n- Uses EF Core" as QualRepo
+    
+    component "UnitOfWork\n(Transaction Manager)\n- CommitAsync()\n- Manages DB transactions" as UoW
+    
+    component "IUnitOfWork\n(Transaction Contract)\n- CommitAsync()" as IUoW
+    
+    component "StaffMember\n(Domain Aggregate Root)\n- Update()\n- Deactivate()\n- Reactivate()\n- AddStatusChange()" as Entity
+    
+    component "Qualification\n(Domain Entity)\n- Code\n- Name\n- Description" as QualEntity
+    
+    component "DTOs\n(CreateStaffMemberDto,\n UpdateStaffMemberDto,\n StaffMemberResponseDto)" as DTOs
+    
+    component "Value Objects\n(StaffMemberId, Email, Phone,\n OperationalWindow,\n StatusChangeHistory)" as VOs
+    
+    component "Enums\n(StaffStatus, DayOfWeek)" as Enums
+    
+    component "ApplicationDbContext\n(Persistence Context)\n- StaffMembers DbSet\n- Qualifications DbSet" as Context
+}
+
+Controller --> IService : calls
+IService <.. Service : implements
+Service --> IRepo : uses
+Service --> IQualService : validates qualifications
+IQualService <.. QualService : implements
+QualService --> IQualRepo : uses
+IRepo --> IBaseRepo : extends
+IQualRepo --> IBaseRepo : extends
+BaseRepo ..|> IBaseRepo : implements
+Service --> IUoW : manages transaction
+Service --> DTOs : creates/uses
+Repo ..|> IRepo : implements
+Repo --> Context : persistence access
+QualRepo ..|> IQualRepo : implements
+QualRepo --> Context : persistence access
+Service --> Entity : creates/manipulates
+Entity --> VOs : composed of
+Entity --> Enums : uses
+Entity --> QualEntity : references
+UoW ..|> IUoW : implements
+UoW --> Context : commits
+
+@enduml

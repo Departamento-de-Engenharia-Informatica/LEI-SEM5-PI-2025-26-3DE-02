@@ -1,0 +1,47 @@
+@startuml
+
+title Level 2 - Scenario View: Staff Member Management Use Cases (US2.2.11)
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam usecase {
+    BackgroundColor #FFF9C4
+    BorderColor #F57F17
+    BorderThickness 2
+}
+
+skinparam rectangle {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+actor "Logistics Operator" as operator
+
+rectangle "Web Application" {
+    usecase "Fill registration form" as UC1
+    usecase "Edit staff details" as UC2
+    usecase "Request deactivation" as UC3
+    usecase "Search and filter staff" as UC4
+}
+
+operator --> UC1
+operator --> UC2
+operator --> UC3
+operator --> UC4
+
+
+@enduml

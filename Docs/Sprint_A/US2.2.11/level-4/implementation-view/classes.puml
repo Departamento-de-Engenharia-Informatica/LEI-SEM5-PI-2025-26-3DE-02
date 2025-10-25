@@ -1,0 +1,332 @@
+@startuml
+!theme plain
+
+title Level 4 - Implementation View: Staff Member Management Module (US2.2.11)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+    classAttributeIconSize 0
+}
+
+skinparam package {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam class {
+    BackgroundColor #FFF9C4
+    BorderColor #F57F17
+    BorderThickness 2
+}
+
+package "Domain.Shared" {
+    interface IUnitOfWork {
+        + CommitAsync() : Task<int>
+    }
+    
+    interface IRepository<TEntity, TEntityId> {
+        + GetAllAsync() : Task<List<TEntity>>
+        + GetByIdAsync(id : TEntityId) : Task<TEntity>
+        + AddAsync(obj : TEntity) : Task<TEntity>
+        + Remove(obj : TEntity) : void
+    }
+    
+    class Email {
+        - Value : string
+        + Email(value : string)
+        + ToString() : string
+    }
+    
+    class Phone {
+        - Value : string
+        + Phone(value : string)
+        + ToString() : string
+    }
+    
+    abstract class Entity<TEntityId> {
+        + Id : TEntityId
+    }
+    
+    interface IAggregateRoot {
+    }
+}
+
+package "Domain.Staff" {
+    enum StaffStatus {
+        AVAILABLE
+        UNAVAILABLE
+        INACTIVE
+    }
+    
+    class StaffMember {
+        - Id : StaffMemberId
+        - ShortName : string
+        - Email : Email
+        - Phone : Phone
+        - Qualifications : List<string>
+        - OperationalWindow : OperationalWindow
+        - Status : StaffStatus
+        - CreatedAt : DateTime
+        - UpdatedAt : DateTime
+        - StatusChangeHistory : List<StatusChangeHistory>
+        --
+        + StaffMember(id, shortName, email, phone, qualifications, operationalWindow)
+        + Update(shortName, email, phone, qualifications, operationalWindow) : void
+        + Deactivate() : void
+        + Reactivate() : void
+    }
+    
+    class StaffMemberId {
+        - Value : string
+        + StaffMemberId(value : string)
+        + ToString() : string
+    }
+    
+    class OperationalWindow {
+        - DaysOfWeek : IReadOnlyList<DayOfWeek>
+        - StartHour : TimeSpan
+        - EndHour : TimeSpan
+        --
+        + OperationalWindow(daysOfWeek, startHour, endHour)
+        + ToString() : string
+    }
+    
+    class StatusChangeHistory {
+        - Status : StaffStatus
+        - ChangedAt : DateTime
+        --
+        + StatusChangeHistory(status, changedAt)
+    }
+    
+    class Qualification {
+        - Id : QualificationId
+        - Code : string
+        - Name : string
+        - CreatedAt : DateTime
+        - UpdatedAt : DateTime
+        --
+        + Qualification(code, name)
+        + Update(code, name) : void
+    }
+    
+    class QualificationId {
+        - Value : Guid
+        + QualificationId(value : Guid)
+    }
+    
+    class StaffMemberFilter {
+        + Id : StaffMemberId
+        + Name : string
+        + Status : StaffStatus
+    }
+    
+    interface IStaffMemberRepository {
+        + SaveAsync(staffMember : StaffMember) : Task
+        + FindByIdAsync(id : StaffMemberId) : Task<StaffMember>
+        + FindAllAsync(filter : StaffMemberFilter) : Task<IEnumerable<StaffMember>>
+        + UpdateAsync(staffMember : StaffMember) : Task
+    }
+    
+    interface IQualificationRepository {
+        + GetByIdAsync(id : QualificationId) : Task<Qualification>
+        + AddAsync(qualification : Qualification) : Task
+        + UpdateAsync(qualification : Qualification) : Task
+        + SearchAsync(code : string, name : string) : Task<List<Qualification>>
+        + CodeExistsAsync(code : string) : Task<bool>
+    }
+}
+
+package "Application.Staff.Dtos" {
+    class CreateStaffMemberDto {
+        + Id : string
+        + ShortName : string
+        + Email : string
+        + Phone : string
+        + Qualifications : List<string>
+        + DaysOfWeek : List<DayOfWeek>
+        + StartHour : TimeSpan
+        + EndHour : TimeSpan
+    }
+
+    class UpdateStaffMemberDto {
+        + ShortName : string
+        + Email : string
+        + Phone : string
+        + Qualifications : List<string>
+        + DaysOfWeek : List<DayOfWeek>
+        + StartHour : TimeSpan
+        + EndHour : TimeSpan
+    }
+    
+    class StaffMemberResponseDto {
+        + Id : string
+        + ShortName : string
+        + Email : string
+        + Phone : string
+        + Qualifications : IEnumerable<string>
+        + DaysOfWeek : IEnumerable<DayOfWeek>
+        + StartHour : TimeSpan
+        + EndHour : TimeSpan
+        + Status : StaffStatus
+        + CreatedAt : DateTime
+        + UpdatedAt : DateTime
+    }
+    
+    class CreateQualificationDto {
+        + Code : string
+        + Name : string
+    }
+    
+    class UpdateQualificationDto {
+        + Id : Guid
+        + Code : string
+        + Name : string
+    }
+}
+
+package "Application.Staff" {
+    class StaffMemberService {
+        - _repository : IStaffMemberRepository
+        - _unitOfWork : IUnitOfWork
+        - _qualificationService : QualificationService
+        --
+        + RegisterStaffMemberAsync(id, shortName, email, phone, qualifications, operationalWindow) : Task<StaffMember>
+        + RegisterStaffMemberAsync(dto : CreateStaffMemberDto) : Task<StaffMember>
+        + UpdateStaffMemberAsync(id, shortName, email, phone, qualifications, operationalWindow) : Task<StaffMember>
+        + DeactivateStaffMemberAsync(id : StaffMemberId) : Task
+        + ReactivateStaffMemberAsync(id : StaffMemberId) : Task
+        + GetStaffMemberByIdAsync(id : StaffMemberId) : Task<StaffMember>
+        + SearchStaffMembersAsync(filter : StaffMemberFilter) : Task<IEnumerable<StaffMember>>
+    }
+
+    class QualificationService {
+        - _repo : IQualificationRepository
+        - _unitOfWork : IUnitOfWork
+        --
+        + CreateQualificationAsync(dto : CreateQualificationDto) : Task<Qualification>
+        + UpdateQualificationAsync(dto : UpdateQualificationDto) : Task<Qualification>
+        + SearchQualificationsAsync(code : string, name : string) : Task<List<Qualification>>
+        + ValidateQualificationCodesExistAsync(codes : IEnumerable<string>) : Task
+    }
+}
+
+package "Infrastructure.Staff" {
+    class StaffMemberRepository {
+        - _context : ApplicationDbContext
+        --
+        + SaveAsync(staffMember : StaffMember) : Task
+        + FindByIdAsync(id : StaffMemberId) : Task<StaffMember>
+        + FindAllAsync(filter : StaffMemberFilter) : Task<IEnumerable<StaffMember>>
+        + UpdateAsync(staffMember : StaffMember) : Task
+    }
+    
+    class QualificationRepository {
+        - _context : ApplicationDbContext
+        --
+        + GetByIdAsync(id : QualificationId) : Task<Qualification>
+        + AddAsync(qualification : Qualification) : Task
+        + UpdateAsync(qualification : Qualification) : Task
+        + SearchAsync(code : string, name : string) : Task<List<Qualification>>
+        + CodeExistsAsync(code : string) : Task<bool>
+    }
+    
+    class StaffMemberConfiguration {
+        + Configure(builder : EntityTypeBuilder<StaffMember>) : void
+    }
+    
+    class QualificationConfiguration {
+        + Configure(builder : EntityTypeBuilder<Qualification>) : void
+    }
+}
+
+package "Infrastructure" {
+    class UnitOfWork {
+        - _context : ApplicationDbContext
+        --
+        + CommitAsync() : Task<int>
+    }
+
+    class ApplicationDbContext {
+        + StaffMembers : DbSet<StaffMember>
+        + Qualifications : DbSet<Qualification>
+        --
+        + OnModelCreating(modelBuilder : ModelBuilder) : void
+    }
+    
+    class BaseRepository<TEntity, TEntityId> {
+        # DbSet : DbSet<TEntity>
+        --
+        + GetAllAsync() : Task<List<TEntity>>
+        + GetByIdAsync(id : TEntityId) : Task<TEntity>
+        + AddAsync(obj : TEntity) : Task<TEntity>
+        + Remove(obj : TEntity) : void
+    }
+}
+
+package "WebApi.Controllers" {
+    class StaffMemberController {
+        - _service : StaffMemberService
+        --
+        + Register(dto : CreateStaffMemberDto) : Task<IActionResult>
+        + Update(id : string, dto : UpdateStaffMemberDto) : Task<IActionResult>
+        + Deactivate(id : string) : Task<IActionResult>
+        + Reactivate(id : string) : Task<IActionResult>
+        + GetById(id : string) : Task<IActionResult>
+        + Search(id : string, name : string, status : StaffStatus) : Task<IActionResult>
+    }
+}
+
+' Relationships
+StaffMember --|> Entity
+StaffMember ..|> IAggregateRoot
+StaffMember --> StaffStatus
+StaffMember *-- StaffMemberId
+StaffMember *-- OperationalWindow
+StaffMember *-- StatusChangeHistory
+StaffMember o-- Email
+StaffMember o-- Phone
+
+Qualification --|> Entity
+Qualification *-- QualificationId
+
+StaffMemberController --> StaffMemberService
+StaffMemberController ..> CreateStaffMemberDto
+StaffMemberController ..> UpdateStaffMemberDto
+StaffMemberController ..> StaffMemberResponseDto
+
+StaffMemberService --> IStaffMemberRepository
+StaffMemberService --> QualificationService
+StaffMemberService --> IUnitOfWork
+StaffMemberService ..> StaffMember
+StaffMemberService ..> StaffMemberFilter
+
+QualificationService --> IQualificationRepository
+QualificationService --> IUnitOfWork
+QualificationService ..> Qualification
+QualificationService ..> CreateQualificationDto
+QualificationService ..> UpdateQualificationDto
+
+StaffMemberRepository ..|> IStaffMemberRepository
+StaffMemberRepository --|> BaseRepository
+StaffMemberRepository --> ApplicationDbContext
+
+QualificationRepository ..|> IQualificationRepository
+QualificationRepository --|> BaseRepository
+QualificationRepository --> ApplicationDbContext
+
+UnitOfWork ..|> IUnitOfWork
+UnitOfWork --> ApplicationDbContext
+
+BaseRepository ..|> IRepository
+
+StaffMemberConfiguration ..> StaffMember
+QualificationConfiguration ..> Qualification
+ApplicationDbContext ..> StaffMemberConfiguration
+ApplicationDbContext ..> QualificationConfiguration
+
+@enduml

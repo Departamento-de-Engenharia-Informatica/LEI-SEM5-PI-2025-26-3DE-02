@@ -1,0 +1,116 @@
+@startuml
+
+title Level 4 - Process View: Update Staff Member - Complete Flow (US2.2.11)
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+
+actor "Logistics Operator" as operator
+participant ":StaffMemberController" as controller
+participant ":StaffMemberService" as service
+participant ":QualificationService" as qualService
+participant ":StaffMemberRepository" as repo
+participant "staffMember:StaffMember" as aggregate
+participant ":UnitOfWork" as uow
+database "Database" as db
+
+operator -> controller : PUT /api/staffmember/M12345\n{\n  shortName: "John Doe",\n  email: "john@port.com",\n  qualifications: ["CRANE_OPERATOR", "FORKLIFT"],\n  ...\n}
+activate controller
+
+controller -> controller : Validate ModelState
+
+controller -> service : UpdateStaffMemberAsync(\n  id: StaffMemberId("M12345"),\n  shortName: "John Doe",\n  email: Email("john@port.com"),\n  phone: Phone(...),\n  qualifications: ["CRANE_OPERATOR", "FORKLIFT"],\n  operationalWindow: OperationalWindow(...)\n)
+activate service
+
+service -> repo : FindByIdAsync(StaffMemberId("M12345"))
+activate repo
+repo -> db : SELECT * FROM StaffMembers\nWHERE Id = 'M12345'
+activate db
+db --> repo : StaffMember record
+deactivate db
+repo --> service : staffMember entity
+deactivate repo
+
+alt Staff member found
+    service -> qualService : ValidateQualificationCodesExistAsync(\n  ["CRANE_OPERATOR", "FORKLIFT"])
+    activate qualService
+    qualService --> service : Validation passed
+    deactivate qualService
+    
+    service -> aggregate : Update(\n  shortName: "John Doe",\n  email: Email(...),\n  phone: Phone(...),\n  qualifications: ["CRANE_OPERATOR", "FORKLIFT"],\n  operationalWindow: OperationalWindow(...)\n)
+    activate aggregate
+    note right
+      StaffMember.Update() method:
+      - Updates all properties
+      - Sets UpdatedAt = UtcNow
+      - Validates new values
+      - Does NOT change Status
+    end note
+    aggregate --> service : void
+    deactivate aggregate
+    
+    service -> repo : UpdateAsync(staffMember)
+    activate repo
+    repo -> db : UPDATE StaffMembers\nSET ShortName = 'John Doe',\n    Email = 'john@port.com',\n    Qualifications = '["CRANE_OPERATOR","FORKLIFT"]',\n    UpdatedAt = '2025-10-24T...',\n    ...\nWHERE Id = 'M12345'
+    activate db
+    db --> repo : Success
+    deactivate db
+    repo --> service : Success
+    deactivate repo
+    
+    service -> uow : CommitAsync()
+    activate uow
+    uow -> db : COMMIT TRANSACTION
+    activate db
+    db --> uow : Success
+    deactivate db
+    uow --> service : rowsAffected
+    deactivate uow
+    
+    service --> controller : Updated StaffMember entity
+    deactivate service
+    
+    controller -> controller : Map to StaffMemberResponseDto
+    
+    controller --> operator : 200 OK\n{\n  id: "M12345",\n  shortName: "John Doe",\n  qualifications: ["CRANE_OPERATOR", "FORKLIFT"],\n  updatedAt: "2025-10-24T...",\n  ...\n}
+    
+else Staff member not found
+    service --> controller : throw NotFoundHttpException(\n  "Staff member not found")
+    deactivate service
+    controller --> operator : 404 Not Found\n{ error: "Staff member not found" }
+end
+
+deactivate controller
+
+@enduml

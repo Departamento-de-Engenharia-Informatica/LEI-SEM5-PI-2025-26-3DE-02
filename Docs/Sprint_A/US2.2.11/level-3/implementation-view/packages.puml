@@ -1,0 +1,64 @@
+@startuml
+!theme plain
+
+title Level 3 - Implementation View (Packages): Register, Update, Deactivate and Search Staff Members (US2.2.11)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam package {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam class {
+    BackgroundColor #FFF9C4
+    BorderColor #F57F17
+    BorderThickness 2
+}
+
+package "Port Management System" {
+
+    package "Domain" {
+        package "Staff" {
+            class StaffMember
+            class OperationalWindow
+            class StatusChangeHistory
+            enum StaffStatus
+        }
+    }
+
+    package "Application" {
+        package "Staff" {
+            class StaffMemberService
+            class QualificationService
+        }
+    }
+
+    package "Infrastructure" {
+        package "Staff" {
+            class StaffMemberRepository
+            class QualificationRepository
+        }
+    }
+
+    package "WebApi" {
+        package "Controllers" {
+            class StaffMemberController
+        }
+    }
+}
+
+StaffMemberController --> StaffMemberService
+StaffMemberService --> StaffMemberRepository
+StaffMemberService --> QualificationService
+QualificationService --> QualificationRepository
+StaffMemberRepository --> StaffMember
+
+@enduml

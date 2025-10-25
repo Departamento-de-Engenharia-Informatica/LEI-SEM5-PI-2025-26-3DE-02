@@ -1,0 +1,49 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+title Level 1 - Process View: Update Staff Member (US2.2.11)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+
+actor "Logistics Operator" as operator
+participant "Port Management\nSystem" as System
+
+operator -> System : Update Staff Member with new details\n(Name, Email, Phone, Qualifications,\nOperational Window)
+activate System
+
+alt Success
+    System --> operator : Confirmation message (Staff Member updated)
+else Staff Not Found
+    System --> operator : Error message (staff member not found)
+else Validation Error
+    System --> operator : Error message (invalid data)
+end
+
+deactivate System
+
+@enduml

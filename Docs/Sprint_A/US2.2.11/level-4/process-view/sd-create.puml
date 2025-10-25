@@ -1,0 +1,161 @@
+@startuml
+
+title Level 4 - Process View: Register Staff Member - Complete Flow (US2.2.11)
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+actor "Logistics Operator" as operator
+participant ":StaffMemberController" as controller
+participant ":StaffMemberService" as service
+participant ":QualificationService" as qualService
+participant ":StaffMemberRepository" as repo
+participant ":QualificationRepository" as qualRepo
+participant ":UnitOfWork" as uow
+participant "staffMember:StaffMember" as aggregate
+database "Database" as db
+
+operator -> controller : POST /api/staffmember\n{\n  id: "M12345",\n  shortName: "John Doe",\n  email: "john@port.com",\n  ...\n}
+activate controller
+
+controller -> controller : Validate ModelState
+note right
+  Validates DataAnnotations:
+  - Required fields
+  - Email format
+  - Phone format
+end note
+
+controller -> controller : Convert DTO to domain types
+note right
+  Creates value objects:
+  - StaffMemberId("M12345")
+  - Email("john@port.com")
+  - Phone("+351912345678")
+  - OperationalWindow(...)
+end note
+
+alt Conversion succeeds
+    controller -> service : RegisterStaffMemberAsync(\n  id: StaffMemberId,\n  shortName: "John Doe",\n  email: Email,\n  phone: Phone,\n  qualifications: ["CRANE_OPERATOR"],\n  operationalWindow: OperationalWindow\n)
+    activate service
+
+    service -> repo : FindByIdAsync(id)
+    activate repo
+    repo -> db : SELECT * FROM StaffMembers\nWHERE Id = 'M12345'
+    activate db
+    db --> repo : null (not found)
+    deactivate db
+    repo --> service : null
+    deactivate repo
+
+    alt ID is unique
+        service -> qualService : ValidateQualificationCodesExistAsync(\n  ["CRANE_OPERATOR"])
+        activate qualService
+        
+        qualService -> qualRepo : Check codes exist
+        activate qualRepo
+        qualRepo -> db : SELECT * FROM Qualifications\nWHERE Code IN ('CRANE_OPERATOR')
+        activate db
+        db --> qualRepo : List<Qualification>
+        deactivate db
+        qualRepo --> qualService : Qualifications found
+        deactivate qualRepo
+        
+        alt All qualifications exist
+            qualService --> service : Validation passed
+            deactivate qualService
+            
+            service -> aggregate ** : new StaffMember(\n  id, shortName, email,\n  phone, qualifications,\n  operationalWindow\n)
+            activate aggregate
+            note right
+              StaffMember constructor:
+              - Validates all inputs
+              - Sets Status = AVAILABLE
+              - Sets CreatedAt = UtcNow
+              - Creates initial StatusChangeHistory
+            end note
+            aggregate --> service : staffMember instance
+            deactivate aggregate
+            
+            service -> repo : SaveAsync(staffMember)
+            activate repo
+            repo -> db : INSERT INTO StaffMembers\n(\n  Id, ShortName, Email, Phone,\n  Qualifications, ...\n)\nVALUES ('M12345', ...)
+            activate db
+            db --> repo : Success
+            deactivate db
+            repo --> service : Success
+            deactivate repo
+            
+            service -> uow : CommitAsync()
+            activate uow
+            uow -> db : COMMIT TRANSACTION
+            activate db
+            db --> uow : Success
+            deactivate db
+            uow --> service : rowsAffected
+            deactivate uow
+            
+            service --> controller : StaffMember entity
+            deactivate service
+            
+            controller -> controller : Map to StaffMemberResponseDto
+            note right
+              Creates response DTO with:
+              - All staff member properties
+              - Formatted dates
+              - Status enum
+            end note
+            
+            controller --> operator : 201 Created\nLocation: /api/staffmember/M12345\n{\n  id: "M12345",\n  shortName: "John Doe",\n  status: "AVAILABLE",\n  ...\n}
+            
+        else Qualification not found
+            qualService --> service : throw QualificationNotFoundException
+            deactivate qualService
+            service --> controller : throw QualificationNotFoundException
+            deactivate service
+            controller --> operator : 400 Bad Request\n{ error: "Qualification not found: X" }
+        end
+        
+    else ID already exists
+        service --> controller : throw ConflictHttpException(\n  "Duplicate mecanographic number")
+        deactivate service
+        controller --> operator : 409 Conflict\n{ error: "Duplicate mecanographic number" }
+    end
+    
+else Validation error (DTO)
+    controller --> operator : 400 Bad Request\n{ errors: [...] }
+end
+
+deactivate controller
+
+@enduml
