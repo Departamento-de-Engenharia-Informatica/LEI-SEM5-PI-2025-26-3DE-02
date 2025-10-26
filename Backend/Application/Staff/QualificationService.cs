@@ -4,17 +4,26 @@ using Domain.Staff;
 
 namespace Application.Staff;
 
+/// <summary>
+/// Serviço de aplicação para gestão de qualificações (criação, atualização e pesquisa).
+/// </summary>
 public class QualificationService
 {
     private readonly IQualificationRepository _repo;
     private readonly Domain.Shared.IUnitOfWork _unitOfWork;
     
+    /// <summary>
+    /// Cria o serviço com o repositório de qualificações e unidade de trabalho.
+    /// </summary>
     public QualificationService(IQualificationRepository repo, Domain.Shared.IUnitOfWork unitOfWork)
     {
         _repo = repo;
         _unitOfWork = unitOfWork;
     }
 
+    /// <summary>
+    /// Cria uma nova qualificação a partir do DTO e persiste-a.
+    /// </summary>
     public async Task<Qualification> CreateQualificationAsync(CreateQualificationDto dto)
     {
         if (string.IsNullOrWhiteSpace(dto.Code) || string.IsNullOrWhiteSpace(dto.Name))
@@ -27,6 +36,9 @@ public class QualificationService
     return qualification;
     }
 
+    /// <summary>
+    /// Actualiza uma qualificação existente identificada pelo DTO.
+    /// </summary>
     public async Task<Qualification> UpdateQualificationAsync(UpdateQualificationDto dto)
     {
             var qualification = await _repo.GetByIdAsync(new QualificationId(dto.Id));
@@ -42,11 +54,17 @@ public class QualificationService
     return qualification;
     }
 
+    /// <summary>
+    /// Procura qualificações por código e/ou nome.
+    /// </summary>
     public async Task<List<Qualification>> SearchQualificationsAsync(string? code, string? name)
     {
         return await _repo.SearchAsync(code, name);
     }
 
+    /// <summary>
+    /// Valida que cada código de qualificação existe; lança ArgumentException se algum não existir.
+    /// </summary>
     public async Task ValidateQualificationCodesExistAsync(IEnumerable<string> codes)
     {
         if (codes == null) return;

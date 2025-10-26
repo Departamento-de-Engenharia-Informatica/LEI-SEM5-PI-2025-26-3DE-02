@@ -2,6 +2,10 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Application.Staff.Dtos;
 
+/// <summary>
+/// DTO para registo de um StaffMember via API ou camada de apresentação.
+/// Contém campos obrigatórios para criação de um membro do staff.
+/// </summary>
 public record CreateStaffMemberDto(
     [Required]
     string Id,
@@ -30,6 +34,9 @@ public record CreateStaffMemberDto(
     TimeSpan EndHour
 );
 
+/// <summary>
+/// Variante do DTO de criação que exige explicitamente uma lista de qualificações.
+/// </summary>
 public record CreateStaffMemberDtoWithQualifications(
     [Required]
     string Id,
@@ -58,6 +65,9 @@ public record CreateStaffMemberDtoWithQualifications(
     TimeSpan EndHour
 );
 
+/// <summary>
+/// DTO usado para atualizar um StaffMember existente (campos obrigatórios para alteração).
+/// </summary>
 public record UpdateStaffMemberDto(
     [Required]
     [MaxLength(100)]

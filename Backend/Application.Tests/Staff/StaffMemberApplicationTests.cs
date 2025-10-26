@@ -23,6 +23,10 @@ public class StaffMemberApplicationTests : IAsyncLifetime
     private QualificationService _qualificationService = null!;
     private StaffMemberService _service = null!;
 
+    /// <summary>
+    /// Inicializa o contexto e serviços em memória antes dos testes.
+    /// Creates the in-memory DB, repositories and application services used by tests.
+    /// </summary>
     public async Task InitializeAsync()
     {
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
@@ -42,12 +46,26 @@ public class StaffMemberApplicationTests : IAsyncLifetime
         await SeedQualifications();
     }
 
+    /// <summary>
+    /// Liberta os recursos e apaga a base de dados em memória após os testes.
+    /// Disposes the DB context and deletes the in-memory database.
+    /// </summary>
     public async Task DisposeAsync()
     {
         await _context.Database.EnsureDeletedAsync();
         await _context.DisposeAsync();
     }
 
+    /// <summary>
+    /// Liberta os recursos e apaga a base de dados em memória após os testes.
+    /// Disposes the DB context and deletes the in-memory database.
+    /// </summary>
+
+    /// <summary>
+    /// Testa o fluxo completo de registo de um StaffMember através do serviço de aplicação
+    /// e verifica persitência na base de dados em memória.
+    /// </summary>
+    /// <returns>Task representando a execução assíncrona do teste.</returns>
     [Fact]
     public async Task RegisterStaffMember_CompleteFlow_PersistsToDatabase()
     {
@@ -71,6 +89,10 @@ public class StaffMemberApplicationTests : IAsyncLifetime
         Assert.Equal(StaffStatus.AVAILABLE, retrieved.Status);
     }
 
+    /// <summary>
+    /// Testa o fluxo de atualização de um StaffMember e valida que as alterações são persistidas.
+    /// </summary>
+    /// <returns>Task representando a execução assíncrona do teste.</returns>
     [Fact]
     public async Task UpdateStaffMember_CompleteFlow_PersistsChanges()
     {
@@ -101,6 +123,10 @@ public class StaffMemberApplicationTests : IAsyncLifetime
         Assert.Equal("Jane Smith Updated", retrieved.ShortName);
     }
 
+    /// <summary>
+    /// Testa a desativação de um StaffMember pelo serviço de aplicação e valida alteração de estado.
+    /// </summary>
+    /// <returns>Task representando a execução assíncrona do teste.</returns>
     [Fact]
     public async Task DeactivateStaffMember_CompleteFlow_ChangesStatus()
     {
@@ -124,6 +150,11 @@ public class StaffMemberApplicationTests : IAsyncLifetime
         Assert.Equal(StaffStatus.INACTIVE, retrieved.Status);
     }
 
+    /// <summary>
+    /// Insere qualificações de teste na base de dados em memória para serem validadas
+    /// pelo QualificationService durante os testes de aplicação.
+    /// </summary>
+    /// <returns>Task representando a operação assíncrona de seed.</returns>
     private async Task SeedQualifications()
     {
         var qualifications = new[]
@@ -138,4 +169,5 @@ public class StaffMemberApplicationTests : IAsyncLifetime
         }
         await _unitOfWork.CommitAsync();
     }
+
 }

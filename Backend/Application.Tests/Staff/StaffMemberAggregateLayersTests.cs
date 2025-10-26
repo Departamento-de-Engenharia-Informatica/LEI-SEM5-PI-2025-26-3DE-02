@@ -38,6 +38,11 @@ public class StaffMemberAggregateLayersTests
 
     #region Registration Tests
 
+    /// <summary>
+    /// Verifica o fluxo de registo no nível de agregado+serviço+repositorio,
+    /// assegurando que um novo StaffMember é persistido e a unidade de trabalho comita.
+    /// </summary>
+    /// <returns>Task representando a execução assíncrona do teste.</returns>
     [Fact]
     public async Task RegisterStaffMember_ValidData_SavesAndCommits()
     {
@@ -73,6 +78,10 @@ public class StaffMemberAggregateLayersTests
         _mockUnitOfWork.Verify(u => u.CommitAsync(), Times.Once);
     }
 
+    /// <summary>
+    /// Verifica que a atualização de um StaffMember existente invoca o repositório e o commit.
+    /// </summary>
+    /// <returns>Task representando a execução assíncrona do teste.</returns>
     [Fact]
     public async Task UpdateStaffMember_ValidData_UpdatesAndCommits()
     {
@@ -116,10 +125,19 @@ public class StaffMemberAggregateLayersTests
         _mockUnitOfWork.Verify(u => u.CommitAsync(), Times.Once);
     }
 
+    /// <summary>
+    /// Verifica que a atualização de um StaffMember existente invoca o repositório e o commit.
+    /// </summary>
+    /// <returns>Task representando a execução assíncrona do teste.</returns>
+
     #endregion
 
     #region Status Change Tests
 
+    /// <summary>
+    /// Verifica que desativar um StaffMember altera o estado para INACTIVE e comita a UoW.
+    /// </summary>
+    /// <returns>Task representando a execução assíncrona do teste.</returns>
     [Fact]
     public async Task DeactivateStaffMember_ExistingMember_DeactivatesAndCommits()
     {
@@ -145,6 +163,10 @@ public class StaffMemberAggregateLayersTests
         _mockUnitOfWork.Verify(u => u.CommitAsync(), Times.Once);
     }
 
+    /// <summary>
+    /// Verifica que reativar um StaffMember previamente desativado altera o estado para AVAILABLE.
+    /// </summary>
+    /// <returns>Task representando a execução assíncrona do teste.</returns>
     [Fact]
     public async Task ReactivateStaffMember_InactiveMember_ReactivatesAndCommits()
     {
@@ -171,10 +193,19 @@ public class StaffMemberAggregateLayersTests
         _mockUnitOfWork.Verify(u => u.CommitAsync(), Times.Once);
     }
 
+    /// <summary>
+    /// Verifica que reativar um StaffMember previamente desativado altera o estado para AVAILABLE.
+    /// </summary>
+    /// <returns>Task representando a execução assíncrona do teste.</returns>
+
     #endregion
 
     #region Query Tests
 
+    /// <summary>
+    /// Verifica que a consulta por Id devolve a entidade esperada e que o repositório é chamado.
+    /// </summary>
+    /// <returns>Task representando a execução assíncrona do teste.</returns>
     [Fact]
     public async Task GetStaffMemberById_ExistingId_ReturnsStaffMember()
     {

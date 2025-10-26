@@ -28,6 +28,10 @@ public class StorageAreaAggregateLayersTests
 
     #region Registration Tests
 
+    /// <summary>
+    /// Verifica que o registo de uma StorageArea produz a entidade esperada e efetua commit.
+    /// </summary>
+    /// <returns>Task representando a execução assíncrona do teste.</returns>
     [Fact]
     public async Task RegisterStorageArea_ValidData_SavesAndCommits()
     {
@@ -55,6 +59,10 @@ public class StorageAreaAggregateLayersTests
         _mockUnitOfWork.Verify(u => u.CommitAsync(), Times.Once);
     }
 
+    /// <summary>
+    /// Verifica que a atualização de uma StorageArea existente invoca a UoW e persiste alterações.
+    /// </summary>
+    /// <returns>Task representando a execução assíncrona do teste.</returns>
     [Fact]
     public async Task UpdateStorageArea_ValidData_UpdatesAndCommits()
     {
@@ -91,10 +99,19 @@ public class StorageAreaAggregateLayersTests
         _mockUnitOfWork.Verify(u => u.CommitAsync(), Times.Once);
     }
 
+    /// <summary>
+    /// Verifica que a atualização de uma StorageArea existente invoca a UoW e persiste alterações.
+    /// </summary>
+    /// <returns>Task representando a execução assíncrona do teste.</returns>
+
     #endregion
 
     #region Query Tests
 
+    /// <summary>
+    /// Verifica que a consulta de StorageArea por id devolve a área esperada.
+    /// </summary>
+    /// <returns>Task representando a execução assíncrona do teste.</returns>
     [Fact]
     public async Task GetStorageAreaById_ExistingId_ReturnsStorageArea()
     {
@@ -121,6 +138,10 @@ public class StorageAreaAggregateLayersTests
         _mockRepository.Verify(r => r.GetByIdAsync(It.IsAny<StorageAreaId>()), Times.Once);
     }
 
+    /// <summary>
+    /// Verifica que a pesquisa por localização devolve a lista de áreas correspondente.
+    /// </summary>
+    /// <returns>Task representando a execução assíncrona do teste.</returns>
     [Fact]
     public async Task SearchStorageAreas_ByLocation_ReturnsMatchingAreas()
     {

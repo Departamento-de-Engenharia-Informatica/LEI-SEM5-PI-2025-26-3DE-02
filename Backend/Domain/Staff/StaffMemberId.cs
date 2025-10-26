@@ -2,15 +2,25 @@ using Domain.Shared;
 
 namespace Domain.Staff;
 
+/// <summary>
+/// Identificador tipado para StaffMember.
+/// Fornece conversões implícitas entre string e <see cref="StaffMemberId"/>.
+/// </summary>
 public sealed class StaffMemberId : EntityId, IEquatable<StaffMemberId>
 {
     private StaffMemberId() : base(string.Empty) { }
 
+    /// <summary>
+    /// Cria um novo StaffMemberId a partir de uma string. Lança ArgumentException se vazia.
+    /// </summary>
     public StaffMemberId(string value) : base(value)
     {
         if (string.IsNullOrWhiteSpace(value)) throw new ArgumentException("Id is required", nameof(value));
     }
 
+    /// <summary>
+    /// Representação em string do identificador.
+    /// </summary>
     public override string AsString() => ObjValue?.ToString() ?? string.Empty;
 
     protected override object createFromString(string text) => text;

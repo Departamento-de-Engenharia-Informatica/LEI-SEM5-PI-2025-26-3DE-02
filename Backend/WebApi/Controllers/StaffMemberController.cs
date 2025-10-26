@@ -6,10 +6,18 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace WebApi.Controllers;
 
+/// <summary>
+/// Controller HTTP para operações de StaffMember (endpoints REST).
+/// Tradução leve entre DTOs e o serviço de aplicação.
+/// </summary>
 [ApiController]
 [Route("api/[controller]")]
 public class StaffMemberController(StaffMemberService service) : ControllerBase
 {
+    /// <summary>
+    /// Endpoint POST para registar um novo StaffMember.
+    /// Aceita um <see cref="CreateStaffMemberDto"/> e retorna 201 com o recurso criado.
+    /// </summary>
     [HttpPost]
     public async Task<IActionResult> Register([FromBody] CreateStaffMemberDto dto)
     {
@@ -59,6 +67,9 @@ public class StaffMemberController(StaffMemberService service) : ControllerBase
         }
     }
 
+    /// <summary>
+    /// Endpoint PUT para actualizar um StaffMember existente pelo id de rota.
+    /// </summary>
     [HttpPut("{id}")]
     public async Task<IActionResult> Update(string id, [FromBody] UpdateStaffMemberDto dto)
     {
@@ -91,6 +102,9 @@ public class StaffMemberController(StaffMemberService service) : ControllerBase
         return Ok(response);
     }
 
+    /// <summary>
+    /// Endpoint PATCH para desativar um StaffMember.
+    /// </summary>
     [HttpPatch("{id}/deactivate")]
     public async Task<IActionResult> Deactivate(string id)
     {
@@ -99,6 +113,9 @@ public class StaffMemberController(StaffMemberService service) : ControllerBase
         return Ok();
     }
 
+    /// <summary>
+    /// Endpoint PATCH para reativar um StaffMember previamente desativado.
+    /// </summary>
     [HttpPatch("{id}/reactivate")]
     public async Task<IActionResult> Reactivate(string id)
     {
@@ -107,6 +124,9 @@ public class StaffMemberController(StaffMemberService service) : ControllerBase
         return Ok();
     }
 
+    /// <summary>
+    /// Endpoint GET para obter um StaffMember por id.
+    /// </summary>
     [HttpGet("{id}")]
     public async Task<IActionResult> GetById(string id)
     {
@@ -131,6 +151,9 @@ public class StaffMemberController(StaffMemberService service) : ControllerBase
         return Ok(dto);
     }
 
+    /// <summary>
+    /// Endpoint GET de pesquisa de StaffMembers; suporta filtros querystring (id, name, status).
+    /// </summary>
     [HttpGet]
     public async Task<IActionResult> Search(
         [FromQuery] string? id = null, 

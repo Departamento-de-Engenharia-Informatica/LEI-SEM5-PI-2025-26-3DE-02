@@ -1,6 +1,9 @@
 namespace Domain.Staff;
 using Domain.Shared;
 
+/// <summary>
+/// Estado operacional de um membro do staff.
+/// </summary>
 public enum StaffStatus
 {
     AVAILABLE,
@@ -8,6 +11,10 @@ public enum StaffStatus
     INACTIVE
 }
 
+/// <summary>
+/// Representa um membro do staff como agregado de domínio.
+/// Contém dados identificadores, contactos, qualificações, janela operacional e estado.
+/// </summary>
 public class StaffMember : Domain.Shared.Entity<StaffMemberId>, IAggregateRoot
 {
     // Id is inherited from Entity<StaffMemberId>
@@ -26,6 +33,9 @@ public class StaffMember : Domain.Shared.Entity<StaffMemberId>, IAggregateRoot
     // Parameterless constructor for EF Core
     protected StaffMember() { }
 
+    /// <summary>
+    /// Cria um novo StaffMember com Id tipado e dados obrigatórios.
+    /// </summary>
     public StaffMember(StaffMemberId id, string shortName, Domain.Shared.Email email, Domain.Shared.Phone phone, List<string> qualifications, OperationalWindow operationalWindow)
     {
         if (id is null) throw new ArgumentNullException(nameof(id));
@@ -42,12 +52,17 @@ public class StaffMember : Domain.Shared.Entity<StaffMemberId>, IAggregateRoot
         StatusChangeHistory = new List<StatusChangeHistory> { new StatusChangeHistory(Status, CreatedAt) };
     }
 
-    // Convenience ctor accepting string id for minimal friction
+    /// <summary>
+    /// Construtor de conveniência que aceita Id como string e converte para <see cref="StaffMemberId"/>.
+    /// </summary>
     public StaffMember(string id, string shortName, Domain.Shared.Email email, Domain.Shared.Phone phone, List<string> qualifications, OperationalWindow operationalWindow)
         : this(new StaffMemberId(id), shortName, email, phone, qualifications, operationalWindow)
     {
     }
 
+    /// <summary>
+    /// Actualiza os dados do StaffMember (nome, contactos, qualificações e janela operacional).
+    /// </summary>
     public void Update(string shortName, Domain.Shared.Email email, Domain.Shared.Phone phone, List<string> qualifications, OperationalWindow operationalWindow)
     {
         ShortName = shortName;
@@ -58,6 +73,9 @@ public class StaffMember : Domain.Shared.Entity<StaffMemberId>, IAggregateRoot
         UpdatedAt = DateTime.UtcNow;
     }
 
+    /// <summary>
+    /// Marca o StaffMember como inactivo e regista o histórico de alteração de estado.
+    /// </summary>
     public void Deactivate()
     {
         if (Status != StaffStatus.INACTIVE)
@@ -69,6 +87,9 @@ public class StaffMember : Domain.Shared.Entity<StaffMemberId>, IAggregateRoot
         }
     }
 
+    /// <summary>
+    /// Reativa um StaffMember previamente inactivo e regista o histórico de alteração de estado.
+    /// </summary>
     public void Reactivate()
     {
         if (Status == StaffStatus.INACTIVE)
@@ -81,6 +102,9 @@ public class StaffMember : Domain.Shared.Entity<StaffMemberId>, IAggregateRoot
     }
 }
 
+/// <summary>
+/// Registo histórico de alterações de estado de um <see cref="StaffMember"/>.
+/// </summary>
 public class StatusChangeHistory
 {
     public StaffStatus Status { get; private set; }
@@ -88,6 +112,9 @@ public class StatusChangeHistory
 
     protected StatusChangeHistory() { }
 
+    /// <summary>
+    /// Cria um novo histórico com estado e timestamp da mudança.
+    /// </summary>
     public StatusChangeHistory(StaffStatus status, DateTime changedAt)
     {
         Status = status;
