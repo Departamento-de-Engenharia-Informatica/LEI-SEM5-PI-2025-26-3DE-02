@@ -171,16 +171,16 @@ VesselRecord *-- VesselMeasurements : has
 Dock *-- DockLocation : located at
 
 ' StorageArea Aggregate (internal)
-StorageArea "1" -- "1" StorageAreaId : identified by
-StorageArea "1" -- "1" StorageAreaType : categorized as
+StorageArea *-- StorageAreaId : identified by
+StorageArea *-- StorageAreaType : categorized as
 
 ' Human Resources Aggregate (internal)
-StaffMember "1" -- "1" StaffEmail : has
-StaffMember "1" -- "1" Phone : has
-StaffMember "1" -- "1" OperationalWindow : has
-StaffMember "1" -- "1.." StatusChangeHistory : has
-StaffMember "1" -- "0..*" Qualification : has
-StaffMember "1" -- "1" StaffMemberId : identifiedBy
+StaffMember *-- StaffEmail : has
+StaffMember *-- Phone : has
+StaffMember *-- OperationalWindow : has
+StaffMember *-- StatusChangeHistory : has
+StaffMember *-- Qualification : has
+StaffMember *-- StaffMemberId : identifiedBy
 
 ' Resource Management Aggregate (internal)
 Resource *-- ResourceCode : identified by
@@ -191,7 +191,7 @@ Resource *-- SetupTime : has
 
 ' ---------------- RELATIONSHIPS BETWEEN AGGREGATES (by ID reference only) ----------------
 
-VesselVisitNotification ..> Vessel : references
+VesselVisitNotification ..> VesselRecord : references
 VesselVisitNotification ..> Representative : references 
 Representative ..> Organization : references 
 VesselRecord ..> VesselType : references 
