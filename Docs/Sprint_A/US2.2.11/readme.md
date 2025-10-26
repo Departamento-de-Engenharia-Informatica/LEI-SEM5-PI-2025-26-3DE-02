@@ -1,268 +1,250 @@
-# User Story 2.2.11 – Staff Member Management
+# User Story 2.2.11 — Staff Member Management
 
-## Overview
+## 1. Context
 
-- **As a** Logistics Operator
-- **I want** to register, update, deactivate and search operating staff members
-- **So that** I can reflect the real availability of personnel and ensure that only qualified staff is assigned to resources during planning.
+A Logistics Operator needs to register, update, deactivate/reactivate and search operating staff members so that personnel availability and qualification state is accurately reflected in planning and resource assignment.
 
-## Description
+This user story covers the process of creating, updating, searching, and soft-deleting staff members and tracking status changes for audit and compliance.
 
-This user story focuses on the management of **operating staff members** within the Port Management System.  
-The goal is to maintain an up-to-date record of operational personnel, their qualifications, availability windows, and status, ensuring that only qualified and available staff members are assigned to port resources during operational planning.
+### 1.1 List of issues
 
-## Acceptance Criteria / Comments
+**Analysis:**
 
-- Each staff member must include key attributes such as mecanographic ID, short name, email, phone, qualifications, operational window, and status.
+- Define StaffMember aggregate and supporting value objects (OperationalWindow, StatusChangeHistory).
+- Enforce uniqueness (mecanographic Id, Email, Phone) and implement service-level checks.
+- Model OperationalWindow and ensure validation (days, start/end times).
+- Ensure deactivation is soft (INACTIVE) and status changes are audited.
 
-- The system must validate that the mecanographic ID is unique.
+**Design:**
 
-- Staff members must be searchable by mecanographic ID, name, or status.
+- Define REST API endpoints and DTOs for create/update/search/deactivate/reactivate flows.
+- Map domain validations to clear API error responses.
+- Add database unique constraints for Id, Email and Phone.
 
-- Staff qualifications must reference existing qualification codes maintained in the system.
+**Implementation:**
 
-- The operational window defines the days of the week and time range when the staff member is available.
+- Implement `StaffMember` aggregate, `StaffMemberService` and `StaffMemberRepository`.
+- Implement DTOs, validators and controller mappings.
+- Implement `StatusChangeHistory` recording and add migration for unique indexes.
 
-- Deactivation preserves historical data (soft delete) - the staff member record is not physically removed but marked as INACTIVE.
+**Test:**
 
-- Status changes are audited with a history log (StatusChangeHistory).
+- Unit tests for domain validations and OperationalWindow behavior.
+- Integration tests for API endpoints and uniqueness constraints.
 
-## Dependencies/References
+---
 
-- This requirement is directly related to **Qualification Management** (US 2.2.13), since each staff member must reference valid qualifications.
-- It also relates to **Resource Management** (US 2.2.12), as qualified staff members are assigned to physical resources during operational planning.
-- The system enforces GDPR compliance by preserving staff history even after deactivation.
+## 2. Client Clarifications
 
-## Analysis
+- Mecanographic ID is the primary identifier and must be unique across the system.
+- Email and Phone must also be unique; attempting to assign an email/phone already used by another active record should return a conflict error.
+- Deactivation is a soft delete: the record remains in the database with Status = INACTIVE and is excluded from default search results unless explicitly requested.
 
-The Staff Member module implements a complete CRUD workflow with soft delete capabilities and audit trail for status changes. The implementation follows Domain-Driven Design principles with clear separation between domain logic, application services, and infrastructure concerns.
+---
 
-## Main API Endpoints
+## 3. Requirements
 
-- `POST /api/staffmember` — Register a new staff member
-- `PUT /api/staffmember/{id}` — Update an existing staff member
-- `PATCH /api/staffmember/{id}/deactivate` — Deactivate a staff member (soft delete)
-- `PATCH /api/staffmember/{id}/reactivate` — Reactivate a deactivated staff member
-- `GET /api/staffmember/{id}` — Get details of a specific staff member by mecanographic ID
-- `GET /api/staffmember?id={id}&name={name}&status={status}` — Search and filter staff members
+**As a** Logistics Operator  
+**I want** to register, update, deactivate/reactivate and search operating staff members  
+**So that** accurate personnel availability and qualifications are available for planning.
 
-## StaffMember Model
+### Acceptance Criteria
 
-| Field              | Type                  | Validation                                                                 |
-| ------------------ | --------------------- | -------------------------------------------------------------------------- |
-| Id                 | StaffMemberId (string)| Required, must be unique (mecanographic number)                            |
-| ShortName          | string                | Required, max 100 characters                                               |
-| Email              | Email (value object)  | Required, must be valid email format, **must be unique**                   |
-| Phone              | Phone (value object)  | Required, must be valid phone format, **must be unique**                   |
-| Qualifications     | List<string>          | List of qualification codes (must reference existing qualifications)       |
-| OperationalWindow  | OperationalWindow     | Required, defines days of week and time range (StartHour < EndHour)        |
-| Status             | StaffStatus (enum)    | AVAILABLE, UNAVAILABLE, or INACTIVE                                        |
-| CreatedAt          | DateTime              | Automatically set on creation                                              |
-| UpdatedAt          | DateTime              | Automatically updated on changes                                           |
-| StatusChangeHistory| List<StatusChangeHistory> | Audit trail for all status changes                                     |
+- Each staff member record must include: mecanographic ID, short name, email, phone, qualifications, operational window and status.
+- Mecanographic ID must be unique.
+- Email and phone must be unique across all staff members.
+- Staff members must be searchable by mecanographic ID, name (partial), or status.
+- Operational window must define at least one day and have StartHour < EndHour.
+- Deactivation preserves history (soft delete) and records the status change in StatusChangeHistory.
 
-## StaffStatus Enum
+---
 
-- `AVAILABLE` - Staff member is active and available for assignment
-- `UNAVAILABLE` - Staff member is active but temporarily unavailable
-- `INACTIVE` - Staff member has been deactivated (soft delete)
+## 4. Analysis
 
-## OperationalWindow Value Object
+### 4.1 Domain Model
 
-Represents the time availability of a staff member:
+**Entities:**
 
-| Field       | Type              | Validation                                    |
-| ----------- | ----------------- | --------------------------------------------- |
-| DaysOfWeek  | List<DayOfWeek>   | Required, at least one day must be specified  |
-| StartHour   | TimeSpan          | Required                                      |
-| EndHour     | TimeSpan          | Required, must be after StartHour             |
+- `StaffMember` (Aggregate Root) — core entity with contact, qualifications, operational window and status.
 
-## Validation Rules
+**Value objects:**
 
-- All fields are required when creating or updating a staff member.
-- Mecanographic ID (Id) must be unique across all staff members.
-- **Email must be unique across all staff members** (cannot register with an email already in use).
-- Email must follow standard email format validation.
-- **Phone number must be unique across all staff members** (cannot register with a phone already in use).
-- Phone must follow valid phone format.
-- Qualifications must reference existing qualification codes in the system.
-- OperationalWindow must have at least one day of the week specified.
-- StartHour must be before EndHour in the operational window.
-- Deactivation preserves all historical data (soft delete pattern).
-- Status changes are logged in StatusChangeHistory with timestamp.
-- When updating a staff member, the system allows keeping the same email/phone but prevents using another staff member's email/phone.
+- `OperationalWindow` — days of week, start and end times; validates StartHour < EndHour.
+- `StatusChangeHistory` — timestamped audit entries recording status transitions.
 
-## Example Request (Register)
+**Services:**
+
+- `StaffMemberService` — application service that orchestrates create/update/deactivate/reactivate and enforces cross-entity validation (qualifications existence).
+
+**Repositories:**
+
+- `IStaffMemberRepository` — persistence contract.
+- `StaffMemberRepository` — EF Core implementation.
+
+**DTOs:**
+
+- `CreateStaffMemberDto`, `UpdateStaffMemberDto`, `StaffMemberDto`.
+
+### 4.2 Business Rules
+
+1. Id (mecanographic) is mandatory and unique.
+2. Email and Phone are mandatory and unique.
+3. OperationalWindow must include >=1 day and StartHour < EndHour.
+4. Qualifications assigned must exist in the system.
+5. Deactivation sets Status = INACTIVE and appends an entry to StatusChangeHistory.
+
+---
+
+## 5. Design
+
+### 5.1 Realization
+
+Controller (WebApi) → StaffMemberService (Application) → StaffMemberRepository (Infrastructure) → StaffMember aggregate (Domain) → ApplicationDbContext
+
+### 5.2 Architecture overview
+
+This feature follows the project's DDD layered architecture (Domain, Application, Infrastructure, WebApi). See module structure below.
+
+### 5.3 C4+1 Model Documentation
+
+The system architecture is documented across 4 levels with multiple views. Placeholders below follow the same layout as other user stories and can point to generated diagrams.
+
+#### Level 1 - Context
+
+![Logical view](level-1/logical-view/svg/components-Level_1___Logical_View_for_Port_Management_System_US2_2_11.svg)
+
+![Scenario view](level-1/scenario-view/svg/use-case-Level_1___Scenario_View_for_Port_Management_System_US2_2_11.svg)
+
+Process views (sequence diagrams):
+
+- ![Create](level-1/process-view/svg/ssd-create-Level_1___Process_View__Register_Staff_Member__US2_2_11_.svg)
+- ![Update](level-1/process-view/svg/ssd-update-Level_1___Process_View__Update_Staff_Member__US2_2_11_.svg)
+- ![Deactivate](level-1/process-view/svg/ssd-deactivate-Level_1___Process_View__Deactivate_Staff_Member__US2_2_11_.svg)
+
+#### Level 2 - Container
+
+![Logical view](level-2/logical-view/svg/components-Level_2___Logical_View__Port_Management_System_Architecture__US2_2_11_.svg)
+
+![Implementation view](level-2/implementation-view/svg/packages-Level_2___Implementation_View__Package_Structure__US2_2_11_.svg)
+
+#### Level 3 - Component
+
+![Logical view](level-3/logical-view/svg/components-Level_3___Logical_View__Staff_Member_Component_Architecture__US2_2_11_.svg)
+
+![Implementation view](level-3/implementation-view/svg/packages-Level_3___Implementation_View__Packages___Register__Update__Deactivate_and_Search_Staff_Members__US2_2_11_.svg)
+
+#### Level 4 - Code
+
+![Logical/code view](level-4/logical-view/svg/components-Level_4___Logical_View__Detailed_Components___Staff_Member_Management_Module__US2_2_11_.svg)
+
+---
+
+## 6. API
+
+- GET  /api/staffmembers?name={name}&status={status}&id={id}  — Search/list staff members (pagination & filtering)
+- GET  /api/staffmembers/{id}                                — Get staff member by mecanographic ID
+- POST /api/staffmembers                                     — Create/register a new staff member
+- PUT  /api/staffmembers/{id}                                — Update an existing staff member
+- PATCH /api/staffmembers/{id}/deactivate                    — Deactivate (soft-delete)
+- PATCH /api/staffmembers/{id}/reactivate                    — Reactivate a previously deactivated member
+
+Request/response examples are provided in the Examples section.
+
+---
+
+## 7. Data Model (detailed)
+
+StaffMember
+- Id: string — mecanographic identifier (primary id, unique)
+- ShortName: string — required, max 100 chars
+- Email: string — required, valid email format, unique
+- Phone: string — required, valid phone format, unique
+- Qualifications: List<string> — list of qualification codes (must reference existing qualifications)
+- OperationalWindow: object — value object
+  - DaysOfWeek: List<DayOfWeek> — at least one day required
+  - StartHour: TimeSpan — required
+  - EndHour: TimeSpan — required, must be after StartHour
+- Status: enum — AVAILABLE | UNAVAILABLE | INACTIVE
+- CreatedAt: DateTime — set on create
+- UpdatedAt: DateTime — updated on change
+- StatusChangeHistory: List<StatusChangeHistory> — audit entries with { previousStatus, newStatus, changedBy, timestamp }
+
+## 8. Validation Rules
+
+- All required fields must be present when creating or updating a staff member.
+- Id (mecanographic) must be unique across all staff members. Reject duplicates at the service/repository level.
+- Email must be a valid email address and unique across all staff members. When updating, a staff member may keep their current email but cannot take another staff member's email.
+- Phone must be a valid phone number and unique across all staff members. Updating follows the same uniqueness rule as Email.
+- Qualifications must reference existing qualification codes; invalid codes should be rejected by the application service.
+- OperationalWindow must contain at least one day and StartHour < EndHour.
+- Status transitions must be recorded in `StatusChangeHistory` with timestamp and actor (changedBy) information.
+- Deactivation must be implemented as soft delete: set `Status = INACTIVE`, keep the record and audit the status change.
+- Validation errors should return clear messages and appropriate HTTP status codes (400 Bad Request for invalid input, 409 Conflict for uniqueness violations, 404 Not Found for referenced qualification IDs that do not exist).
+
+---
+
+## 9. Examples
+
+Create request
 
 ```json
-POST /api/staffmember
+POST /api/staffmembers
 {
   "id": "M12345",
   "shortName": "John Doe",
   "email": "john.doe@port.com",
   "phone": "+351912345678",
   "qualifications": ["CRANE_OPERATOR", "FORKLIFT"],
-  "daysOfWeek": [1, 2, 3, 4, 5],
-  "startHour": "08:00:00",
-  "endHour": "17:00:00"
+  "operationalWindow": { "daysOfWeek": [1,2,3,4,5], "startHour": "08:00:00", "endHour": "17:00:00" }
 }
 ```
 
-## Example Response (Success)
+Create response
 
-```json
+```http
 201 Created
+Location: /api/staffmembers/M12345
 {
   "id": "M12345",
   "shortName": "John Doe",
   "email": "john.doe@port.com",
   "phone": "+351912345678",
-  "qualifications": ["CRANE_OPERATOR", "FORKLIFT"],
-  "daysOfWeek": [1, 2, 3, 4, 5],
-  "startHour": "08:00:00",
-  "endHour": "17:00:00",
+  "qualifications": ["CRANE_OPERATOR","FORKLIFT"],
   "status": "AVAILABLE",
-  "createdAt": "2025-10-24T10:30:00Z",
-  "updatedAt": "2025-10-24T10:30:00Z"
+  "createdAt": "2025-10-24T10:30:00Z"
 }
 ```
 
-## Example Request (Update)
-
-```json
-PUT /api/staffmember/M12345
-{
-  "shortName": "John Doe",
-  "email": "john.doe@port.com",
-  "phone": "+351912345678",
-  "qualifications": ["CRANE_OPERATOR", "FORKLIFT", "SAFETY_INSPECTOR"],
-  "daysOfWeek": [1, 2, 3, 4],
-  "startHour": "09:00:00",
-  "endHour": "18:00:00"
-}
-```
-
-## Example Request (Deactivate)
+Deactivate example
 
 ```
-PATCH /api/staffmember/M12345/deactivate
+PATCH /api/staffmembers/M12345/deactivate
 ```
 
-Response:
-```
 200 OK
-```
 
-## Example Request (Search)
+---
 
-```
-GET /api/staffmember?name=John&status=AVAILABLE
-```
+## 8. Technical Implementation (notes)
 
-## Technical Implementation
+- Backend: ASP.NET Core Web API (project uses .NET 6+)
+- Persistence: EF Core with Repository + UnitOfWork patterns
+- Domain: StaffMember aggregate root, OperationalWindow and StatusChangeHistory value objects
+- Application: StaffMemberService with validation and uniqueness checks; QualificationService validates qualification codes
+- WebApi: StaffMemberController maps DTOs to domain commands
 
-### Technology Stack
+## 9. Module structure
 
-- **Backend Framework**: ASP.NET Core Web API (.NET 6+)
-- **Database**: SQL Server (via Entity Framework Core)
-- **Architecture Pattern**: Domain-Driven Design (DDD) with Clean Architecture
-- **Persistence**: Repository Pattern with Unit of Work
-
-### Module Structure
-
-```
 Backend/
-├── Domain/Staff/
-│   ├── StaffMember.cs (Aggregate Root)
-│   ├── StaffMemberId.cs (Value Object)
-│   ├── Qualification.cs (Entity)
-│   ├── QualificationId.cs (Value Object)
-│   ├── OperationalWindow.cs (Value Object)
-│   ├── StaffStatus.cs (Enum)
-│   ├── StatusChangeHistory.cs (Value Object)
-│   ├── IStaffMemberRepository.cs (Interface)
-│   └── IQualificationRepository.cs (Interface)
-├── Application/Staff/
-│   ├── StaffMemberService.cs (Application Service)
-│   ├── QualificationService.cs (Application Service)
-│   └── Dtos/
-│       ├── CreateStaffMemberDto.cs
-│       ├── UpdateStaffMemberDto.cs
-│       └── StaffMemberResponseDto.cs
-├── Infrastructure/Staff/
-│   ├── StaffMemberRepository.cs (Repository Implementation)
-│   ├── StaffMemberConfiguration.cs (EF Core Configuration)
-│   ├── QualificationRepository.cs (Repository Implementation)
-│   └── QualificationConfiguration.cs (EF Core Configuration)
-└── WebApi/Controllers/
-    └── StaffMemberController.cs (REST API Controller)
-```
+- Domain/Staff/ — StaffMember, OperationalWindow, StaffStatus, StatusChangeHistory, repository interfaces
+- Application/Staff/ — StaffMemberService, DTOs, validators
+- Infrastructure/Staff/ — StaffMemberRepository, EF Core configurations, migrations
+- WebApi/Controllers/ — StaffMemberController
 
-### Key Components
+## 10. Business rules & auditing
 
-1. **StaffMember (Aggregate Root)**: Core domain entity with business logic for registration, update, deactivation, and reactivation.
+- Uniqueness for Id/Email/Phone enforced at repository/database level (unique indexes) and at service level to return friendly errors.
+- Status change events recorded with timestamp, previousStatus, newStatus and changedBy in StatusChangeHistory.
 
-2. **StaffMemberService**: Orchestrates business operations, validates qualifications, and coordinates with repositories.
+## 11. Notes
 
-3. **QualificationService**: Validates that qualification codes exist before assigning them to staff members.
-
-4. **StaffMemberRepository**: Handles persistence and retrieval with filtering capabilities.
-
-5. **StaffMemberController**: REST API endpoints with proper HTTP verbs and status codes.
-
-### Business Rules (Domain Layer)
-
-- Staff member ID uniqueness is enforced at both domain and database levels
-- Status transitions are validated (e.g., can only deactivate if not already INACTIVE)
-- All status changes are logged with timestamps
-- Operational window validation ensures logical time ranges
-- Qualification codes are validated against existing qualifications
-
-### Soft Delete Pattern
-
-The system implements soft delete (deactivation) rather than physical deletion to:
-- Preserve historical data for audit and compliance (GDPR)
-- Maintain referential integrity with other entities (e.g., resource assignments)
-- Allow reactivation if needed
-- Track when and why staff members were deactivated
-
-## Architectural Documentation Structure
-
-This documentation follows the **C4 Model** with 4 progressive levels of detail:
-
-### Level 1 - System Context
-- **Logical View**: Shows the Port Management System and external actors (Logistics Operator, IAM Provider, Database)
-- **Process View**: High-level system sequence diagrams for register, update, deactivate, and search operations
-- **Scenario View**: Use case diagram showing Logistics Operator interactions
-
-### Level 2 - Container Level
-- **Implementation View**: Package structure showing Web Application, API, and Database containers
-- **Logical View**: Container architecture with technology choices (ASP.NET Core, SQL Server)
-- **Process View**: Sequence diagrams showing interactions between containers
-- **Scenario View**: Use case diagram at container level
-
-### Level 3 - Component Level
-- **Implementation View**: Detailed package/namespace structure
-- **Logical View**: Component relationships (Controller → Service → Repository → Database)
-- **Physical View**: Deployment diagram showing how components are deployed
-- **Process View**: Detailed sequence diagrams showing component interactions
-
-### Level 4 - Code Level
-- **Implementation View**: Complete class diagram with all classes, interfaces, and relationships
-- **Logical View**: Detailed component diagram showing dependencies
-- **Physical View**: Database schema and infrastructure configuration
-- **Process View**: Detailed sequence diagrams with method calls and data flow
-
-## How to Read the Diagrams
-
-- **`.puml` files**: PlantUML source files that can be rendered using PlantUML tools
-- **`svg/` folders**: Pre-rendered SVG images for quick viewing
-- Follow the progression: Level 1 → Level 2 → Level 3 → Level 4 for increasing detail
-- Each level builds upon the previous, zooming into implementation specifics
-
-## Notes
-
-- This documentation was made based on the actual implemented code in the LEI-SEM5-PI-2025-26-3DE-02 project
-- All class names, method signatures, and relationships reflect the real implementation
-- The diagrams maintain consistency with the Domain-Driven Design approach used throughout the project
-- Status change audit trail provides full traceability for compliance and operational analysis
