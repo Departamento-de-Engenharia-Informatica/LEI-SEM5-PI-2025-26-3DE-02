@@ -14,7 +14,24 @@ skinparam package {
     BackgroundColor #EBF5FB
 }
 
-entity StorageArea {
+
+
+package "StorageArea Aggregate" {
+  entity StorageArea <<Aggregate Root>> {
+   
+  }
+
+  entity StorageArea {
+  }
+  
+  class StorageAreaId <<Value Object>> {
+
+  }
+  
+  enum StorageAreaType <<Value Object>> {
+    YARD
+    WAREHOUSE
+  }
 }
 
 package "Organization Aggregate" {
@@ -71,6 +88,8 @@ package "Human Resources Aggregate" {
   entity StaffMember <<Aggregate Root>> {
   }
   class StaffEmail <<Value Object>>
+
+  class StaffMemberId <<Value Object>>
 
   class Phone <<Value Object>>
 
@@ -151,12 +170,17 @@ VesselRecord *-- VesselMeasurements : has
 ' Dock Aggregate (internal)
 Dock *-- DockLocation : located at
 
+' StorageArea Aggregate (internal)
+StorageArea "1" -- "1" StorageAreaId : identified by
+StorageArea "1" -- "1" StorageAreaType : categorized as
+
 ' Human Resources Aggregate (internal)
-StaffMember *-- StaffEmail : has
-StaffMember *-- Phone : has
-StaffMember *--o{ OperationalWindow : has
-StaffMember *-- StatusChangeHistory : has
-StaffMember *-- Qualification : has
+StaffMember "1" -- "1" StaffEmail : has
+StaffMember "1" -- "1" Phone : has
+StaffMember "1" -- "1" OperationalWindow : has
+StaffMember "1" -- "1.." StatusChangeHistory : has
+StaffMember "1" -- "0..*" Qualification : has
+StaffMember "1" -- "1" StaffMemberId : identifiedBy
 
 ' Resource Management Aggregate (internal)
 Resource *-- ResourceCode : identified by
