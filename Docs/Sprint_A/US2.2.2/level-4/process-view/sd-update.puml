@@ -42,11 +42,16 @@ participant "IVesselTypeRepository" as TypeRepo
 participant "IUnitOfWork" as UoW
 participant "VesselRecord" as VR
 participant "VesselMeasurements" as VM
+database "DataBase" as DB
 
 --> Service : UpdateVesselRecord(imo, dto)
 activate Service
 Service --> Repo : GetByIdAsync(imo)
 activate Repo
+Repo --> DB : Query VesselRecord by imo
+activate DB
+DB --> Repo : VesselRecord data or null
+deactivate DB
 alt Vessel Record Not Found
     Repo --> Service : null
     <-- Service : Throw NotFoundHttpException("Vessel record not found")
@@ -55,6 +60,10 @@ else Vessel Record Found
     deactivate Repo
     Service --> Repo : VesselRecordExists(imo, name, vesselRecord.Id.Value)
     activate Repo
+    Repo --> DB : Check for existing VesselRecord with same IMO or name
+    activate DB
+    DB --> Repo : true/false
+    deactivate DB
     alt Vessel Record with invalid data
     Repo --> Service : true
     <-- Service : Throw ConflictHttpException("Vessel record with\n the same IMO Number or name already exists")
@@ -63,6 +72,10 @@ else Vessel Record Found
     deactivate Repo
     Service --> TypeRepo : GetByIdAsync(id)
     activate TypeRepo
+    TypeRepo --> DB : Query VesselType by id
+    activate DB
+    DB --> TypeRepo : VesselType data or null
+    deactivate DB
     alt Vessel Type Not Found
         TypeRepo --> Service : null
         <-- Service : Throw NotFoundHttpException("Vessel type not found")
@@ -82,6 +95,10 @@ else Vessel Record Found
         Service --> UoW : CommitAsync()
         Service --> Repo : GetByIdAsync(imo)
         activate Repo
+        Repo --> DB : Query VesselRecord by imo
+        activate DB
+        DB --> Repo : Updated VesselRecord data or null
+        deactivate DB
         alt Updated Vessel Record Not Found
             Repo --> Service : null
             Service --> Service : Throw NotFoundHttpException("Vessel record not found")

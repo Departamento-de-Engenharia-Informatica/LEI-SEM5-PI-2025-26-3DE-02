@@ -14,15 +14,12 @@ The system provides comprehensive search and filtering capabilities by vessel (I
 
 - Identify query requirements for viewing VVNs with various filters.
 - Define authorization rules: own notifications vs. organization-wide visibility.
-- Establish data model for status tracking and decision history.
 - Define domain model following DDD principles.
-- Ensure performance with proper indexing and eager loading.
 
 **Design:**
 
 - Define service and repository API for query operations with multiple filter criteria.
 - Model the flows and components in C4+1 diagrams (4 levels with multiple views).
-- Design query patterns supporting single and combined filters.
 - Ensure efficient database queries with proper includes.
 
 **Implementation:**
@@ -35,8 +32,6 @@ The system provides comprehensive search and filtering capabilities by vessel (I
 
 **Test:**
 
-- Validate query operations with various filter combinations.
-- Test authorization: representative can view own and organization's notifications.
 - Test search by IMO number returns correct vessels.
 - Test filter by status returns only matching notifications.
 - Test filter by representative returns correct subset.
@@ -473,12 +468,12 @@ GET /api/vessel-visits?status=Approved
 ### 5.13 Example Request (Filter by Representative)
 
 ```http
-GET /api/vessel-visits?representativeId=101
+GET /api/vessel-visits?representativeId=230514553
 ```
 
 ### 5.14 Example Response (Filter by Representative)
 
-Returns all VVNs created by representative 101, ordered by creation date (most recent first).
+Returns all VVNs created by representative 230514553, ordered by creation date (most recent first).
 
 ```
 200 OK
@@ -489,7 +484,7 @@ Returns all VVNs created by representative 101, ordered by creation date (most r
     "estimatedArrival": "2025-12-01T07:00:00Z",
     "estimatedDeparture": "2025-12-02T19:00:00Z",
     "status": "InProgress",
-    "createdBy": 101,
+    "createdBy": 230514553,
     "createdAt": "2025-10-22T11:00:00Z",
     "updatedAt": "2025-10-22T11:00:00Z",
     ...
@@ -549,12 +544,12 @@ Returns VVNs where `CreatedAt` or `UpdatedAt` falls within the specified range.
 ### 5.17 Example Request (Get by Organization)
 
 ```http
-GET /api/vessel-visits/101/by-organization
+GET /api/vessel-visits/230514553/by-organization
 ```
 
 ### 5.18 Example Response (Get by Organization)
 
-Returns all VVNs created by representatives from the same organization as representative 101.
+Returns all VVNs created by representatives from the same organization as representative 230514553.
 
 ```
 200 OK
@@ -563,54 +558,34 @@ Returns all VVNs created by representatives from the same organization as repres
     "id": 1,
     "imoNumber": "IMO 1234567",
     "status": "Approved",
-    "createdBy": 101,
+    "createdBy": 230514553,
     ...
   },
   {
     "id": 3,
     "imoNumber": "IMO 1234567",
     "status": "InProgress",
-    "createdBy": 101,
+    "createdBy": 230514553,
     ...
   },
   {
     "id": 4,
     "imoNumber": "IMO 5555555",
     "status": "Submitted",
-    "createdBy": 103,
+    "createdBy": 285794604,
     ...
   }
 ]
 ```
 
-**Note:** Representative 103 works for the same organization as representative 101.
+**Note:** Representative 285794604 works for the same organization as representative 230514553.
 
 ### 5.21 Error Handling
 
 - Non-existent VVN (for GetById) → `404 Not Found` with message: "Vessel visit with ID {id} not found."
 - Invalid status value → `400 Bad Request` with message about valid status values.
 - Invalid date format → `400 Bad Request` with message about expected date format.
-- Time range with `from` > `to` → `400 Bad Request` with message: "From date must be before To date."
 - Representative not found (for organization query) → `404 Not Found` with message: "Representative not found."
-- Unauthorized access (different organization) → `403 Forbidden` (if authorization is enforced at API level).
-
-**Example Error Response (Invalid Status):**
-
-```
-400 Bad Request
-{
-  "error": "Invalid status value. Valid values are: InProgress, Submitted, Approved, Rejected."
-}
-```
-
-**Example Error Response (VVN Not Found):**
-
-```
-404 Not Found
-{
-  "error": "Vessel visit with ID 999 not found."
-}
-```
 
 ### 5.22 Acceptance Tests
 
@@ -673,9 +648,6 @@ The implementation follows the design specified in the C4+1 diagrams. Key compon
 
 - Maintains immutable collections for cargo manifests, crew members, and decision log.
 - Status field tracks current state (InProgress, Submitted, Approved, Rejected).
-- `AssignedDockId` is set only when status changes to Approved.
-- `RejectionReason` is set only when status changes to Rejected.
-- `DecisionLog` maintains audit trail of all status changes.
 - `CreatedBy` field links VVN to creating representative.
 - `CreatedAt` and `UpdatedAt` timestamps support time-based filtering.
 
@@ -700,7 +672,6 @@ The implementation follows the design specified in the C4+1 diagrams. Key compon
 - Maps domain entities to DTOs with full nested data.
 - Handles NotFoundHttpException when VVN doesn't exist.
 - Supports multiple query criteria through separate methods.
-- Includes decision log in standard VVN DTO or separately via dedicated endpoint.
 
 **VesselVisitController:**
 
@@ -708,14 +679,12 @@ The implementation follows the design specified in the C4+1 diagrams. Key compon
 - Route: `GET /api/vessel-visits?imoNumber=...&status=...&representativeId=...&from=...&to=...`
 - Checks query parameters in order and calls appropriate service method.
 - Separate endpoint for organization-wide query: `GET /api/vessel-visits/{representativeId}/by-organization`
-- Returns 200 OK with results (empty list if no matches).
 
 **Performance Optimization:**
 
 - Eager loading prevents N+1 query problems.
 - DateTime fields are indexed for time-range queries.
 - Representative and organization lookups use indexed foreign keys.
-- Query results are not paginated initially (can be added if needed).
 
 ---
 
@@ -733,15 +702,8 @@ The implementation follows the design specified in the C4+1 diagrams. Key compon
 ### Testing
 
 - Functionality can be tested via API endpoints using tools like **Postman**, **Swagger/Scalar**, or **curl**.
-- Unit tests cover:
-  - Service query methods with various filter combinations
-  - Repository query implementations
-  - DTO mapping with nested entities
-  - Authorization logic (own vs. organization VVNs)
 - Integration tests verify:
   - End-to-end query workflows
-  - Database query efficiency (N+1 prevention)
-  - Filter combinations return correct results
   - Organization-wide queries include correct representatives
 
 This functionality ensures that Shipping Agent Representatives have complete visibility into their vessel visit notifications, supporting effective communication with the Port Authority and enabling proactive operational planning.
@@ -750,9 +712,4 @@ This functionality ensures that Shipping Agent Representatives have complete vis
 
 ## 8. Observations
 
-- Query performance can be optimized with database indexing on `CreatedBy`, `Status`, `ImoNumber`, `CreatedAt`, and `UpdatedAt` fields.
-- Future enhancements may include pagination for large result sets, especially for organization-wide queries.
-- Real-time notifications could be added to alert representatives when VVN status changes.
-- Authorization middleware could be added at the API level to enforce organization boundaries.
-- The decision log provides full audit trail for compliance and dispute resolution.
-- Time-based filtering includes both creation and update times to capture initial submission and subsequent decisions.
+- DTO mapping Rejected and Approved only important information to reduce payload size.

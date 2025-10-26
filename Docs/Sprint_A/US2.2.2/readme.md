@@ -28,21 +28,18 @@ The system ensures that all vessel records have valid, unique IMO numbers with c
 
 **Implementation:**
 
-- Implement `VesselRecordService` with Create, Read, Update, and Search operations.
+- Implement `VesselRecordService` with Create, Update and Search operations.
 - Implement `VesselRecord` aggregate root with business logic and invariants.
 - Implement value objects `Imo` (with check digit validation) and `VesselMeasurements` for encapsulation.
 - Persist via `VesselRecordRepository` and `UnitOfWork`.
 - Expose REST API endpoints via `VesselRecordController`.
-- Implement cross-aggregate validation with VesselType.
 
 **Test:**
 
 - Validate create success with proper data.
 - Validate all field requirements and constraints.
-- Test IMO number format and check digit validation.
 - Test vessel measurements vs. vessel type limits validation.
 - Test realistic proportion validations (beam < length, draft < beam/2).
-- Test search and filter functionality by IMO, name, and operator.
 - Test duplicate IMO/name prevention.
 - Test update operations with conflict detection.
 
@@ -54,6 +51,7 @@ The system ensures that all vessel records have valid, unique IMO numbers with c
 - Vessel names must be unique across all vessel records to prevent confusion.
 - Vessel measurements (length, beam, draft) must not exceed the maximum values defined in the associated vessel type.
 - Vessel types must exist in the system before vessels can be registered (US 2.2.1 dependency).
+- Shipping Agent Organizations are not the same as owner and/or operators.
 
 ---
 
@@ -358,7 +356,7 @@ Location: /api/vessel-record/IMO 1234567
   "vesselType": {
     "name": "Container Ship",
     "description": "Vessel designed to carry containers.",
-    "capacity": 5000,
+    "capacity": 1600,
     "maxNumberOfRows": 20,
     "maxNumberOfBays": 10,
     "maxNumberOfTiers": 8
@@ -388,7 +386,7 @@ GET /api/vessel-record
     "vesselType": {
       "name": "Container Ship",
       "description": "Vessel designed to carry containers.",
-      "capacity": 5000,
+      "capacity": 1600,
       "maxNumberOfRows": 20,
       "maxNumberOfBays": 10,
       "maxNumberOfTiers": 8
@@ -405,7 +403,7 @@ GET /api/vessel-record
     "vesselType": {
       "name": "Bulk Carrier",
       "description": "Vessel designed to carry bulk cargo.",
-      "capacity": 3000,
+      "capacity": 700,
       "maxNumberOfRows": 15,
       "maxNumberOfBays": 8,
       "maxNumberOfTiers": 6
@@ -435,7 +433,7 @@ GET /api/vessel-record/IMO 1234567
   "vesselType": {
     "name": "Container Ship",
     "description": "Vessel designed to carry containers.",
-    "capacity": 5000,
+    "capacity": 1600,
     "maxNumberOfRows": 20,
     "maxNumberOfBays": 10,
     "maxNumberOfTiers": 8
@@ -465,7 +463,7 @@ GET /api/vessel-record/search?imoOrNameOrOperator=pacific
     "vesselType": {
       "name": "Container Ship",
       "description": "Vessel designed to carry containers.",
-      "capacity": 5000,
+      "capacity": 1600,
       "maxNumberOfRows": 20,
       "maxNumberOfBays": 10,
       "maxNumberOfTiers": 8
@@ -507,33 +505,6 @@ PUT /api/vessel-record/IMO 1234567
 - Duplicate IMO or name → `409 Conflict` with message: "Vessel record with the same IMO Number or name already exists".
 - Non-existent vessel type → `404 Not Found` with message: "Vessel type not found".
 - Non-existent vessel record (for update/get) → `404 Not Found` with message: "Vessel Record not found".
-
-**Example Error Response (Invalid IMO Check Digit):**
-
-```
-400 Bad Request
-{
-  "error": "Invalid IMO check digit"
-}
-```
-
-**Example Error Response (Measurements Exceed Limits):**
-
-```
-409 Conflict
-{
-  "error": "Vessel measurements exceed the maximum allowed for the selected vessel type"
-}
-```
-
-**Example Error Response (Duplicate Name):**
-
-```
-409 Conflict
-{
-  "error": "Vessel record with the same IMO Number or name already exists"
-}
-```
 
 ### 5.18 Acceptance Tests
 
@@ -649,18 +620,11 @@ The implementation follows the design specified in the C4+1 diagrams. Key compon
 
 - Functionality can be tested via API endpoints using tools like **Postman**, **Swagger/Scalar**, or **curl**.
 - Unit tests cover:
-  - IMO check digit calculation algorithm
-  - IMO format validation (various invalid formats)
   - Domain entity validation logic
   - Value object constraints
-  - Service layer business rules (cross-aggregate validation)
   - Measurements vs. vessel type limits validation
-  - Repository search functionality
 - Integration tests verify:
   - End-to-end API workflows
-  - Database persistence
-  - Transaction handling
-  - Eager loading of vessel type information
 
 This functionality ensures that vessel records are properly managed, providing accurate vessel information for visit notifications and supporting consistent operations across the port management system.
 
@@ -669,7 +633,5 @@ This functionality ensures that vessel records are properly managed, providing a
 ## 8. Observations
 
 - The IMO number check digit algorithm follows the international standard for vessel identification.
-- Future enhancements may include vessel flag state, build year, and additional classification details.
-- Vessel record updates do not cascade to existing vessel visit notifications; this maintains historical accuracy.
 - Physical measurements must comply with both VesselMeasurements constraints (realistic proportions) and VesselType limits (operational constraints).
 - The system prevents orphaned vessel records by requiring a valid vessel type reference before creation.
