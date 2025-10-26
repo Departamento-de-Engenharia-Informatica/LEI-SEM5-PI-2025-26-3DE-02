@@ -51,4 +51,3 @@ public class ContainerID : IValueObject
         return Value?.GetHashCode() ?? 0;
     }
 }
-

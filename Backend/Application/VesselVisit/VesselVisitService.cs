@@ -346,7 +346,7 @@ public class VesselVisitService : IVesselVisitService
     private static CargoManifestDto MapCargoManifestToDto(CargoManifest manifest)
     {
         return new CargoManifestDto(
-            manifest.Id.AsInt(),
+            manifest.Id?.AsInt() ?? 0,
             manifest.ManifestType,
             manifest.Containers.Select(MapContainerToDto).ToList());
     }
@@ -365,7 +365,7 @@ public class VesselVisitService : IVesselVisitService
     private static VesselVisitDecisionDto MapDecisionToDto(VesselVisitDecision decision)
     {
         return new VesselVisitDecisionDto(
-            decision.Id.AsInt(),
+            decision.Id?.AsInt() ?? 0,
             decision.DecisionType,
             decision.OfficerId,
             decision.AssignedDockId,

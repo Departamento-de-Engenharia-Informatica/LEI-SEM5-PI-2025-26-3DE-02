@@ -423,7 +423,7 @@ public class VesselVisitServiceTests
             .ReturnsAsync(vesselVisit);
 
         // Act
-        var result = await _service.Update(1, dto);
+        var result = await _service.Update(1, dto, 123456789);
 
         // Assert
         Assert.NotNull(result);
@@ -443,7 +443,7 @@ public class VesselVisitServiceTests
             .ReturnsAsync((Domain.VesselVisit.VesselVisit?)null);
 
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<NotFoundHttpException>(() => _service.Update(999, dto));
+        var exception = await Assert.ThrowsAsync<NotFoundHttpException>(() => _service.Update(999, dto, 123456789));
         Assert.Contains("Vessel visit with ID 999 not found", exception.Message);
     }
 
@@ -456,7 +456,7 @@ public class VesselVisitServiceTests
             DateTimeOffset.UtcNow.AddDays(1)); // Departure before arrival
 
         // Act & Assert
-        await Assert.ThrowsAsync<ArgumentException>(() => _service.Update(1, dto));
+        await Assert.ThrowsAsync<ArgumentException>(() => _service.Update(1, dto, 123456789));
     }
 
     #endregion
@@ -474,7 +474,7 @@ public class VesselVisitServiceTests
             .ReturnsAsync(vesselVisit);
 
         // Act
-        var result = await _service.Submit(1);
+        var result = await _service.Submit(1, 123456789);
 
         // Assert
         Assert.NotNull(result);
@@ -491,7 +491,7 @@ public class VesselVisitServiceTests
             .ReturnsAsync((Domain.VesselVisit.VesselVisit?)null);
 
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<NotFoundHttpException>(() => _service.Submit(999));
+        var exception = await Assert.ThrowsAsync<NotFoundHttpException>(() => _service.Submit(999, 123456789));
         Assert.Contains("Vessel visit with ID 999 not found", exception.Message);
     }
 
@@ -513,7 +513,7 @@ public class VesselVisitServiceTests
             .ReturnsAsync(vesselVisit);
 
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.Submit(1));
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.Submit(1, 123456789));
         Assert.Contains("Crew information is required", exception.Message);
     }
 
@@ -898,7 +898,7 @@ public class VesselVisitServiceTests
             .ReturnsAsync(vesselVisit);
 
         // Act
-        var result = await _service.AddCargoManifest(1, dto);
+        var result = await _service.AddCargoManifest(1, dto, 123456789);
 
         // Assert
         Assert.NotNull(result);
@@ -921,7 +921,7 @@ public class VesselVisitServiceTests
             .ReturnsAsync((Domain.VesselVisit.VesselVisit?)null);
 
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<NotFoundHttpException>(() => _service.AddCargoManifest(999, dto));
+        var exception = await Assert.ThrowsAsync<NotFoundHttpException>(() => _service.AddCargoManifest(999, dto, 123456789));
         Assert.Contains("Vessel visit with ID 999 not found", exception.Message);
     }
 
@@ -943,7 +943,7 @@ public class VesselVisitServiceTests
             .ReturnsAsync(vesselVisit);
 
         // Act
-        var result = await _service.RemoveCargoManifest(1, ManifestType.Loading);
+        var result = await _service.RemoveCargoManifest(1, ManifestType.Loading, 123456789);
 
         // Assert
         Assert.NotNull(result);
@@ -960,7 +960,7 @@ public class VesselVisitServiceTests
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<NotFoundHttpException>(() => 
-            _service.RemoveCargoManifest(999, ManifestType.Loading));
+            _service.RemoveCargoManifest(999, ManifestType.Loading, 123456789));
         Assert.Contains("Vessel visit with ID 999 not found", exception.Message);
     }
 
@@ -984,7 +984,7 @@ public class VesselVisitServiceTests
             .ReturnsAsync(vesselVisit);
 
         // Act
-        var result = await _service.AddCrewMembers(1, crewMembers);
+        var result = await _service.AddCrewMembers(1, crewMembers, 123456789);
 
         // Assert
         Assert.NotNull(result);
@@ -1005,7 +1005,7 @@ public class VesselVisitServiceTests
             .ReturnsAsync((Domain.VesselVisit.VesselVisit?)null);
 
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<NotFoundHttpException>(() => _service.AddCrewMembers(999, crewMembers));
+        var exception = await Assert.ThrowsAsync<NotFoundHttpException>(() => _service.AddCrewMembers(999, crewMembers, 123456789));
         Assert.Contains("Vessel visit with ID 999 not found", exception.Message);
     }
 
