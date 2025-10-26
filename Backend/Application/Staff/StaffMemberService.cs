@@ -40,6 +40,14 @@ public class StaffMemberService : IStaffMemberService
         if (existing != null)
             throw new Domain.Common.ConflictHttpException("Duplicate mecanographic number");
 
+        // Prevent duplicate email
+        if (await _repository.ExistsByEmailAsync(email))
+            throw new Domain.Common.ConflictHttpException("Email already in use");
+
+        // Prevent duplicate phone
+        if (await _repository.ExistsByPhoneAsync(phone))
+            throw new Domain.Common.ConflictHttpException("Phone number already in use");
+
         // Validate qualification codes exist before creating the staff member
         var safeQualifications = qualifications ?? new List<string>();
         await _qualificationService.ValidateQualificationCodesExistAsync(safeQualifications);
@@ -59,6 +67,14 @@ public class StaffMemberService : IStaffMemberService
         var staff = await _repository.FindByIdAsync(id);
         if (staff == null)
             throw new Domain.Common.NotFoundHttpException("Staff member not found");
+
+        // Prevent duplicate email (excluding current staff member)
+        if (await _repository.ExistsByEmailAsync(email, id))
+            throw new Domain.Common.ConflictHttpException("Email already in use by another staff member");
+
+        // Prevent duplicate phone (excluding current staff member)
+        if (await _repository.ExistsByPhoneAsync(phone, id))
+            throw new Domain.Common.ConflictHttpException("Phone number already in use by another staff member");
 
     // Validate qualification codes exist
     var safeQualifications = qualifications ?? new List<string>();

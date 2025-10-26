@@ -25,6 +25,16 @@ public interface IStaffMemberRepository
     /// Actualiza um StaffMember existente no repositório.
     /// </summary>
     Task UpdateAsync(StaffMember staffMember);
+
+    /// <summary>
+    /// Verifica se existe um StaffMember com o email especificado, excluindo opcionalmente um ID.
+    /// </summary>
+    Task<bool> ExistsByEmailAsync(Domain.Shared.Email email, StaffMemberId? excludeId = null);
+
+    /// <summary>
+    /// Verifica se existe um StaffMember com o telefone especificado, excluindo opcionalmente um ID.
+    /// </summary>
+    Task<bool> ExistsByPhoneAsync(Domain.Shared.Phone phone, StaffMemberId? excludeId = null);
 }
 
 /// <summary>

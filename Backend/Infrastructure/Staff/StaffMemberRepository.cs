@@ -61,4 +61,36 @@ public class StaffMemberRepository : BaseRepository<StaffMember, StaffMemberId>,
         DbSet.Update(staffMember);
         return Task.CompletedTask;
     }
+
+    /// <summary>
+    /// Verifica se existe um StaffMember com o email especificado, excluindo opcionalmente um ID.
+    /// </summary>
+    public async Task<bool> ExistsByEmailAsync(Domain.Shared.Email email, Domain.Staff.StaffMemberId? excludeId = null)
+    {
+        var emailValue = email.Value;
+        var query = DbSet.Where(s => s.Email != null && s.Email.Value == emailValue);
+        
+        if (excludeId is not null)
+        {
+            query = query.Where(s => s.Id != excludeId);
+        }
+        
+        return await query.AnyAsync();
+    }
+
+    /// <summary>
+    /// Verifica se existe um StaffMember com o telefone especificado, excluindo opcionalmente um ID.
+    /// </summary>
+    public async Task<bool> ExistsByPhoneAsync(Domain.Shared.Phone phone, Domain.Staff.StaffMemberId? excludeId = null)
+    {
+        var phoneValue = phone.Value;
+        var query = DbSet.Where(s => s.Phone != null && s.Phone.Value == phoneValue);
+        
+        if (excludeId is not null)
+        {
+            query = query.Where(s => s.Id != excludeId);
+        }
+        
+        return await query.AnyAsync();
+    }
 }
