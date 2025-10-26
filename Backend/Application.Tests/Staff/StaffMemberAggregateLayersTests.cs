@@ -1,5 +1,6 @@
 using Application.Staff;
 using Application.Staff.Dtos;
+using Domain.Common;
 using Domain.Shared;
 using Domain.Staff;
 using Moq;
@@ -129,6 +130,162 @@ public class StaffMemberAggregateLayersTests
     /// Verifica que a atualização de um StaffMember existente invoca o repositório e o commit.
     /// </summary>
     /// <returns>Task representando a execução assíncrona do teste.</returns>
+
+    #endregion
+
+    #region Additional Negative / Edge Tests
+
+    [Fact]
+    public async Task RegisterStaffMember_DuplicateId_ThrowsConflict()
+    {
+        // Arrange: repository already contains a member with same id
+        var existingMember = new StaffMember(
+            new StaffMemberId("SM-EXIST-001"),
+            "Existing",
+            new Email("exist@example.com"),
+            new Phone("+351000000000"),
+            new List<string>(),
+            new OperationalWindow(new List<DayOfWeek>{ DayOfWeek.Monday }, new TimeSpan(8,0,0), new TimeSpan(17,0,0))
+        );
+
+        _mockRepository.Setup(r => r.FindByIdAsync(It.IsAny<StaffMemberId>()))
+            .ReturnsAsync(existingMember);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<ConflictHttpException>(async () =>
+            await _service.RegisterStaffMemberAsync(
+                new StaffMemberId("SM-EXIST-001"),
+                "Any",
+                new Email("a@a.com"),
+                new Phone("+351111111111"),
+                new List<string>(),
+                new OperationalWindow(new List<DayOfWeek>{ DayOfWeek.Monday }, new TimeSpan(8,0,0), new TimeSpan(17,0,0))
+            )
+        );
+    }
+
+    [Fact]
+    public async Task RegisterStaffMember_InvalidQualification_ThrowsArgumentException()
+    {
+        // Arrange: qualification repo reports codes do not exist
+        _mockQualificationRepo.Setup(r => r.CodeExistsAsync(It.IsAny<string>()))
+            .ReturnsAsync(false);
+
+        var dto = new CreateStaffMemberDto(
+            "SM-INV-QUAL-001",
+            "Invalid Qual",
+            "no.qual@example.com",
+            "+351123123123",
+            new List<string>{ "NON_EXISTENT" },
+            new List<DayOfWeek>{ DayOfWeek.Monday },
+            new TimeSpan(8,0,0),
+            new TimeSpan(17,0,0)
+        );
+
+        // Act & Assert: DTO overload validates qualifications and should throw ArgumentException
+        await Assert.ThrowsAsync<ArgumentException>(async () =>
+            await _service.RegisterStaffMemberAsync(dto)
+        );
+    }
+
+    [Fact]
+    public async Task RegisterStaffMember_Typed_InvalidQualification_ThrowsArgumentException()
+    {
+        // Arrange: qualification repo reports codes do not exist and no existing member
+        _mockQualificationRepo.Setup(r => r.CodeExistsAsync(It.IsAny<string>()))
+            .ReturnsAsync(false);
+
+        _mockRepository.Setup(r => r.FindByIdAsync(It.IsAny<StaffMemberId>()))
+            .ReturnsAsync((StaffMember?)null);
+
+        // Act & Assert: typed overload should validate qualifications and throw
+        await Assert.ThrowsAsync<ArgumentException>(async () =>
+            await _service.RegisterStaffMemberAsync(
+                new StaffMemberId("SM-TYPED-001"),
+                "Typed Invalid",
+                new Email("typed.invalid@example.com"),
+                new Phone("+351700000333"),
+                new List<string> { "NON_EXISTENT" },
+                new OperationalWindow(new List<DayOfWeek> { DayOfWeek.Monday }, new TimeSpan(8, 0, 0), new TimeSpan(17, 0, 0))
+            )
+        );
+    }
+
+    [Fact]
+    public async Task GetStaffMembers_Empty_ReturnsEmptyList()
+    {
+        // Arrange
+        _mockRepository.Setup(r => r.FindAllAsync(It.IsAny<StaffMemberFilter>()))
+            .ReturnsAsync(new List<StaffMember>());
+
+        // Act
+        var result = await _service.SearchStaffMembersAsync(new StaffMemberFilter());
+
+        // Assert
+        Assert.NotNull(result);
+        Assert.Empty(result);
+    }
+
+    [Fact]
+    public async Task GetStaffMembers_ReturnsList_WhenItemsExist()
+    {
+        // Arrange
+        var list = new List<StaffMember>
+        {
+            new StaffMember(new StaffMemberId("SM-LIST-1"), "A", new Email("a@a.com"), new Phone("+351111111111"), new List<string>(), new OperationalWindow(new List<DayOfWeek>{ DayOfWeek.Monday }, new TimeSpan(8,0,0), new TimeSpan(17,0,0))),
+            new StaffMember(new StaffMemberId("SM-LIST-2"), "B", new Email("b@b.com"), new Phone("+351222222222"), new List<string>(), new OperationalWindow(new List<DayOfWeek>{ DayOfWeek.Tuesday }, new TimeSpan(8,0,0), new TimeSpan(17,0,0)))
+        };
+
+        _mockRepository.Setup(r => r.FindAllAsync(It.IsAny<StaffMemberFilter>()))
+            .ReturnsAsync(list);
+
+        // Act
+        var result = await _service.SearchStaffMembersAsync(new StaffMemberFilter());
+
+        // Assert
+        Assert.NotNull(result);
+        Assert.Equal(2, result.Count());
+    }
+
+    [Fact]
+    public async Task SearchStaffMembers_ByName_ReturnsMatchingResults()
+    {
+        // Arrange
+        var list = new List<StaffMember>
+        {
+            new StaffMember(new StaffMemberId("SM-S1"), "Alice", new Email("a@a.com"), new Phone("+351111111111"), new List<string>{ "Q1" }, new OperationalWindow(new List<DayOfWeek>{ DayOfWeek.Monday }, new TimeSpan(8,0,0), new TimeSpan(17,0,0)))
+        };
+
+        _mockRepository.Setup(r => r.FindAllAsync(It.Is<StaffMemberFilter>(f => f.Name == "Alice")))
+            .ReturnsAsync(list);
+
+        // Act
+        var result = await _service.SearchStaffMembersAsync(new StaffMemberFilter { Name = "Alice" });
+
+        // Assert
+        Assert.Single(result);
+        Assert.Equal("Alice", result.First().ShortName);
+    }
+
+    [Fact]
+    public async Task UpdateStaffMember_NotFound_ThrowsNotFound()
+    {
+        // Arrange: repository returns null
+        _mockRepository.Setup(r => r.FindByIdAsync(It.IsAny<StaffMemberId>()))
+            .ReturnsAsync((StaffMember?)null);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<NotFoundHttpException>(async () =>
+            await _service.UpdateStaffMemberAsync(
+                new StaffMemberId("SM-NOTFOUND-999"),
+                "Name",
+                new Email("n@f.com"),
+                new Phone("+351000000000"),
+                new List<string>(),
+                new OperationalWindow(new List<DayOfWeek>{ DayOfWeek.Monday }, new TimeSpan(8,0,0), new TimeSpan(17,0,0))
+            )
+        );
+    }
 
     #endregion
 

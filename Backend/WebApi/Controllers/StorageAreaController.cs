@@ -43,9 +43,23 @@ public class StorageAreaController(IStorageAreaService service) : ControllerBase
     [HttpPost]
     public async Task<ActionResult<Domain.StorageArea.StorageArea>> RegisterStorageArea([FromBody] CreateStorageAreaDto dto)
     {
-        var storageArea = await service.RegisterStorageArea(dto);
-        // supply id as string (GUID) so the route constraint {id:guid} matches
-        return CreatedAtAction(nameof(GetStorageAreaById), new { id = storageArea.Id.AsString() }, storageArea);
+        if (!ModelState.IsValid)
+            return BadRequest(ModelState);
+
+        try
+        {
+            var storageArea = await service.RegisterStorageArea(dto);
+            // supply id as string (GUID) so the route constraint {id:guid} matches
+            return CreatedAtAction(nameof(GetStorageAreaById), new { id = storageArea.Id.AsString() }, storageArea);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+        catch (Domain.Common.BadRequestHttpException bre)
+        {
+            return BadRequest(new { error = bre.Message });
+        }
     }
 
     /// <summary>
@@ -54,7 +68,21 @@ public class StorageAreaController(IStorageAreaService service) : ControllerBase
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> UpdateStorageArea(Guid id, [FromBody] UpdateStorageAreaDto dto)
     {
-        await service.UpdateStorageArea(id, dto);
-        return Ok(new { message = "Storage area updated successfully" });
+        if (!ModelState.IsValid)
+            return BadRequest(ModelState);
+
+        try
+        {
+            await service.UpdateStorageArea(id, dto);
+            return Ok(new { message = "Storage area updated successfully" });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+        catch (Domain.Common.BadRequestHttpException bre)
+        {
+            return BadRequest(new { error = bre.Message });
+        }
     }
 }

@@ -48,7 +48,7 @@ var builder = WebApplication.CreateBuilder(args);
     builder.Services.AddScoped<IVesselRecordService, VesselRecordService>();
 
     builder.Services.AddScoped<IStaffMemberRepository, StaffMemberRepository>();
-    builder.Services.AddScoped<StaffMemberService>();
+    builder.Services.AddScoped<IStaffMemberService, StaffMemberService>();
 
     builder.Services.AddScoped<IQualificationRepository, QualificationRepository>();
     builder.Services.AddScoped<QualificationService>();

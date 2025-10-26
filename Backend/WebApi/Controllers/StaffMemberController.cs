@@ -12,7 +12,7 @@ namespace WebApi.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/[controller]")]
-public class StaffMemberController(StaffMemberService service) : ControllerBase
+public class StaffMemberController(IStaffMemberService service) : ControllerBase
 {
     /// <summary>
     /// Endpoint POST para registar um novo StaffMember.

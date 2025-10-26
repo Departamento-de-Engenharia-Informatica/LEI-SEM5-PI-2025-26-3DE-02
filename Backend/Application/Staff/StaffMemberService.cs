@@ -8,7 +8,7 @@ namespace Application.Staff;
 /// Serviço de aplicação que expõe operações de StaffMember (registo, atualização e pesquisa).
 /// Encapsula regras de aplicação e coordena repositório e unidade de trabalho.
 /// </summary>
-public class StaffMemberService
+public class StaffMemberService : IStaffMemberService
 {
     private readonly IStaffMemberRepository _repository;
     private readonly IUnitOfWork _unitOfWork;
@@ -40,7 +40,11 @@ public class StaffMemberService
         if (existing != null)
             throw new Domain.Common.ConflictHttpException("Duplicate mecanographic number");
 
-        var staff = new StaffMember(id, shortName, email, phone, qualifications, operationalWindow);
+        // Validate qualification codes exist before creating the staff member
+        var safeQualifications = qualifications ?? new List<string>();
+        await _qualificationService.ValidateQualificationCodesExistAsync(safeQualifications);
+
+        var staff = new StaffMember(id, shortName, email, phone, safeQualifications, operationalWindow);
         await _repository.SaveAsync(staff);
         await _unitOfWork.CommitAsync();
         return staff;
