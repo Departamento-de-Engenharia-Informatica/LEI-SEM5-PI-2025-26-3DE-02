@@ -213,11 +213,13 @@ POST /api/resources
   "code": "STS01",
   "description": "Ship-to-Shore Crane at Dock A",
   "kind": "Crane_Fixed",
-  "operationalCapacity": "40 containers/hour",
   "assignedArea": "Dock A",
-  "status": "Active",
   "setupTimeMinutes": 30,
-  "requiredQualificationCodes": ["STS_OP"]
+  "requiredQualificationCodes": ["STS_OP"],
+  "containersPerHour": 3,
+  "containersPerTrip": null,
+  "averageSpeedKmPerHour": null,
+  "capacityDescription": null
 }
 ```
 
