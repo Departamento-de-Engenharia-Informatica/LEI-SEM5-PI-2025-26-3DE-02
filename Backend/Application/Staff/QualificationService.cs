@@ -24,7 +24,7 @@ public class QualificationService
     /// <summary>
     /// Cria uma nova qualificação a partir do DTO e persiste-a.
     /// </summary>
-    public async Task<Qualification> CreateQualificationAsync(CreateQualificationDto dto)
+    public virtual async Task<Qualification> CreateQualificationAsync(CreateQualificationDto dto)
     {
         if (string.IsNullOrWhiteSpace(dto.Code) || string.IsNullOrWhiteSpace(dto.Name))
             throw new ArgumentException("Code and Name are required.");
@@ -39,7 +39,7 @@ public class QualificationService
     /// <summary>
     /// Actualiza uma qualificação existente identificada pelo DTO.
     /// </summary>
-    public async Task<Qualification> UpdateQualificationAsync(UpdateQualificationDto dto)
+    public virtual async Task<Qualification> UpdateQualificationAsync(UpdateQualificationDto dto)
     {
             var qualification = await _repo.GetByIdAsync(new QualificationId(dto.Id));
         if (qualification == null)
@@ -57,7 +57,7 @@ public class QualificationService
     /// <summary>
     /// Procura qualificações por código e/ou nome.
     /// </summary>
-    public async Task<List<Qualification>> SearchQualificationsAsync(string? code, string? name)
+    public virtual async Task<List<Qualification>> SearchQualificationsAsync(string? code, string? name)
     {
         return await _repo.SearchAsync(code, name);
     }
@@ -65,7 +65,7 @@ public class QualificationService
     /// <summary>
     /// Valida que cada código de qualificação existe; lança ArgumentException se algum não existir.
     /// </summary>
-    public async Task ValidateQualificationCodesExistAsync(IEnumerable<string> codes)
+    public virtual async Task ValidateQualificationCodesExistAsync(IEnumerable<string> codes)
     {
         if (codes == null) return;
         foreach (var code in codes)

@@ -4,6 +4,7 @@ using Domain.Dock;
 using Domain.StorageArea;
 using Domain.Shared;
 using Domain.Vessel;
+using Domain.Common;
 using Infrastructure;
 using Infrastructure.Dock;
 using Infrastructure.StorageArea;
@@ -167,6 +168,25 @@ public class StorageAreaApplicationTests : IAsyncLifetime
         // Assert
         Assert.True(result.Count >= 2);
         Assert.All(result, sa => Assert.Contains("North", sa.Location));
+    }
+
+    [Fact]
+    public async Task RegisterStorageArea_DistanceToDockContainsInvalidDock_ThrowsBadRequest()
+    {
+        var dto = new CreateStorageAreaDto
+        {
+            Type = StorageAreaType.YARD,
+            Location = "Zone Dist Invalid",
+            MaxCapacityTEU = 200,
+            CurrentOccupancyTEU = 20,
+            ServesAllDocks = true,
+            AssociatedDocks = new List<int>(),
+            DistanceToDock = new Dictionary<int, double> { { 9999, 123.4 } }
+        };
+
+        await Assert.ThrowsAsync<BadRequestHttpException>(async () =>
+            await _service.RegisterStorageArea(dto)
+        );
     }
 
     /// <summary>

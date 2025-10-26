@@ -2,6 +2,7 @@ using Application.Staff;
 using Application.Staff.Dtos;
 using Domain.Shared;
 using Domain.Staff;
+using Domain.Common;
 using Infrastructure;
 using Infrastructure.Staff;
 using Microsoft.EntityFrameworkCore;
@@ -148,6 +149,30 @@ public class StaffMemberApplicationTests : IAsyncLifetime
         var retrieved = await _repository.FindByIdAsync(id);
         Assert.NotNull(retrieved);
         Assert.Equal(StaffStatus.INACTIVE, retrieved.Status);
+    }
+
+    [Fact]
+    public async Task RegisterStaffMember_DuplicateId_ThrowsConflict_ViaDto()
+    {
+        var dto = new CreateStaffMemberDto(
+            "SM-APP-EXTRA-001",
+            "Dup DTO",
+            "dupdto@example.com",
+            "+351900000001",
+            new List<string> { "CRANE_OPERATOR" },
+            new List<DayOfWeek> { DayOfWeek.Monday },
+            new TimeSpan(8, 0, 0),
+            new TimeSpan(17, 0, 0)
+        );
+
+        // First registration via DTO should succeed
+        var first = await _service.RegisterStaffMemberAsync(dto);
+        Assert.NotNull(first);
+
+        // Second registration with same dto.Id should throw ConflictHttpException
+        await Assert.ThrowsAsync<Domain.Common.ConflictHttpException>(async () =>
+            await _service.RegisterStaffMemberAsync(dto)
+        );
     }
 
     /// <summary>
