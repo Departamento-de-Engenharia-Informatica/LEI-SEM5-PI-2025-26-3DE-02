@@ -130,6 +130,8 @@ package "Domain.Staff" {
         + FindByIdAsync(id : StaffMemberId) : Task<StaffMember>
         + FindAllAsync(filter : StaffMemberFilter) : Task<IEnumerable<StaffMember>>
         + UpdateAsync(staffMember : StaffMember) : Task
+        + ExistsByEmailAsync(email : Email, excludeId : StaffMemberId) : Task<bool>
+        + ExistsByPhoneAsync(phone : Phone, excludeId : StaffMemberId) : Task<bool>
     }
     
     interface IQualificationRepository {

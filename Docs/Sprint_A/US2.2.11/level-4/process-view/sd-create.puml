@@ -79,73 +79,105 @@ alt Conversion succeeds
     deactivate repo
 
     alt ID is unique
-        service -> qualService : ValidateQualificationCodesExistAsync(\n  ["CRANE_OPERATOR"])
-        activate qualService
-        
-        qualService -> qualRepo : Check codes exist
-        activate qualRepo
-        qualRepo -> db : SELECT * FROM Qualifications\nWHERE Code IN ('CRANE_OPERATOR')
+        service -> repo : ExistsByEmailAsync(email)
+        activate repo
+        repo -> db : SELECT * FROM StaffMembers\nWHERE Email = 'john@port.com'
         activate db
-        db --> qualRepo : List<Qualification>
+        db --> repo : false (email unique)
         deactivate db
-        qualRepo --> qualService : Qualifications found
-        deactivate qualRepo
-        
-        alt All qualifications exist
-            qualService --> service : Validation passed
-            deactivate qualService
-            
-            service -> aggregate ** : new StaffMember(\n  id, shortName, email,\n  phone, qualifications,\n  operationalWindow\n)
-            activate aggregate
-            note right
-              StaffMember constructor:
-              - Validates all inputs
-              - Sets Status = AVAILABLE
-              - Sets CreatedAt = UtcNow
-              - Creates initial StatusChangeHistory
-            end note
-            aggregate --> service : staffMember instance
-            deactivate aggregate
-            
-            service -> repo : SaveAsync(staffMember)
+        repo --> service : false
+        deactivate repo
+
+        alt Email is unique
+            service -> repo : ExistsByPhoneAsync(phone)
             activate repo
-            repo -> db : INSERT INTO StaffMembers\n(\n  Id, ShortName, Email, Phone,\n  Qualifications, ...\n)\nVALUES ('M12345', ...)
+            repo -> db : SELECT * FROM StaffMembers\nWHERE Phone = '+351912345678'
             activate db
-            db --> repo : Success
+            db --> repo : false (phone unique)
             deactivate db
-            repo --> service : Success
+            repo --> service : false
             deactivate repo
-            
-            service -> uow : CommitAsync()
-            activate uow
-            uow -> db : COMMIT TRANSACTION
-            activate db
-            db --> uow : Success
-            deactivate db
-            uow --> service : rowsAffected
-            deactivate uow
-            
-            service --> controller : StaffMember entity
+
+            alt Phone is unique
+                service -> qualService : ValidateQualificationCodesExistAsync(\n  ["CRANE_OPERATOR"])
+                activate qualService
+
+                qualService -> qualRepo : Check codes exist
+                activate qualRepo
+                qualRepo -> db : SELECT * FROM Qualifications\nWHERE Code IN ('CRANE_OPERATOR')
+                activate db
+                db --> qualRepo : List<Qualification>
+                deactivate db
+                qualRepo --> qualService : Qualifications found
+                deactivate qualRepo
+
+                alt All qualifications exist
+                    qualService --> service : Validation passed
+                    deactivate qualService
+
+                    service -> aggregate ** : new StaffMember(\n  id, shortName, email,\n  phone, qualifications,\n  operationalWindow\n)
+                    activate aggregate
+                    note right
+                      StaffMember constructor:
+                      - Validates all inputs
+                      - Sets Status = AVAILABLE
+                      - Sets CreatedAt = UtcNow
+                      - Creates initial StatusChangeHistory
+                    end note
+                    aggregate --> service : staffMember instance
+                    deactivate aggregate
+
+                    service -> repo : SaveAsync(staffMember)
+                    activate repo
+                    repo -> db : INSERT INTO StaffMembers\n(\n  Id, ShortName, Email, Phone,\n  Qualifications, ...\n)\nVALUES ('M12345', ...)
+                    activate db
+                    db --> repo : Success
+                    deactivate db
+                    repo --> service : Success
+                    deactivate repo
+
+                    service -> uow : CommitAsync()
+                    activate uow
+                    uow -> db : COMMIT TRANSACTION
+                    activate db
+                    db --> uow : Success
+                    deactivate db
+                    uow --> service : rowsAffected
+                    deactivate uow
+
+                    service --> controller : StaffMember entity
+                    deactivate service
+
+                    controller -> controller : Map to StaffMemberResponseDto
+                    note right
+                      Creates response DTO with:
+                      - All staff member properties
+                      - Formatted dates
+                      - Status enum
+                    end note
+
+                    controller --> operator : 201 Created\nLocation: /api/staffmember/M12345\n{\n  id: "M12345",\n  shortName: "John Doe",\n  status: "AVAILABLE",\n  ...\n}
+
+                else Qualification not found
+                    qualService --> service : throw QualificationNotFoundException
+                    deactivate qualService
+                    service --> controller : throw QualificationNotFoundException
+                    deactivate service
+                    controller --> operator : 400 Bad Request\n{ error: "Qualification not found: X" }
+                end
+
+            else Phone already in use
+                service --> controller : throw ConflictHttpException(\n  "Phone number already in use")
+                deactivate service
+                controller --> operator : 409 Conflict\n{ error: "Phone number already in use" }
+            end
+
+        else Email already in use
+            service --> controller : throw ConflictHttpException(\n  "Email already in use")
             deactivate service
-            
-            controller -> controller : Map to StaffMemberResponseDto
-            note right
-              Creates response DTO with:
-              - All staff member properties
-              - Formatted dates
-              - Status enum
-            end note
-            
-            controller --> operator : 201 Created\nLocation: /api/staffmember/M12345\n{\n  id: "M12345",\n  shortName: "John Doe",\n  status: "AVAILABLE",\n  ...\n}
-            
-        else Qualification not found
-            qualService --> service : throw QualificationNotFoundException
-            deactivate qualService
-            service --> controller : throw QualificationNotFoundException
-            deactivate service
-            controller --> operator : 400 Bad Request\n{ error: "Qualification not found: X" }
+            controller --> operator : 409 Conflict\n{ error: "Email already in use" }
         end
-        
+
     else ID already exists
         service --> controller : throw ConflictHttpException(\n  "Duplicate mecanographic number")
         deactivate service
@@ -159,3 +191,4 @@ end
 deactivate controller
 
 @enduml
+ 

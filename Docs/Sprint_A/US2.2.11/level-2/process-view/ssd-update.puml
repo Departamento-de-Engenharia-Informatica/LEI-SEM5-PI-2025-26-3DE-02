@@ -52,6 +52,16 @@ activate db
 db --> api : StaffMember found
 deactivate db
 
+api -> db : Check if email is used by another staff member
+activate db
+db --> api : Email unique or same staff member
+deactivate db
+
+api -> db : Check if phone is used by another staff member
+activate db
+db --> api : Phone unique or same staff member
+deactivate db
+
 api -> db : Validate qualifications exist
 activate db
 db --> api : Qualifications valid

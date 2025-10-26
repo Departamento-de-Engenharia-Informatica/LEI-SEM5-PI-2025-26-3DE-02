@@ -52,8 +52,8 @@ The Staff Member module implements a complete CRUD workflow with soft delete cap
 | ------------------ | --------------------- | -------------------------------------------------------------------------- |
 | Id                 | StaffMemberId (string)| Required, must be unique (mecanographic number)                            |
 | ShortName          | string                | Required, max 100 characters                                               |
-| Email              | Email (value object)  | Required, must be valid email format                                       |
-| Phone              | Phone (value object)  | Required, must be valid phone format                                       |
+| Email              | Email (value object)  | Required, must be valid email format, **must be unique**                   |
+| Phone              | Phone (value object)  | Required, must be valid phone format, **must be unique**                   |
 | Qualifications     | List<string>          | List of qualification codes (must reference existing qualifications)       |
 | OperationalWindow  | OperationalWindow     | Required, defines days of week and time range (StartHour < EndHour)        |
 | Status             | StaffStatus (enum)    | AVAILABLE, UNAVAILABLE, or INACTIVE                                        |
@@ -81,13 +81,16 @@ Represents the time availability of a staff member:
 
 - All fields are required when creating or updating a staff member.
 - Mecanographic ID (Id) must be unique across all staff members.
+- **Email must be unique across all staff members** (cannot register with an email already in use).
 - Email must follow standard email format validation.
+- **Phone number must be unique across all staff members** (cannot register with a phone already in use).
 - Phone must follow valid phone format.
 - Qualifications must reference existing qualification codes in the system.
 - OperationalWindow must have at least one day of the week specified.
 - StartHour must be before EndHour in the operational window.
 - Deactivation preserves all historical data (soft delete pattern).
 - Status changes are logged in StatusChangeHistory with timestamp.
+- When updating a staff member, the system allows keeping the same email/phone but prevents using another staff member's email/phone.
 
 ## Example Request (Register)
 

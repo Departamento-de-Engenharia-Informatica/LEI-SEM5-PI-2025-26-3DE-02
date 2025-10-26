@@ -57,6 +57,16 @@ activate db
 db --> api : ID unique
 deactivate db
 
+api -> db : Check if email exists
+activate db
+db --> api : Email unique
+deactivate db
+
+api -> db : Check if phone exists
+activate db
+db --> api : Phone unique
+deactivate db
+
 api -> db : Insert StaffMember record
 activate db
 db --> api : Record created

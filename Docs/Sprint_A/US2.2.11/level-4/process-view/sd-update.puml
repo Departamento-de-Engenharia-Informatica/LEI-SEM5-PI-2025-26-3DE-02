@@ -63,10 +63,30 @@ repo --> service : staffMember entity
 deactivate repo
 
 alt Staff member found
-    service -> qualService : ValidateQualificationCodesExistAsync(\n  ["CRANE_OPERATOR", "FORKLIFT"])
-    activate qualService
-    qualService --> service : Validation passed
-    deactivate qualService
+    service -> repo : ExistsByEmailAsync(email, id)
+    activate repo
+    repo -> db : SELECT * FROM StaffMembers\nWHERE Email = 'john@port.com'\nAND Id != 'M12345'
+    activate db
+    db --> repo : false (email unique or same staff)
+    deactivate db
+    repo --> service : false
+    deactivate repo
+    
+    alt Email available
+        service -> repo : ExistsByPhoneAsync(phone, id)
+        activate repo
+        repo -> db : SELECT * FROM StaffMembers\nWHERE Phone = '+351912345678'\nAND Id != 'M12345'
+        activate db
+        db --> repo : false (phone unique or same staff)
+        deactivate db
+        repo --> service : false
+        deactivate repo
+        
+        alt Phone available
+            service -> qualService : ValidateQualificationCodesExistAsync(\n  ["CRANE_OPERATOR", "FORKLIFT"])
+            activate qualService
+            qualService --> service : Validation passed
+            deactivate qualService
     
     service -> aggregate : Update(\n  shortName: "John Doe",\n  email: Email(...),\n  phone: Phone(...),\n  qualifications: ["CRANE_OPERATOR", "FORKLIFT"],\n  operationalWindow: OperationalWindow(...)\n)
     activate aggregate
@@ -104,6 +124,18 @@ alt Staff member found
     controller -> controller : Map to StaffMemberResponseDto
     
     controller --> operator : 200 OK\n{\n  id: "M12345",\n  shortName: "John Doe",\n  qualifications: ["CRANE_OPERATOR", "FORKLIFT"],\n  updatedAt: "2025-10-24T...",\n  ...\n}
+    
+        else Phone already in use
+            service --> controller : throw ConflictHttpException(\n  "Phone number already in use by another staff member")
+            deactivate service
+            controller --> operator : 409 Conflict\n{ error: "Phone number already in use by another staff member" }
+        end
+    
+    else Email already in use
+        service --> controller : throw ConflictHttpException(\n  "Email already in use by another staff member")
+        deactivate service
+        controller --> operator : 409 Conflict\n{ error: "Email already in use by another staff member" }
+    end
     
 else Staff member not found
     service --> controller : throw NotFoundHttpException(\n  "Staff member not found")
