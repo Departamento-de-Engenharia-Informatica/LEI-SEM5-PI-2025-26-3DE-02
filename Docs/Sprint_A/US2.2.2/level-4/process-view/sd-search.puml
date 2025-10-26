@@ -37,12 +37,17 @@ skinparam sequence {
 }
 
 participant "VesselRecordService" as Service
-participant "IVesselRecordRepository" as Repo
+participant "VesselRecordRepository" as Repo
+database "DataBase" as DB
 
 --> Service : SearchVesselRecords(imoOrNameOrOperator)
 activate Service
 Service --> Repo: SearchVesselRecords(imoOrNameOrOperator)
 activate Repo
+Repo --> DB: Query VesselRecords with imoOrNameOrOperator
+activate DB
+DB --> Repo: return vesselRecords
+deactivate DB
 alt imoOrNameOrOperator is NullOrWhitespace
     Repo --> Service: return all VesselRecords
 else imoOrNameOrOperator is not NullOrWhitespace

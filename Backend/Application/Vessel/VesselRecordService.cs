@@ -78,6 +78,14 @@ public class VesselRecordService(
 
         var vesselType = await vesselTypeRepository.GetByIdAsync(new VesselTypeId(dto.VesselTypeId));
         if (vesselType is null) throw new NotFoundHttpException("Vessel type not found");
+        
+        if (dto.Length > vesselType.Measurements.Length ||
+            dto.Beam > vesselType.Measurements.Beam ||
+            dto.Draft > vesselType.Measurements.Draft)
+        {
+            throw new ConflictHttpException(
+                "Vessel measurements exceed the maximum allowed for the selected vessel type");
+        }
 
         var measurements = new VesselMeasurements(
             dto.Length,

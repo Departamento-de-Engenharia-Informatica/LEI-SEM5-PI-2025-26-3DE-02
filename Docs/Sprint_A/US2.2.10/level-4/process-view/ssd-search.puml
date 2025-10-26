@@ -37,7 +37,8 @@ skinparam sequence {
 }
 
 participant ":VesselVisitService" as Service
-participant ":IVesselVisitRepository" as Repository
+participant ":VesselVisitRepository" as Repository
+database ":DataBase" as DB
 
 --> Service : GetAll(imoNumber, status, representativeId, from, to)
 activate Service
@@ -45,14 +46,34 @@ activate Service
 alt imoNumber is not null or white space
     Service --> Repository : GetByImoNumber(imoNumber)
     activate Repository
+    Repository --> DB : Query VesselVisits where ImoNumber = imoNumber
+    activate DB
+    DB --> Repository : vesselVisits
+    deactivate DB
 else status has value
     Service --> Repository : GetByStatus(status)
+    Repository --> DB : Query VesselVisits where Status = status
+    activate DB
+    DB --> Repository : vesselVisits
+    deactivate DB
 else representativeId has value
     Service --> Repository : GetByRepresentativeId(representativeId)
+    Repository --> DB : Query VesselVisits where RepresentativeId = representativeId
+    activate DB
+    DB --> Repository : vesselVisits
+    deactivate DB
 else from and to have values
     Service --> Repository : GetByArrivalDateRange(from, to)
+    Repository --> DB : Query VesselVisits where ArrivalDate between from and to
+    activate DB
+    DB --> Repository : vesselVisits
+    deactivate DB
 else
     Service --> Repository : GetAll()
+    Repository --> DB : Query all VesselVisits
+    activate DB
+    DB --> Repository : vesselVisits
+    deactivate DB
 end
 
 Repository --> Service : vesselVisits

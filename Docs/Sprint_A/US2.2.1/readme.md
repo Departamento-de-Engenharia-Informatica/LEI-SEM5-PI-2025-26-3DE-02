@@ -4,7 +4,7 @@
 
 A Port Authority Officer needs to manage the classification of vessels by defining and maintaining vessel types with their operational characteristics and physical dimensions. Vessel types serve as templates that define the constraints and capabilities of different categories of vessels (e.g., feeder, Panamax, Post-Panamax, ULCV).
 
-This user story covers the process of **creating, updating, searching, and retrieving vessel types** by an authorized **Port Authority Officer**. Each vessel type defines crucial operational parameters such as container capacity, dimensional constraints (bays, rows, tiers), and physical measurements (length, beam, draft) that directly impact port operations including dock assignments, crane requirements, and cargo handling capacity.
+This user story covers the process of **creating, updating, searching, and retrieving vessel types** by an authorized **Port Authority Officer**. Each vessel type defines crucial operational parameters such as capacity, dimensional constraints (bays, rows, tiers), and physical measurements (length, beam, draft) that directly impact port operations including dock assignments, crane requirements, and cargo handling capacity.
 
 The system ensures that all vessel types adhere to realistic maritime standards and physical constraints, preventing the registration of vessels with impossible or impractical dimensions.
 
@@ -26,7 +26,7 @@ The system ensures that all vessel types adhere to realistic maritime standards 
 
 **Implementation:**
 
-- Implement `VesselTypeService` with Create, Read, Update, and Search operations.
+- Implement `VesselTypeService` with Create, Update, and Search operations.
 - Implement `VesselType` aggregate root with business logic and invariants.
 - Implement value objects `VesselDimensions` and `VesselMeasurements` for encapsulation.
 - Persist via `VesselTypeRepository` and `UnitOfWork`.
@@ -36,9 +36,7 @@ The system ensures that all vessel types adhere to realistic maritime standards 
 
 - Validate create success with proper data.
 - Validate all field requirements and constraints.
-- Test capacity vs. dimensions validation.
 - Test realistic proportion validations (beam < length, draft < beam/2).
-- Test search and filter functionality.
 - Test duplicate name/description prevention.
 - Test update operations with conflict detection.
 
@@ -46,10 +44,10 @@ The system ensures that all vessel types adhere to realistic maritime standards 
 
 ## 2. Client Clarifications
 
-- All vessel types must have unique names and descriptions to prevent confusion.
+- All vessel types must have unique names to prevent confusion.
 - Capacity validation ensures it does not exceed the theoretical maximum based on container slot dimensions.
-- Physical measurements must follow realistic maritime proportions to ensure operational feasibility.
 - Vessel types are referenced when registering individual vessel records (US 2.2.2).
+- The type of vessel determines the maximum number of rows, bays, and tiers, and therefore its maximum TEU capacity.
 
 ---
 
@@ -67,8 +65,7 @@ The system ensures that all vessel types adhere to realistic maritime standards 
 - Vessel types must be searchable and filterable by name and description.
 - The system must validate that capacity does not exceed the physical container slot limit based on dimensions.
 - The system must validate realistic vessel proportions (beam < length, draft < beam/2).
-- The system must prevent duplicate vessel types with the same name or description.
-- All validation errors must return clear, actionable error messages.
+- The system must prevent duplicate vessel types with the same name.
 
 ### Dependencies / References
 
@@ -298,7 +295,7 @@ POST /api/vessel-type
 {
   "name": "Container Ship",
   "description": "Vessel designed to carry containers.",
-  "capacity": 5000,
+  "capacity": 1600,
   "maxNumberOfRows": 20,
   "maxNumberOfBays": 10,
   "maxNumberOfTiers": 8,
@@ -317,7 +314,7 @@ Location: /api/vessel-type/1
   "id": 1,
   "name": "Container Ship",
   "description": "Vessel designed to carry containers.",
-  "capacity": 5000,
+  "capacity": 1600,
   "maxNumberOfRows": 20,
   "maxNumberOfBays": 10,
   "maxNumberOfTiers": 8,
@@ -342,7 +339,7 @@ GET /api/vessel-type
     "id": 1,
     "name": "Container Ship",
     "description": "Vessel designed to carry containers.",
-    "capacity": 5000,
+    "capacity": 1600,
     "maxNumberOfRows": 20,
     "maxNumberOfBays": 10,
     "maxNumberOfTiers": 8,
@@ -354,7 +351,7 @@ GET /api/vessel-type
     "id": 2,
     "name": "Bulk Carrier",
     "description": "Vessel designed to carry bulk cargo.",
-    "capacity": 3000,
+    "capacity": 700,
     "maxNumberOfRows": 15,
     "maxNumberOfBays": 8,
     "maxNumberOfTiers": 6,
@@ -379,7 +376,7 @@ GET /api/vessel-type/1
   "id": 1,
   "name": "Container Ship",
   "description": "Vessel designed to carry containers.",
-  "capacity": 5000,
+  "capacity": 1600,
   "maxNumberOfRows": 20,
   "maxNumberOfBays": 10,
   "maxNumberOfTiers": 8,
@@ -404,7 +401,7 @@ GET /api/vessel-type/search?nameOrDescription=container
     "id": 1,
     "name": "Container Ship",
     "description": "Vessel designed to carry containers.",
-    "capacity": 5000,
+    "capacity": 1600,
     "maxNumberOfRows": 20,
     "maxNumberOfBays": 10,
     "maxNumberOfTiers": 8,
@@ -422,7 +419,7 @@ PUT /api/vessel-type/1
 {
   "name": "Container Ship XL",
   "description": "Extra-large vessel designed to carry containers.",
-  "capacity": 8000,
+  "capacity": 3000,
   "maxNumberOfRows": 25,
   "maxNumberOfBays": 12,
   "maxNumberOfTiers": 10,
@@ -446,24 +443,6 @@ PUT /api/vessel-type/1
 - Invalid proportions (draft >= beam/2) → `400 Bad Request` with message: "Draft is unrealistically large compared to beam."
 - Duplicate name or description → `409 Conflict` with message: "Vessel type with the same name or description already exists."
 - Non-existent vessel type (for update/get) → `404 Not Found` with message: "Vessel Type not found."
-
-**Example Error Response (Invalid Capacity):**
-
-```
-400 Bad Request
-{
-  "error": "Capacity exceeds possible container slots based on dimensions."
-}
-```
-
-**Example Error Response (Duplicate Name):**
-
-```
-409 Conflict
-{
-  "error": "Vessel type with the same name or description already exists"
-}
-```
 
 ### 5.18 Acceptance Tests
 
@@ -570,7 +549,6 @@ The implementation follows the design specified in the C4+1 diagrams. Key compon
   - Domain entity validation logic
   - Value object constraints
   - Service layer business rules
-  - Repository search functionality
 - Integration tests verify:
   - End-to-end API workflows
   - Database persistence
@@ -583,5 +561,4 @@ This functionality ensures that vessel types are properly managed, providing a f
 ## 8. Observations
 
 - Future enhancements may include vessel type categories (e.g., Feeder, Panamax, Post-Panamax, ULCV) as an enumeration or additional classification field.
-- Vessel type updates do not cascade to existing vessel records; this maintains historical accuracy.
 - Physical measurements follow international maritime standards and realistic operational constraints.
