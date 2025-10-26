@@ -1,0 +1,105 @@
+@startuml
+!theme plain
+
+title Level 4 - Process View: Update Vessel Visit Notification - Detailed Sequence (US2.2.9)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 11
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+
+actor "Shipping Agent\nRepresentative" as rep
+participant "VesselVisit\nController" as Controller
+participant "VesselVisit\nService" as Service
+participant "VesselVisits\nRepository" as VVRepo
+participant "VesselVisit\nAggregate" as Aggregate
+participant "Update\nVesselVisitDto" as DTO
+participant "UnitOfWork" as UoW
+database "Database" as DB
+
+rep -> Controller : PATCH /api/vessel-visits/42\n{estimatedArrival: "2025-11-15T10:00:00Z",\nestimatedDeparture: "2025-11-16T18:00:00Z"}
+activate Controller
+
+Controller -> Service : Update(id=42, dto, representativeId=23)
+activate Service
+
+Service -> DTO : Validate()
+activate DTO
+DTO -> DTO : Check departure > arrival
+DTO --> Service : Validation passed
+deactivate DTO
+
+Service -> VVRepo : GetByIdAsync(42)
+activate VVRepo
+VVRepo -> DB : SELECT * FROM VesselVisits\nWHERE Id = 42\nINCLUDE CargoManifests, CrewMembers
+activate DB
+DB --> VVRepo : VesselVisit entity
+deactivate DB
+VVRepo --> Service : VesselVisit (status="InProgress", createdBy=23)
+deactivate VVRepo
+
+Service -> Service : if (vesselVisit == null)\nthrow NotFoundHttpException
+
+Service -> Service : if (vesselVisit.CreatedBy != 23)\nthrow BadRequestHttpException("Permission denied")
+
+Service -> Aggregate : UpdateEstimatedTimes(arrival, departure)
+activate Aggregate
+
+Aggregate -> Aggregate : EnsureCanBeModified()
+activate Aggregate
+Aggregate -> Aggregate : if (Status != InProgress)\nthrow InvalidOperationException
+deactivate Aggregate
+
+Aggregate -> Aggregate : if (newDeparture <= newArrival)\nthrow ArgumentException
+
+Aggregate -> Aggregate : EstimatedArrival = newArrival\nEstimatedDeparture = newDeparture\nUpdatedAt = DateTime.UtcNow
+
+Aggregate --> Service : Times updated
+deactivate Aggregate
+
+Service -> UoW : CommitAsync()
+activate UoW
+UoW -> DB : SaveChangesAsync()
+activate DB
+DB -> DB : UPDATE VesselVisits\nSET EstimatedArrival = @arrival,\n    EstimatedDeparture = @departure,\n    UpdatedAt = @now\nWHERE Id = 42
+DB --> UoW : Rows affected
+deactivate DB
+UoW --> Service : Changes committed
+deactivate UoW
+
+Service -> Service : MapToDto(vesselVisit)
+Service --> Controller : VesselVisitDto
+deactivate Service
+
+Controller --> rep : 200 OK\n{id: 42, imoNumber: "IMO9876543",\nestimatedArrival: "2025-11-15T10:00:00Z",\nestimatedDeparture: "2025-11-16T18:00:00Z",\nstatus: "InProgress", updatedAt: "2025-10-25T09:30:00Z"}
+deactivate Controller
+
+@enduml

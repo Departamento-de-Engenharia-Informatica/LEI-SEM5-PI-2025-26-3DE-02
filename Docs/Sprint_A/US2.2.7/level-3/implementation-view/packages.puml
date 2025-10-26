@@ -1,0 +1,81 @@
+@startuml
+!theme plain
+
+title Level 3 - Implementation View: Vessel Visit Review Packages (US2.2.7)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam package {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+package "WebApi.Controllers" {
+    class VesselVisitController {
+        + Approve(id, dto)
+        + Reject(id, dto)
+        + GetDecisionLog(id)
+    }
+}
+
+package "Application.VesselVisit" {
+    interface IVesselVisitService {
+        + Approve(id, dto, officerId)
+        + Reject(id, dto, officerId)
+        + GetDecisionLog(id)
+    }
+    
+    class VesselVisitService {
+        + Approve(id, dto, officerId)
+        + Reject(id, dto, officerId)
+        + GetDecisionLog(id)
+    }
+}
+
+package "Application.VesselVisit.Dtos" {
+    class ApproveVesselVisitDto
+    class RejectVesselVisitDto
+    class VesselVisitDecisionDto
+}
+
+package "Domain.VesselVisit" {
+    class VesselVisits {
+        + Approve(officerId, dockId)
+        + Reject(officerId, reason)
+    }
+    
+    class VesselVisitDecision {
+        + DecisionType
+        + OfficerId
+        + DecisionTimestamp
+    }
+    
+    interface IVesselVisitsRepository {
+        + GetByIdAsync(id)
+        + UpdateAsync(vesselVisit)
+        + GetDecisionLog(id)
+    }
+}
+
+package "Infrastructure.VesselVisit" {
+    class VesselVisitsRepository {
+        + GetByIdAsync(id)
+        + UpdateAsync(vesselVisit)
+        + GetDecisionLog(id)
+    }
+}
+
+VesselVisitController --> IVesselVisitService
+VesselVisitService ..|> IVesselVisitService
+VesselVisitService --> VesselVisits
+VesselVisitService --> IVesselVisitsRepository
+VesselVisitsRepository ..|> IVesselVisitsRepository
+
+@enduml

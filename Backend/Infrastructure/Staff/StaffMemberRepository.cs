@@ -3,6 +3,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure.Staff;
 
+/// <summary>
+/// Implementação do repositório para StaffMember baseada em Entity Framework Core.
+/// </summary>
 public class StaffMemberRepository : BaseRepository<StaffMember, StaffMemberId>, IStaffMemberRepository
 {
     public StaffMemberRepository(ApplicationDbContext context)
@@ -10,18 +13,27 @@ public class StaffMemberRepository : BaseRepository<StaffMember, StaffMemberId>,
     {
     }
 
+    /// <summary>
+    /// Persiste um novo StaffMember no contexto.
+    /// </summary>
     public async Task SaveAsync(StaffMember staffMember)
     {
         // AddAsync from BaseRepository returns the entity and is awaited
         await AddAsync(staffMember);
     }
 
+    /// <summary>
+    /// Recupera um StaffMember pelo id tipado usando as inclusões configuradas.
+    /// </summary>
     public async Task<StaffMember?> FindByIdAsync(Domain.Staff.StaffMemberId id)
     {
         // Use base GetByIdAsync which delegates to the DbSet and ApplyIncludes
         return await GetByIdAsync(id);
     }
 
+    /// <summary>
+    /// Pesquisa membros do staff com base no filtro fornecido.
+    /// </summary>
     public async Task<IEnumerable<StaffMember>> FindAllAsync(StaffMemberFilter filter)
     {
         var query = Query();
@@ -41,6 +53,9 @@ public class StaffMemberRepository : BaseRepository<StaffMember, StaffMemberId>,
         return await query.ToListAsync();
     }
 
+    /// <summary>
+    /// Marca um StaffMember como modificado no contexto (sem commit imediato).
+    /// </summary>
     public Task UpdateAsync(StaffMember staffMember)
     {
         DbSet.Update(staffMember);

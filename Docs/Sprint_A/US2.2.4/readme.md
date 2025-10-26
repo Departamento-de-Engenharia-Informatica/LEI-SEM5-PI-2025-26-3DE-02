@@ -255,7 +255,7 @@ This documentation follows the **C4 Model** with 4 progressive levels of detail:
 
 ## Notes
 
-- This documentation was generated based on the actual implemented code in the LEI-SEM5-PI-2025-26-3DE-02 project
+- This documentation was made based on the actual implemented code in the LEI-SEM5-PI-2025-26-3DE-02 project
 - All class names, method signatures, and relationships reflect the real implementation
 - The diagrams maintain consistency with the Domain-Driven Design approach used throughout the project
 - Capacity validation provides operational safety and prevents storage overbooking

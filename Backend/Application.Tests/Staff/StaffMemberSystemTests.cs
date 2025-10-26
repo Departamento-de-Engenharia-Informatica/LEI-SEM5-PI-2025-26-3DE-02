@@ -30,6 +30,11 @@ public class StaffMemberSystemTests : IClassFixture<StaffMemberSystemTestsFixtur
         _client = fixture.Client;
     }
 
+    /// <summary>
+    /// Testa o fluxo HTTP completo para registar um StaffMember através do endpoint
+    /// e valida que o status 201 (Created) é retornado assim como o body com o Id.
+    /// </summary>
+    /// <returns>Task representando a execução assíncrona do teste.</returns>
     [Fact]
     public async Task RegisterStaffMember_CompleteHttpFlow_Returns201()
     {
@@ -55,6 +60,11 @@ public class StaffMemberSystemTests : IClassFixture<StaffMemberSystemTestsFixtur
         Assert.Equal(dto.Id, content.Id);
     }
 
+    /// <summary>
+    /// Regista um StaffMember e em seguida executa a chamada PUT de atualização
+    /// validando que o endpoint retorna 200 (OK).
+    /// </summary>
+    /// <returns>Task representando a execução assíncrona do teste.</returns>
     [Fact]
     public async Task UpdateStaffMember_CompleteHttpFlow_Returns200()
     {
@@ -89,6 +99,10 @@ public class StaffMemberSystemTests : IClassFixture<StaffMemberSystemTestsFixtur
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
+    /// <summary>
+    /// Regista um StaffMember e executa o PATCH para desativação, verificando retorno 200.
+    /// </summary>
+    /// <returns>Task representando a execução assíncrona do teste.</returns>
     [Fact]
     public async Task DeactivateStaffMember_CompleteHttpFlow_Returns200()
     {
@@ -113,6 +127,10 @@ public class StaffMemberSystemTests : IClassFixture<StaffMemberSystemTestsFixtur
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
+    /// <summary>
+    /// Regista um StaffMember e valida que a consulta por Id ao endpoint devolve 200 e o corpo correto.
+    /// </summary>
+    /// <returns>Task representando a execução assíncrona do teste.</returns>
     [Fact]
     public async Task GetStaffMemberById_AfterRegistration_Returns200()
     {
@@ -138,6 +156,7 @@ public class StaffMemberSystemTests : IClassFixture<StaffMemberSystemTestsFixtur
         var content = await response.Content.ReadFromJsonAsync<StaffMemberResponseDto>(StaffMemberSystemTestsFixture.JsonOptions);
         Assert.Equal(id, content?.Id);
     }
+
 }
 
 public class StaffMemberSystemTestsFixture : WebApplicationFactory<Program>, IAsyncLifetime

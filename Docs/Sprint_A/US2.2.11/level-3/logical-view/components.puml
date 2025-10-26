@@ -1,0 +1,59 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title Level 3 - Logical View: Staff Member Component Architecture (US2.2.11)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam rectangle {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam component {
+    BackgroundColor #FFF9C4
+    BorderColor #F57F17
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+Person(operator, "Logistics Operator", "Manages operating staff members")
+
+Container_Boundary(api, "API Application") {
+    Component(controller, "StaffMemberController", "ASP.NET Core Controller", "Handles HTTP requests for Staff Member operations")
+    Component(service, "StaffMemberService", "Application Service", "Orchestrates business logic, validates qualifications")
+    Component(qualService, "QualificationService", "Application Service", "Validates qualification codes")
+    Component(repository, "StaffMemberRepository", "Repository", "Persists StaffMember aggregate")
+    Component(qualRepo, "QualificationRepository", "Repository", "Persists Qualification entities")
+    Component(domain, "StaffMember Aggregate", "Domain Model", "Enforces business rules and invariants")
+    Component(qualification, "Qualification Entity", "Domain Model", "Represents staff qualifications")
+    Component(unitOfWork, "UnitOfWork", "Infrastructure", "Manages transaction boundaries")
+}
+
+ContainerDb(db, "Database", "SQL Server", "Stores staff members and qualifications")
+
+Rel(operator, controller, "Register, Update, Deactivate, Search", "HTTPS/REST")
+Rel(controller, service, "Calls", "Method invocation")
+Rel(service, qualService, "Validates qualifications", "Method invocation")
+Rel(service, domain, "Creates/Validates", "Domain operations")
+Rel(service, repository, "Persists/Retrieves", "Repository pattern")
+Rel(service, unitOfWork, "Commits transactions", "Transaction control")
+Rel(qualService, qualification, "Manages", "Domain operations")
+Rel(qualService, qualRepo, "Persists/Retrieves", "Repository pattern")
+Rel(repository, db, "Reads/Writes", "EF Core")
+Rel(qualRepo, db, "Reads/Writes", "EF Core")
+Rel(unitOfWork, db, "Commits", "EF Core")
+
+@enduml

@@ -34,7 +34,8 @@ var builder = WebApplication.CreateBuilder(args);
         .AddJsonOptions(options => { options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()); });
 
     builder.Services.AddOpenApi();
-
+    
+    
     builder.Services.AddDbContext<ApplicationDbContext>(options =>
         options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
@@ -47,7 +48,7 @@ var builder = WebApplication.CreateBuilder(args);
     builder.Services.AddScoped<IVesselRecordService, VesselRecordService>();
 
     builder.Services.AddScoped<IStaffMemberRepository, StaffMemberRepository>();
-    builder.Services.AddScoped<StaffMemberService>();
+    builder.Services.AddScoped<IStaffMemberService, StaffMemberService>();
 
     builder.Services.AddScoped<IQualificationRepository, QualificationRepository>();
     builder.Services.AddScoped<QualificationService>();

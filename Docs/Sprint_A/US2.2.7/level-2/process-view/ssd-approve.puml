@@ -1,0 +1,72 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title Level 2 - Process View: Approve Vessel Visit Notification (US2.2.7)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #388E3C
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+
+actor "Port Authority Officer" as officer
+participant "API Application" as API
+database "Database" as DB
+
+officer -> API : GET /api/vessel-visits?status=Submitted
+activate API
+API -> DB : Query submitted VVNs
+activate DB
+DB --> API : VVN list
+deactivate DB
+API --> officer : List of pending VVNs
+deactivate API
+
+officer -> API : POST /api/vessel-visits/{id}/approve\n{officerId, dockId}
+activate API
+
+API -> DB : Validate officer and dock exist
+activate DB
+DB --> API : Validation result
+deactivate DB
+
+alt Success
+    API -> DB : Update VVN status to "Approved"\nLog decision with timestamp
+    activate DB
+    DB --> API : Changes saved
+    deactivate DB
+    API --> officer : 200 OK (VVN approved)
+else Error
+    API --> officer : 400/404 Error (validation failed)
+end
+
+deactivate API
+
+@enduml

@@ -4,6 +4,9 @@ using System.Text.Json.Serialization;
 
 namespace Domain.StorageArea;
 
+/// <summary>
+/// Representa uma área de armazenamento (pátio ou armazém) com capacidade, localização e relação com cais.
+/// </summary>
 public class StorageArea : Entity<StorageAreaId>
 {
     public StorageAreaType Type { get; private set; }
@@ -16,6 +19,9 @@ public class StorageArea : Entity<StorageAreaId>
 
     private StorageArea() { }
 
+    /// <summary>
+    /// Construtor com id tipado e parâmetros completos (usado por serialização/EF).
+    /// </summary>
     [JsonConstructor]
     public StorageArea(
         StorageAreaId id,
@@ -32,7 +38,9 @@ public class StorageArea : Entity<StorageAreaId>
         Update(type, location, maxCapacityTEU, currentOccupancyTEU, servesAllDocks, associatedDocks, distanceToDock);
     }
 
-    // Convenience ctor that generates new ID
+    /// <summary>
+    /// Construtor de conveniência que gera um novo identificador para a StorageArea.
+    /// </summary>
     public StorageArea(
         StorageAreaType type,
         string location,
@@ -45,6 +53,9 @@ public class StorageArea : Entity<StorageAreaId>
     {
     }
 
+    /// <summary>
+    /// Actualiza os campos da StorageArea e valida os parâmetros fornecidos.
+    /// </summary>
     public void Update(
         StorageAreaType type,
         string location,
@@ -65,6 +76,9 @@ public class StorageArea : Entity<StorageAreaId>
         DistanceToDock = distanceToDock ?? new Dictionary<int, double>();
     }
 
+    /// <summary>
+    /// Actualiza a ocupação corrente (TEU). Lança BadRequestHttpException para valores inválidos.
+    /// </summary>
     public void UpdateOccupancy(int newOccupancy)
     {
         if (newOccupancy < 0)
@@ -77,6 +91,9 @@ public class StorageArea : Entity<StorageAreaId>
         CurrentOccupancyTEU = newOccupancy;
     }
 
+    /// <summary>
+    /// Valida os parâmetros da StorageArea e lança BadRequestHttpException em caso de dados inválidos.
+    /// </summary>
     private void ValidateStorageArea(
         string location,
         int maxCapacityTEU,

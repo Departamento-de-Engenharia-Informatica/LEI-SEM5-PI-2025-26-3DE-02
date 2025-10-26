@@ -33,6 +33,10 @@ public class StorageAreaSystemTests : IClassFixture<StorageAreaSystemTestsFixtur
         _client = fixture.Client;
     }
 
+    /// <summary>
+    /// Testa o endpoint de criação de StorageArea quando ServesAllDocks=true e valida o 201.
+    /// </summary>
+    /// <returns>Task representando a execução assíncrona do teste.</returns>
     [Fact]
     public async Task RegisterStorageArea_ServesAllDocks_Returns201()
     {
@@ -58,6 +62,10 @@ public class StorageAreaSystemTests : IClassFixture<StorageAreaSystemTestsFixtur
         Assert.Equal(dto.Location, content.Location);
     }
 
+    /// <summary>
+    /// Regista uma StorageArea via HTTP e efetua PUT de atualização, validando retorno 200.
+    /// </summary>
+    /// <returns>Task representando a execução assíncrona do teste.</returns>
     [Fact]
     public async Task UpdateStorageArea_CompleteHttpFlow_Returns200()
     {
@@ -94,6 +102,10 @@ public class StorageAreaSystemTests : IClassFixture<StorageAreaSystemTestsFixtur
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
+    /// <summary>
+    /// Regista via HTTP e consulta por Id validando retorno 200 e valores esperados.
+    /// </summary>
+    /// <returns>Task representando a execução assíncrona do teste.</returns>
     [Fact]
     public async Task GetStorageAreaById_AfterRegistration_Returns200()
     {
@@ -120,6 +132,10 @@ public class StorageAreaSystemTests : IClassFixture<StorageAreaSystemTestsFixtur
         Assert.Equal("Query E2E Zone", content?.Location);
     }
 
+    /// <summary>
+    /// Insere duas StorageAreas via HTTP e valida que a pesquisa por localização retorna ambas.
+    /// </summary>
+    /// <returns>Task representando a execução assíncrona do teste.</returns>
     [Fact]
     public async Task SearchStorageAreas_ByLocation_ReturnsMatchingAreas()
     {
@@ -155,8 +171,8 @@ public class StorageAreaSystemTests : IClassFixture<StorageAreaSystemTestsFixtur
         Assert.NotNull(content);
         Assert.True(content.Count >= 2);
     }
-}
 
+    }
 public class StorageAreaSystemTestsFixture : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public HttpClient Client { get; private set; } = null!;

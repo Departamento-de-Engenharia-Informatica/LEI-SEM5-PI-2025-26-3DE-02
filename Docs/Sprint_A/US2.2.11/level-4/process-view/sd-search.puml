@@ -1,0 +1,114 @@
+@startuml
+
+title Level 4 - Process View: Search Staff Members - Complete Flow (US2.2.11)
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+
+actor "Logistics Operator" as operator
+participant ":StaffMemberController" as controller
+participant ":StaffMemberService" as service
+participant ":StaffMemberRepository" as repo
+database "Database" as db
+
+operator -> controller : GET /api/staffmember?\nname=John&status=AVAILABLE
+activate controller
+
+controller -> controller : Parse query parameters
+note right
+  Creates StaffMemberFilter:
+  - Id: null
+  - Name: "John"
+  - Status: AVAILABLE (enum)
+end note
+
+controller -> service : SearchStaffMembersAsync(filter)
+activate service
+
+service -> repo : FindAllAsync(filter)
+activate repo
+
+repo -> repo : Build LINQ query\nfrom filter
+note right
+  Query construction:
+  
+  var query = DbSet<StaffMember>;
+  
+  if (filter.Id != null)
+    query = query.Where(s => s.Id == filter.Id);
+    
+  if (!string.IsNullOrWhiteSpace(filter.Name))
+    query = query.Where(s => 
+      s.ShortName.Contains(filter.Name));
+      
+  if (filter.Status.HasValue)
+    query = query.Where(s => 
+      s.Status == filter.Status.Value);
+end note
+
+repo -> db : SELECT * FROM StaffMembers\nWHERE ShortName LIKE '%John%'\nAND Status = 0
+activate db
+db --> repo : List of StaffMember records\n[\n  {Id: "M12345", ShortName: "John Doe", ...},\n  {Id: "M67890", ShortName: "Johnny Smith", ...}\n]
+deactivate db
+
+repo --> service : List<StaffMember> (2 items)
+deactivate repo
+
+service --> controller : List<StaffMember>
+deactivate service
+
+controller -> controller : Map each StaffMember\nto StaffMemberResponseDto
+note right
+  LINQ projection:
+  
+  var dtos = result.Select(s => 
+    new StaffMemberResponseDto(
+      s.Id, s.ShortName,
+      s.Email.ToString(),
+      s.Phone.ToString(),
+      s.Qualifications,
+      s.OperationalWindow.DaysOfWeek,
+      s.OperationalWindow.StartHour,
+      s.OperationalWindow.EndHour,
+      s.Status,
+      s.CreatedAt,
+      s.UpdatedAt
+    ));
+end note
+
+controller --> operator : 200 OK\n[\n  {\n    id: "M12345",\n    shortName: "John Doe",\n    status: "AVAILABLE",\n    ...\n  },\n  {\n    id: "M67890",\n    shortName: "Johnny Smith",\n    status: "AVAILABLE",\n    ...\n  }\n]
+
+deactivate controller
+
+@enduml

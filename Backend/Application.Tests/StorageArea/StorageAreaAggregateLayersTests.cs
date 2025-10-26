@@ -28,6 +28,10 @@ public class StorageAreaAggregateLayersTests
 
     #region Registration Tests
 
+    /// <summary>
+    /// Verifica que o registo de uma StorageArea produz a entidade esperada e efetua commit.
+    /// </summary>
+    /// <returns>Task representando a execução assíncrona do teste.</returns>
     [Fact]
     public async Task RegisterStorageArea_ValidData_SavesAndCommits()
     {
@@ -55,6 +59,10 @@ public class StorageAreaAggregateLayersTests
         _mockUnitOfWork.Verify(u => u.CommitAsync(), Times.Once);
     }
 
+    /// <summary>
+    /// Verifica que a atualização de uma StorageArea existente invoca a UoW e persiste alterações.
+    /// </summary>
+    /// <returns>Task representando a execução assíncrona do teste.</returns>
     [Fact]
     public async Task UpdateStorageArea_ValidData_UpdatesAndCommits()
     {
@@ -91,10 +99,129 @@ public class StorageAreaAggregateLayersTests
         _mockUnitOfWork.Verify(u => u.CommitAsync(), Times.Once);
     }
 
+    /// <summary>
+    /// Verifica que a atualização de uma StorageArea existente invoca a UoW e persiste alterações.
+    /// </summary>
+    /// <returns>Task representando a execução assíncrona do teste.</returns>
+
+    #endregion
+
+    #region Additional Negative / Edge Tests
+
+    [Fact]
+    public async Task RegisterStorageArea_AddThrowsConflict_PropagatesConflict()
+    {
+        // Arrange: simulate repository throwing on Add (e.g., duplicate)
+        _mockRepository.Setup(r => r.AddAsync(It.IsAny<Domain.StorageArea.StorageArea>()))
+            .ThrowsAsync(new ConflictHttpException("Duplicate storage area"));
+
+        var dto = new CreateStorageAreaDto
+        {
+            Type = StorageAreaType.YARD,
+            Location = "Conflict Zone",
+            MaxCapacityTEU = 1000,
+            CurrentOccupancyTEU = 100,
+            ServesAllDocks = true,
+            AssociatedDocks = new List<int>(),
+            DistanceToDock = new Dictionary<int, double>()
+        };
+
+        // Act & Assert
+        await Assert.ThrowsAsync<ConflictHttpException>(async () =>
+            await _service.RegisterStorageArea(dto)
+        );
+    }
+
+    [Fact]
+    public async Task RegisterStorageArea_AssociatedDocksDoNotExist_ThrowsBadRequest()
+    {
+        // Arrange: services indicate dock ids invalid
+        var dto = new CreateStorageAreaDto
+        {
+            Type = StorageAreaType.YARD,
+            Location = "Dock Fail Zone",
+            MaxCapacityTEU = 500,
+            CurrentOccupancyTEU = 100,
+            ServesAllDocks = false,
+            AssociatedDocks = new List<int> { 999 },
+            DistanceToDock = new Dictionary<int, double>()
+        };
+
+        _mockRepository.Setup(r => r.ValidateDockIds(It.IsAny<List<int>>()))
+            .ReturnsAsync(new List<int> { 999 });
+
+        // Act & Assert
+        await Assert.ThrowsAsync<BadRequestHttpException>(async () =>
+            await _service.RegisterStorageArea(dto)
+        );
+    }
+
+    [Fact]
+    public async Task UpdateStorageArea_NotFound_ThrowsNotFound()
+    {
+        // Arrange
+        _mockRepository.Setup(r => r.GetByIdAsync(It.IsAny<StorageAreaId>()))
+            .ReturnsAsync((Domain.StorageArea.StorageArea?)null);
+
+        var updateDto = new UpdateStorageAreaDto
+        {
+            Type = StorageAreaType.WAREHOUSE,
+            Location = "Nope",
+            MaxCapacityTEU = 100,
+            CurrentOccupancyTEU = 10,
+            ServesAllDocks = true,
+            AssociatedDocks = new List<int>(),
+            DistanceToDock = new Dictionary<int, double>()
+        };
+
+        // Act & Assert
+        await Assert.ThrowsAsync<NotFoundHttpException>(async () =>
+            await _service.UpdateStorageArea(Guid.NewGuid(), updateDto)
+        );
+    }
+
+    [Fact]
+    public async Task UpdateStorageArea_OccupancyExceedsMax_ThrowsBadRequest()
+    {
+        // Arrange: existing area with small capacity
+        var existingArea = new Domain.StorageArea.StorageArea(
+            StorageAreaType.YARD,
+            "Small Zone",
+            50,
+            10,
+            true,
+            new List<int>(),
+            new Dictionary<int, double>()
+        );
+
+        _mockRepository.Setup(r => r.GetByIdAsync(It.IsAny<StorageAreaId>()))
+            .ReturnsAsync(existingArea);
+
+        var updateDto = new UpdateStorageAreaDto
+        {
+            Type = StorageAreaType.YARD,
+            Location = "Small Zone",
+            MaxCapacityTEU = 50,
+            CurrentOccupancyTEU = 100, // exceeds max
+            ServesAllDocks = true,
+            AssociatedDocks = new List<int>(),
+            DistanceToDock = new Dictionary<int, double>()
+        };
+
+        // Act & Assert
+        await Assert.ThrowsAsync<BadRequestHttpException>(async () =>
+            await _service.UpdateStorageArea(Guid.NewGuid(), updateDto)
+        );
+    }
+
     #endregion
 
     #region Query Tests
 
+    /// <summary>
+    /// Verifica que a consulta de StorageArea por id devolve a área esperada.
+    /// </summary>
+    /// <returns>Task representando a execução assíncrona do teste.</returns>
     [Fact]
     public async Task GetStorageAreaById_ExistingId_ReturnsStorageArea()
     {
@@ -121,6 +248,10 @@ public class StorageAreaAggregateLayersTests
         _mockRepository.Verify(r => r.GetByIdAsync(It.IsAny<StorageAreaId>()), Times.Once);
     }
 
+    /// <summary>
+    /// Verifica que a pesquisa por localização devolve a lista de áreas correspondente.
+    /// </summary>
+    /// <returns>Task representando a execução assíncrona do teste.</returns>
     [Fact]
     public async Task SearchStorageAreas_ByLocation_ReturnsMatchingAreas()
     {

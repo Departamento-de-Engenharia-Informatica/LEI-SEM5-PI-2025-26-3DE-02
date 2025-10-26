@@ -12,7 +12,10 @@ namespace Domain.Tests.Staff;
 public class StaffMemberClassTests
 {
     #region Constructor Tests
-
+    /// <summary>
+    /// Verifica que o construtor cria um StaffMember válido quando os parâmetros são válidos.
+    /// Ensures the aggregate is initialized with correct defaults and collections.
+    /// </summary>
     [Fact]
     public void Constructor_WithValidParameters_CreatesStaffMember()
     {
@@ -31,18 +34,21 @@ public class StaffMemberClassTests
         // Act
         var staffMember = new StaffMember(id, shortName, email, phone, qualifications, operationalWindow);
 
-        // Assert
-        Assert.NotNull(staffMember);
-        Assert.Equal(id, staffMember.Id);
-        Assert.Equal(shortName, staffMember.ShortName);
-        Assert.Equal(email, staffMember.Email);
-        Assert.Equal(phone, staffMember.Phone);
-        Assert.Equal(2, staffMember.Qualifications?.Count);
-        Assert.Equal(StaffStatus.AVAILABLE, staffMember.Status);
-        Assert.NotNull(staffMember.StatusChangeHistory);
-        Assert.Single(staffMember.StatusChangeHistory);
+    // Assert
+    Assert.NotNull(staffMember);
+    Assert.Equal(id, staffMember.Id);
+    Assert.Equal(shortName, staffMember.ShortName);
+    Assert.Equal(email, staffMember.Email);
+    Assert.Equal(phone, staffMember.Phone);
+    Assert.Equal(2, staffMember.Qualifications?.Count);
+    Assert.Equal(StaffStatus.AVAILABLE, staffMember.Status);
+    Assert.NotNull(staffMember.StatusChangeHistory);
+    Assert.Single(staffMember.StatusChangeHistory);
     }
 
+    /// <summary>
+    /// Verifica que é possível construir um StaffMember passando um id como string.
+    /// </summary>
     [Fact]
     public void Constructor_WithStringId_CreatesStaffMember()
     {
@@ -61,12 +67,15 @@ public class StaffMemberClassTests
         // Act
         var staffMember = new StaffMember(id, shortName, email, phone, qualifications, operationalWindow);
 
-        // Assert
-        Assert.NotNull(staffMember);
-        Assert.Equal(id, staffMember.Id.Value);
-        Assert.Empty(staffMember.Qualifications);
+    // Assert
+    Assert.NotNull(staffMember);
+    Assert.Equal(id, staffMember.Id.Value);
+    Assert.Empty(staffMember.Qualifications!);
     }
 
+    /// <summary>
+    /// Verifica que passar um id nulo ao construtor provoca ArgumentNullException.
+    /// </summary>
     [Fact]
     public void Constructor_WithNullId_ThrowsArgumentNullException()
     {
@@ -87,11 +96,14 @@ public class StaffMemberClassTests
             new StaffMember(id!, shortName, email, phone, qualifications, operationalWindow));
     }
 
+    /// <summary>
+    /// Testa validação do shortName no construtor, espera ArgumentException para valores inválidos.
+    /// </summary>
     [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
-    public void Constructor_WithInvalidShortName_ThrowsArgumentException(string invalidShortName)
+    public void Constructor_WithInvalidShortName_ThrowsArgumentException(string? invalidShortName)
     {
         // Arrange
         var id = new StaffMemberId("SM003");
@@ -106,9 +118,12 @@ public class StaffMemberClassTests
 
         // Act & Assert
         Assert.Throws<ArgumentException>(() =>
-            new StaffMember(id, invalidShortName, email, phone, qualifications, operationalWindow));
+            new StaffMember(id, invalidShortName!, email, phone, qualifications, operationalWindow));
     }
 
+    /// <summary>
+    /// Verifica que passar email nulo ao construtor lança ArgumentNullException.
+    /// </summary>
     [Fact]
     public void Constructor_WithNullEmail_ThrowsArgumentNullException()
     {
@@ -129,6 +144,9 @@ public class StaffMemberClassTests
             new StaffMember(id, shortName, email!, phone, qualifications, operationalWindow));
     }
 
+    /// <summary>
+    /// Verifica que passar null para qualifications resulta numa lista vazia no agregado.
+    /// </summary>
     [Fact]
     public void Constructor_WithNullQualifications_CreatesEmptyList()
     {
@@ -148,14 +166,17 @@ public class StaffMemberClassTests
         var staffMember = new StaffMember(id, shortName, email, phone, qualifications!, operationalWindow);
 
         // Assert
-        Assert.NotNull(staffMember.Qualifications);
-        Assert.Empty(staffMember.Qualifications);
+    Assert.NotNull(staffMember.Qualifications);
+    Assert.Empty(staffMember.Qualifications!);
     }
 
     #endregion
 
     #region Update Tests
 
+    /// <summary>
+    /// Testa o método Update do agregado com parâmetros válidos e valida campos e timestamps.
+    /// </summary>
     [Fact]
     public void Update_WithValidParameters_UpdatesStaffMember()
     {
@@ -180,11 +201,14 @@ public class StaffMemberClassTests
         Assert.Equal(newEmail, staffMember.Email);
         Assert.Equal(newPhone, staffMember.Phone);
         Assert.Equal(3, staffMember.Qualifications?.Count);
-        Assert.Contains("QUAL003", staffMember.Qualifications);
+    Assert.Contains("QUAL003", staffMember.Qualifications!);
         Assert.Equal(originalCreatedAt, staffMember.CreatedAt);
         Assert.True(staffMember.UpdatedAt > originalCreatedAt);
     }
 
+    /// <summary>
+    /// Verifica que a atualização das qualifications do agregado não referencia a lista original.
+    /// </summary>
     [Fact]
     public void Update_ModifiesQualifications_DoesNotAffectOriginalList()
     {
@@ -198,14 +222,17 @@ public class StaffMemberClassTests
         qualifications.Add("QUAL002"); // Modify original list
 
         // Assert
-        Assert.Single(staffMember.Qualifications); // Should not be affected
-        Assert.DoesNotContain("QUAL002", staffMember.Qualifications);
+    Assert.Single(staffMember.Qualifications!); // Should not be affected
+    Assert.DoesNotContain("QUAL002", staffMember.Qualifications!);
     }
 
     #endregion
 
     #region Deactivate/Reactivate Tests
 
+    /// <summary>
+    /// Verifica que desativar um StaffMember altera o estado para INACTIVE e cria histórico.
+    /// </summary>
     [Fact]
     public void Deactivate_WhenActive_ChangesStatusToInactive()
     {
@@ -222,6 +249,9 @@ public class StaffMemberClassTests
         Assert.Equal(originalHistoryCount + 1, staffMember.StatusChangeHistory?.Count);
     }
 
+    /// <summary>
+    /// Verifica que desativar um StaffMember já inativo não adiciona uma nova entrada no histórico.
+    /// </summary>
     [Fact]
     public void Deactivate_WhenAlreadyInactive_DoesNotAddHistoryEntry()
     {
@@ -238,6 +268,9 @@ public class StaffMemberClassTests
         Assert.Equal(historyCountAfterFirstDeactivate, staffMember.StatusChangeHistory?.Count);
     }
 
+    /// <summary>
+    /// Verifica que reativar um StaffMember inativo restaura o estado AVAILABLE e regista histórico.
+    /// </summary>
     [Fact]
     public void Reactivate_WhenInactive_ChangesStatusToAvailable()
     {
@@ -255,6 +288,9 @@ public class StaffMemberClassTests
         Assert.Equal(historyCountBeforeReactivate + 1, staffMember.StatusChangeHistory?.Count);
     }
 
+    /// <summary>
+    /// Verifica que reativar um StaffMember já ativo não altera o histórico.
+    /// </summary>
     [Fact]
     public void Reactivate_WhenAlreadyActive_DoesNotAddHistoryEntry()
     {
@@ -270,6 +306,9 @@ public class StaffMemberClassTests
         Assert.Equal(originalHistoryCount, staffMember.StatusChangeHistory?.Count);
     }
 
+    /// <summary>
+    /// Testa a sequência de desativar/reactivar/desativar e valida a ordem e estados no histórico.
+    /// </summary>
     [Fact]
     public void DeactivateAndReactivate_CreatesProperHistorySequence()
     {
@@ -294,6 +333,9 @@ public class StaffMemberClassTests
 
     #region Helper Methods
 
+    /// <summary>
+    /// Cria um StaffMember válido reutilizável para os testes.
+    /// </summary>
     private static StaffMember CreateValidStaffMember()
     {
         return new StaffMember(

@@ -24,6 +24,10 @@ public class StorageAreaApplicationTests : IAsyncLifetime
     private IUnitOfWork _unitOfWork = null!;
     private StorageAreaService _service = null!;
 
+    /// <summary>
+    /// Inicializa o contexto e serviços em memória usados nos testes de StorageArea.
+    /// Creates the in-memory DB, repository and application service for tests.
+    /// </summary>
     public async Task InitializeAsync()
     {
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
@@ -41,12 +45,26 @@ public class StorageAreaApplicationTests : IAsyncLifetime
         await SeedDocks();
     }
 
+    /// <summary>
+    /// Limpa a base de dados em memória e liberta recursos após os testes.
+    /// Disposes the DB context and deletes the in-memory database.
+    /// </summary>
     public async Task DisposeAsync()
     {
         await _context.Database.EnsureDeletedAsync();
         await _context.DisposeAsync();
     }
 
+    /// <summary>
+    /// Limpa a base de dados em memória e liberta recursos após os testes.
+    /// Disposes the DB context and deletes the in-memory database.
+    /// </summary>
+
+    /// <summary>
+    /// Testa o fluxo completo de criação de uma StorageArea via serviço de aplicação
+    /// e valida a persistência na base de dados em memória.
+    /// </summary>
+    /// <returns>Task representando a execução assíncrona do teste.</returns>
     [Fact]
     public async Task RegisterStorageArea_CompleteFlow_PersistsToDatabase()
     {
@@ -72,6 +90,10 @@ public class StorageAreaApplicationTests : IAsyncLifetime
         Assert.Equal(dto.MaxCapacityTEU, retrieved.MaxCapacityTEU);
     }
 
+    /// <summary>
+    /// Testa a atualização de uma StorageArea criada via serviço de aplicação e valida as alterações.
+    /// </summary>
+    /// <returns>Task representando a execução assíncrona do teste.</returns>
     [Fact]
     public async Task UpdateStorageArea_CompleteFlow_PersistsChanges()
     {
@@ -109,6 +131,10 @@ public class StorageAreaApplicationTests : IAsyncLifetime
         Assert.Equal(1500, retrieved.MaxCapacityTEU);
     }
 
+    /// <summary>
+    /// Testa a pesquisa de StorageAreas por localização e valida que os resultados contêm a string pesquisada.
+    /// </summary>
+    /// <returns>Task representando a execução assíncrona do teste.</returns>
     [Fact]
     public async Task SearchStorageAreas_ByLocation_ReturnsMatchingAreas()
     {
@@ -143,6 +169,10 @@ public class StorageAreaApplicationTests : IAsyncLifetime
         Assert.All(result, sa => Assert.Contains("North", sa.Location));
     }
 
+    /// <summary>
+    /// Insere docks de apoio na base de dados em memória para permitir validações que dependem de docks.
+    /// </summary>
+    /// <returns>Task representando a operação assíncrona de seed.</returns>
     private async Task SeedDocks()
     {
         var docks = new[]
@@ -158,4 +188,6 @@ public class StorageAreaApplicationTests : IAsyncLifetime
         }
         await _context.SaveChangesAsync();
     }
+
+
 }

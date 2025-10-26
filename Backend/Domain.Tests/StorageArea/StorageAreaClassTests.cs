@@ -11,7 +11,10 @@ namespace Domain.Tests.StorageArea;
 public class StorageAreaClassTests
 {
     #region Constructor Tests
-
+    /// <summary>
+    /// Verifica que o construtor cria uma StorageArea válida com parâmetros válidos.
+    /// Ensures default collections are initialized when optional params are omitted.
+    /// </summary>
     [Fact]
     public void Constructor_WithValidParameters_CreatesStorageArea()
     {
@@ -37,6 +40,9 @@ public class StorageAreaClassTests
         Assert.Empty(storageArea.DistanceToDock);
     }
 
+    /// <summary>
+    /// Verifica que a StorageArea é corretamente criada quando são fornecidas associated docks e distances.
+    /// </summary>
     [Fact]
     public void Constructor_WithAssociatedDocks_CreatesStorageArea()
     {
@@ -62,11 +68,14 @@ public class StorageAreaClassTests
         Assert.Equal(150.5, storageArea.DistanceToDock[1]);
     }
 
+    /// <summary>
+    /// Testa validação de localização no construtor; espera BadRequestHttpException para valores inválidos.
+    /// </summary>
     [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
-    public void Constructor_WithInvalidLocation_ThrowsBadRequestException(string invalidLocation)
+    public void Constructor_WithInvalidLocation_ThrowsBadRequestException(string? invalidLocation)
     {
         // Arrange
         var type = StorageAreaType.YARD;
@@ -76,10 +85,13 @@ public class StorageAreaClassTests
 
         // Act & Assert
         var exception = Assert.Throws<BadRequestHttpException>(() =>
-            new Domain.StorageArea.StorageArea(type, invalidLocation, maxCapacity, currentOccupancy, servesAllDocks));
+            new Domain.StorageArea.StorageArea(type, invalidLocation!, maxCapacity, currentOccupancy, servesAllDocks));
         Assert.Contains("Location is required", exception.Message);
     }
 
+    /// <summary>
+    /// Valida que capacidades inválidas provocam BadRequestHttpException.
+    /// </summary>
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
@@ -98,6 +110,9 @@ public class StorageAreaClassTests
         Assert.Contains("Maximum capacity must be greater than zero", exception.Message);
     }
 
+    /// <summary>
+    /// Verifica que ocupação negativa lança BadRequestHttpException.
+    /// </summary>
     [Fact]
     public void Constructor_WithNegativeOccupancy_ThrowsBadRequestException()
     {
@@ -114,6 +129,9 @@ public class StorageAreaClassTests
         Assert.Contains("Current occupancy cannot be negative", exception.Message);
     }
 
+    /// <summary>
+    /// Verifica que a ocupação acima da capacidade máxima lança BadRequestHttpException.
+    /// </summary>
     [Fact]
     public void Constructor_WithOccupancyExceedingCapacity_ThrowsBadRequestException()
     {
@@ -130,6 +148,9 @@ public class StorageAreaClassTests
         Assert.Contains("cannot exceed maximum capacity", exception.Message);
     }
 
+    /// <summary>
+    /// Verifica que quando ServesAllDocks=false e não são fornecidos docks, é lançada exceção.
+    /// </summary>
     [Fact]
     public void Constructor_WithServesAllDocksFalseAndNoDocks_ThrowsBadRequestException()
     {
@@ -147,6 +168,9 @@ public class StorageAreaClassTests
         Assert.Contains("at least one associated dock must be provided", exception.Message);
     }
 
+    /// <summary>
+    /// Verifica que quando ServesAllDocks=false e a lista de docks está vazia, é lançada exceção.
+    /// </summary>
     [Fact]
     public void Constructor_WithServesAllDocksFalseAndEmptyDocks_ThrowsBadRequestException()
     {
@@ -168,6 +192,9 @@ public class StorageAreaClassTests
 
     #region Update Tests
 
+    /// <summary>
+    /// Testa a atualização completa de uma StorageArea e valida as mudanças efetuadas.
+    /// </summary>
     [Fact]
     public void Update_WithValidParameters_UpdatesStorageArea()
     {
@@ -194,6 +221,9 @@ public class StorageAreaClassTests
         Assert.Equal(2, storageArea.DistanceToDock.Count);
     }
 
+    /// <summary>
+    /// Verifica que parâmetros opcionais nulos resultam em colecções vazias internas.
+    /// </summary>
     [Fact]
     public void Update_WithNullOptionalParameters_CreatesEmptyCollections()
     {
@@ -208,6 +238,9 @@ public class StorageAreaClassTests
         Assert.Empty(storageArea.DistanceToDock);
     }
 
+    /// <summary>
+    /// Testa validação durante Update e espera BadRequestHttpException para dados inválidos.
+    /// </summary>
     [Fact]
     public void Update_WithInvalidData_ThrowsBadRequestException()
     {
@@ -224,6 +257,9 @@ public class StorageAreaClassTests
 
     #region UpdateOccupancy Tests
 
+    /// <summary>
+    /// Verifica que UpdateOccupancy atualiza corretamente o valor quando o input é válido.
+    /// </summary>
     [Fact]
     public void UpdateOccupancy_WithValidValue_UpdatesOccupancy()
     {
@@ -238,6 +274,9 @@ public class StorageAreaClassTests
         Assert.Equal(newOccupancy, storageArea.CurrentOccupancyTEU);
     }
 
+    /// <summary>
+    /// Verifica que UpdateOccupancy aceita zero como valor válido.
+    /// </summary>
     [Fact]
     public void UpdateOccupancy_WithZero_UpdatesOccupancy()
     {
@@ -251,6 +290,9 @@ public class StorageAreaClassTests
         Assert.Equal(0, storageArea.CurrentOccupancyTEU);
     }
 
+    /// <summary>
+    /// Verifica que UpdateOccupancy aceita o valor igual à capacidade máxima.
+    /// </summary>
     [Fact]
     public void UpdateOccupancy_WithMaxCapacity_UpdatesOccupancy()
     {
@@ -265,6 +307,9 @@ public class StorageAreaClassTests
         Assert.Equal(maxCapacity, storageArea.CurrentOccupancyTEU);
     }
 
+    /// <summary>
+    /// Verifica que UpdateOccupancy lança BadRequestHttpException para valores negativos.
+    /// </summary>
     [Fact]
     public void UpdateOccupancy_WithNegativeValue_ThrowsBadRequestException()
     {
@@ -277,6 +322,9 @@ public class StorageAreaClassTests
         Assert.Contains("Current occupancy cannot be negative", exception.Message);
     }
 
+    /// <summary>
+    /// Verifica que UpdateOccupancy lança BadRequestHttpException quando o valor excede a capacidade.
+    /// </summary>
     [Fact]
     public void UpdateOccupancy_ExceedingCapacity_ThrowsBadRequestException()
     {
@@ -294,6 +342,9 @@ public class StorageAreaClassTests
 
     #region Business Rule Tests
 
+    /// <summary>
+    /// Verifica comportamento específico para StorageAreaType.YARD.
+    /// </summary>
     [Fact]
     public void Constructor_YardType_AllowsServesAllDocks()
     {
@@ -306,6 +357,9 @@ public class StorageAreaClassTests
         Assert.True(storageArea.ServesAllDocks);
     }
 
+    /// <summary>
+    /// Verifica comportamento para StorageAreaType.WAREHOUSE com docks específicos.
+    /// </summary>
     [Fact]
     public void Constructor_WarehouseType_AllowsSpecificDocks()
     {
@@ -320,6 +374,9 @@ public class StorageAreaClassTests
         Assert.Equal(2, storageArea.AssociatedDocks.Count);
     }
 
+    /// <summary>
+    /// Valida que distâncias para docks não associados não impedem criação da StorageArea.
+    /// </summary>
     [Fact]
     public void Constructor_WithDistancesToNonAssociatedDocks_StillCreatesStorageArea()
     {
@@ -341,6 +398,9 @@ public class StorageAreaClassTests
 
     #region Edge Case Tests
 
+    /// <summary>
+    /// Verifica criação de StorageArea quando a ocupação é igual à capacidade máxima.
+    /// </summary>
     [Fact]
     public void Constructor_WithFullCapacity_CreatesStorageArea()
     {
@@ -352,6 +412,9 @@ public class StorageAreaClassTests
         Assert.Equal(storageArea.MaxCapacityTEU, storageArea.CurrentOccupancyTEU);
     }
 
+    /// <summary>
+    /// Verifica criação de StorageArea com ocupação zero.
+    /// </summary>
     [Fact]
     public void Constructor_WithEmptyStorage_CreatesStorageArea()
     {
@@ -363,6 +426,9 @@ public class StorageAreaClassTests
         Assert.Equal(0, storageArea.CurrentOccupancyTEU);
     }
 
+    /// <summary>
+    /// Verifica que a transição de ServesAllDocks para específico requer lista de docks.
+    /// </summary>
     [Fact]
     public void Update_ChangingFromServesAllToSpecificDocks_RequiresDockList()
     {
@@ -376,6 +442,9 @@ public class StorageAreaClassTests
         Assert.Contains("at least one associated dock must be provided", exception.Message);
     }
 
+    /// <summary>
+    /// Verifica que a transição para ServesAllDocks limpa a lista de docks associados.
+    /// </summary>
     [Fact]
     public void Update_ChangingFromSpecificDocksToServesAll_ClearsDockList()
     {
@@ -396,6 +465,9 @@ public class StorageAreaClassTests
 
     #region Helper Methods
 
+    /// <summary>
+    /// Cria uma StorageArea válida reutilizável para os testes.
+    /// </summary>
     private static Domain.StorageArea.StorageArea CreateValidStorageArea()
     {
         return new Domain.StorageArea.StorageArea(

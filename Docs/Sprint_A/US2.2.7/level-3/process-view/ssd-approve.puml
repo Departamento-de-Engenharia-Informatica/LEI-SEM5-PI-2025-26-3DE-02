@@ -1,0 +1,77 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title Level 3 - Process View: Approve Vessel Visit Notification (US2.2.7)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+
+actor "Port Authority Officer" as officer
+participant "VesselVisitController" as Controller
+participant "VesselVisitService" as Service
+participant "VesselVisit" as Aggregate
+participant "VesselVisitsRepository" as Repo
+participant "UnitOfWork" as UoW
+
+officer -> Controller : POST /api/vessel-visits/{id}/approve\n{officerId, dockId}
+activate Controller
+
+Controller -> Service : Approve(id, dto, officerId)
+activate Service
+
+Service -> Repo : GetByIdAsync(id)
+activate Repo
+Repo --> Service : VesselVisit
+deactivate Repo
+
+Service -> Service : Validate officer and dock exist
+
+Service -> Aggregate : Approve(officerId, dockId)
+activate Aggregate
+Aggregate -> Aggregate : Validate status == Submitted
+Aggregate -> Aggregate : Add decision to DecisionLog
+Aggregate -> Aggregate : Set status = Approved
+Aggregate --> Service : VesselVisit updated
+deactivate Aggregate
+
+Service -> Repo : UpdateAsync(vesselVisit)
+activate Repo
+Repo --> Service : Success
+deactivate Repo
+
+Service -> UoW : CommitAsync()
+activate UoW
+UoW --> Service : Changes saved
+deactivate UoW
+
+Service --> Controller : VesselVisitDto
+deactivate Service
+
+Controller --> officer : 200 OK (VVN approved)
+deactivate Controller
+
+@enduml

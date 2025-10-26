@@ -1,0 +1,49 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+title Level 1 - Process View: Register Staff Member (US2.2.11)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+
+actor "Logistics Operator" as operator
+participant "Port Management\nSystem" as System
+
+operator -> System : Register Staff Member with details\n(ID, Name, Email, Phone, Qualifications,\nOperational Window)
+activate System
+
+alt Success
+    System --> operator : Confirmation message (Staff Member registered)
+else Validation Error
+    System --> operator : Error message (invalid data or duplicate ID)
+else Qualification Not Found
+    System --> operator : Error message (invalid qualification codes)
+end
+
+deactivate System
+
+@enduml

@@ -1,0 +1,57 @@
+@startuml
+!theme plain
+
+title Level 4 - Logical View (Detailed Components): Vessel Visit Review Module (US2.2.7)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+    componentStyle uml2
+}
+
+skinparam rectangle {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam component {
+    BackgroundColor #FFF9C4
+    BorderColor #F57F17
+    BorderThickness 2
+}
+
+rectangle "Vessel Visit Review API (Backend)" {
+
+    component "VesselVisitController\n(Interface Layer)\n- ApproveVisit(id, dto)\n- RejectVisit(id, dto)\n- GetDecisionLog(id)" as Controller
+    
+    component "IVesselVisitService\n(Application Contract)\n- ApproveVisit(id, dto)\n- RejectVisit(id, dto)\n- GetDecisionLog(id)" as IService
+    
+    component "VesselVisitService\n(Application Service)\n- ApproveVisit(id, dto)\n- RejectVisit(id, dto)\n- GetDecisionLog(id)\n- Validates officer authority\n- Validates dock assignment\n- Orchestrates workflow" as Service
+    
+    component "IVesselVisitsRepository\n(Domain Contract)\n- GetByIdAsync(id)\n- UpdateAsync(vesselVisit)\n- SaveChangesAsync()\n- GetDecisionLog(id)\n- Includes eager loading" as IRepo
+    
+    component "VesselVisitsRepository\n(Infrastructure Adapter)\n- Implements persistence\n- Uses EF Core\n- Eager loading of decisions\n- Handles SaveChangesAsync()" as Repo
+    
+    component "VesselVisit\n(Domain Aggregate Root)\n- Approve(officerId, dockId)\n- Reject(officerId, reason)\n- LogDecision()\n- ValidateStatusTransition()" as Entity
+    
+    component "DTOs\n(ApproveVisitDto, RejectVisitDto,\nVesselVisitDto, DecisionLogDto)" as DTOs
+    
+    component "Value Objects\n(VesselVisitDecision)" as VOs
+    
+    component "ApplicationDbContext\n(Persistence Context)\n- VesselVisits DbSet\n- VesselVisitDecisions DbSet" as Context
+}
+
+Controller --> IService : calls
+IService <.. Service : implements
+Service --> IRepo : uses
+Service --> DTOs : creates/uses
+Repo ..|> IRepo : implements
+Repo --> Context : persistence access
+Service --> Entity : creates/manipulates
+Entity --> VOs : composed of
+
+@enduml
