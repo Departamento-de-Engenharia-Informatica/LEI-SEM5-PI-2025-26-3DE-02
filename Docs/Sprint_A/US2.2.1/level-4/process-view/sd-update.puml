@@ -37,25 +37,34 @@ skinparam sequence {
 }
 
 participant "VesselTypeService" as Service
-participant "IVesselTypeRepository" as Repo
-participant "IUnitOfWork" as UoW
+participant "VesselTypeRepository" as Repo
+participant "UnitOfWork" as UoW
 participant "VesselType" as VT
 participant "VesselDimensions" as VD
 participant "VesselMeasurements" as VM
+database "DataBase" as DB
 
 --> Service : UpdateVesselType(id, dto)
 activate Service
 Service --> Repo : GetByIdAsync(id)
 activate Repo
+Repo --> DB : Query VesselType by id
+activate DB
+DB --> Repo : VesselType Record or null
+deactivate DB
 alt Vessel Type Not Found
     Repo --> Service : null
     <-- Service : throw NotFoundHttpException("Vessel type not found")
 else Vessel Type Found
     Repo --> Service : VesselType Object
     deactivate Repo
-Service --> Repo : VesselTypeExists(name, description)
-alt Vessel Type Already Exists
+    Service --> Repo : VesselTypeExists(name, description)
     activate Repo
+    Repo --> DB : Query VesselType by name or description
+    activate DB
+    DB --> Repo : true or false
+    deactivate DB
+alt Vessel Type Already Exists
     Repo --> Service : true
     <-- Service : Throw ConflictHttpException("Vessel type with \nthe same name or description already exists")
 else Vessel Type Does Not Exist

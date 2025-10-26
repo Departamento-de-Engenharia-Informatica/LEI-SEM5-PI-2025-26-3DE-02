@@ -37,14 +37,18 @@ skinparam sequence {
 }
 
 participant ":VesselVisitService" as Service
-participant ":IVesselVisitRepository" as Repository
+participant ":VesselVisitRepository" as Repository
+database ":DataBase" as DB
 
 --> Service : GetByRepresentativeOrganization(representativeId)
 activate Service
 
 Service --> Repository : GetByRepresentativeOrganizationAsync(representativeId)
 activate Repository
-
+Repository --> DB : Query VesselVisits by representative's organization
+activate DB
+DB --> Repository : Return matching VesselVisits
+deactivate DB
 Repository --> Service : vesselVisits
 deactivate Repository
 <-- Service : Return List<VesselVisitDto>

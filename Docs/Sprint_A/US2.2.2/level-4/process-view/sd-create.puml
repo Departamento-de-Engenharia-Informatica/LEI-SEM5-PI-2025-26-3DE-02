@@ -37,17 +37,22 @@ skinparam sequence {
 }
 
 participant "VesselRecordService" as Service
-participant "IVesselRecordRepository" as Repo
-participant "IVesselTypeRepository" as TypeRepo
-participant "IUnitOfWork" as UoW
+participant "VesselRecordRepository" as Repo
+participant "VesselTypeRepository" as TypeRepo
+participant "UnitOfWork" as UoW
 participant "VesselRecord" as VR
 participant "VesselMeasurements" as VM
 participant "Imo" as Imo
+database "DataBase" as DB
 
 --> Service : RegisterVesselRecord(newVesselRecord)
 activate Service
 Service --> TypeRepo : GetByIdAsync(vesselTypeId)
 activate TypeRepo
+TypeRepo --> DB : Query VesselType by id
+activate DB
+DB --> TypeRepo : VesselType or null
+deactivate DB
 alt VesselType Not Found
     TypeRepo --> Service : null
     <-- Service : Throw NotFoundHttpException\n("Vessel type not found")
@@ -61,6 +66,10 @@ else VesselType Found
     deactivate Imo
     Service --> Repo : VesselRecordExists(imo, name, null)
     activate Repo
+    Repo --> DB : Query VesselRecord by imo or name
+    activate DB
+    DB --> Repo : true/false
+    deactivate DB
     alt VesselRecord Already Exists
         Repo --> Service : true
         <-- Service : Throw ConflictHttpException("Vessel record\n with the same IMO Number or name already exists")
@@ -82,9 +91,13 @@ else VesselType Found
         Service --> UoW : CommitAsync()
         Service --> Repo : GetByIdAsync(imo)
         activate Repo
+        Repo --> DB : Query VesselRecord by imo
+        activate DB
+        DB --> Repo : VesselRecord or null
+        deactivate DB
         alt Vessel Record Not Found After Creation
             Repo --> Service : null
-            Service --> Service : Throw NotFoundHttpException\n("Vessel record not found")
+            <-- Service : Throw NotFoundHttpException\n("Vessel record not found")
         else Vessel Record Found After Creation
             Repo --> Service : savedVesselRecord
             deactivate Repo

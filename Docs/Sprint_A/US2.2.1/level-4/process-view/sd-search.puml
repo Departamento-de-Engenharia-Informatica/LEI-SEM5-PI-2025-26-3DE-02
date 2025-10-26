@@ -37,16 +37,26 @@ skinparam sequence {
 }
 
 participant "VesselTypeService" as Service
-participant "IVesselTypeRepository" as Repo
+participant "VesselTypeRepository" as Repo
+database "DataBase" as DB
 
 --> Service : SearchVesselTypes(nameOrDescription)
 activate Service
 Service --> Repo: SearchVesselTypes(nameOrDescription)
 activate Repo
 alt nameOrDescription is NullOrWhitespace
+    Repo --> DB: SELECT * FROM VesselTypes (Query that returns all records)
+    activate DB
+    DB --> Repo: return all VesselTypes
+    deactivate DB
     Repo --> Service: return all VesselTypes
+    Service --> Service : MapToDto(vesselTypes)
     <-- Service : return List<VesselTypeResponseDto>
 else nameOrDescription is not NullOrWhitespace
+    Repo --> DB: SELECT QUERY WITH WHERE name LIKE \n%nameOrDescription% OR description LIKE %nameOrDescription%
+    activate DB
+    DB --> Repo : return matching VesselTypes
+    deactivate DB
     Repo --> Service : return matching VesselTypes
     Service --> Service : MapToDto(vesselTypes)
     <-- Service : return List<VesselTypeResponseDto>
