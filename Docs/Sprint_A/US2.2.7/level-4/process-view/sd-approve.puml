@@ -1,0 +1,126 @@
+@startuml
+!theme plain
+
+title Level 4 - Process View: Approve Vessel Visit Notification - Detailed Sequence (US2.2.7)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 11
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #388E3C
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+
+actor "Port Authority\nOfficer" as officer
+participant "VesselVisit\nController" as Controller
+participant "VesselVisit\nService" as Service
+participant "Staff\nRepository" as StaffRepo
+participant "Docks\nRepository" as DockRepo
+participant "VesselVisits\nRepository" as VVRepo
+participant "VesselVisit\nAggregate" as Aggregate
+participant "VesselVisit\nDecision" as Decision
+participant "UnitOfWork" as UoW
+database "Database" as DB
+
+officer -> Controller : POST /api/vessel-visits/{id}/approve\n{officerId: 12, dockId: 5}
+activate Controller
+
+Controller -> Service : Approve(id=45, dto, officerId=12)
+activate Service
+
+Service -> VVRepo : GetByIdAsync(45)
+activate VVRepo
+VVRepo -> DB : SELECT * FROM VesselVisits\nWHERE Id = 45\nINCLUDE DecisionLog
+activate DB
+DB --> VVRepo : VesselVisit entity
+deactivate DB
+VVRepo --> Service : VesselVisit (status="Submitted")
+deactivate VVRepo
+
+Service -> StaffRepo : GetByIdAsync(12)
+activate StaffRepo
+StaffRepo -> DB : SELECT * FROM Staff WHERE Id = 12
+activate DB
+DB --> StaffRepo : Officer entity
+deactivate DB
+StaffRepo --> Service : Officer (role="Port Authority Officer")
+deactivate StaffRepo
+
+Service -> DockRepo : GetByIdAsync(5)
+activate DockRepo
+DockRepo -> DB : SELECT * FROM Docks WHERE Id = 5
+activate DB
+DB --> DockRepo : Dock entity
+deactivate DB
+DockRepo --> Service : Dock
+deactivate DockRepo
+
+Service -> Aggregate : Approve(officerId=12, dockId=5)
+activate Aggregate
+
+Aggregate -> Aggregate : ValidateStatus()\nCheck status == "Submitted"
+
+alt Status is "Submitted"
+    Aggregate -> Decision : new VesselVisitDecision(\ntype=Approved,\nofficerId=12,\ndockId=5,\ntimestamp=now)
+    activate Decision
+    Decision --> Aggregate : decision
+    deactivate Decision
+    
+    Aggregate -> Aggregate : AddDecision(decision)\nAdd to DecisionLog collection
+    Aggregate -> Aggregate : SetStatus(Approved)
+    Aggregate -> Aggregate : SetAssignedDockId(5)
+    Aggregate -> Aggregate : SetUpdatedAt(now)
+    
+    Aggregate --> Service : VesselVisit updated
+else Status is not "Submitted"
+    Aggregate --> Service : throw ArgumentException(\n"Only submitted vessel visits\ncan be approved")
+end
+deactivate Aggregate
+
+Service -> VVRepo : UpdateAsync(vesselVisit)
+activate VVRepo
+VVRepo --> Service : Success
+deactivate VVRepo
+
+Service -> UoW : CommitAsync()
+activate UoW
+UoW -> DB : BEGIN TRANSACTION\nUPDATE VesselVisits\nINSERT INTO VesselVisitDecisions\nCOMMIT
+activate DB
+DB --> UoW : Transaction committed
+deactivate DB
+UoW --> Service : Success
+deactivate UoW
+
+Service -> Service : MapToDto(vesselVisit)
+Service --> Controller : VesselVisitDto
+deactivate Service
+
+Controller --> officer : 200 OK\n{\n  "id": 45,\n  "status": "Approved",\n  "assignedDockId": 5,\n  "decisionLog": [...]\n}
+deactivate Controller
+
+@enduml

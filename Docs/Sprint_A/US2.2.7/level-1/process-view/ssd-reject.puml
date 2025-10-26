@@ -1,0 +1,54 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+title Level 1 - Process View: Reject Vessel Visit Notification (US2.2.7)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam participant {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam sequence {
+    ArrowColor #01579B
+    ArrowThickness 2
+    LifeLineBorderColor #01579B
+    LifeLineBackgroundColor #E1F5FE
+}
+
+actor "Port Authority Officer" as officer
+participant "Port Management\nSystem" as System
+
+officer -> System : Review Pending VVN (status = "Submitted")
+activate System
+System --> officer : VVN details
+deactivate System
+
+officer -> System : Reject VVN with reason (officerId, rejectionReason)
+activate System
+
+alt Success
+    System --> officer : Confirmation (VVN rejected, status = "Rejected", decision logged)
+else Validation Error (Invalid Status)
+    System --> officer : Error message (VVN not in Submitted status)
+else Validation Error (Missing Reason)
+    System --> officer : Error message (Rejection reason required, minimum 10 characters)
+end
+
+deactivate System
+
+@enduml

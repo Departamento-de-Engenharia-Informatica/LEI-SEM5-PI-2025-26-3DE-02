@@ -1,0 +1,49 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title Level 3 - Logical View: Vessel Visit Review Component Architecture (US2.2.7)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam rectangle {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam component {
+    BackgroundColor #FFF9C4
+    BorderColor #F57F17
+    BorderThickness 2
+}
+
+skinparam database {
+    BackgroundColor #C8E6C9
+    BorderColor #2E7D32
+    BorderThickness 2
+}
+
+Person(officer, "Port Authority Officer", "Approves and Rejects Vessel Visit Notifications")
+
+Container_Boundary(api, "API Application") {
+    Component(controller, "VesselVisitController", "ASP.NET Core Controller", "Handles HTTP requests for VVN approval/rejection")
+    Component(service, "VesselVisitService", "Application Service", "Orchestrates decision workflow and validations")
+    Component(repository, "VesselVisitsRepository", "Repository", "Persists VesselVisit aggregate and decisions")
+    Component(domain, "VesselVisit Aggregate", "Domain Model", "Enforces decision rules and logs audit trail")
+}
+
+ContainerDb(db, "Database", "SQL Server", "Stores vessel visits, decisions, and audit log")
+
+Rel(officer, controller, "Approves/Rejects VVNs", "HTTPS/REST")
+Rel(controller, service, "Calls", "Method invocation")
+Rel(service, domain, "Approve/Reject", "Domain operations")
+Rel(service, repository, "Persists/Retrieves", "Repository pattern")
+Rel(repository, db, "Reads/Writes", "EF Core")
+
+@enduml

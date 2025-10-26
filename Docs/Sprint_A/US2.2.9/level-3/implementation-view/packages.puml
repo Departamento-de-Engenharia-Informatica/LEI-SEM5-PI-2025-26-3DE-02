@@ -1,0 +1,93 @@
+@startuml
+!theme plain
+
+title Level 3 - Implementation View: Vessel Visit Update Packages (US2.2.9)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam package {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+package "WebApi.Controllers" {
+    class VesselVisitController {
+        + Update(id, dto)
+        + Submit(id, representativeId)
+        + AddCargoManifest(id, dto)
+        + RemoveCargoManifest(id, type)
+        + AddCrewMembers(id, crew)
+    }
+}
+
+package "Application.VesselVisit" {
+    interface IVesselVisitService {
+        + Update(id, dto, representativeId)
+        + Submit(id, representativeId)
+        + AddCargoManifest(id, dto, representativeId)
+        + RemoveCargoManifest(id, type, representativeId)
+        + AddCrewMembers(id, crew, representativeId)
+    }
+    
+    class VesselVisitService {
+        + Update(id, dto, representativeId)
+        + Submit(id, representativeId)
+        + AddCargoManifest(id, dto, representativeId)
+        + RemoveCargoManifest(id, type, representativeId)
+        + AddCrewMembers(id, crew, representativeId)
+    }
+}
+
+package "Application.VesselVisit.Dtos" {
+    class UpdateVesselVisitDto
+    class CreateCargoManifestDto
+    class CreateCrewMemberDto
+}
+
+package "Domain.VesselVisit" {
+    class VesselVisits {
+        + UpdateEstimatedTimes(arrival, departure)
+        + AddCargoManifest(manifest)
+        + RemoveCargoManifest(type)
+        + AddCrewMember(member)
+        + Submit()
+    }
+    
+    class CargoManifest {
+        + ManifestType
+        + Containers
+    }
+    
+    class CrewMember {
+        + Name
+        + CitizenID
+        + Nationality
+    }
+    
+    interface IVesselVisitRepository {
+        + GetByIdAsync(id)
+        + UpdateAsync(vesselVisit)
+    }
+}
+
+package "Infrastructure.VesselVisit" {
+    class VesselVisitRepository {
+        + GetByIdAsync(id)
+        + UpdateAsync(vesselVisit)
+    }
+}
+
+VesselVisitController --> IVesselVisitService
+VesselVisitService ..|> IVesselVisitService
+VesselVisitService --> VesselVisits
+VesselVisitService --> IVesselVisitRepository
+VesselVisitRepository ..|> IVesselVisitRepository
+
+@enduml

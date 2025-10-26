@@ -6,15 +6,16 @@ public class VesselTypeTests
 {
     private static VesselDimensions DefaultDimensions => new(10, 5, 2); // 10*5*2 = 100
     private static VesselMeasurements DefaultMeasurements => new(100, 20, 9);
-    
+
     [Theory]
     [InlineData("Container Ship", "A vessel for carrying containers.", 100)]
     [InlineData("Bulk Carrier", "A vessel for carrying bulk cargo.", 50)]
     [InlineData("Tanker", "A vessel for carrying liquids.", 30)]
-    public void Should_Create_VesselType_With_Valid_Data(string name, string description, int capacity)
+    public void Constructor_WhenValidData_ShouldCreateVesselTypeWithCorrectProperties(string name, string description,
+        int capacity)
     {
         var vesselType = new VesselType(name, description, capacity, DefaultDimensions, DefaultMeasurements);
-        
+
         Assert.Equal(name, vesselType.Name);
         Assert.Equal(description, vesselType.Description);
         Assert.Equal(capacity, vesselType.Capacity);
@@ -25,99 +26,203 @@ public class VesselTypeTests
         Assert.Equal(DefaultMeasurements.Beam, vesselType.Measurements.Beam);
         Assert.Equal(DefaultMeasurements.Draft, vesselType.Measurements.Draft);
     }
-    
+
     [Theory]
-    [InlineData("")]
+    [InlineData(" ")]
     [InlineData("   ")]
-    public void Should_Throw_When_Name_Is_Invalid(string invalidName)
+    public void Constructor_WhenInvalidName_ShouldThrowArgumentException(string invalidName,
+        string expectedMessage = "Name is required")
     {
+        // Arrange
         const string description = "Valid description";
         const int capacity = 10;
-        
-        Assert.Throws<ArgumentException>(() =>
+
+        // Act & Assert
+        var exception = Assert.Throws<ArgumentException>(() =>
             new VesselType(invalidName, description, capacity, DefaultDimensions, DefaultMeasurements));
+
+        Assert.Contains(expectedMessage.ToLower(), exception.Message.ToLower());
     }
-    
+
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
-    public void Should_Throw_When_Description_Is_Invalid(string invalidDescription)
+    public void Constructor_WhenInvalidDescription_ShouldThrowArgumentException(string invalidDescription,
+        string expectedMessage = "Description is required")
     {
+        // Arrange
         const string name = "Valid name";
         const int capacity = 10;
-        
-        Assert.Throws<ArgumentException>(() =>
+
+        // Act & Assert
+        var exception = Assert.Throws<ArgumentException>(() =>
             new VesselType(name, invalidDescription, capacity, DefaultDimensions, DefaultMeasurements));
+
+        Assert.Contains(expectedMessage.ToLower(), exception.Message.ToLower());
     }
 
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
-    public void Should_Throw_When_Capacity_Is_NonPositive(int invalidCapacity)
+    public void Constructor_WhenNonPositiveCapacity_ShouldThrowArgumentException(int invalidCapacity,
+        string expectedMessage = "Capacity must be positive")
     {
+        // Arrange
         const string name = "Valid name";
         const string description = "Valid description";
-        
-        Assert.Throws<ArgumentException>(() =>
+
+        // Act & Assert
+        var exception = Assert.Throws<ArgumentException>(() =>
             new VesselType(name, description, invalidCapacity, DefaultDimensions, DefaultMeasurements));
+
+        Assert.Contains(expectedMessage.ToLower(), exception.Message.ToLower());
+    }
+
+    [Theory]
+    [InlineData(101)]
+    [InlineData(150)]
+    [InlineData(200)]
+    public void Constructor_WhenCapacityExceedsMaximum_ShouldThrowArgumentException(int invalidCapacity)
+    {
+        // Arrange
+        const string name = "Valid name";
+        const string description = "Valid description";
+        const string expectedMessage = "Capacity exceeds possible container slots based on dimensions.";
+
+        // Act & Assert
+        var exception = Assert.Throws<ArgumentException>(() =>
+            new VesselType(name, description, invalidCapacity, DefaultDimensions, DefaultMeasurements));
+
+        Assert.Contains(expectedMessage.ToLower(), exception.Message.ToLower());
+    }
+    
+    [Fact]
+    public void Constructor_WhenNullDimensions_ShouldThrowArgumentNullException()
+    {
+        // Arrange
+        const string name = "Valid name";
+        const string description = "Valid description";
+        const int capacity = 10;
+
+        // Act & Assert
+        Assert.Throws<ArgumentNullException>(() =>
+            new VesselType(name, description, capacity, null!, DefaultMeasurements));
     }
 
     [Fact]
-    public void Should_Throw_When_Capacity_Exceeds_MaxPossible()
+    public void Constructor_WhenNullMeasurements_ShouldThrowArgumentNullException()
     {
+        // Arrange
         const string name = "Valid name";
         const string description = "Valid description";
-        const int invalidCapacity = 200; // Exceeds 10*5*2 = 100 that is max possible
-        
-        Assert.Throws<ArgumentException>(() =>
-            new VesselType(name, description, invalidCapacity, DefaultDimensions, DefaultMeasurements));
-    }
-    
-    [Fact]
-    public void Should_Update_VesselType_With_Valid_Data()
-    {
-        var vesselType = new VesselType("A", "B", 10, DefaultDimensions, DefaultMeasurements);
-        
-        vesselType.Update("Updated", "Updated desc", 20, DefaultDimensions, DefaultMeasurements);
-        
-        Assert.Equal("Updated", vesselType.Name);
-        Assert.Equal("Updated desc", vesselType.Description);
-        Assert.Equal(20, vesselType.Capacity);
+        const int capacity = 10;
+
+        // Act & Assert
+        Assert.Throws<ArgumentNullException>(() =>
+            new VesselType(name, description, capacity, DefaultDimensions, null!));
     }
 
     [Fact]
-    public void Should_Throw_On_Update_When_Data_Is_Invalid()
+    public void Update_WhenValidData_ShouldUpdateAllProperties()
     {
-        var vesselType = new VesselType("A", "B", 10, DefaultDimensions, DefaultMeasurements);
-        
-        Assert.Throws<ArgumentException>(() =>
-            vesselType.Update("", "Valid desc", 10, DefaultDimensions, DefaultMeasurements));
-        
-        Assert.Throws<ArgumentException>(() =>
-            vesselType.Update("Valid name", "", 10, DefaultDimensions, DefaultMeasurements));
-        
-        Assert.Throws<ArgumentException>(() =>
-            vesselType.Update("Valid name", "Valid desc", 0, DefaultDimensions, DefaultMeasurements));
-        
-        Assert.Throws<ArgumentException>(() =>
-            vesselType.Update("Valid name", "Valid desc", 200, DefaultDimensions, DefaultMeasurements));
+        // Arrange
+        var vesselType = new VesselType("Original", "Original desc", 10, DefaultDimensions, DefaultMeasurements);
+        var expectedName = "Updated";
+        var expectedDescription = "Updated desc";
+        var expectedCapacity = 20;
+
+        // Act
+        vesselType.Update(expectedName, expectedDescription, expectedCapacity, DefaultDimensions, DefaultMeasurements);
+
+        // Assert
+        Assert.Equal(expectedName, vesselType.Name);
+        Assert.Equal(expectedDescription, vesselType.Description);
+        Assert.Equal(expectedCapacity, vesselType.Capacity);
     }
-    
-    [Fact]
-    public void Should_Throw_When_Update_With_Null_Dimensions()
+
+    [Theory]
+    [InlineData("", "Valid desc", 10)]
+    [InlineData("   ", "Valid desc", 10)]
+    public void Update_WhenInvalidName_ShouldThrowArgumentException(
+        string invalidName, string description, int capacity, string expectedMessage = "Name is required")
     {
-        var vesselType = new VesselType("Valid", "Desc", 10, DefaultDimensions, DefaultMeasurements);
+        // Arrange
+        var vesselType = new VesselType("Original", "Original desc", 10, DefaultDimensions, DefaultMeasurements);
+
+        // Act & Assert
+        var exception = Assert.Throws<ArgumentException>(() =>
+            vesselType.Update(invalidName, description, capacity, DefaultDimensions, DefaultMeasurements));
         
-        Assert.Throws<ArgumentNullException>(() =>
-            vesselType.Update("Valid", "Desc", 10, null!, DefaultMeasurements));
+        Assert.Contains(expectedMessage.ToLower(), exception.Message.ToLower());
     }
-    
-    [Fact]
-    public void Should_Throw_When_Update_With_Null_Measurements()
+
+    [Theory]
+    [InlineData("Valid name", "", 10)]
+    [InlineData("Valid name", "   ", 10)]
+    public void Update_WhenInvalidDescription_ShouldThrowArgumentException(
+        string name, string invalidDescription, int capacity, string expectedMessage = "Description is required")
     {
-        var vesselType = new VesselType("Valid", "Desc", 10, DefaultDimensions, DefaultMeasurements);
+        // Arrange
+        var vesselType = new VesselType("Original", "Original desc", 10, DefaultDimensions, DefaultMeasurements);
+
+        // Act & Assert
+        var exception = Assert.Throws<ArgumentException>(() =>
+            vesselType.Update(name, invalidDescription, capacity, DefaultDimensions, DefaultMeasurements));
         
+        Assert.Contains(expectedMessage.ToLower(), exception.Message.ToLower());
+    }
+
+    [Theory]
+    [InlineData(0, "Capacity must be positive")]
+    [InlineData(-1, "Capacity must be positive")]
+    public void Update_WhenNonPositiveCapacity_ShouldThrowArgumentException(
+        int invalidCapacity, string expectedMessage)
+    {
+        // Arrange
+        var vesselType = new VesselType("Original", "Original desc", 10, DefaultDimensions, DefaultMeasurements);
+
+        // Act & Assert
+        var exception = Assert.Throws<ArgumentException>(() =>
+            vesselType.Update("Valid name", "Valid desc", invalidCapacity, DefaultDimensions, DefaultMeasurements));
+        
+        Assert.Contains(expectedMessage.ToLower(), exception.Message.ToLower());
+    }
+
+    [Theory]
+    [InlineData(101)]
+    [InlineData(200)]
+    public void Update_WhenCapacityExceedsMaximum_ShouldThrowArgumentException(int invalidCapacity)
+    {
+        // Arrange
+        var vesselType = new VesselType("Original", "Original desc", 10, DefaultDimensions, DefaultMeasurements);
+        const string expectedMessage = "Capacity exceeds possible container slots based on dimensions.";
+
+        // Act & Assert
+        var exception = Assert.Throws<ArgumentException>(() =>
+            vesselType.Update("Valid name", "Valid desc", invalidCapacity, DefaultDimensions, DefaultMeasurements));
+        
+        Assert.Contains(expectedMessage.ToLower(), exception.Message.ToLower());
+    }
+
+    [Fact]
+    public void Update_WhenNullDimensions_ShouldThrowArgumentNullException()
+    {
+        // Arrange
+        var vesselType = new VesselType("Original", "Original desc", 10, DefaultDimensions, DefaultMeasurements);
+
+        // Act & Assert
         Assert.Throws<ArgumentNullException>(() =>
-            vesselType.Update("Valid", "Desc", 10, DefaultDimensions, null!));
+            vesselType.Update("Valid", "Valid desc", 10, null!, DefaultMeasurements));
+    }
+
+    [Fact]
+    public void Update_WhenNullMeasurements_ShouldThrowArgumentNullException()
+    {
+        // Arrange
+        var vesselType = new VesselType("Original", "Original desc", 10, DefaultDimensions, DefaultMeasurements);
+
+        // Act & Assert
+        Assert.Throws<ArgumentNullException>(() =>
+            vesselType.Update("Valid", "Valid desc", 10, DefaultDimensions, null!));
     }
 }

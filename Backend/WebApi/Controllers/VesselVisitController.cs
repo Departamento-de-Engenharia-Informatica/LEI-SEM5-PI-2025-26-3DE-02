@@ -80,9 +80,8 @@ public class VesselVisitController : ControllerBase
     }
     
     [HttpPatch("{id}")]
-    public async Task<ActionResult<VesselVisitDto>> Update(int id, [FromBody] UpdateVesselVisitDto dto)
+    public async Task<ActionResult<VesselVisitDto>> Update(int id, [FromBody] UpdateVesselVisitDto dto, [FromQuery] int representativeId)
     {
-        int representativeId = 1;
         var updated = await _service.Update(id, dto, representativeId);
         return Ok(updated);
     }
@@ -121,9 +120,8 @@ public class VesselVisitController : ControllerBase
     [HttpPost("{id}/cargo-manifests")]
     public async Task<ActionResult<VesselVisitDto>> AddCargoManifest(
         int id, 
-        [FromBody] CreateCargoManifestDto dto)
+        [FromBody] CreateCargoManifestDto dto, [FromQuery] int representativeId)
     {
-        int representativeId = 1;
         var updated = await _service.AddCargoManifest(id, dto, representativeId);
         return Ok(updated);
     }
@@ -131,9 +129,8 @@ public class VesselVisitController : ControllerBase
     [HttpDelete("{id}/cargo-manifests/{type}")]
     public async Task<ActionResult<VesselVisitDto>> RemoveCargoManifest(
         int id, 
-        ManifestType type)
+        ManifestType type, [FromQuery] int representativeId)
     {
-        int representativeId = 1;
         var updated = await _service.RemoveCargoManifest(id, type, representativeId);
         return Ok(updated);
     }
@@ -141,9 +138,8 @@ public class VesselVisitController : ControllerBase
     [HttpPost("{id}/crew-members")]
     public async Task<ActionResult<VesselVisitDto>> AddCrewMembers(
         int id, 
-        [FromBody] List<CreateCrewMemberDto> crewMembers)
+        [FromBody] List<CreateCrewMemberDto> crewMembers, [FromQuery] int representativeId)
     {
-        int representativeId = 1;
         var updated = await _service.AddCrewMembers(id, crewMembers, representativeId);
         return Ok(updated);
     }

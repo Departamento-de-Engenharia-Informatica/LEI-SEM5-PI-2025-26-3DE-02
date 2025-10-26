@@ -1,0 +1,46 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title Level 2 - Scenario View for Port Management System US2.2.9
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+}
+
+skinparam rectangle {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam actor {
+    BackgroundColor #90CAF9
+    BorderColor #1976D2
+    BorderThickness 2
+}
+
+skinparam usecase {
+    BackgroundColor #FFF9C4
+    BorderColor #F57F17
+    BorderThickness 2
+}
+
+actor "Shipping Agent Representative" as rep
+
+rectangle "Web Application" as WebApp {
+    usecase "Update VVN Times" as UC1
+    usecase "Add/Remove Cargo" as UC2
+    usecase "Add Crew Members" as UC3
+    usecase "Submit for Review" as UC4
+}
+
+rep --> UC1
+rep --> UC2
+rep --> UC3
+rep --> UC4
+
+@enduml

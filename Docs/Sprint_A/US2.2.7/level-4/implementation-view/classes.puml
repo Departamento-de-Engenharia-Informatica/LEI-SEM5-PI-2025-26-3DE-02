@@ -1,0 +1,161 @@
+@startuml
+!theme plain
+
+title Level 4 - Implementation View: Vessel Visit Review Module Classes (US2.2.7)
+
+skinparam {
+    backgroundColor #FFFFFF
+    shadowing false
+    roundcorner 10
+    defaultFontSize 12
+    defaultFontName Arial
+    classAttributeIconSize 0
+}
+
+skinparam package {
+    BackgroundColor #E1F5FE
+    BorderColor #01579B
+    BorderThickness 2
+}
+
+skinparam class {
+    BackgroundColor #FFF9C4
+    BorderColor #F57F17
+    BorderThickness 2
+}
+
+package "Domain.VesselVisit" {
+    class VesselVisits {
+        - Id : int
+        - ImoNumber : string
+        - VesselRecordId : int
+        - EstimatedArrival : DateTimeOffset
+        - EstimatedDeparture : DateTimeOffset
+        - Status : VesselVisitStatus
+        - AssignedDockId : int?
+        - RejectionReason : string?
+        - CreatedBy : int
+        - CreatedAt : DateTime
+        - UpdatedAt : DateTime
+        - DecisionLog : IReadOnlyCollection<VesselVisitDecision>
+        --
+        + Approve(officerId : int, dockId : int)
+        + Reject(officerId : int, rejectionReason : string)
+        - ValidateStatus()
+        - AddDecision(decision : VesselVisitDecision)
+    }
+
+    class VesselVisitDecision {
+        - Id : int
+        - VesselVisitId : int
+        - DecisionType : enum
+        - OfficerId : int
+        - AssignedDockId : int?
+        - RejectionReason : string?
+        - DecisionTimestamp : DateTime
+    }
+    
+    enum VesselVisitStatus {
+        InProgress
+        Submitted
+        Approved
+        Rejected
+    }
+    
+    interface IVesselVisitsRepository {
+        + GetByIdAsync(id : int) : Task<VesselVisit>
+        + UpdateAsync(vesselVisit : VesselVisit) : Task
+        + GetDecisionLog(id : int) : Task<List<VesselVisitDecision>>
+        + SaveChangesAsync() : Task
+    }
+}
+
+package "Application.VesselVisit.Dtos" {
+    class ApproveVesselVisitDto {
+        + OfficerId : int
+        + DockId : int
+    }
+    
+    class RejectVesselVisitDto {
+        + OfficerId : int
+        + RejectionReason : string
+    }
+    
+    class VesselVisitDto {
+        + Id : int
+        + ImoNumber : string
+        + Status : string
+        + AssignedDockId : int?
+        + RejectionReason : string?
+        + DecisionLog : List<VesselVisitDecisionDto>
+    }
+    
+    class VesselVisitDecisionDto {
+        + Id : int
+        + DecisionType : string
+        + OfficerId : int
+        + AssignedDockId : int?
+        + RejectionReason : string?
+        + DecisionTimestamp : DateTime
+    }
+}
+
+package "Application.VesselVisit" {
+    interface IVesselVisitService {
+        + Approve(id : int, dto : ApproveVesselVisitDto, officerId : int) : Task<VesselVisitDto>
+        + Reject(id : int, dto : RejectVesselVisitDto, officerId : int) : Task<VesselVisitDto>
+        + GetDecisionLog(id : int) : Task<List<VesselVisitDecisionDto>>
+    }
+    
+    class VesselVisitService {
+        - _repository : IVesselVisitsRepository
+        - _docksRepository : IDocksRepository
+        - _staffRepository : IStaffRepository
+        - _unitOfWork : IUnitOfWork
+        --
+        + Approve(id : int, dto : ApproveVesselVisitDto, officerId : int) : Task<VesselVisitDto>
+        + Reject(id : int, dto : RejectVesselVisitDto, officerId : int) : Task<VesselVisitDto>
+        + GetDecisionLog(id : int) : Task<List<VesselVisitDecisionDto>>
+        - ValidateOfficer(officerId : int) : Task
+        - ValidateDock(dockId : int) : Task
+        - MapToDto(vesselVisit : VesselVisit) : VesselVisitDto
+    }
+}
+
+package "WebApi.Controllers" {
+    class VesselVisitController {
+        - _service : IVesselVisitService
+        --
+        + Approve(id : int, dto : ApproveVesselVisitDto) : Task<ActionResult<VesselVisitDto>>
+        + Reject(id : int, dto : RejectVesselVisitDto) : Task<ActionResult<VesselVisitDto>>
+        + GetDecisionLog(id : int) : Task<ActionResult<List<VesselVisitDecisionDto>>>
+    }
+}
+
+package "Infrastructure.VesselVisit" {
+    class VesselVisitsRepository {
+        - _context : ApplicationDbContext
+        --
+        + GetByIdAsync(id : int) : Task<VesselVisit>
+        + UpdateAsync(vesselVisit : VesselVisit) : Task
+        + GetDecisionLog(id : int) : Task<List<VesselVisitDecision>>
+        + SaveChangesAsync() : Task
+    }
+}
+
+VesselVisits "1" *-- "*" VesselVisitDecision
+VesselVisits --> VesselVisitStatus
+
+VesselVisitController --> IVesselVisitService
+VesselVisitService ..|> IVesselVisitService
+VesselVisitService --> IVesselVisitsRepository
+VesselVisitService --> VesselVisits
+VesselVisitsRepository ..|> IVesselVisitsRepository
+
+VesselVisitController ..> ApproveVesselVisitDto
+VesselVisitController ..> RejectVesselVisitDto
+VesselVisitController ..> VesselVisitDto
+VesselVisitService ..> VesselVisitDto
+VesselVisitService ..> VesselVisitDecisionDto
+
+@enduml
