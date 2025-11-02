@@ -5,21 +5,32 @@
     "logout": "Logout",
     "dashboard": "Dashboard",
     "welcome": "Welcome, {{name}}"
-  }
-  ,
+  },
   "menu": {
     "dashboard": "Dashboard",
     "vessels": "Vessels",
     "staff": "Staff Members",
-    "storage": "Storage Areas"
-  }
-  ,
+    "storage": "Storage Areas",
+    "port3d": "3D Port View"
+  },
+  "dashboard": {
+    "quickAccess": "Quick Access",
+    "stats": "Statistics",
+    "activeVessels": "Active Vessels",
+    "availableDocks": "Available Docks",
+    "warehouses": "Warehouses",
+    "port3dPreview": "3D Port Visualization",
+    "port3dSubtitle": "Interactive 3D view of the port",
+    "viewFullscreen": "Open in fullscreen"
+  },
+  "port3d": {
+    "description": "Interactive 3D visualization of the port terminal with docks, warehouses and vessels"
+  },
   "forbidden": {
     "title": "Access denied",
     "message": "You do not have permission to view this page.",
     "home": "Return to dashboard"
-  }
-  ,
+  },
   "language": {
     "select_label": "Select language",
     "en": "English",

@@ -5,21 +5,32 @@
     "logout": "Terminar sessão",
     "dashboard": "Painel",
     "welcome": "Bem-vindo, {{name}}"
-  }
-  ,
+  },
   "menu": {
     "dashboard": "Painel",
     "vessels": "Embarcações",
     "staff": "Funcionários",
-    "storage": "Áreas de Armazenamento"
-  }
-  ,
+    "storage": "Áreas de Armazenamento",
+    "port3d": "Vista 3D do Porto"
+  },
+  "dashboard": {
+    "quickAccess": "Acesso Rápido",
+    "stats": "Estatísticas",
+    "activeVessels": "Embarcações Ativas",
+    "availableDocks": "Docas Disponíveis",
+    "warehouses": "Armazéns",
+    "port3dPreview": "Visualização 3D do Porto",
+    "port3dSubtitle": "Vista 3D interativa do porto",
+    "viewFullscreen": "Abrir em ecrã completo"
+  },
+  "port3d": {
+    "description": "Visualização 3D interativa do terminal portuário com docas, armazéns e embarcações"
+  },
   "forbidden": {
     "title": "Acesso negado",
     "message": "Não tem permissão para ver esta página.",
     "home": "Voltar ao painel"
-  }
-  ,
+  },
   "language": {
     "select_label": "Selecionar idioma",
     "en": "Inglês",

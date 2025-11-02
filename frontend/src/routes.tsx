@@ -5,6 +5,7 @@ import Login from './pages/Login'
 import Vessels from './pages/Vessels'
 import StaffMembers from './pages/StaffMembers'
 import StorageAreas from './pages/StorageAreas'
+import Port3D from './pages/Port3D'
 import Forbidden from './pages/Forbidden'
 import ProtectedRoute from './components/ProtectedRoute'
 
@@ -49,6 +50,16 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute allowedRoles={[ 'admin', 'operator' ]}>
             <StorageAreas />
+          </ProtectedRoute>
+        }
+      />
+
+      {/* 3D Port View: all authenticated users */}
+      <Route
+        path="/port3d"
+        element={
+          <ProtectedRoute allowedRoles={[ 'admin', 'operator', 'viewer' ]}>
+            <Port3D />
           </ProtectedRoute>
         }
       />
