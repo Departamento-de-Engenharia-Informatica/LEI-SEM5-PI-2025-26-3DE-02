@@ -1,0 +1,51 @@
+import React, { useState } from 'react'
+import { useAuth } from '../contexts/AuthContext'
+import { useTranslation } from 'react-i18next'
+
+const Login: React.FC = () => {
+  const { login } = useAuth()
+  const { t } = useTranslation()
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [remember, setRemember] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError(null)
+    if (!username) {
+      setError('Username required')
+      return
+    }
+    // Since this is a mock login, any username/password will work
+    await login(username, password, remember)
+  }
+
+  return (
+    <div className="login-page">
+      <h2>{t('app.login')}</h2>
+      <form onSubmit={handleSubmit}>
+        <div>
+          <label>Username</label>
+          <input value={username} onChange={(e) => setUsername(e.target.value)} />
+        </div>
+        <div>
+          <label>Password</label>
+          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        </div>
+        <div>
+          <label>
+            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Remember me
+          </label>
+        </div>
+        {error && <div style={{ color: 'red' }}>{error}</div>}
+        <button type="submit">{t('app.login')}</button>
+      </form>
+      <p style={{ marginTop: 12 }}>
+        Tip: isto é um login mock. Usar qualquer username/password para avançar no desenvolvimento.
+      </p>
+    </div>
+  )
+}
+
+export default Login

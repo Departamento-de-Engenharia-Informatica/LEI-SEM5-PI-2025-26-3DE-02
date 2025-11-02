@@ -1,0 +1,9 @@
+{
+  "app": {
+    "title": "Port Terminal Management",
+    "login": "Login",
+    "logout": "Logout",
+    "dashboard": "Dashboard",
+    "welcome": "Welcome, {{name}}"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "app": {
+    "title": "Gestão de Terminal Portuário",
+    "login": "Iniciar sessão",
+    "logout": "Terminar sessão",
+    "dashboard": "Painel",
+    "welcome": "Bem-vindo, {{name}}"
+  }
+}
