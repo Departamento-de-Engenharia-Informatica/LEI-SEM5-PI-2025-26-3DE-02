@@ -6,4 +6,23 @@
     "dashboard": "Dashboard",
     "welcome": "Welcome, {{name}}"
   }
+  ,
+  "menu": {
+    "dashboard": "Dashboard",
+    "vessels": "Vessels",
+    "staff": "Staff Members",
+    "storage": "Storage Areas"
+  }
+  ,
+  "forbidden": {
+    "title": "Access denied",
+    "message": "You do not have permission to view this page.",
+    "home": "Return to dashboard"
+  }
+  ,
+  "language": {
+    "select_label": "Select language",
+    "en": "English",
+    "pt": "Português"
+  }
 }

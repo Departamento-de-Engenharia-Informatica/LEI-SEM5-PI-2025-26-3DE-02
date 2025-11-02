@@ -1,0 +1,27 @@
+import React from 'react'
+import { Navigate } from 'react-router-dom'
+import { useAuth, Role } from '../contexts/AuthContext'
+
+type ProtectedRouteProps = {
+  children: JSX.Element
+  allowedRoles?: Role[]
+}
+
+const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowedRoles }) => {
+  const { isAuthenticated, user } = useAuth()
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />
+  }
+
+  if (allowedRoles && allowedRoles.length > 0) {
+    const role = user?.role
+    if (!role || !allowedRoles.includes(role)) {
+      return <Navigate to="/forbidden" replace />
+    }
+  }
+
+  return children
+}
+
+export default ProtectedRoute

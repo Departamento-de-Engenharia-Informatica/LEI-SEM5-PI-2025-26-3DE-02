@@ -5,35 +5,15 @@ import Login from './pages/Login'
 import Vessels from './pages/Vessels'
 import StaffMembers from './pages/StaffMembers'
 import StorageAreas from './pages/StorageAreas'
-import { useAuth } from './contexts/AuthContext'
-
-const ProtectedRoute: React.FC<{ children: JSX.Element }> = ({ children }) => {
-  const { isAuthenticated } = useAuth()
-  if (!isAuthenticated) {
-    return <Navigate to="/login" replace />
-  }
-  return children
-}
+import Forbidden from './pages/Forbidden'
+import ProtectedRoute from './components/ProtectedRoute'
 
 const AppRoutes: React.FC = () => {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
-      <Route path="/vessels" element={
-        <ProtectedRoute>
-          <Vessels />
-        </ProtectedRoute>
-      } />
-      <Route path="/staff" element={
-        <ProtectedRoute>
-          <StaffMembers />
-        </ProtectedRoute>
-      } />
-      <Route path="/storage" element={
-        <ProtectedRoute>
-          <StorageAreas />
-        </ProtectedRoute>
-      } />
+
+      {/* Dashboard: any authenticated role */}
       <Route
         path="/"
         element={
@@ -42,6 +22,38 @@ const AppRoutes: React.FC = () => {
           </ProtectedRoute>
         }
       />
+
+      {/* Vessels: admin and operator */}
+      <Route
+        path="/vessels"
+        element={
+          <ProtectedRoute allowedRoles={[ 'admin', 'operator' ]}>
+            <Vessels />
+          </ProtectedRoute>
+        }
+      />
+
+      {/* Staff: admin only */}
+      <Route
+        path="/staff"
+        element={
+          <ProtectedRoute allowedRoles={[ 'admin' ]}>
+            <StaffMembers />
+          </ProtectedRoute>
+        }
+      />
+
+      {/* Storage: admin and operator */}
+      <Route
+        path="/storage"
+        element={
+          <ProtectedRoute allowedRoles={[ 'admin', 'operator' ]}>
+            <StorageAreas />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route path="/forbidden" element={<Forbidden />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

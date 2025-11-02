@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { useAuth } from '../contexts/AuthContext'
+import { useAuth, Role } from '../contexts/AuthContext'
 import { useTranslation } from 'react-i18next'
 
 const Login: React.FC = () => {
@@ -7,6 +7,7 @@ const Login: React.FC = () => {
   const { t } = useTranslation()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [role, setRole] = useState<Role>('viewer')
   const [remember, setRemember] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -18,7 +19,7 @@ const Login: React.FC = () => {
       return
     }
     // Since this is a mock login, any username/password will work
-    await login(username, password, remember)
+    await login(username, password, role, remember)
   }
 
   return (
@@ -34,8 +35,17 @@ const Login: React.FC = () => {
           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
         </div>
         <div>
-          <label>
-            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Remember me
+          <label>Role</label>
+          <select value={role} onChange={(e) => setRole(e.target.value as Role)}>
+            <option value="viewer">Viewer</option>
+            <option value="operator">Operator</option>
+            <option value="admin">Admin</option>
+          </select>
+        </div>
+        <div>
+          <label className="checkbox-label">
+            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+            <span>Remember me</span>
           </label>
         </div>
         {error && <div style={{ color: 'red' }}>{error}</div>}

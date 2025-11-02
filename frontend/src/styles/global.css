@@ -47,6 +47,18 @@ body{font-family:Inter,Segoe UI,Arial,Helvetica,sans-serif;margin:0;color:var(--
 .login-page button{margin-top:14px;background:var(--accent);color:var(--mf-white);border:none;padding:10px 14px;border-radius:6px;cursor:pointer}
 .login-page button:hover{opacity:0.95}
 
+/* checkbox label styling (remember me) */
+.login-page .checkbox-label{display:inline-flex;align-items:center;gap:8px;margin-top:10px;font-weight:500;flex-direction:row-reverse}
+.login-page .checkbox-label input[type="checkbox"]{width:18px;height:18px;appearance:auto;accent-color:var(--accent);margin:0;padding:0;vertical-align:middle}
+.login-page .checkbox-label span{line-height:1}
+
+/* language toggle PT | EN in header */
+.lang-toggle{display:inline-flex;align-items:center;gap:4px;min-width:72px}
+.lang-button{background:transparent;border:1px solid rgba(0,0,0,0.06);padding:0;margin:0;border-radius:6px;cursor:pointer;color:var(--mf-black);font-weight:600;display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:28px;font-size:12px;box-sizing:border-box}
+.lang-button.active{background:var(--accent);color:var(--mf-white);}
+.lang-sep{color:rgba(0,0,0,0.4);padding:0 4px;line-height:1}
+.lang-button:focus{outline:2px solid rgba(0,119,200,0.18);outline-offset:2px}
+
 /* small utilities */
 .muted{color:rgba(0,0,0,0.6)}
 

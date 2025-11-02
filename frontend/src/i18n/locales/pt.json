@@ -6,4 +6,23 @@
     "dashboard": "Painel",
     "welcome": "Bem-vindo, {{name}}"
   }
+  ,
+  "menu": {
+    "dashboard": "Painel",
+    "vessels": "Embarcações",
+    "staff": "Funcionários",
+    "storage": "Áreas de Armazenamento"
+  }
+  ,
+  "forbidden": {
+    "title": "Acesso negado",
+    "message": "Não tem permissão para ver esta página.",
+    "home": "Voltar ao painel"
+  }
+  ,
+  "language": {
+    "select_label": "Selecionar idioma",
+    "en": "Inglês",
+    "pt": "Português"
+  }
 }

@@ -2,6 +2,7 @@ import React from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
+import LanguageSelector from './LanguageSelector'
 
 const Header: React.FC = () => {
   const { t } = useTranslation()
@@ -25,6 +26,7 @@ const Header: React.FC = () => {
           ) : (
             <Link to="/login" style={{ color: 'var(--accent)', fontWeight: 600 }}>{t('app.login')}</Link>
           )}
+          <LanguageSelector />
         </div>
       </div>
     </header>

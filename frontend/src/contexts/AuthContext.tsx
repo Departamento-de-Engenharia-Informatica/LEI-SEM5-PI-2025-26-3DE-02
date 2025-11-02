@@ -1,14 +1,17 @@
 import React, { createContext, useContext, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
+export type Role = 'admin' | 'operator' | 'viewer'
+
 type User = {
   username: string
+  role: Role
 }
 
 type AuthContextType = {
   isAuthenticated: boolean
   user?: User | null
-  login: (username: string, password: string, remember?: boolean) => Promise<void>
+  login: (username: string, password: string, role?: Role, remember?: boolean) => Promise<void>
   logout: () => void
 }
 
@@ -26,35 +29,39 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     try {
       const token = localStorage.getItem(STORAGE_TOKEN_KEY)
-      const userJson = localStorage.getItem(STORAGE_USER_KEY)
-      if (token) {
+      const userJson = localStorage.getItem(STORAGE_USER_KEY) || sessionStorage.getItem(STORAGE_USER_KEY)
+      if (token || userJson) {
         setIsAuthenticated(true)
-        if (userJson) setUser(JSON.parse(userJson))
+        if (userJson) {
+          try {
+            setUser(JSON.parse(userJson))
+          } catch (e) {
+            // ignore
+          }
+        }
       }
     } catch (err) {
       // ignore
     }
   }, [])
 
-  const login = async (username: string, _password: string, remember = true) => {
-    // Mock login: generate a fake token and persist user
-    // In future replace with real API call via src/services/api.ts
+  const login = async (username: string, _password: string, role: Role = 'viewer', remember = true) => {
+    // Mock login: generate a fake token and persist user with a role
     const fakeToken = `dev-token:${username}:${Date.now()}`
+    const userObj: User = { username, role }
     try {
       if (remember) {
         localStorage.setItem(STORAGE_TOKEN_KEY, fakeToken)
-        localStorage.setItem(STORAGE_USER_KEY, JSON.stringify({ username }))
+        localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(userObj))
       } else {
-        // session-only: store in memory only
         sessionStorage.setItem(STORAGE_TOKEN_KEY, fakeToken)
-        sessionStorage.setItem(STORAGE_USER_KEY, JSON.stringify({ username }))
+        sessionStorage.setItem(STORAGE_USER_KEY, JSON.stringify(userObj))
       }
-      setUser({ username })
+      setUser(userObj)
       setIsAuthenticated(true)
       navigate('/')
     } catch (err) {
-      // fallback
-      setUser({ username })
+      setUser(userObj)
       setIsAuthenticated(true)
       navigate('/')
     }
