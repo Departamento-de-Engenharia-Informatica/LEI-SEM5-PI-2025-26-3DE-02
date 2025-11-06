@@ -11,7 +11,8 @@
     "vessels": "Embarcações",
     "staff": "Funcionários",
     "storage": "Áreas de Armazenamento",
-    "port3d": "Vista 3D do Porto"
+    "port3d": "Vista 3D do Porto",
+    "vesselTypes": "Tipos de Embarcações"
   },
   "dashboard": {
     "quickAccess": "Acesso Rápido",

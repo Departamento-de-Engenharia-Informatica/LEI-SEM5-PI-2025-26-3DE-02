@@ -1,12 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-
-export type Role = 'admin' | 'operator' | 'viewer'
-
-type User = {
-  username: string
-  role: Role
-}
+import { User, Role } from "@/types/User"
 
 type AuthContextType = {
   isAuthenticated: boolean

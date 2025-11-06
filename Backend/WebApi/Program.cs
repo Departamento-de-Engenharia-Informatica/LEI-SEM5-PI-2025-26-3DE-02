@@ -35,10 +35,19 @@ var builder = WebApplication.CreateBuilder(args);
 
     builder.Services.AddOpenApi();
     
-    
     builder.Services.AddDbContext<ApplicationDbContext>(options =>
         options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
+    builder.Services.AddCors(options =>
+    {
+        options.AddPolicy("AllowFrontend", policy =>
+        {
+            policy.WithOrigins("http://localhost:5173")
+                .AllowAnyHeader()
+                .AllowAnyMethod();
+        });
+    });
+    
     builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
     
     builder.Services.AddScoped<IVesselTypeRepository, VesselTypeRepository>();
@@ -83,7 +92,10 @@ var app = builder.Build();
 
     app.UseExceptionHandler();
     app.UseHttpsRedirection();
+    app.UseCors("AllowFrontend");
     app.UseAuthorization();
+    
+    
 
     app.MapControllers();
     app.Run();

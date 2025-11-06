@@ -1,6 +1,7 @@
 import React from 'react'
 import { Navigate } from 'react-router-dom'
-import { useAuth, Role } from '../contexts/AuthContext'
+import { useAuth} from '@/contexts/AuthContext'
+import { Role } from '@/types/User'
 
 type ProtectedRouteProps = {
   children: JSX.Element

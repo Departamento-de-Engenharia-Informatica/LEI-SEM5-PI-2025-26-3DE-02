@@ -11,7 +11,8 @@
     "vessels": "Vessels",
     "staff": "Staff Members",
     "storage": "Storage Areas",
-    "port3d": "3D Port View"
+    "port3d": "3D Port View",
+    "vesselTypes": "Vessel Types"
   },
   "dashboard": {
     "quickAccess": "Quick Access",

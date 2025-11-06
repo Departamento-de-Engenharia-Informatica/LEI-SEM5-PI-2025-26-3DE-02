@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
-import { useAuth, Role } from '../contexts/AuthContext'
+import { useAuth } from '@/contexts/AuthContext'
 import { useTranslation } from 'react-i18next'
+import { Role } from '@/types/User'
 
 const Login: React.FC = () => {
   const { login } = useAuth()
@@ -38,8 +39,9 @@ const Login: React.FC = () => {
           <label>Role</label>
           <select value={role} onChange={(e) => setRole(e.target.value as Role)}>
             <option value="viewer">Viewer</option>
-            <option value="operator">Operator</option>
-            <option value="admin">Admin</option>
+            <option value="Port Authority Officer">Port Authority Officer</option>
+            <option value="Logistics Operator">Logistics Operator</option>
+            <option value="Administrator">Administrator</option>
           </select>
         </div>
         <div>
