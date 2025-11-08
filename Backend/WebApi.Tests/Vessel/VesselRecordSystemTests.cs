@@ -48,8 +48,8 @@ public class VesselRecordSystemTests : IClassFixture<VesselRecordSystemTestsFixt
         Assert.NotNull(content);
         Assert.Equal("IMO 1234567", content.ImoNumber);
         Assert.Equal(dto.Name, content.Name);
-        Assert.Equal(dto.OwnerName, content.VesselOwnerName);
-        Assert.Equal(dto.OperatorName, content.VesselOperatorName);
+        Assert.Equal(dto.VesselOwner, content.VesselOwner);
+        Assert.Equal(dto.VesselOperator, content.VesselOperator);
     }
 
     [Fact]
@@ -120,8 +120,8 @@ public class VesselRecordSystemTests : IClassFixture<VesselRecordSystemTestsFixt
         var updated =
             await getResponse.Content.ReadFromJsonAsync<VesselRecordDto>(VesselRecordSystemTestsFixture.JsonOptions);
         Assert.Equal(updateDto.Name, updated?.Name);
-        Assert.Equal(updateDto.OwnerName, updated?.VesselOwnerName);
-        Assert.Equal(updateDto.OperatorName, updated?.VesselOperatorName);
+        Assert.Equal(updateDto.VesselOwner, updated?.VesselOwner);
+        Assert.Equal(updateDto.VesselOperator, updated?.VesselOperator);
     }
 
     [Fact]
@@ -162,7 +162,7 @@ public class VesselRecordSystemTests : IClassFixture<VesselRecordSystemTestsFixt
         var results =
             await response.Content.ReadFromJsonAsync<List<VesselRecordDto>>(VesselRecordSystemTestsFixture.JsonOptions);
         Assert.NotNull(results);
-        Assert.Contains(results, r => r.VesselOperatorName.Contains("Special", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(results, r => r.VesselOperator.Contains("Special", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]

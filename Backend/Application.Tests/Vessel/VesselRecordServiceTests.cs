@@ -61,8 +61,8 @@ public class VesselRecordServiceTests
         _mockUnitOfWork.Verify(u => u.CommitAsync(), Times.Once);
         Assert.NotNull(result);
         Assert.Equal(dto.Name, result.Name);
-        Assert.Equal(dto.OwnerName, result.VesselOwnerName);
-        Assert.Equal(dto.OperatorName, result.VesselOperatorName);
+        Assert.Equal(dto.VesselOwner, result.VesselOwner);
+        Assert.Equal(dto.VesselOperator, result.VesselOperator);
     }
 
     [Fact]
@@ -205,7 +205,7 @@ public class VesselRecordServiceTests
 
         // Assert
         Assert.Single(result);
-        Assert.Equal("Atlantic Operators", result[0].VesselOperatorName);
+        Assert.Equal("Atlantic Operators", result[0].VesselOperator);
     }
 
     [Fact]
@@ -232,7 +232,7 @@ public class VesselRecordServiceTests
         _mockUnitOfWork.Verify(u => u.CommitAsync(), Times.Once);
         Assert.NotNull(result);
         Assert.Equal(updateDto.Name, result.Name);
-        Assert.Equal(updateDto.OwnerName, result.VesselOwnerName);
+        Assert.Equal(updateDto.VesselOwner, result.VesselOwner);
     }
 
     [Fact]

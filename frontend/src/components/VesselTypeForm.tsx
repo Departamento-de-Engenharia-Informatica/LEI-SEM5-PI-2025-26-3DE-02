@@ -80,12 +80,12 @@ export function VesselTypeFormDialog({open, onOpenChange, vesselType}:
             }
             return vesselTypeService.create(data);
         },
-        onSuccess: async (savedData) => {
+        onSuccess: async (_savedData, variables) => {
             toast({
                 title: `✅ Vessel Type ${vesselType ? 'updated' : 'created'}`,
-                description: `${savedData.name} was successfully saved.`,
+                description: `${variables.name} was successfully saved.`,
                 variant: "default",
-                duration: 3000,
+                duration: 2000,
                 className: "bg-green-50 border-green-200",
             });
             await queryClient.invalidateQueries({ queryKey: ["vesselTypes"] });
@@ -103,7 +103,7 @@ export function VesselTypeFormDialog({open, onOpenChange, vesselType}:
                 title: "❌ Error",
                 description: errorMessage,
                 variant: "destructive",
-                duration: 5000,
+                duration: 3000,
             });
         }
     });

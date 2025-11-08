@@ -19,14 +19,14 @@ export const vesselTypeService = {
             return response.data;
     },
 
-    create: async (vessel: VesselType): Promise<VesselType> => {
-            const response = await api.post("/vessel-type", vessel);
+    create: async (vesselType: VesselType): Promise<VesselType> => {
+            const response = await api.post("/vessel-type", vesselType);
             return response.data;
     },
 
-    update: async (vessel: VesselType): Promise<VesselType> => {
-            if (!vessel.id) throw new Error("Vessel ID is required for update");
-            const response = await api.put(`/vessel-type/${vessel.id}`, vessel);
+    update: async (vesselType: VesselType): Promise<VesselType> => {
+            if (!vesselType.id) throw new Error("Vessel Type ID is required for update");
+            const response = await api.put(`/vessel-type/${vesselType.id}`, vesselType);
             return response.data;
     },
 

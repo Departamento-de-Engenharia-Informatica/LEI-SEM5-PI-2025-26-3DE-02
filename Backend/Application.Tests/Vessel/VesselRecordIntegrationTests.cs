@@ -79,8 +79,8 @@ public class VesselRecordIntegrationTests : IAsyncLifetime
         var retrieved = await _service.GetVesselRecordByImo(new Imo(123456));
         Assert.NotNull(retrieved);
         Assert.Equal(dto.Name, retrieved.Name);
-        Assert.Equal(dto.OwnerName, retrieved.VesselOwnerName);
-        Assert.Equal(dto.OperatorName, retrieved.VesselOperatorName);
+        Assert.Equal(dto.VesselOwner, retrieved.VesselOwner);
+        Assert.Equal(dto.VesselOperator, retrieved.VesselOperator);
         Assert.Equal(dto.Length, retrieved.Length);
         Assert.Equal(dto.Beam, retrieved.Beam);
         Assert.Equal(dto.Draft, retrieved.Draft);
@@ -168,8 +168,8 @@ public class VesselRecordIntegrationTests : IAsyncLifetime
         // Assert
         var updated = await _service.GetVesselRecordByImo(new Imo(789012));
         Assert.Equal("MV Updated", updated.Name);
-        Assert.Equal("Updated Owner", updated.VesselOwnerName);
-        Assert.Equal("Updated Operator", updated.VesselOperatorName);
+        Assert.Equal("Updated Owner", updated.VesselOwner);
+        Assert.Equal("Updated Operator", updated.VesselOperator);
         Assert.Equal(145.0, updated.Length);
     }
 
@@ -239,7 +239,7 @@ public class VesselRecordIntegrationTests : IAsyncLifetime
 
         // Assert
         Assert.Single(results);
-        Assert.Equal("Pacific Operators", results[0].VesselOperatorName);
+        Assert.Equal("Pacific Operators", results[0].VesselOperator);
     }
 
     [Fact]
@@ -286,6 +286,6 @@ public class VesselRecordIntegrationTests : IAsyncLifetime
         var searched = await _service.SearchVesselRecords("lifecycle");
         Assert.Single(searched);
         Assert.Equal("MV Lifecycle Updated", searched[0].Name);
-        Assert.Equal("Updated Owner", searched[0].VesselOwnerName);
+        Assert.Equal("Updated Owner", searched[0].VesselOwner);
     }
 }

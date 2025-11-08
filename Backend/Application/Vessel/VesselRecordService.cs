@@ -54,8 +54,8 @@ public class VesselRecordService(
             imo,
             newVesselRecord.Name,
             new VesselTypeId(newVesselRecord.VesselTypeId),
-            newVesselRecord.OwnerName,
-            newVesselRecord.OperatorName,
+            newVesselRecord.VesselOwner,
+            newVesselRecord.VesselOperator,
             measurements);
 
         await vesselRecordRepository.AddAsync(vesselRecord);
@@ -95,8 +95,8 @@ public class VesselRecordService(
         vesselRecord.Update(
             dto.Name,
             new VesselTypeId(dto.VesselTypeId),
-            dto.OwnerName,
-            dto.OperatorName,
+            dto.VesselOwner,
+            dto.VesselOperator,
             measurements);
 
         await unitOfWork.CommitAsync();

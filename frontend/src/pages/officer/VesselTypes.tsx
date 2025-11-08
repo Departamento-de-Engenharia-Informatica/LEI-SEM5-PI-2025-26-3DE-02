@@ -91,7 +91,8 @@ export default function VesselTypes() {
                             <Table>
                                 <TableHeader>
                                     <TableRow>
-                                        <TableHead>Vessel Type</TableHead>
+                                        <TableHead>Id</TableHead>
+                                        <TableHead>Name</TableHead>
                                         <TableHead>Description</TableHead>
                                         <TableHead>Capacity (TEU)</TableHead>
                                         <TableHead>Length (m)</TableHead>
@@ -107,6 +108,7 @@ export default function VesselTypes() {
                                             className="cursor-pointer hover:bg-muted/50"
                                             onClick={() => handleEdit(v)}
                                         >
+                                            <TableCell className="font-medium">{v.id}</TableCell>
                                             <TableCell className="font-medium">{v.name}</TableCell>
                                             <TableCell className="text-muted-foreground">{v.description}</TableCell>
                                             <TableCell>{v.capacity.toLocaleString()}</TableCell>

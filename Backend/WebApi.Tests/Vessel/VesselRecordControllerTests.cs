@@ -86,8 +86,8 @@ public class VesselRecordControllerTests
             ImoNumber: 123456,
             Name: "New Vessel",
             VesselTypeId: 1,
-            OwnerName: "Owner Corp",
-            OperatorName: "Operator Inc",
+            VesselOwner: "Owner Corp",
+            VesselOperator: "Operator Inc",
             Length: 200.0,
             Beam: 30.0,
             Draft: 10.0
@@ -114,8 +114,8 @@ public class VesselRecordControllerTests
         var updateDto = new UpdateVesselRecordDto(
             Name: "Updated Vessel",
             VesselTypeId: 1,
-            OwnerName: "Owner Corp",
-            OperatorName: "Operator Inc",
+            VesselOwner: "Owner Corp",
+            VesselOperator: "Operator Inc",
             Length: 200.0,
             Beam: 30.0,
             Draft: 10.0
@@ -137,8 +137,8 @@ public class VesselRecordControllerTests
         return new VesselRecordDto(
             ImoNumber: imo,
             Name: name,
-            VesselOwnerName: "Owner Corp",
-            VesselOperatorName: "Operator Inc",
+            VesselOwner: "Owner Corp",
+            VesselOperator: "Operator Inc",
             Length: 200.0,
             Beam: 30.0,
             Draft: 10.0,

@@ -7,8 +7,8 @@ using Domain.Vessel;
 public record VesselRecordDto(
     string ImoNumber,
     string Name,
-    string VesselOwnerName,
-    string VesselOperatorName,
+    string VesselOwner,
+    string VesselOperator,
     double Length,
     double Beam,
     double Draft,

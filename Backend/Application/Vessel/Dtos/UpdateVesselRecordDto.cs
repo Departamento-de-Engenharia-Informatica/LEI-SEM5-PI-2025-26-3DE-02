@@ -10,9 +10,9 @@ public record UpdateVesselRecordDto(
     [Required(ErrorMessage = "Vessel Type is required")]
     int VesselTypeId,
     [Required(ErrorMessage = "Vessel Owner is required")]
-    string OwnerName,
+    string VesselOwner,
     [Required(ErrorMessage = "Vessel Operator is required")]
-    string OperatorName,
+    string VesselOperator,
     [Range(1, int.MaxValue, ErrorMessage = "Length must be a positive number")]
     double Length,
     [Range(1, int.MaxValue, ErrorMessage = "Beam must be a positive number")]
