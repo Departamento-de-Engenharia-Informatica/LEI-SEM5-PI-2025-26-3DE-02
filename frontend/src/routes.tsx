@@ -9,6 +9,7 @@ import Port3D from './pages/Port3D'
 import Forbidden from './pages/Forbidden'
 import ProtectedRoute from './components/ProtectedRoute'
 import VesselTypesPage from './pages/officer/VesselTypes';
+import DocksPage from './pages/officer/Docks';
 
 const AppRoutes: React.FC = () => {
     return (
@@ -44,6 +45,15 @@ const AppRoutes: React.FC = () => {
                     </ProtectedRoute>
                 }
             />
+
+          <Route
+            path="/officer/docks"
+            element={
+              <ProtectedRoute allowedRoles={['Administrator', 'Port Authority Officer']}>
+                <DocksPage/>
+              </ProtectedRoute>
+            }
+          />
 
             {/* Staff: admin only */}
             <Route

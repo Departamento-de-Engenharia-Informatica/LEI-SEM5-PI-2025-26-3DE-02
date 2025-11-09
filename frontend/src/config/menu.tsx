@@ -1,31 +1,58 @@
-import React from 'react'
-import {HomeIcon, UsersIcon, CubeIcon, ArchiveBoxIcon, ViewfinderCircleIcon} from '@heroicons/react/24/outline'
-import {Role} from '@/types/User'
+import React from 'react';
+import {
+  HomeIcon,
+  UsersIcon,
+  CubeIcon,
+  ArchiveBoxIcon,
+  ViewfinderCircleIcon,
+} from '@heroicons/react/24/outline';
+import { Role } from '@/types/User';
 
 export type MenuItem = {
-    to: string
-    labelKey: string
-    icon: React.ReactNode
-    roles?: Role[]
-}
+  to: string;
+  labelKey: string;
+  icon: React.ReactNode;
+  roles?: Role[];
+};
 
 const menu: MenuItem[] = [
-    {
-        to: '/',
-        labelKey: 'menu.dashboard',
-        icon: <HomeIcon/>,
-        roles: ['Administrator', 'Logistics Operator', 'viewer', 'Port Authority Officer']
-    },
-    {to: '/officer/vessels', labelKey: 'menu.vessels', icon: <CubeIcon/>, roles: ['Administrator', 'Port Authority Officer']},
-    {to: '/officer/vessel-types', labelKey: 'menu.vesselTypes', icon: <CubeIcon/>, roles: ['Administrator', 'Port Authority Officer']},
-    {to: '/staff', labelKey: 'menu.staff', icon: <UsersIcon/>, roles: ['Administrator']},
-    {to: '/storage', labelKey: 'menu.storage', icon: <ArchiveBoxIcon/>, roles: ['Administrator', 'Logistics Operator']},
-    {
-        to: '/port3d',
-        labelKey: 'menu.port3d',
-        icon: <ViewfinderCircleIcon/>,
-        roles: ['Administrator', 'Logistics Operator', 'viewer', 'Port Authority Officer']
-    }
-]
+  {
+    to: '/',
+    labelKey: 'menu.dashboard',
+    icon: <HomeIcon />,
+    roles: ['Administrator', 'Logistics Operator', 'viewer', 'Port Authority Officer'],
+  },
+  {
+    to: '/officer/vessels',
+    labelKey: 'menu.vessels',
+    icon: <CubeIcon />,
+    roles: ['Administrator', 'Port Authority Officer'],
+  },
+  {
+    to: '/officer/vessel-types',
+    labelKey: 'menu.vesselTypes',
+    icon: <CubeIcon />,
+    roles: ['Administrator', 'Port Authority Officer'],
+  },
+  {
+    to: '/officer/docks',
+    labelKey: 'menu.docks',
+    icon: <CubeIcon />,
+    roles: ['Administrator', 'Port Authority Officer'],
+  },
+  { to: '/staff', labelKey: 'menu.staff', icon: <UsersIcon />, roles: ['Administrator'] },
+  {
+    to: '/storage',
+    labelKey: 'menu.storage',
+    icon: <ArchiveBoxIcon />,
+    roles: ['Administrator', 'Logistics Operator'],
+  },
+  {
+    to: '/port3d',
+    labelKey: 'menu.port3d',
+    icon: <ViewfinderCircleIcon />,
+    roles: ['Administrator', 'Logistics Operator', 'viewer', 'Port Authority Officer'],
+  },
+];
 
-export default menu
+export default menu;
