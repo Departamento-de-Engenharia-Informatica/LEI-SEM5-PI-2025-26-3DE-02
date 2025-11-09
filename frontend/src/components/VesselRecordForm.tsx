@@ -1,63 +1,18 @@
-﻿import { useEffect } from 'react';
-import { useForm, SubmitHandler } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import * as z from 'zod';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form';
+﻿import { useQuery } from '@tanstack/react-query';
+import { useCallback } from 'react';
+import { vesselRecordSchema, VesselRecordDefaultValues } from '@/schemas/vesselRecordSchema';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, } from '@/components/ui/dialog';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { useToast } from '@/hooks/use-toast';
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@/components/ui/command';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { VesselRecord, vesselRecordService } from '@/services/vesselRecordService';
 import { vesselTypeService } from '@/services/vesselTypeService';
 import { Check, ChevronsUpDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
-
-const vesselRecordSchema = z.object({
-  imoNumber: z.string().regex(/^\d{6}$/, 'IMO Number must be exactly 6 digits'),
-  name: z
-    .string()
-    .min(1, 'Vessel Record name is required')
-    .max(100, 'Name must be at most 100 characters'),
-  vesselOwner: z
-    .string()
-    .min(1, 'Vessel Owner is required')
-    .max(100, 'Vessel Owner must be at most 100 characters'),
-  vesselOperator: z
-    .string()
-    .min(1, 'Vessel Operator is required')
-    .max(100, 'Vessel Operator must be at most 100 characters'),
-  length: z.coerce.number().min(0.01, 'Length must be at least 1'),
-  beam: z.coerce.number().min(0.01, 'Beam must be at least 1'),
-  draft: z.coerce.number().min(0.01, 'Draft must be at least 1'),
-  vesselTypeId: z.coerce.number().min(1, 'Vessel Type is required'),
-});
-
-type VesselRecordFormValues = z.infer<typeof vesselRecordSchema>;
+import { useEntityForm } from '@/hooks/useEntityForm';
 
 interface VesselRecordFormDialogProps {
   open: boolean;
@@ -65,94 +20,24 @@ interface VesselRecordFormDialogProps {
   vesselRecord?: VesselRecord | null;
 }
 
-export function VesselRecordFormDialog({
-  open,
-  onOpenChange,
-  vesselRecord,
+export function VesselRecordFormDialog({ open, onOpenChange, vesselRecord,
 }: VesselRecordFormDialogProps) {
-  const { toast } = useToast();
+  const transformEntity = useCallback((vesselRecord: any) => {
+    const imoDigits = vesselRecord.imoNumber?.replace(/^IMO\s*/, '').substring(0, 6) || '';
+    return { ...vesselRecord, imoNumber: imoDigits };
+  }, []);
 
-  const queryClient = useQueryClient();
-
-  const form = useForm<VesselRecordFormValues>({
-    resolver: zodResolver(vesselRecordSchema),
-    defaultValues: {
-      imoNumber: '',
-      name: '',
-      vesselOwner: '',
-      vesselOperator: '',
-      length: 0,
-      beam: 0,
-      draft: 0,
-      vesselTypeId: 0,
-    },
+  const { form, handleSubmit, isSubmitting } = useEntityForm({
+    schema: vesselRecordSchema,
+    defaultValues: VesselRecordDefaultValues,
+    entity: vesselRecord,
+    service: vesselRecordService,
+    queryKey: "vesselRecords",
+    entityName: "Vessel Record",
+    onSuccess: () => onOpenChange(false),
+    open,
+    transformEntity,
   });
-
-  const { isSubmitting: isFormProcessing } = form.formState;
-
-  useEffect(() => {
-    if (vesselRecord) {
-      const imoDigits = vesselRecord.imoNumber?.replace(/^IMO\s*/, '').substring(0, 6) || '';
-      form.reset({ ...vesselRecord, imoNumber: imoDigits });
-    } else {
-      form.reset({
-        imoNumber: '',
-        name: '',
-        vesselOwner: '',
-        vesselOperator: '',
-        length: 0,
-        beam: 0,
-        draft: 0,
-        vesselTypeId: 0,
-      });
-    }
-  }, [vesselRecord, form, open]);
-
-  const mutation = useMutation({
-    mutationFn: (data: VesselRecordFormValues) => {
-      if (vesselRecord?.imoNumber) {
-        return vesselRecordService.update({ ...data, imoNumber: vesselRecord.imoNumber });
-      }
-      return vesselRecordService.create(data);
-    },
-    onSuccess: async (_savedData, variables) => {
-      toast({
-        title: `✅ Vessel Record ${vesselRecord ? 'updated' : 'created'}`,
-        description: `${variables.name} was successfully saved.`,
-        variant: 'default',
-        duration: 3000,
-        className: 'bg-green-50 border-green-200',
-      });
-      await queryClient.invalidateQueries({ queryKey: ['vesselRecords'] });
-      onOpenChange(false);
-      form.reset();
-    },
-    onError: (error: any) => {
-      let errorMessage = 'An unexpected error occurred';
-      if (error?.response?.data?.message) {
-        errorMessage = error.response.data.message;
-      } else if (error?.response?.data?.detail) {
-        errorMessage = error.response.data.detail;
-      } else if (error?.response?.data?.errors) {
-        errorMessage = Object.values(error.response.data.errors).join(', ');
-      } else if (error?.message) {
-        errorMessage = error.message;
-      }
-
-      toast({
-        title: '❌ Error',
-        description: errorMessage,
-        variant: 'destructive',
-        duration: 5000,
-      });
-    },
-  });
-
-  const onSubmit: SubmitHandler<VesselRecordFormValues> = (data) => {
-    mutation.mutate(data);
-  };
-
-  const isSubmitting = mutation.isPending || isFormProcessing;
 
   const { data: vesselTypes = [], isLoading: isLoadingTypes } = useQuery({
     queryKey: ['vesselTypes'],
@@ -171,32 +56,34 @@ export function VesselRecordFormDialog({
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+          <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="imoNumber"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>IMO Number (6 digits) *</FormLabel>
-                    <FormControl>
-                      <Input
-                        {...field}
-                        type="text"
-                        inputMode="numeric"
-                        pattern="[0-9]*"
-                        maxLength={6}
-                        disabled={isSubmitting}
-                        onChange={(e) => {
-                          const value = e.target.value.replace(/\D/g, '');
-                          if (value.length <= 6) field.onChange(value);
-                        }}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              {!vesselRecord && (
+                <FormField
+                  control={form.control}
+                  name="imoNumber"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>IMO Number (6 digits) *</FormLabel>
+                      <FormControl>
+                        <Input
+                          {...field}
+                          type="text"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          maxLength={6}
+                          disabled={isSubmitting}
+                          onChange={(e) => {
+                            const value = e.target.value.replace(/\D/g, '');
+                            if (value.length <= 6) field.onChange(value);
+                          }}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
 
               <FormField
                 control={form.control}
@@ -241,6 +128,7 @@ export function VesselRecordFormDialog({
               />
 
               <FormField
+                control={form.control}
                 name="length"
                 render={({ field }) => (
                   <FormItem>
@@ -254,6 +142,7 @@ export function VesselRecordFormDialog({
               />
 
               <FormField
+                control={form.control}
                 name="beam"
                 render={({ field }) => (
                   <FormItem>
@@ -267,6 +156,7 @@ export function VesselRecordFormDialog({
               />
 
               <FormField
+                control={form.control}
                 name="draft"
                 render={({ field }) => (
                   <FormItem>
@@ -317,7 +207,7 @@ export function VesselRecordFormDialog({
 
                               const searchLower = search.toLowerCase();
                               return type.name.toLowerCase().includes(searchLower) ||
-                                (type.id === Number(search)) ||
+                                type.id === Number(search) ||
                                 (type.description?.toLowerCase().includes(searchLower) ?? false)
                                 ? 1
                                 : 0;
