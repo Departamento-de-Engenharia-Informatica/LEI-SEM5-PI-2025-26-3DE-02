@@ -129,7 +129,7 @@ public class DockAggregateLayersTests
 
         // Assert
         Assert.NotNull(result);
-        Assert.Single(result.AllowedVesselTypes);
+        Assert.Single(result.AllowedVesselTypeIds);
         _mockVesselTypeRepository.Verify(r => r.GetByIdAsync(It.IsAny<VesselTypeId>()), Times.Once);
         _mockDocksRepository.Verify(r => r.RegisterDock(It.IsAny<Domain.Dock.Dock>()), Times.Once);
     }
@@ -369,7 +369,7 @@ public class DockAggregateLayersTests
         // Assert
         Assert.NotNull(result);
         Assert.Equal(2, result.Count);
-        Assert.All(result, d => Assert.Contains("North", d.Name + d.Location.Terminal));
+        Assert.All(result, d => Assert.Contains("North", d.Name + d.Terminal));
         _mockDocksRepository.Verify(r => r.SearchDocks("North"), Times.Once);
     }
 
@@ -400,7 +400,7 @@ public class DockAggregateLayersTests
         // Assert
         Assert.NotNull(result);
         Assert.Single(result);
-        Assert.Contains(result, d => d.AllowedVesselTypes.Any());
+        Assert.Contains(result, d => d.AllowedVesselTypeIds.Any());
         _mockDocksRepository.Verify(r => r.SearchDocksByVesselType(1), Times.Once);
     }
 

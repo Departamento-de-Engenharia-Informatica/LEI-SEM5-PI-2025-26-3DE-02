@@ -1,14 +1,13 @@
 using Application.Dock.Dtos;
-using DockEntity = Domain.Dock.Dock;
 
 namespace Application.Dock;
 
 public interface IDockService
 {
-    Task<List<DockEntity>> GetDocks();
-    Task<DockEntity> GetDockById(int id);
-    Task<List<DockEntity>> SearchDocks(string? nameOrLocation);
-    Task<List<DockEntity>> SearchDocksByVesselType(int vesselTypeId);
-    Task<DockEntity?> RegisterDock(CreateDockDto newDock);
+    Task<List<DockDto>> GetDocks();
+    Task<DockDto> GetDockById(int id);
+    Task<List<DockDto>> SearchDocks(string? nameOrLocation);
+    Task<List<DockDto>> SearchDocksByVesselType(int vesselTypeId);
+    Task<DockDto?> RegisterDock(CreateDockDto newDock);
     Task<DockDto?> UpdateDock(int id, UpdateDockDto dto);
 }

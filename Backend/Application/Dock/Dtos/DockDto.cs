@@ -4,6 +4,8 @@ namespace Application.Dock.Dtos;
 
 public class DockDto
 {
+    public int Id { get; set; }
+
     [Required] [MaxLength(100)] public string Name { get; set; }
 
     [Required] [MaxLength(100)] public string Terminal { get; set; }
@@ -30,9 +32,10 @@ public class DockDto
 
     public List<int> AllowedVesselTypeIds { get; set; } = new();
 
-    public DockDto(string name, string terminal, string berth, double length, double depth, double maxDraft,
+    public DockDto(int id, string name, string terminal, string berth, double length, double depth, double maxDraft,
         int numberOfSTSCranes, double x, double y, double z, List<int> allowedVesselTypeIds)
     {
+        Id = id;
         Name = name;
         Terminal = terminal;
         Berth = berth;

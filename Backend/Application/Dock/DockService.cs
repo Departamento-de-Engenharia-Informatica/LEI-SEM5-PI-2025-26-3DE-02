@@ -8,29 +8,34 @@ namespace Application.Dock;
 
 public class DockService(IDocksRepository docksRepository, IVesselTypeRepository vesselTypeRepository) : IDockService
 {
-    public async Task<List<DockEntity>> GetDocks()
+    public async Task<List<DockDto>> GetDocks()
     {
-        return await docksRepository.GetDocks();
+        var docks = await docksRepository.GetDocks();
+        return docks.Select(MapToDto).ToList();
     }
 
-    public async Task<DockEntity> GetDockById(int id)
+    public async Task<DockDto> GetDockById(int id)
     {
         var result = await docksRepository.GetDockById(id);
 
-        return result ?? throw new NotFoundHttpException("Dock not found");
+        if (result == null) throw new NotFoundHttpException("Dock not found");
+        
+        return MapToDto(result);
     }
 
-    public async Task<List<DockEntity>> SearchDocks(string? nameOrLocation)
+    public async Task<List<DockDto>> SearchDocks(string? nameOrLocation)
     {
-        return await docksRepository.SearchDocks(nameOrLocation);
+        var docks = await docksRepository.SearchDocks(nameOrLocation);
+        return docks.Select(MapToDto).ToList();
     }
 
-    public async Task<List<DockEntity>> SearchDocksByVesselType(int vesselTypeId)
+    public async Task<List<DockDto>> SearchDocksByVesselType(int vesselTypeId)
     {
-        return await docksRepository.SearchDocksByVesselType(vesselTypeId);
+        var docks = await docksRepository.SearchDocksByVesselType(vesselTypeId);
+        return docks.Select(MapToDto).ToList();
     }
 
-    public async Task<DockEntity?> RegisterDock(CreateDockDto newDock)
+    public async Task<DockDto?> RegisterDock(CreateDockDto newDock)
     {
         var location = new DockLocation(newDock.Terminal, newDock.Berth, newDock.X, newDock.Y, newDock.Z);
         var exists = await docksRepository.DockExists(newDock.Name, location);
@@ -61,7 +66,7 @@ public class DockService(IDocksRepository docksRepository, IVesselTypeRepository
 
         await docksRepository.RegisterDock(dock);
 
-        return dock;
+        return MapToDto(dock);
     }
 
     public async Task<DockDto?> UpdateDock(int id, UpdateDockDto dto)
@@ -103,7 +108,13 @@ public class DockService(IDocksRepository docksRepository, IVesselTypeRepository
 
         await docksRepository.SaveChangesAsync();
 
+        return MapToDto(dock);
+    }
+
+    private static DockDto MapToDto(DockEntity dock)
+    {
         return new DockDto(
+            dock.Id,
             dock.Name,
             dock.Location.Terminal,
             dock.Location.Berth,

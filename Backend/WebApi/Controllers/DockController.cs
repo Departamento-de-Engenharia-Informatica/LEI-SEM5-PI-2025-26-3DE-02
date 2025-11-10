@@ -9,13 +9,13 @@ namespace WebApi.Controllers;
 public class DockController(IDockService service) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<List<Domain.Dock.Dock>>> GetDocks()
+    public async Task<ActionResult<List<DockDto>>> GetDocks()
     {
         return Ok(await service.GetDocks());
     }
 
     [HttpGet("{id:int}")]
-    public async Task<ActionResult<Domain.Dock.Dock>> GetDockById(int id)
+    public async Task<ActionResult<DockDto>> GetDockById(int id)
     {
         var dock = await service.GetDockById(id);
         return Ok(dock);
@@ -33,7 +33,7 @@ public class DockController(IDockService service) : ControllerBase
     }
 
     [HttpPost]
-    public async Task<ActionResult<Domain.Dock.Dock>> RegisterDock([FromBody] CreateDockDto newDock)
+    public async Task<ActionResult<DockDto>> RegisterDock([FromBody] CreateDockDto newDock)
     {
         var dock = await service.RegisterDock(newDock);
         return CreatedAtAction(nameof(GetDockById), new { id = dock!.Id }, dock);
@@ -42,7 +42,7 @@ public class DockController(IDockService service) : ControllerBase
     [HttpPut("{id:int}")]
     public async Task<IActionResult> UpdateDock(int id, UpdateDockDto dto)
     {
-        await service.UpdateDock(id, dto);
-        return NoContent();
+        var dock = await service.UpdateDock(id, dto);
+        return Ok(dock);
     }
 }
