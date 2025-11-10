@@ -10,6 +10,8 @@ import Forbidden from './pages/Forbidden'
 import ProtectedRoute from './components/ProtectedRoute'
 import VesselTypesPage from './pages/officer/VesselTypes';
 import DocksPage from './pages/officer/Docks';
+import RepresentativesPage from '@/pages/officer/Representatives';
+import OrganizationsPage from '@/pages/officer/Organizations';
 
 const AppRoutes: React.FC = () => {
     return (
@@ -51,6 +53,24 @@ const AppRoutes: React.FC = () => {
             element={
               <ProtectedRoute allowedRoles={['Administrator', 'Port Authority Officer']}>
                 <DocksPage/>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/officer/representatives"
+            element={
+              <ProtectedRoute allowedRoles={['Administrator', 'Port Authority Officer']}>
+                <RepresentativesPage/>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/officer/organizations"
+            element={
+              <ProtectedRoute allowedRoles={['Administrator', 'Port Authority Officer']}>
+                <OrganizationsPage/>
               </ProtectedRoute>
             }
           />

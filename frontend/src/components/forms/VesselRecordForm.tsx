@@ -1,11 +1,31 @@
 ﻿import { useQuery } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { vesselRecordSchema, VesselRecordDefaultValues } from '@/schemas/vesselRecordSchema';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, } from '@/components/ui/dialog';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, } from '@/components/ui/form';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, } from '@/components/ui/command';
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { VesselRecord, vesselRecordService } from '@/services/vesselRecordService';
@@ -20,7 +40,10 @@ interface VesselRecordFormDialogProps {
   vesselRecord?: VesselRecord | null;
 }
 
-export function VesselRecordFormDialog({ open, onOpenChange, vesselRecord,
+export function VesselRecordFormDialog({
+  open,
+  onOpenChange,
+  vesselRecord,
 }: VesselRecordFormDialogProps) {
   const transformEntity = useCallback((vesselRecord: any) => {
     const imoDigits = vesselRecord.imoNumber?.replace(/^IMO\s*/, '').substring(0, 6) || '';
@@ -32,8 +55,8 @@ export function VesselRecordFormDialog({ open, onOpenChange, vesselRecord,
     defaultValues: VesselRecordDefaultValues,
     entity: vesselRecord,
     service: vesselRecordService,
-    queryKey: "vesselRecords",
-    entityName: "Vessel Record",
+    queryKey: 'vesselRecords',
+    entityName: 'Vessel Record',
     onSuccess: () => onOpenChange(false),
     open,
     transformEntity,
@@ -58,116 +81,128 @@ export function VesselRecordFormDialog({ open, onOpenChange, vesselRecord,
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
-              {!vesselRecord && (
-                <FormField
-                  control={form.control}
-                  name="imoNumber"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>IMO Number (6 digits) *</FormLabel>
-                      <FormControl>
-                        <Input
-                          {...field}
-                          type="text"
-                          inputMode="numeric"
-                          pattern="[0-9]*"
-                          maxLength={6}
-                          disabled={isSubmitting}
-                          onChange={(e) => {
-                            const value = e.target.value.replace(/\D/g, '');
-                            if (value.length <= 6) field.onChange(value);
-                          }}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
+              <div className="col-span-2">
+                <div className="flex gap-4">
+                  {!vesselRecord && (
+                    <FormField
+                      control={form.control}
+                      name="imoNumber"
+                      render={({ field }) => (
+                        <FormItem className="flex-1">
+                          <FormLabel>IMO Number (6 digits) *</FormLabel>
+                          <FormControl>
+                            <Input
+                              {...field}
+                              type="text"
+                              inputMode="numeric"
+                              pattern="[0-9]*"
+                              maxLength={6}
+                              disabled={isSubmitting}
+                              onChange={(e) => {
+                                const value = e.target.value.replace(/\D/g, '');
+                                if (value.length <= 6) field.onChange(value);
+                              }}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
                   )}
-                />
-              )}
 
-              <FormField
-                control={form.control}
-                name="name"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Name *</FormLabel>
-                    <FormControl>
-                      <Input {...field} disabled={isSubmitting} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                  <FormField
+                    control={form.control}
+                    name="name"
+                    render={({ field }) => (
+                      <FormItem className="flex-1">
+                        <FormLabel>Name *</FormLabel>
+                        <FormControl>
+                          <Input {...field} disabled={isSubmitting} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </div>
 
-              <FormField
-                control={form.control}
-                name="vesselOwner"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Vessel Owner *</FormLabel>
-                    <FormControl>
-                      <Input {...field} disabled={isSubmitting} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <div className="col-span-2">
+                <div className="flex gap-4">
+                  <FormField
+                    control={form.control}
+                    name="vesselOwner"
+                    render={({ field }) => (
+                      <FormItem className="flex-1">
+                        <FormLabel>Vessel Owner *</FormLabel>
+                        <FormControl>
+                          <Input {...field} disabled={isSubmitting} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
 
-              <FormField
-                control={form.control}
-                name="vesselOperator"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Vessel Operator *</FormLabel>
-                    <FormControl>
-                      <Input {...field} disabled={isSubmitting} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                  <FormField
+                    control={form.control}
+                    name="vesselOperator"
+                    render={({ field }) => (
+                      <FormItem className="flex-1">
+                        <FormLabel>Vessel Operator *</FormLabel>
+                        <FormControl>
+                          <Input {...field} disabled={isSubmitting} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </div>
 
-              <FormField
-                control={form.control}
-                name="length"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Length (m) *</FormLabel>
-                    <FormControl>
-                      <Input {...field} type="number" step="0.01" disabled={isSubmitting} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <div className="col-span-2 border p-4 rounded-md bg-gray-50">
+                <div className="flex gap-4">
+                  <FormField
+                    control={form.control}
+                    name="length"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Length (m) *</FormLabel>
+                        <FormControl>
+                          <Input {...field} type="number" step="0.01" disabled={isSubmitting} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
 
-              <FormField
-                control={form.control}
-                name="beam"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Beam (m) *</FormLabel>
-                    <FormControl>
-                      <Input {...field} type="number" step="0.01" disabled={isSubmitting} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                  <FormField
+                    control={form.control}
+                    name="beam"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Beam (m) *</FormLabel>
+                        <FormControl>
+                          <Input {...field} type="number" step="0.01" disabled={isSubmitting} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
 
-              <FormField
-                control={form.control}
-                name="draft"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Draft (m) *</FormLabel>
-                    <FormControl>
-                      <Input {...field} type="number" step="0.01" disabled={isSubmitting} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                  <FormField
+                    control={form.control}
+                    name="draft"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Draft (m) *</FormLabel>
+                        <FormControl>
+                          <Input {...field} type="number" step="0.01" disabled={isSubmitting} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </div>
 
               <FormField
                 control={form.control}

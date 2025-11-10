@@ -40,6 +40,18 @@ const menu: MenuItem[] = [
     icon: <CubeIcon />,
     roles: ['Administrator', 'Port Authority Officer'],
   },
+  {
+    to: '/officer/representatives',
+    labelKey: 'menu.representatives',
+    icon: <CubeIcon />,
+    roles: ['Administrator', 'Port Authority Officer'],
+  },
+  {
+    to: '/officer/organizations',
+    labelKey: 'menu.organizations',
+    icon: <CubeIcon />,
+    roles: ['Administrator', 'Port Authority Officer'],
+  },
   { to: '/staff', labelKey: 'menu.staff', icon: <UsersIcon />, roles: ['Administrator'] },
   {
     to: '/storage',

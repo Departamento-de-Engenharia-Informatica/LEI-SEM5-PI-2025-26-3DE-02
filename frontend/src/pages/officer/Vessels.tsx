@@ -4,7 +4,7 @@ import {Plus, Search, Ship} from "lucide-react";
 import {Input} from "@/components/ui/input";
 import {Button} from "@/components/ui/button";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/ui/table";
-import {VesselRecordFormDialog} from "@/components/VesselRecordForm";
+import {VesselRecordFormDialog} from "@/components/forms/VesselRecordForm";
 import {VesselRecord, vesselRecordService} from "@/services/vesselRecordService";
 import {useQuery} from "@tanstack/react-query";
 import {LoadingSpinner} from "@/components/ui/loading-spinner";

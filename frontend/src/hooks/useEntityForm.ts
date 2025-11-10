@@ -53,7 +53,12 @@ export function useEntityForm<TSchema extends z.ZodTypeAny>({
   const mutation = useMutation({
     mutationFn: (data: z.infer<TSchema>) => {
       if (entity) {
-        const updateData = { ...data, ...((entity as any)?.id ? { id: (entity as any).id } : {}), ...((entity as any)?.imoNumber ? { imoNumber: (entity as any).imoNumber } : {}) };
+        const updateData = {
+          ...data,
+          ...((entity as any)?.id ? { id: (entity as any).id } : {}),
+          ...((entity as any)?.imoNumber ? { imoNumber: (entity as any).imoNumber } : {}),
+          ...((entity as any)?.citizenId ? { citizenId: (entity as any).citizenId } : {})
+        };
         return service.update(updateData);
       }
       return service.create(data);

@@ -7,7 +7,7 @@ import { Plus, Search, Ship } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { DockFormDialog } from '@/components/DockForm';
+import { DockFormDialog } from '@/components/forms/DockForm';
 
 export default function Docks() {
   const [searchQuery, setSearchQuery] = useState('');

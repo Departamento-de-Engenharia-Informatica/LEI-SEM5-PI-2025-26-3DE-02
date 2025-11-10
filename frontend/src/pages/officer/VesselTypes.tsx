@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Ship, Search, Plus } from "lucide-react";
-import { VesselTypeFormDialog } from "@/components/VesselTypeForm";
+import { VesselTypeFormDialog } from "@/components/forms/VesselTypeForm";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { vesselTypeService, VesselType } from "@/services/vesselTypeService";
 import {LoadingSpinner} from "@/components/ui/loading-spinner";
@@ -80,7 +80,8 @@ export default function VesselTypes() {
                                 className="pl-9"
                             />
                         </div>
-                        <Button className="gap-2 bg-blue-600 text-white hover:bg-primary/90" onClick={handleAdd}>
+                        <Button className="gap-2 bg-blue-600 text-white hover:bg-primary/90"
+                                onClick={handleAdd}>
                             <Plus className="h-4 w-4" />
                             Register Vessel Type
                         </Button>
