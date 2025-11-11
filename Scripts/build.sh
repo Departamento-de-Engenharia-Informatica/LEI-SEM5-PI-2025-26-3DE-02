@@ -1,0 +1,31 @@
+#!/bin/bash
+set -e
+
+LOG_DIR="/var/log/deployments"
+mkdir -p "$LOG_DIR"
+
+echo "[$(date)] Starting build..." | tee -a "$LOG_DIR/build.log"
+
+# Get the script directory and navigate to project root
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+
+# Build Backend
+echo "[$(date)] Building backend..." | tee -a "$LOG_DIR/build.log"
+cd "$PROJECT_ROOT/Backend"
+dotnet restore LEI-SEM5-PI-2025-26-3DE-02.sln
+dotnet publish LEI-SEM5-PI-2025-26-3DE-02.sln -c Release -o "$PROJECT_ROOT/publish/backend"
+
+# Build Frontend
+echo "[$(date)] Building frontend..." | tee -a "$LOG_DIR/build.log"
+cd "$PROJECT_ROOT/frontend"
+npm ci
+npm run build
+
+# Copy frontend build to backend wwwroot
+echo "[$(date)] Copying frontend to backend wwwroot..." | tee -a "$LOG_DIR/build.log"
+mkdir -p "$PROJECT_ROOT/publish/backend/wwwroot"
+cp -r dist/* "$PROJECT_ROOT/publish/backend/wwwroot/"
+
+echo "[$(date)] Build finished successfully!" | tee -a "$LOG_DIR/build.log"
+echo "Published to: $PROJECT_ROOT/publish/backend"

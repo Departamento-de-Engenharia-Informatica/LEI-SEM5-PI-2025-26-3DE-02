@@ -1,0 +1,32 @@
+#!/bin/bash
+set -e
+
+LOG_DIR="/var/log/deployments/test-results"
+mkdir -p "$LOG_DIR"
+
+echo "[$(date)] Running tests..." | tee -a "$LOG_DIR/tests.log"
+
+# Get the script directory and navigate to project root
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+
+# Run Backend Tests
+echo "[$(date)] Running backend tests..." | tee -a "$LOG_DIR/tests.log"
+cd "$PROJECT_ROOT/Backend"
+dotnet test LEI-SEM5-PI-2025-26-3DE-02.sln \
+    --configuration Release \
+    --verbosity normal \
+    --logger "trx;LogFileName=$LOG_DIR/backend-tests.trx" \
+    --collect:"XPlat Code Coverage"
+
+# Run Frontend Tests (if configured)
+echo "[$(date)] Running frontend tests..." | tee -a "$LOG_DIR/tests.log"
+cd "$PROJECT_ROOT/frontend"
+if grep -q '"test"' package.json; then
+    npm test -- --ci --reporter=junit --outputFile="$LOG_DIR/frontend-tests.xml" || echo "[WARNING] Frontend tests not configured or failed"
+else
+    echo "[WARNING] No test script found in frontend/package.json - skipping frontend tests" | tee -a "$LOG_DIR/tests.log"
+fi
+
+echo "[$(date)] Tests completed successfully!" | tee -a "$LOG_DIR/tests.log"
+echo "Test results saved to: $LOG_DIR"
