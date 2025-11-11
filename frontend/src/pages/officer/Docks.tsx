@@ -3,9 +3,16 @@ import { useEntityList } from '@/hooks/useEntityList';
 import { useFormDialog } from '@/hooks/useFormDialog';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { Ship } from 'lucide-react';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Table, TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { DockFormDialog } from '@/components/forms/DockForm';
 import { EntityListHeader } from '@/components/shared/EntityListHeader';
+import { useQuery } from '@tanstack/react-query';
+import { vesselTypeService } from '@/services/vesselTypeService';
 
 export default function Docks() {
   const {
@@ -20,7 +27,22 @@ export default function Docks() {
     searchFields: ['name', 'terminal', 'berth'],
   });
 
+  const { data: vesselTypes = [] } = useQuery({
+    queryKey: ['vesselTypes'],
+    queryFn: vesselTypeService.getAll,
+  });
+
   const formDialog = useFormDialog<Dock>();
+
+  const getVesselTypeNames = (ids: number[] | undefined): string => {
+    if (!ids || ids.length === 0) return 'N/A';
+    return ids
+      .map((id) => {
+        const vt = vesselTypes.find((v) => v.id === id);
+        return vt?.name || `ID: ${id}`;
+      })
+      .join(' • ');
+  };
 
   if (isLoading) {
     return (
@@ -83,18 +105,22 @@ export default function Docks() {
                   <TableCell className="font-medium">{d.name}</TableCell>
                   <TableCell>
                     <div className="text-sm">
-                      <div>{d.terminal}, {d.berth}</div>
-                      <div className="text-muted-foreground text-xs">({d.x},{d.y},{d.z})</div>
+                      <div>
+                        {d.terminal}, {d.berth}
+                      </div>
+                      <div className="text-muted-foreground text-xs">
+                        ({d.x},{d.y},{d.z})
+                      </div>
                     </div>
                   </TableCell>
                   <TableCell>{d.length}</TableCell>
                   <TableCell>{d.depth}</TableCell>
                   <TableCell>{d.maxDraft}</TableCell>
                   <TableCell>{d.numberOfSTSCranes}</TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {d.allowedVesselTypesIds && d.allowedVesselTypesIds.length > 0
-                      ? d.allowedVesselTypesIds.join(', ')
-                      : '-'}
+                  <TableCell>
+                    <div className="text-xs text-muted-foreground">
+                      {getVesselTypeNames(d.allowedVesselTypeIds)}
+                    </div>
                   </TableCell>
                 </TableRow>
               ))

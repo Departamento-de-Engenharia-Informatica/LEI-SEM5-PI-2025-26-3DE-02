@@ -4,10 +4,20 @@ import { dockSchema, dockDefaultValues } from '@/schemas/dockSchema';
 import { EntityDialog } from '@/components/shared/EntityDialog';
 import { FormInputField, FormFieldSet } from '@/components/shared/FormFields';
 import { FormActions } from '@/components/shared/FormActions';
-import { FormComboboxField } from '@/components/shared/FormComboboxField';
-import { useMemo } from 'react';
-import { useEntitySelect } from '@/hooks/useEntitySelect';
-import { vesselTypeService } from '@/services/vesselTypeService';
+import { useEffect, useState } from 'react';
+import { vesselTypeService, VesselType } from '@/services/vesselTypeService';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Check, ChevronsUpDown, X } from 'lucide-react';
 
 interface DockFormDialogProps {
   open: boolean;
@@ -27,22 +37,49 @@ export function DockFormDialog({ open, onOpenChange, dock }: DockFormDialogProps
     open,
   });
 
-  const { data: vesselTypes, isLoading: isLoading } = useEntitySelect({
-    fetchFn: vesselTypeService.getAll,
-    enabled: open,
-  });
+  const [allVesselTypes, setAllVesselTypes] = useState<VesselType[]>([]);
+  const [isLoadingVesselTypes, setIsLoadingVesselTypes] = useState(false);
 
-  const vesselTypeOptions = useMemo(
-    () =>
-      vesselTypes
-        .filter((type) => type.id !== undefined)
-        .map((type) => ({
-          value: type.id!,
-          label: type.name || String(type.id),
-          searchTerms: [String(type.id), type.name || '', type.description || ''].filter(Boolean),
-        })) || [],
-    [vesselTypes],
+  useEffect(() => {
+    let mounted = true;
+    setIsLoadingVesselTypes(true);
+    void vesselTypeService
+      .getAll()
+      .then((data) => {
+        if (mounted) setAllVesselTypes(data);
+      })
+      .catch(() => {
+        // silently ignore here; UI will show empty list
+      })
+      .finally(() => {
+        if (mounted) setIsLoadingVesselTypes(false);
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const selectedVesselTypeIds: number[] = form.watch('allowedVesselTypeIds') || [];
+  const availableVesselTypes = allVesselTypes.filter(
+    (vt) => vt.id !== undefined && !selectedVesselTypeIds.includes(vt.id),
   );
+
+  const addVesselTypeToForm = (id: number) => {
+    const current = form.getValues('allowedVesselTypeIds') || [];
+    if (!current.includes(id)) {
+      form.setValue('allowedVesselTypeIds', [...current, id], { shouldValidate: true });
+    }
+  };
+
+  const removeVesselTypeFromForm = (id: number) => {
+    const current = form.getValues('allowedVesselTypeIds') || [];
+    form.setValue(
+      'allowedVesselTypeIds',
+      current.filter((vtId: number) => vtId !== id),
+      { shouldValidate: true },
+    );
+  };
 
   return (
     <EntityDialog
@@ -152,17 +189,79 @@ export function DockFormDialog({ open, onOpenChange, dock }: DockFormDialogProps
         />
       </FormFieldSet>
 
-      <FormComboboxField
-        control={form.control}
-        name={"allowedVesselTypeIds"}
-        label={"Allowed Vessel Types"}
-        options={vesselTypeOptions}
-        placeholder={"Select Vessel Types"}
-        searchPlaceholder={"Search by name or description..."}
-        isLoading={isLoading}
-        loadingText={"Loading vessel types..."}
-        disabled={isSubmitting}
-      />
+      <FormFieldSet legend="Allowed Vessel Types">
+        <div className="space-y-3">
+          <div className="flex gap-2">
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  className="w-full justify-between bg-white h-10"
+                  disabled={isLoadingVesselTypes || availableVesselTypes.length === 0}
+                >
+                  {isLoadingVesselTypes
+                    ? 'Loading vessel types...'
+                    : availableVesselTypes.length === 0
+                    ? 'No vessel types available'
+                    : 'Select a Vessel Type'}
+                  <ChevronsUpDown className="ml-2 h-4 w-4 opacity-50 shrink-0" />
+                </Button>
+              </PopoverTrigger>
+
+              <PopoverContent className="w-full bg-white">
+                <Command>
+                  <CommandInput placeholder="Search by name..." />
+                  <CommandList>
+                    <CommandEmpty>No vessel type found.</CommandEmpty>
+                    <CommandGroup>
+                      {availableVesselTypes.map((vt) => (
+                        <CommandItem
+                          key={vt.id}
+                          value={String(vt.id)}
+                          onSelect={() => vt.id && addVesselTypeToForm(vt.id)}
+                        >
+                          <Check className="mr-2 h-4 w-4 opacity-0" />
+                          {vt.name} (ID: {vt.id})
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
+          </div>
+
+          <div className="flex-1">
+            <div className="flex flex-wrap gap-2 min-h-[40px] p-2 border rounded-md">
+              {(!selectedVesselTypeIds || selectedVesselTypeIds.length === 0) ? (
+                <span className="text-sm text-muted-foreground p-2">No vessel types selected</span>
+              ) : (
+                selectedVesselTypeIds.map((id) => {
+                  const vt = allVesselTypes.find((x) => x.id === id);
+                  return (
+                    <Badge
+                      key={id}
+                      variant="secondary"
+                      className="gap-1 text-sm px-3 py-1 font-semibold bg-blue-100 text-blue-900 hover:bg-blue-200 rounded-lg"
+                    >
+                      {vt?.name || `ID: ${id}`}
+                      <button
+                        type="button"
+                        onClick={() => removeVesselTypeFromForm(id)}
+                        className="ml-1 hover:text-destructive"
+                        aria-label="Remove vessel type"
+                        disabled={isSubmitting}
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </Badge>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      </FormFieldSet>
 
       <FormActions
         isSubmitting={isSubmitting}

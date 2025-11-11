@@ -25,8 +25,6 @@ export default function Representatives() {
 
   const formDialog = useFormDialog<Representative>();
 
-  console.log(formDialog);
-
   const toggleStatus = useToggleStatus({
     queryKey: 'representatives',
     entityName: 'Representative',

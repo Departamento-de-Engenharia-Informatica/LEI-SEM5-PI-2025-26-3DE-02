@@ -58,6 +58,12 @@ const menu: MenuItem[] = [
     icon: <CubeIcon />,
     roles: ['Administrator', 'Logistics Operator'],
   },
+  {
+    to: '/operator/staffMembers',
+    labelKey: 'menu.staffMembers',
+    icon: <CubeIcon />,
+    roles: ['Administrator', 'Logistics Operator'],
+  },
   { to: '/staff', labelKey: 'menu.staff', icon: <UsersIcon />, roles: ['Administrator'] },
   {
     to: '/storage',

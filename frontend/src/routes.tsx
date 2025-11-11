@@ -11,6 +11,7 @@ import DocksPage from './pages/officer/Docks';
 import RepresentativesPage from '@/pages/officer/Representatives';
 import OrganizationsPage from '@/pages/officer/Organizations';
 import QualificationsPage from '@/pages/operator/Qualifications';
+import StaffMembersPage from '@/pages/operator/StaffMembers';
 
 const AppRoutes: React.FC = () => {
     return (
@@ -79,6 +80,15 @@ const AppRoutes: React.FC = () => {
             element={
               <ProtectedRoute allowedRoles={['Administrator', 'Logistics Operator']}>
                 <QualificationsPage/>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/operator/staffMembers"
+            element={
+              <ProtectedRoute allowedRoles={['Administrator', 'Logistics Operator']}>
+                <StaffMembersPage/>
               </ProtectedRoute>
             }
           />
