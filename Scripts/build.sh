@@ -8,12 +8,15 @@ echo "[$(date)] Starting build..." | tee -a "$LOG_DIR/build.log"
 
 # Get the script directory (where this script is located)
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-# PROJECT_ROOT is one level up from Scripts folder
+# PROJECT_ROOT is the directory containing the Scripts folder
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
+
+echo "[DEBUG] SCRIPT_DIR: $SCRIPT_DIR" | tee -a "$LOG_DIR/build.log"
+echo "[DEBUG] PROJECT_ROOT: $PROJECT_ROOT" | tee -a "$LOG_DIR/build.log"
 
 # Build Backend
 echo "[$(date)] Building backend..." | tee -a "$LOG_DIR/build.log"
-cd "$PROJECT_ROOT/Backend"
+cd "$PROJECT_ROOT/Backend" || { echo "Error: Cannot find Backend at $PROJECT_ROOT/Backend"; exit 1; }
 dotnet restore LEI-SEM5-PI-2025-26-3DE-02.sln
 dotnet publish LEI-SEM5-PI-2025-26-3DE-02.sln -c Release -o "$PROJECT_ROOT/publish/backend"
 
