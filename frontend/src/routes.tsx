@@ -3,8 +3,6 @@ import {Routes, Route, Navigate} from 'react-router-dom'
 import Dashboard from './pages/Dashboard'
 import Login from './pages/Login'
 import VesselsPage from './pages/officer/Vessels'
-import StaffMembers from './pages/StaffMembers'
-import StorageAreas from './pages/StorageAreas'
 import Port3D from './pages/Port3D'
 import Forbidden from './pages/Forbidden'
 import ProtectedRoute from './components/ProtectedRoute'
@@ -12,6 +10,7 @@ import VesselTypesPage from './pages/officer/VesselTypes';
 import DocksPage from './pages/officer/Docks';
 import RepresentativesPage from '@/pages/officer/Representatives';
 import OrganizationsPage from '@/pages/officer/Organizations';
+import QualificationsPage from '@/pages/operator/Qualifications';
 
 const AppRoutes: React.FC = () => {
     return (
@@ -75,25 +74,14 @@ const AppRoutes: React.FC = () => {
             }
           />
 
-            {/* Staff: admin only */}
-            <Route
-                path="/staff"
-                element={
-                    <ProtectedRoute allowedRoles={['Administrator']}>
-                        <StaffMembers/>
-                    </ProtectedRoute>
-                }
-            />
-
-            {/* Storage: admin and operator */}
-            <Route
-                path="/storage"
-                element={
-                    <ProtectedRoute allowedRoles={['Administrator', 'Logistics Operator']}>
-                        <StorageAreas/>
-                    </ProtectedRoute>
-                }
-            />
+          <Route
+            path="/operator/qualifications"
+            element={
+              <ProtectedRoute allowedRoles={['Administrator', 'Logistics Operator']}>
+                <QualificationsPage/>
+              </ProtectedRoute>
+            }
+          />
 
             {/* 3D Port View: all authenticated users */}
             <Route

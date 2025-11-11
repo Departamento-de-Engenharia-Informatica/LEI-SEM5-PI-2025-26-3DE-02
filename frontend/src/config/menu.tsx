@@ -52,6 +52,12 @@ const menu: MenuItem[] = [
     icon: <CubeIcon />,
     roles: ['Administrator', 'Port Authority Officer'],
   },
+  {
+    to: '/operator/qualifications',
+    labelKey: 'menu.qualifications',
+    icon: <CubeIcon />,
+    roles: ['Administrator', 'Logistics Operator'],
+  },
   { to: '/staff', labelKey: 'menu.staff', icon: <UsersIcon />, roles: ['Administrator'] },
   {
     to: '/storage',
