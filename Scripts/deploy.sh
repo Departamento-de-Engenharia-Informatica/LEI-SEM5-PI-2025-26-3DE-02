@@ -8,9 +8,10 @@ LOG_DIR="/var/log/deployments"
 TIMESTAMP=$(date +%F_%H-%M-%S)
 LOG_FILE="$LOG_DIR/deploy_$TIMESTAMP.log"
 
-# Get the script directory and navigate to project root
+# Get the script directory (where this script is located)
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# PROJECT_ROOT is one level up from Scripts folder
+PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 SOURCE_DIR="$PROJECT_ROOT/publish/backend"
 
 mkdir -p "$LOG_DIR" "$DEPLOY_DIR"

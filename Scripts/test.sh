@@ -6,9 +6,10 @@ mkdir -p "$LOG_DIR"
 
 echo "[$(date)] Running tests..." | tee -a "$LOG_DIR/tests.log"
 
-# Get the script directory and navigate to project root
+# Get the script directory (where this script is located)
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# PROJECT_ROOT is one level up from Scripts folder
+PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 
 # Run Backend Tests
 echo "[$(date)] Running backend tests..." | tee -a "$LOG_DIR/tests.log"
