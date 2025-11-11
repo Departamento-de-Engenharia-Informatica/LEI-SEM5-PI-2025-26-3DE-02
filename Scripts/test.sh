@@ -23,6 +23,7 @@ dotnet test LEI-SEM5-PI-2025-26-3DE-02.sln \
 # Run Frontend Tests (if configured)
 echo "[$(date)] Running frontend tests..." | tee -a "$LOG_DIR/tests.log"
 cd "$PROJECT_ROOT/frontend"
+export NODE_OPTIONS="--max-old-space-size=4096"
 if grep -q '"test"' package.json; then
     npm test -- --ci --reporter=junit --outputFile="$LOG_DIR/frontend-tests.xml" || echo "[WARNING] Frontend tests not configured or failed"
 else

@@ -23,6 +23,7 @@ dotnet publish LEI-SEM5-PI-2025-26-3DE-02.sln -c Release -o "$PROJECT_ROOT/publi
 # Build Frontend
 echo "[$(date)] Building frontend..." | tee -a "$LOG_DIR/build.log"
 cd "$PROJECT_ROOT/frontend"
+export NODE_OPTIONS="--max-old-space-size=4096"
 npm ci
 npm run build
 
