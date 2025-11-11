@@ -1,16 +1,16 @@
 import api from "@/services/api";
 
-export interface VesselType {
-    id?: number;
-    name: string;
-    description?: string;
-    capacity: number;
-    length: number;
-    beam: number;
-    draft: number;
-    maxNumberOfRows: number;
-    maxNumberOfBays: number;
-    maxNumberOfTiers: number;
+export interface VesselType {    id?: number;
+  name: string;
+  description?: string;
+  capacity: number;
+  length: number;
+  beam: number;
+  draft: number;
+  maxNumberOfRows: number;
+  maxNumberOfBays: number;
+  maxNumberOfTiers: number;
+
 }
 
 export const vesselTypeService = {

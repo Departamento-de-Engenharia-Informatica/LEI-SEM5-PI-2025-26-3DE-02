@@ -1,38 +1,13 @@
-﻿import { useQuery } from '@tanstack/react-query';
-import { useCallback } from 'react';
+﻿import { useCallback, useMemo } from 'react';
 import { vesselRecordSchema, VesselRecordDefaultValues } from '@/schemas/vesselRecordSchema';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@/components/ui/command';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { VesselRecord, vesselRecordService } from '@/services/vesselRecordService';
 import { vesselTypeService } from '@/services/vesselTypeService';
-import { Check, ChevronsUpDown } from 'lucide-react';
-import { cn } from '@/lib/utils';
 import { useEntityForm } from '@/hooks/useEntityForm';
+import { useEntitySelect } from '@/hooks/useEntitySelect';
+import { EntityDialog } from '@/components/shared/EntityDialog';
+import { FormInputField, FormFieldSet } from '@/components/shared/FormFields';
+import { FormComboboxField } from '@/components/shared/FormComboboxField';
+import { FormActions } from '@/components/shared/FormActions';
 
 interface VesselRecordFormDialogProps {
   open: boolean;
@@ -62,252 +37,129 @@ export function VesselRecordFormDialog({
     transformEntity,
   });
 
-  const { data: vesselTypes = [], isLoading: isLoadingTypes } = useQuery({
-    queryKey: ['vesselTypes'],
-    queryFn: () => vesselTypeService.getAll(),
+  const { data: vesselTypes, isLoading: isLoadingTypes } = useEntitySelect({
+    fetchFn: vesselTypeService.getAll,
+    enabled: open,
   });
 
+  const vesselTypeOptions = useMemo(
+    () =>
+      vesselTypes
+        .filter((type) => type.id !== undefined)
+        .map((type) => ({
+          value: type.id as number,
+          label: type.name,
+          searchTerms: [String(type.id), type.description || ''].filter(Boolean),
+        })),
+    [vesselTypes],
+  );
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl bg-white p-6 rounded-xl shadow-2xl">
-        <DialogHeader>
-          <DialogTitle>{vesselRecord ? 'Edit Vessel Record' : 'Create Vessel Record'}</DialogTitle>
-          <DialogDescription>
-            {vesselRecord
-              ? 'Update vessel record details'
-              : 'Enter details to register a new vessel record'}
-          </DialogDescription>
-        </DialogHeader>
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="col-span-2">
-                <div className="flex gap-4">
-                  {!vesselRecord && (
-                    <FormField
-                      control={form.control}
-                      name="imoNumber"
-                      render={({ field }) => (
-                        <FormItem className="flex-1">
-                          <FormLabel>IMO Number (6 digits) *</FormLabel>
-                          <FormControl>
-                            <Input
-                              {...field}
-                              type="text"
-                              inputMode="numeric"
-                              pattern="[0-9]*"
-                              maxLength={6}
-                              disabled={isSubmitting}
-                              onChange={(e) => {
-                                const value = e.target.value.replace(/\D/g, '');
-                                if (value.length <= 6) field.onChange(value);
-                              }}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  )}
+    <EntityDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={vesselRecord ? 'Edit Vessel Record' : 'Create Vessel Record'}
+      description={
+        vesselRecord
+          ? 'Update vessel record details'
+          : 'Enter details to register a new vessel record'
+      }
+      form={form}
+      onSubmit={handleSubmit}
+    >
+      <div className="grid grid-cols-2 gap-4">
+        {!vesselRecord && (
+          <FormInputField
+            control={form.control}
+            name="imoNumber"
+            label="IMO Number (6 digits)"
+            type="text"
+            required
+            disabled={isSubmitting}
+            className="col-span-1"
+          />
+        )}
 
-                  <FormField
-                    control={form.control}
-                    name="name"
-                    render={({ field }) => (
-                      <FormItem className="flex-1">
-                        <FormLabel>Name *</FormLabel>
-                        <FormControl>
-                          <Input {...field} disabled={isSubmitting} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
-              </div>
+        <FormInputField
+          control={form.control}
+          name="name"
+          label="Name"
+          required
+          disabled={isSubmitting}
+          className={!vesselRecord ? 'col-span-1' : 'col-span-2'}
+        />
+      </div>
 
-              <div className="col-span-2">
-                <div className="flex gap-4">
-                  <FormField
-                    control={form.control}
-                    name="vesselOwner"
-                    render={({ field }) => (
-                      <FormItem className="flex-1">
-                        <FormLabel>Vessel Owner *</FormLabel>
-                        <FormControl>
-                          <Input {...field} disabled={isSubmitting} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+      <div className="grid grid-cols-2 gap-4">
+        <FormInputField
+          control={form.control}
+          name="vesselOwner"
+          label="Vessel Owner"
+          required
+          disabled={isSubmitting}
+        />
 
-                  <FormField
-                    control={form.control}
-                    name="vesselOperator"
-                    render={({ field }) => (
-                      <FormItem className="flex-1">
-                        <FormLabel>Vessel Operator *</FormLabel>
-                        <FormControl>
-                          <Input {...field} disabled={isSubmitting} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
-              </div>
+        <FormInputField
+          control={form.control}
+          name="vesselOperator"
+          label="Vessel Operator"
+          required
+          disabled={isSubmitting}
+        />
+      </div>
 
-              <div className="col-span-2 border p-4 rounded-md bg-gray-50">
-                <div className="flex gap-4">
-                  <FormField
-                    control={form.control}
-                    name="length"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Length (m) *</FormLabel>
-                        <FormControl>
-                          <Input {...field} type="number" step="0.01" disabled={isSubmitting} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+      <FormFieldSet legend="Dimensions" className="bg-gray-50">
+        <div className="grid grid-cols-3 gap-4">
+          <FormInputField
+            control={form.control}
+            name="length"
+            label="Length (m)"
+            type="number"
+            step="0.01"
+            required
+            disabled={isSubmitting}
+          />
 
-                  <FormField
-                    control={form.control}
-                    name="beam"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Beam (m) *</FormLabel>
-                        <FormControl>
-                          <Input {...field} type="number" step="0.01" disabled={isSubmitting} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+          <FormInputField
+            control={form.control}
+            name="beam"
+            label="Beam (m)"
+            type="number"
+            step="0.01"
+            required
+            disabled={isSubmitting}
+          />
 
-                  <FormField
-                    control={form.control}
-                    name="draft"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Draft (m) *</FormLabel>
-                        <FormControl>
-                          <Input {...field} type="number" step="0.01" disabled={isSubmitting} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
-              </div>
+          <FormInputField
+            control={form.control}
+            name="draft"
+            label="Draft (m)"
+            type="number"
+            step="0.01"
+            required
+            disabled={isSubmitting}
+          />
+        </div>
+      </FormFieldSet>
 
-              <FormField
-                control={form.control}
-                name="vesselTypeId"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Vessel Type *</FormLabel>
+      <FormComboboxField
+        control={form.control}
+        name="vesselTypeId"
+        label="Vessel Type"
+        required
+        options={vesselTypeOptions}
+        placeholder="Select a Vessel Type"
+        searchPlaceholder="Search by Id, name or description..."
+        isLoading={isLoadingTypes}
+        loadingText="Loading types..."
+        disabled={isSubmitting}
+      />
 
-                    {isLoadingTypes ? (
-                      <p className="text-sm text-muted-foreground">Loading types...</p>
-                    ) : (
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <FormControl>
-                            <Button
-                              variant="outline"
-                              role="combobox"
-                              disabled={isSubmitting}
-                              className="w-full justify-between bg-white border border-input shadow-sm focus:ring-1 focus:ring-primary"
-                            >
-                              {field.value
-                                ? vesselTypes.find((t) => t.id === field.value)?.name
-                                : 'Select a Vessel Type'}
-                              <ChevronsUpDown className="ml-2 h-4 w-4 opacity-50 shrink-0" />
-                            </Button>
-                          </FormControl>
-                        </PopoverTrigger>
-
-                        <PopoverContent
-                          className="bg-white dark:bg-slate-900 border border-input shadow-sm focus:ring-1 focus:ring-primary data-[state=open]:ring-1 data-[state=open]:ring-primary"
-                          style={{ backgroundColor: 'white' }}
-                        >
-                          <Command
-                            filter={(value, search) => {
-                              const type = vesselTypes.find((t) => String(t.id) === value);
-                              if (!type) return 0;
-
-                              const searchLower = search.toLowerCase();
-                              return type.name.toLowerCase().includes(searchLower) ||
-                                type.id === Number(search) ||
-                                (type.description?.toLowerCase().includes(searchLower) ?? false)
-                                ? 1
-                                : 0;
-                            }}
-                          >
-                            <CommandInput placeholder="Search by Id, name or description..." />
-                            <CommandList>
-                              <CommandEmpty>No vessel type found.</CommandEmpty>
-                              <CommandGroup>
-                                {vesselTypes.map((type) => (
-                                  <CommandItem
-                                    key={type.id}
-                                    value={String(type.id)}
-                                    onSelect={(val: string) => {
-                                      form.setValue('vesselTypeId', Number(val));
-                                    }}
-                                  >
-                                    <Check
-                                      className={cn(
-                                        'mr-2 h-4 w-4',
-                                        type.id === field.value ? 'opacity-100' : 'opacity-0',
-                                      )}
-                                    />
-                                    {type.name}
-                                  </CommandItem>
-                                ))}
-                              </CommandGroup>
-                            </CommandList>
-                          </Command>
-                        </PopoverContent>
-                      </Popover>
-                    )}
-
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-
-            <div className="flex justify-end gap-3 pt-4">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => onOpenChange(false)}
-                disabled={isSubmitting}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                disabled={isSubmitting}
-                className="gap-2 bg-blue-600 text-white hover:bg-primary/90"
-              >
-                {isSubmitting ? (
-                  <LoadingSpinner text={vesselRecord ? 'Updating...' : 'Creating...'} />
-                ) : vesselRecord ? (
-                  'Save Changes'
-                ) : (
-                  'Create Record'
-                )}
-              </Button>
-            </div>
-          </form>
-        </Form>
-      </DialogContent>
-    </Dialog>
+      <FormActions
+        isSubmitting={isSubmitting}
+        onCancel={() => onOpenChange(false)}
+        submitText={vesselRecord ? 'Save Changes' : 'Create Vessel'}
+      />
+    </EntityDialog>
   );
 }

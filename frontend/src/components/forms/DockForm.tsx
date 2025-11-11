@@ -1,24 +1,13 @@
 ﻿import { Dock, dockService } from '@/services/dockService';
 import { useEntityForm } from '@/hooks/useEntityForm';
 import { dockSchema, dockDefaultValues } from '@/schemas/dockSchema';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import { LoadingSpinner } from '@/components/ui/loading-spinner';
+import { EntityDialog } from '@/components/shared/EntityDialog';
+import { FormInputField, FormFieldSet } from '@/components/shared/FormFields';
+import { FormActions } from '@/components/shared/FormActions';
+import { FormComboboxField } from '@/components/shared/FormComboboxField';
+import { useMemo } from 'react';
+import { useEntitySelect } from '@/hooks/useEntitySelect';
+import { vesselTypeService } from '@/services/vesselTypeService';
 
 interface DockFormDialogProps {
   open: boolean;
@@ -38,195 +27,148 @@ export function DockFormDialog({ open, onOpenChange, dock }: DockFormDialogProps
     open,
   });
 
+  const { data: vesselTypes, isLoading: isLoading } = useEntitySelect({
+    fetchFn: vesselTypeService.getAll,
+    enabled: open,
+  });
+
+  const vesselTypeOptions = useMemo(
+    () =>
+      vesselTypes
+        .filter((type) => type.id !== undefined)
+        .map((type) => ({
+          value: type.id!,
+          label: type.name || String(type.id),
+          searchTerms: [String(type.id), type.name || '', type.description || ''].filter(Boolean),
+        })) || [],
+    [vesselTypes],
+  );
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl bg-white p-6 rounded-xl shadow-2xl">
-        <DialogHeader>
-          <DialogTitle>{dock ? 'Edit Dock' : 'Create Dock'}</DialogTitle>
-          <DialogDescription>
-            {dock ? 'Update dock details' : 'Enter details to register a new dock'}
-          </DialogDescription>
-        </DialogHeader>
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
-            <div className="grid grid-cols-1 gap-4">
-              <FormField
-                control={form.control}
-                name="name"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Name *</FormLabel>
-                    <FormControl>
-                      <Input {...field} disabled={isSubmitting} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+    <EntityDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={dock ? 'Edit Dock' : 'Create Dock'}
+      description={dock ? 'Update dock details' : 'Enter details to register a new dock'}
+      form={form}
+      onSubmit={handleSubmit}
+    >
+      <FormInputField
+        control={form.control}
+        name="name"
+        label="Name"
+        required
+        disabled={isSubmitting}
+      />
 
-              <div className="col-span-2 border p-4 rounded-md bg-gray-50">
-                <h3 className="text-sm font-semibold text-gray-700 mb-3">Location</h3>
+      <FormFieldSet legend="Location" className="bg-gray-50">
+        <div className="grid grid-cols-2 gap-4">
+          <FormInputField
+            control={form.control}
+            name="terminal"
+            label="Terminal"
+            required
+            disabled={isSubmitting}
+          />
+          <FormInputField
+            control={form.control}
+            name="berth"
+            label="Berth"
+            required
+            disabled={isSubmitting}
+          />
+        </div>
 
-                <div className="grid grid-cols-2 gap-4 mb-4">
-                  <FormField
-                    control={form.control}
-                    name="terminal"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Terminal *</FormLabel>
-                        <FormControl>
-                          <Input {...field} disabled={isSubmitting} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+        <div className="grid grid-cols-3 gap-4">
+          <FormInputField
+            control={form.control}
+            name="x"
+            label="X Coordinate"
+            type="number"
+            step="0"
+            required
+            disabled={isSubmitting}
+          />
+          <FormInputField
+            control={form.control}
+            name="y"
+            label="Y Coordinate"
+            type="number"
+            step="0"
+            required
+            disabled={isSubmitting}
+          />
+          <FormInputField
+            control={form.control}
+            name="z"
+            label="Z Coordinate"
+            type="number"
+            step="0"
+            required
+            disabled={isSubmitting}
+          />
+        </div>
+      </FormFieldSet>
 
-                  <FormField
-                    control={form.control}
-                    name="berth"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Berth *</FormLabel>
-                        <FormControl>
-                          <Input {...field} disabled={isSubmitting} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
+      <FormFieldSet legend="Specifications">
+        <div className="grid grid-cols-3 gap-4">
+          <FormInputField
+            control={form.control}
+            name="length"
+            label="Length (m)"
+            type="number"
+            step="0.01"
+            required
+            disabled={isSubmitting}
+          />
+          <FormInputField
+            control={form.control}
+            name="depth"
+            label="Depth (m)"
+            type="number"
+            step="0.01"
+            required
+            disabled={isSubmitting}
+          />
+          <FormInputField
+            control={form.control}
+            name="maxDraft"
+            label="Max Draft (m)"
+            type="number"
+            step="0.01"
+            required
+            disabled={isSubmitting}
+          />
+        </div>
 
-                <div className="flex gap-4">
-                  <FormField
-                    control={form.control}
-                    name="x"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>X Coordinate *</FormLabel>
-                        <FormControl>
-                          <Input {...field} type="number" step="0" disabled={isSubmitting} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+        <FormInputField
+          control={form.control}
+          name="numberOfSTSCranes"
+          label="Number Of STS Cranes"
+          type="number"
+          step="1"
+          required
+          disabled={isSubmitting}
+        />
+      </FormFieldSet>
 
-                  <FormField
-                    control={form.control}
-                    name="y"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Y Coordinate *</FormLabel>
-                        <FormControl>
-                          <Input {...field} type="number" step="0" disabled={isSubmitting} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+      <FormComboboxField
+        control={form.control}
+        name={"allowedVesselTypeIds"}
+        label={"Allowed Vessel Types"}
+        options={vesselTypeOptions}
+        placeholder={"Select Vessel Types"}
+        searchPlaceholder={"Search by name or description..."}
+        isLoading={isLoading}
+        loadingText={"Loading vessel types..."}
+        disabled={isSubmitting}
+      />
 
-                  <FormField
-                    control={form.control}
-                    name="z"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Z Coordinate *</FormLabel>
-                        <FormControl>
-                          <Input {...field} type="number" step="0" disabled={isSubmitting} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
-              </div>
-
-              <div className="flex gap-4">
-                <FormField
-                  control={form.control}
-                  name="length"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Length (m) *</FormLabel>
-                      <FormControl>
-                        <Input {...field} type="number" step="0.01" disabled={isSubmitting} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="depth"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Depth (m) *</FormLabel>
-                      <FormControl>
-                        <Input {...field} type="number" step="0.01" disabled={isSubmitting} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="maxDraft"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Max Draft (m) *</FormLabel>
-                      <FormControl>
-                        <Input {...field} type="number" step="0.01" disabled={isSubmitting} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-
-              <FormField
-                control={form.control}
-                name="numberOfSTSCranes"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Number Of STS Cranes *</FormLabel>
-                    <FormControl>
-                      <Input {...field} type="number" step="0.01" disabled={isSubmitting} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-
-            <div className="flex justify-end gap-3 pt-4">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => onOpenChange(false)}
-                disabled={isSubmitting}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                disabled={isSubmitting}
-                className="gap-2 bg-blue-600 text-white hover:bg-primary/90"
-              >
-                {isSubmitting ? (
-                  <LoadingSpinner text={dock ? 'Updating...' : 'Creating...'} />
-                ) : dock ? (
-                  'Save Changes'
-                ) : (
-                  'Create Dock'
-                )}
-              </Button>
-            </div>
-          </form>
-        </Form>
-      </DialogContent>
-    </Dialog>
+      <FormActions
+        isSubmitting={isSubmitting}
+        onCancel={() => onOpenChange(false)}
+        submitText={dock ? 'Save Changes' : 'Create Dock'}
+      />
+    </EntityDialog>
   );
 }

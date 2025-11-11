@@ -2,10 +2,7 @@
 
 export const dockSchema = z.object({
   name: z.string().min(1, 'Dock name is required').max(100, 'Name must be at most 100 characters'),
-  terminal: z
-    .string()
-    .min(1, 'Terminal is required')
-    .max(100, 'Terminal must be at most 100 characters'),
+  terminal: z.string().min(1, 'Terminal is required').max(100, 'Terminal must be at most 100 characters'),
   berth: z.string().min(1, 'Berth is required').max(100, 'Berth must be at most 100 characters'),
   x: z.coerce.number(),
   y: z.coerce.number(),
@@ -14,7 +11,7 @@ export const dockSchema = z.object({
   depth: z.coerce.number().min(0.01, 'Depth must be at least 0.01'),
   maxDraft: z.coerce.number().min(0.01, 'Max draft must be at least 0.01'),
   numberOfSTSCranes: z.coerce.number().min(0, 'Number of STS cranes must be at least 0'),
-  allowedVesselTypes: z.array(z.coerce.number()).optional(),
+  allowedVesselTypeIds: z.array(z.coerce.number()).optional(),
 });
 
 export type DockFormValues = z.infer<typeof dockSchema>;
@@ -30,5 +27,5 @@ export const dockDefaultValues: DockFormValues = {
   depth: 0,
   maxDraft: 0,
   numberOfSTSCranes: 0,
-  allowedVesselTypes: [],
+  allowedVesselTypeIds: [],
 }
