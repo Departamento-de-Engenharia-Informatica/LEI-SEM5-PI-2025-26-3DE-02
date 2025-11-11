@@ -8,6 +8,9 @@ LOG_DIR="/var/log/deployments"
 TIMESTAMP=$(date +%F_%H-%M-%S)
 LOG_FILE="$LOG_DIR/deploy_$TIMESTAMP.log"
 
+# Create log directory with fallback
+mkdir -p "$LOG_DIR" 2>/dev/null || LOG_DIR="/tmp/deployments" && mkdir -p "$LOG_DIR"
+
 # Detect if running as root
 if [ "$EUID" -eq 0 ]; then
     SUDO=""

@@ -2,7 +2,7 @@
 set -e
 
 LOG_DIR="/var/log/deployments"
-mkdir -p "$LOG_DIR"
+mkdir -p "$LOG_DIR" 2>/dev/null || LOG_DIR="/tmp/deployments" && mkdir -p "$LOG_DIR"
 
 echo "[$(date)] Starting build..." | tee -a "$LOG_DIR/build.log"
 

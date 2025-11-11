@@ -2,7 +2,7 @@
 set -e
 
 LOG_DIR="/var/log/deployments/test-results"
-mkdir -p "$LOG_DIR"
+mkdir -p "$LOG_DIR" 2>/dev/null || LOG_DIR="/tmp/deployments/test-results" && mkdir -p "$LOG_DIR"
 
 echo "[$(date)] Running tests..." | tee -a "$LOG_DIR/tests.log"
 
