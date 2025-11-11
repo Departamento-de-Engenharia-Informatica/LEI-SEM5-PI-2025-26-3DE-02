@@ -84,20 +84,24 @@ var builder = WebApplication.CreateBuilder(args);
 
 var app = builder.Build();
 {
-    if (app.Environment.IsDevelopment())
-    {
-        app.MapOpenApi();
-        app.MapScalarApiReference();
-    }
+    // Enable OpenAPI documentation in all environments
+    app.MapOpenApi();
+    app.MapScalarApiReference();
 
     app.UseExceptionHandler();
     app.UseHttpsRedirection();
+    
+    // Serve static files (frontend) from wwwroot
+    app.UseStaticFiles();
+    
     app.UseCors("AllowFrontend");
     app.UseAuthorization();
     
-    
-
     app.MapControllers();
+    
+    // Serve index.html for SPA routing
+    app.MapFallbackToFile("index.html");
+    
     app.Run();
 }
 
