@@ -8,6 +8,13 @@ LOG_DIR="/var/log/deployments"
 TIMESTAMP=$(date +%F_%H-%M-%S)
 LOG_FILE="$LOG_DIR/deploy_$TIMESTAMP.log"
 
+# Detect if running as root
+if [ "$EUID" -eq 0 ]; then
+    SUDO=""
+else
+    SUDO="sudo"
+fi
+
 # Get the script directory (where this script is located)
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 # PROJECT_ROOT is one level up from Scripts folder
@@ -27,32 +34,32 @@ fi
 
 # Stop the application service
 echo "[$(date)] Stopping $APP_NAME service..." | tee -a "$LOG_FILE"
-sudo systemctl stop $APP_NAME || echo "[WARNING] Service $APP_NAME not found or already stopped" | tee -a "$LOG_FILE"
+$SUDO systemctl stop $APP_NAME || echo "[WARNING] Service $APP_NAME not found or already stopped" | tee -a "$LOG_FILE"
 
 # Backup current deployment (if exists)
 if [ -d "$DEPLOY_DIR" ] && [ "$(ls -A $DEPLOY_DIR)" ]; then
     BACKUP_DIR="$DEPLOY_DIR.backup.$TIMESTAMP"
     echo "[$(date)] Creating backup: $BACKUP_DIR" | tee -a "$LOG_FILE"
-    sudo cp -r "$DEPLOY_DIR" "$BACKUP_DIR"
+    $SUDO cp -r "$DEPLOY_DIR" "$BACKUP_DIR"
 fi
 
 # Deploy new version
 echo "[$(date)] Copying files to $DEPLOY_DIR..." | tee -a "$LOG_FILE"
-sudo mkdir -p "$DEPLOY_DIR"
-sudo cp -r "$SOURCE_DIR"/* "$DEPLOY_DIR/"
+$SUDO mkdir -p "$DEPLOY_DIR"
+$SUDO cp -r "$SOURCE_DIR"/* "$DEPLOY_DIR/"
 
 # Set proper permissions
 echo "[$(date)] Setting permissions..." | tee -a "$LOG_FILE"
-sudo chown -R www-data:www-data "$DEPLOY_DIR"
-sudo chmod -R 755 "$DEPLOY_DIR"
+$SUDO chown -R www-data:www-data "$DEPLOY_DIR"
+$SUDO chmod -R 755 "$DEPLOY_DIR"
 
 # Start the application service
 echo "[$(date)] Starting $APP_NAME service..." | tee -a "$LOG_FILE"
-sudo systemctl start $APP_NAME
+$SUDO systemctl start $APP_NAME
 
 # Verify service is running
 sleep 2
-if sudo systemctl is-active --quiet $APP_NAME; then
+if $SUDO systemctl is-active --quiet $APP_NAME; then
     echo "[$(date)] Deployment completed successfully! Service is running." | tee -a "$LOG_FILE"
 else
     echo "[ERROR] Service failed to start! Check logs with: sudo journalctl -u $APP_NAME" | tee -a "$LOG_FILE"
