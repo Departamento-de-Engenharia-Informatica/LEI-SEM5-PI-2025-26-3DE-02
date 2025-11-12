@@ -39,10 +39,13 @@ Thumbs.db
 .DS_Store
 
 # Secrets and local settings
-appsettings.*.json
+appsettings.json
 appsettings.Development.json
+appsettings.Production.json
+!appsettings.example.json
 .env
 .env.local
+!.env.example
 
 # Docker
 docker-compose.override.yml

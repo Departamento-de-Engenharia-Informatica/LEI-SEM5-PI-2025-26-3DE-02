@@ -1,4 +1,5 @@
 ﻿using Domain.Common;
+using Domain.Auth;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
@@ -13,6 +14,34 @@ public class GlobalExceptionHandler(IProblemDetailsService problemDetailsService
     {
         switch (exception)
         {
+            case UnauthorizedException unauthorizedException:
+                httpContext.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return await problemDetailsService.TryWriteAsync(
+                    new ProblemDetailsContext
+                    {
+                        HttpContext = httpContext,
+                        Exception = exception,
+                        ProblemDetails = new ProblemDetails
+                        {
+                            Status = StatusCodes.Status401Unauthorized,
+                            Title = "Unauthorized",
+                            Detail = unauthorizedException.Message
+                        }
+                    });
+            case ForbiddenException forbiddenException:
+                httpContext.Response.StatusCode = StatusCodes.Status403Forbidden;
+                return await problemDetailsService.TryWriteAsync(
+                    new ProblemDetailsContext
+                    {
+                        HttpContext = httpContext,
+                        Exception = exception,
+                        ProblemDetails = new ProblemDetails
+                        {
+                            Status = StatusCodes.Status403Forbidden,
+                            Title = "Forbidden",
+                            Detail = forbiddenException.Message
+                        }
+                    });
             case HttpException httpException:
                 httpContext.Response.StatusCode = httpException.StatusCode;
                 return await problemDetailsService.TryWriteAsync(

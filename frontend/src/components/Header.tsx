@@ -56,7 +56,16 @@ const Header: React.FC = () => {
                 <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 12 }}>
                     {isAuthenticated ? (
                         <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-                            <span className="muted">{user ? `Olá, ${user.username}` : ''}</span>
+                            <span className="muted">{user ? `Hello, ${user.name}` : ''}</span>
+                            <span style={{ 
+                                fontSize: '0.75rem',
+                                padding: '2px 8px',
+                                borderRadius: 4,
+                                backgroundColor: 'rgba(0,0,0,0.05)',
+                                color: 'rgba(0,0,0,0.6)'
+                            }}>
+                                {user?.role}
+                            </span>
                             <button
                                 onClick={() => logout()}
                                 style={{

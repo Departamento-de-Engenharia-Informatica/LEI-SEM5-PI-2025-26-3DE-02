@@ -1,11 +1,18 @@
 export type Role = 
-    | "Port Authority Officer"
-    | "Shipping Agent Representative"
-    | "Logistics Operator"
-    | "Administrator"
-    | "viewer";
+    | "NoPermission"
+    | "Admin"
+    | "PortAuthorityOfficer"
+    | "ShippingAgent"
+    | "LogisticsOperator";
 
 export interface User {
-  username: string;
+  id: string;
+  email: string;
+  name: string;
   role: Role;
+}
+
+export interface AuthResponse {
+  token: string;
+  user: User;
 }

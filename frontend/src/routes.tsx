@@ -2,6 +2,7 @@ import React from 'react'
 import {Routes, Route, Navigate} from 'react-router-dom'
 import Dashboard from './pages/Dashboard'
 import Login from './pages/Login'
+import GoogleCallback from './pages/GoogleCallback'
 import VesselsPage from './pages/officer/Vessels'
 import Port3D from './pages/Port3D'
 import Forbidden from './pages/Forbidden'
@@ -17,6 +18,7 @@ const AppRoutes: React.FC = () => {
     return (
         <Routes>
             <Route path="/login" element={<Login/>}/>
+            <Route path="/auth/callback" element={<GoogleCallback/>}/>
 
             {/* Dashboard: any authenticated role */}
             <Route
@@ -28,21 +30,21 @@ const AppRoutes: React.FC = () => {
                 }
             />
 
-            {/* Vessels: admin and operator */}
+            {/* Vessels: admin and Port Authority Officer */}
             <Route
                 path="/officer/vessels"
                 element={
-                    <ProtectedRoute allowedRoles={['Administrator', 'Port Authority Officer']}>
+                    <ProtectedRoute allowedRoles={['Admin', 'PortAuthorityOfficer']}>
                         <VesselsPage/>
                     </ProtectedRoute>
                 }
             />
 
-            {/* VesselTypes: admin and operator */}
+            {/* VesselTypes: admin and Port Authority Officer */}
             <Route
                 path="/officer/vessel-types"
                 element={
-                    <ProtectedRoute allowedRoles={['Administrator', 'Port Authority Officer']}>
+                    <ProtectedRoute allowedRoles={['Admin', 'PortAuthorityOfficer']}>
                         <VesselTypesPage/>
                     </ProtectedRoute>
                 }
@@ -51,7 +53,7 @@ const AppRoutes: React.FC = () => {
           <Route
             path="/officer/docks"
             element={
-              <ProtectedRoute allowedRoles={['Administrator', 'Port Authority Officer']}>
+              <ProtectedRoute allowedRoles={['Admin', 'PortAuthorityOfficer']}>
                 <DocksPage/>
               </ProtectedRoute>
             }
@@ -60,7 +62,7 @@ const AppRoutes: React.FC = () => {
           <Route
             path="/officer/representatives"
             element={
-              <ProtectedRoute allowedRoles={['Administrator', 'Port Authority Officer']}>
+              <ProtectedRoute allowedRoles={['Admin', 'PortAuthorityOfficer']}>
                 <RepresentativesPage/>
               </ProtectedRoute>
             }
@@ -69,7 +71,7 @@ const AppRoutes: React.FC = () => {
           <Route
             path="/officer/organizations"
             element={
-              <ProtectedRoute allowedRoles={['Administrator', 'Port Authority Officer']}>
+              <ProtectedRoute allowedRoles={['Admin', 'PortAuthorityOfficer']}>
                 <OrganizationsPage/>
               </ProtectedRoute>
             }
@@ -78,7 +80,7 @@ const AppRoutes: React.FC = () => {
           <Route
             path="/operator/qualifications"
             element={
-              <ProtectedRoute allowedRoles={['Administrator', 'Logistics Operator']}>
+              <ProtectedRoute allowedRoles={['Admin', 'LogisticsOperator']}>
                 <QualificationsPage/>
               </ProtectedRoute>
             }
@@ -87,7 +89,7 @@ const AppRoutes: React.FC = () => {
           <Route
             path="/operator/staffMembers"
             element={
-              <ProtectedRoute allowedRoles={['Administrator', 'Logistics Operator']}>
+              <ProtectedRoute allowedRoles={['Admin', 'LogisticsOperator']}>
                 <StaffMembersPage/>
               </ProtectedRoute>
             }
@@ -97,7 +99,7 @@ const AppRoutes: React.FC = () => {
             <Route
                 path="/port3d"
                 element={
-                    <ProtectedRoute allowedRoles={['Administrator', 'Logistics Operator', 'viewer']}>
+                    <ProtectedRoute>
                         <Port3D/>
                     </ProtectedRoute>
                 }

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Application.Dock;
 using Application.Dock.Dtos;
+using WebApi.Filters;
 
 namespace WebApi.Controllers;
 
@@ -33,6 +34,7 @@ public class DockController(IDockService service) : ControllerBase
     }
 
     [HttpPost]
+    [AuthorizeRole("Admin", "PortAuthorityOfficer")]
     public async Task<ActionResult<DockDto>> RegisterDock([FromBody] CreateDockDto newDock)
     {
         var dock = await service.RegisterDock(newDock);

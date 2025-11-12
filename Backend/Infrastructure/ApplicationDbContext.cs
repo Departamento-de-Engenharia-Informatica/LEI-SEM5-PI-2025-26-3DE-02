@@ -1,11 +1,13 @@
 using Domain.Staff;
 using Domain.Vessel;
 using Domain.Resource;
+using Domain.Auth;
 using Microsoft.EntityFrameworkCore;
 using DockEntity = Domain.Dock.Dock;
 using Domain.ShippingAgent;
 using Infrastructure.ShippingAgent;
 using Infrastructure.Vessel;
+using Infrastructure.Auth;
 using StorageAreaEntity = Domain.StorageArea.StorageArea;
 using ResourceEntity = Domain.Resource.Resource;
 using VesselVisitEntity = Domain.VesselVisit.VesselVisit;
@@ -30,10 +32,14 @@ public class ApplicationDbContext : DbContext
     public DbSet<StorageAreaEntity> StorageAreas { get; set; } = null!;
     public DbSet<ResourceEntity> Resources { get; set; } = null!;
     public DbSet<VesselVisitEntity> VesselVisits { get; set; } = null!;
+    public DbSet<User> Users { get; set; } = null!;
 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        // Auth
+        modelBuilder.ApplyConfiguration(new UserConfiguration());
+
         // Qualification mapping moved to configuration class
         modelBuilder.ApplyConfiguration(new Infrastructure.Staff.QualificationConfiguration());
 

@@ -1,11 +1,13 @@
 import React, { createContext, useContext, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { User, Role } from "@/types/User"
+import { User, AuthResponse } from "@/types/User"
 
 type AuthContextType = {
   isAuthenticated: boolean
   user?: User | null
-  login: (username: string, password: string, role?: Role, remember?: boolean) => Promise<void>
+  isLoading: boolean
+  loginWithGoogle: () => void
+  handleGoogleCallback: (token: string, user: User) => void
   logout: () => void
 }
 
@@ -17,47 +19,45 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined)
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [isAuthenticated, setIsAuthenticated] = useState(false)
   const [user, setUser] = useState<User | null>(null)
+  const [isLoading, setIsLoading] = useState(true)
   const navigate = useNavigate()
 
-  // initialize from localStorage
+  // Initialize from localStorage
   useEffect(() => {
     try {
       const token = localStorage.getItem(STORAGE_TOKEN_KEY)
-      const userJson = localStorage.getItem(STORAGE_USER_KEY) || sessionStorage.getItem(STORAGE_USER_KEY)
-      if (token || userJson) {
+      const userJson = localStorage.getItem(STORAGE_USER_KEY)
+      if (token && userJson) {
+        const userData = JSON.parse(userJson)
+        setUser(userData)
         setIsAuthenticated(true)
-        if (userJson) {
-          try {
-            setUser(JSON.parse(userJson))
-          } catch (e) {
-            // ignore
-          }
-        }
       }
     } catch (err) {
-      // ignore
+      console.error('Error loading auth data:', err)
+      localStorage.removeItem(STORAGE_TOKEN_KEY)
+      localStorage.removeItem(STORAGE_USER_KEY)
+    } finally {
+      setIsLoading(false)
     }
   }, [])
 
-  const login = async (username: string, _password: string, role: Role = 'viewer', remember = true) => {
-    // Mock login: generate a fake token and persist user with a role
-    const fakeToken = `dev-token:${username}:${Date.now()}`
-    const userObj: User = { username, role }
+  const loginWithGoogle = () => {
+    // Redirect to backend Google OAuth endpoint
+    const backendUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'
+    window.location.href = `${backendUrl}/api/auth/login/google`
+  }
+
+  const handleGoogleCallback = (token: string, user: User) => {
     try {
-      if (remember) {
-        localStorage.setItem(STORAGE_TOKEN_KEY, fakeToken)
-        localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(userObj))
-      } else {
-        sessionStorage.setItem(STORAGE_TOKEN_KEY, fakeToken)
-        sessionStorage.setItem(STORAGE_USER_KEY, JSON.stringify(userObj))
-      }
-      setUser(userObj)
+      console.log('AuthContext: Saving auth data...', { user })
+      localStorage.setItem(STORAGE_TOKEN_KEY, token)
+      localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(user))
+      setUser(user)
       setIsAuthenticated(true)
-      navigate('/')
+      console.log('AuthContext: Auth state updated, navigating to /')
+      navigate('/', { replace: true })
     } catch (err) {
-      setUser(userObj)
-      setIsAuthenticated(true)
-      navigate('/')
+      console.error('AuthContext: Error saving auth data:', err)
     }
   }
 
@@ -65,10 +65,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       localStorage.removeItem(STORAGE_TOKEN_KEY)
       localStorage.removeItem(STORAGE_USER_KEY)
-      sessionStorage.removeItem(STORAGE_TOKEN_KEY)
-      sessionStorage.removeItem(STORAGE_USER_KEY)
     } catch (err) {
-      // ignore
+      console.error('Error clearing auth data:', err)
     }
     setUser(null)
     setIsAuthenticated(false)
@@ -76,7 +74,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }
 
   return (
-    <AuthContext.Provider value={{ isAuthenticated, user, login, logout }}>
+    <AuthContext.Provider value={{ isAuthenticated, user, isLoading, loginWithGoogle, handleGoogleCallback, logout }}>
       {children}
     </AuthContext.Provider>
   )
