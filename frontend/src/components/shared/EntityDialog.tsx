@@ -28,7 +28,7 @@ export function EntityDialog({
 }: EntityDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={`${maxWidth} bg-white p-4 rounded-xl shadow-2xl max-h-[100vh] overflow-y-auto ${className}`}>
+      <DialogContent className={`${maxWidth} bg-white p-4 rounded-xl shadow-2xl max-h-[95vh] overflow-y-auto ${className}`}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
@@ -42,4 +42,3 @@ export function EntityDialog({
     </Dialog>
   );
 }
-

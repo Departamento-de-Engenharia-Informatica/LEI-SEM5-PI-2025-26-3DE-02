@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { Menu } from 'lucide-react'
+import { Menu, LogOut } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import LanguageSelector from './LanguageSelector'
 
@@ -29,8 +29,6 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
     }, [])
 
     const headerStyle: React.CSSProperties = {
-        position: 'sticky',
-        top: 0,
         zIndex: 50,
         height: HEADER_HEIGHT,
         display: 'flex',
@@ -40,12 +38,14 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
         backgroundColor: scrolled ? 'rgba(255,255,255,0.92)' : 'rgba(255,255,255,0.78)',
         boxShadow: scrolled ? '0 8px 24px rgba(0,0,0,0.08)' : '0 1px 3px rgba(0,0,0,0.04)',
         transition: 'background-color 280ms cubic-bezier(0.4, 0, 0.2, 1), box-shadow 280ms cubic-bezier(0.4, 0, 0.2, 1)',
+        borderBottom: '1px solid hsl(var(--border))',
     }
 
     return (
         <header className="app-header" style={headerStyle}>
             <div className="header-inner" style={{ width: '100%', padding: '0 20px', boxSizing: 'border-box' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+
                     {/* Hamburguer Menu Button - Only visible on mobile */}
                     {isAuthenticated && onMenuClick && (
                         <button
@@ -56,26 +56,8 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
                             <Menu className="w-6 h-6 text-foreground" />
                         </button>
                     )}
-
-                    <div className="logo">
-                        <img
-                            src="/logo.png"
-                            alt="Malta Freeport"
-                            className="brand-logo"
-                            onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }}
-                        />
-                    </div>
-                    <div className="title" style={{
-                        fontWeight: 700,
-                        fontSize: 19,
-                        background: 'linear-gradient(135deg, hsl(215 90% 48%) 0%, hsl(185 70% 50%) 100%)',
-                        WebkitBackgroundClip: 'text',
-                        WebkitTextFillColor: 'transparent',
-                        backgroundClip: 'text'
-                    }}>
-                        {t('app.title')}
-                    </div>
                 </div>
+
                 <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 16 }}>
                     {isAuthenticated ? (
                         <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
@@ -126,6 +108,7 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
                                     e.currentTarget.style.transform = 'translateY(0)'
                                 }}
                             >
+                                <LogOut className="inline w-4 h-4 mr-1 mb-0.5" />
                                 {t('app.logout')}
                             </button>
                         </div>

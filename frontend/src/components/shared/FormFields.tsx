@@ -77,10 +77,9 @@ export function FormFieldSet({ legend, children, columns = 1, className = '' }: 
   const gridClass = columns > 1 ? `grid grid-cols-${columns} gap-4` : 'space-y-2';
 
   return (
-    <fieldset className={`space-y-2 border p-4 rounded-md ${className}`}>
+    <fieldset className={`space-y-0 border p-4 rounded-md ${className}`}>
       <legend className="font-semibold text-sm px-2 text-gray-700">{legend}</legend>
       <div className={gridClass}>{children}</div>
     </fieldset>
   );
 }
-

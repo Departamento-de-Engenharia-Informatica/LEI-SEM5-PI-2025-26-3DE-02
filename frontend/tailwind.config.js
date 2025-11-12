@@ -55,13 +55,34 @@ export default {
     			header: '4.25rem'
     		},
     		fontSize: {
-    			xs: ['0.75rem', '1rem'],
-    			sm: ['0.875rem', '1.25rem'],
-    			base: ['0.9375rem', '1.5rem'],
-    			lg: ['1.0625rem', '1.5rem'],
-    			xl: ['1.25rem', '1.75rem'],
-    			'2xl': ['1.5rem', '2rem'],
-    			'3xl': ['1.875rem', '2.25rem']
+    			xs: [
+    				'0.75rem',
+    				'1rem'
+    			],
+    			sm: [
+    				'0.875rem',
+    				'1.25rem'
+    			],
+    			base: [
+    				'0.9375rem',
+    				'1.5rem'
+    			],
+    			lg: [
+    				'1.0625rem',
+    				'1.5rem'
+    			],
+    			xl: [
+    				'1.25rem',
+    				'1.75rem'
+    			],
+    			'2xl': [
+    				'1.5rem',
+    				'2rem'
+    			],
+    			'3xl': [
+    				'1.875rem',
+    				'2.25rem'
+    			]
     		},
     		borderRadius: {
     			lg: 'var(--radius)',
@@ -69,11 +90,11 @@ export default {
     			sm: 'calc(var(--radius) - 4px)'
     		},
     		boxShadow: {
-    			'xs': 'var(--shadow-xs)',
-    			'sm': 'var(--shadow-sm)',
-    			'md': 'var(--shadow-md)',
-    			'lg': 'var(--shadow-lg)',
-    			'xl': 'var(--shadow-xl)',
+    			xs: 'var(--shadow-xs)',
+    			sm: 'var(--shadow-sm)',
+    			md: 'var(--shadow-md)',
+    			lg: 'var(--shadow-lg)',
+    			xl: 'var(--shadow-xl)',
     			'2xl': 'var(--shadow-2xl)'
     		},
     		animation: {
@@ -82,16 +103,30 @@ export default {
     		},
     		keyframes: {
     			fadeIn: {
-    				'0%': { opacity: '0' },
-    				'100%': { opacity: '1' }
+    				'0%': {
+    					opacity: '0'
+    				},
+    				'100%': {
+    					opacity: '1'
+    				}
     			},
     			slideIn: {
-    				'0%': { transform: 'translateY(-10px)', opacity: '0' },
-    				'100%': { transform: 'translateY(0)', opacity: '1' }
+    				'0%': {
+    					transform: 'translateY(-10px)',
+    					opacity: '0'
+    				},
+    				'100%': {
+    					transform: 'translateY(0)',
+    					opacity: '1'
+    				}
     			},
     			bounceSubtle: {
-    				'0%, 100%': { transform: 'translateY(0)' },
-    				'50%': { transform: 'translateY(-5px)' }
+    				'0%, 100%': {
+    					transform: 'translateY(0)'
+    				},
+    				'50%': {
+    					transform: 'translateY(-5px)'
+    				}
     			}
     		}
     	}

@@ -126,7 +126,7 @@ body {
     transform: scale(1.03);
 }
 
-/* 📚 Sidebar - Modernizada (Desktop Only) */
+/* 📚 AppSidebar - Modernizada (Desktop Only) */
 .app-sidebar {
     width: 260px;
     background: linear-gradient(180deg, hsl(var(--sidebar-background)) 0%, hsl(215 38% 10%) 100%);
@@ -174,13 +174,13 @@ body {
 .nav-link {
     color: hsl(var(--sidebar-foreground) / 0.75);
     text-decoration: none;
-    padding: 12px 14px;
+    padding: 10px 14px;
     display: flex;
     align-items: center;
     gap: 14px;
     border-radius: 10px;
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    font-size: 14.5px;
+    font-size: 14px;
     font-weight: 500;
     position: relative;
     overflow: hidden;
@@ -560,3 +560,43 @@ select:focus {
     animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
+* {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--muted-foreground) / 0.4) transparent;
+}
+
+
+
+@layer base {
+  :root {
+        --sidebar-background: 0 0% 98%;
+        --sidebar-foreground: 240 5.3% 26.1%;
+        --sidebar-primary: 240 5.9% 10%;
+        --sidebar-primary-foreground: 0 0% 98%;
+        --sidebar-accent: 240 4.8% 95.9%;
+        --sidebar-accent-foreground: 240 5.9% 10%;
+        --sidebar-border: 220 13% 91%;
+        --sidebar-ring: 217.2 91.2% 59.8%;
+    }
+  .dark {
+        --sidebar-background: 240 5.9% 10%;
+        --sidebar-foreground: 240 4.8% 95.9%;
+        --sidebar-primary: 224.3 76.3% 48%;
+        --sidebar-primary-foreground: 0 0% 100%;
+        --sidebar-accent: 240 3.7% 15.9%;
+        --sidebar-accent-foreground: 240 4.8% 95.9%;
+        --sidebar-border: 240 3.7% 15.9%;
+        --sidebar-ring: 217.2 91.2% 59.8%;
+    }
+}
+
+
+
+@layer base {
+  * {
+    @apply border-border;
+    }
+  body {
+    @apply bg-background text-foreground;
+    }
+}

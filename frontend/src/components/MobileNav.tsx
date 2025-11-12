@@ -60,19 +60,19 @@ const MobileNav: React.FC<MobileNavProps> = ({ isOpen, onClose }) => {
 
             {/* Mobile Sidebar */}
             <aside
-                className="fixed top-0 left-0 bottom-0 w-[280px] bg-sidebar z-50 lg:hidden shadow-2xl animate-slide-in"
+                className="fixed top-0 left-0 bottom-0 w-[280px] bg-slate-900 z-50 lg:hidden shadow-2xl animate-slide-in"
                 role="dialog"
                 aria-modal="true"
                 aria-label="Mobile navigation"
             >
                 {/* Header */}
-                <div className="flex items-center justify-between p-6 border-b border-sidebar-border">
-                    <h2 className="text-lg font-bold text-sidebar-foreground">
+                <div className="flex items-center justify-between p-6 border-b border-sidebar-border bg-slate-900">
+                    <h2 className="text-lg font-bold bg-gradient-to-r from-blue-400 to-cyan-400 bg-clip-text text-transparent">
                         {t('app.title')}
                     </h2>
                     <button
                         onClick={onClose}
-                        className="p-2 rounded-lg text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent transition-all duration-300"
+                        className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition-all duration-300"
                         aria-label="Close menu"
                     >
                         <X className="w-5 h-5" />

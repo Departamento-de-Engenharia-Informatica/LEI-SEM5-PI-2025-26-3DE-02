@@ -13,9 +13,9 @@ const Dashboard = () => {
         <h2 className="text-3xl font-bold text-gray-800 px-2">{t('app.dashboard')}</h2>
       </div>
 
-      {/* Conteúdo: Sidebar esquerda + Painel principal direito dedicado ao 3D */}
+      {/* Conteúdo: AppSidebar esquerda + Painel principal direito dedicado ao 3D */}
       <div className="flex">
-        {/* Sidebar (fixa, pequena) */}
+        {/* AppSidebar (fixa, pequena) */}
         <aside className="w-72 p-6 bg-white border-r h-[calc(100vh-72px)] overflow-auto">
           <div className="space-y-6">
             <div>
