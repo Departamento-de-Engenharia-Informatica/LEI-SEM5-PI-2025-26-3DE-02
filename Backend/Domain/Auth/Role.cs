@@ -3,7 +3,7 @@ namespace Domain.Auth;
 public enum Role
 {
     NoPermission,
-    Admin,
+    Administrator,
     PortAuthorityOfficer,
     ShippingAgent,
     LogisticsOperator

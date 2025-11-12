@@ -54,7 +54,6 @@ export function StaffMemberFormDialog({
         if (mounted) setAllQualifications(data);
       })
       .catch(() => {
-        // silently ignore here; UI will show empty list
       })
       .finally(() => {
         if (mounted) setIsLoadingQualifications(false);

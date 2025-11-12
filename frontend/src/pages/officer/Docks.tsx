@@ -2,7 +2,7 @@
 import { useEntityList } from '@/hooks/useEntityList';
 import { useFormDialog } from '@/hooks/useFormDialog';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
-import { Ship } from 'lucide-react';
+import { Anchor } from 'lucide-react';
 import { Table, TableBody,
   TableCell,
   TableHead,
@@ -70,7 +70,7 @@ export default function Docks() {
         onAdd={formDialog.openCreate}
         addButtonText="Register Dock"
         searchPlaceholder="Search by name, terminal, or berth..."
-        icon={Ship}
+        icon={Anchor}
       />
 
       <div className="rounded-md border">

@@ -1,6 +1,6 @@
 export type Role = 
     | "NoPermission"
-    | "Admin"
+    | "Administrator"
     | "PortAuthorityOfficer"
     | "ShippingAgent"
     | "LogisticsOperator";

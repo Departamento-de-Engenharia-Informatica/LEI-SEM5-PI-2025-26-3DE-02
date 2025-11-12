@@ -42,6 +42,7 @@ export function FormInputField<T extends FieldValues>({
             {rows ? (
               <textarea
                 {...field}
+                value={field.value ?? ''}
                 rows={rows}
                 placeholder={placeholder}
                 disabled={disabled}
@@ -50,6 +51,7 @@ export function FormInputField<T extends FieldValues>({
             ) : (
               <Input
                 {...field}
+                value={field.value ?? ''}
                 type={type}
                 step={step}
                 placeholder={placeholder}

@@ -4,14 +4,7 @@ import { EntityListHeader } from '@/components/shared/EntityListHeader';
 import { useFormDialog } from '@/hooks/useFormDialog';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { NotebookIcon } from 'lucide-react';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, } from '@/components/ui/table';
 import { QualificationFormDialog } from '@/components/forms/QualificationForm';
 
 export default function Qualifications() {
@@ -35,7 +28,7 @@ export default function Qualifications() {
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
-  }
+  };
 
   if (isLoading) {
     return (

@@ -15,23 +15,6 @@ export interface Dock {
   allowedVesselTypeIds?: number[];
 }
 
-export interface DockDto {
-  id: number;
-  name: string;
-  location: {
-    terminal: string;
-    berth: string;
-    x: number;
-    y: number;
-    z: number;
-  };
-  length: number;
-  depth: number;
-  maxDraft: number;
-  numberOfSTSCranes: number;
-  allowedVesselTypeIds?: number[];
-}
-
 export const dockService = {
   getAll: async (): Promise<Dock[]> => {
     const response = await api.get("/dock");
