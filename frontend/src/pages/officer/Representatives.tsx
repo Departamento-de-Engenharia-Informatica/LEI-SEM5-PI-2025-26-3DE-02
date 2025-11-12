@@ -2,7 +2,7 @@
 import { useEntityList } from '@/hooks/useEntityList';
 import { useFormDialog } from '@/hooks/useFormDialog';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
-import { User } from 'lucide-react';
+import { Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, } from '@/components/ui/table';
 import { RepresentativeFormDialog } from '@/components/forms/RepresentativeForm';
@@ -60,7 +60,7 @@ export default function Representatives() {
         onAdd={formDialog.openCreate}
         addButtonText="Register Representative"
         searchPlaceholder="Search by name or email..."
-        icon={User}
+        icon={Users}
       />
 
       <div className="rounded-md border">

@@ -2,65 +2,76 @@
 @tailwind components;
 @tailwind utilities;
 
-/* 🌟 Variáveis do Design System */
+/* 🌟 Variáveis do Design System - Modernizado */
 :root {
     --mf-blue: #0077C8;
     --mf-black: #000000;
     --mf-white: #ffffff;
 
-    --background: 210 20% 98%;
-    --foreground: 210 15% 20%;
+    --background: 215 25% 97%;
+    --foreground: 215 20% 15%;
 
     --card: 0 0% 100%;
-    --card-foreground: 210 15% 20%;
+    --card-foreground: 215 18% 18%;
 
-    --primary: 210 85% 45%;
+    --primary: 210 90% 48%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 210 20% 94%;
-    --secondary-foreground: 210 15% 25%;
+    --secondary: 215 22% 92%;
+    --secondary-foreground: 215 18% 22%;
 
-    --muted: 210 15% 96%;
-    --muted-foreground: 210 10% 50%;
+    --muted: 215 18% 94%;
+    --muted-foreground: 215 12% 45%;
 
-    --accent: 185 65% 50%;
-    --accent-foreground: 0 0% 100%;
+    --accent: 215 20% 92%;
+    --accent-foreground: 215 25% 25%;
 
-    --success: 142 70% 45%;
-    --warning: 38 95% 55%;
-    --danger: 0 80% 60%;
+    --success: 142 75% 45%;
+    --warning: 38 100% 58%;
+    --danger: 0 85% 62%;
 
-    --border: 210 20% 88%;
-    --input: 210 20% 92%;
-    --radius: 0.6rem;
+    --border: 215 20% 88%;
+    --input: 215 22% 90%;
+    --radius: 0.75rem;
 
-    --sidebar-background: 210 30% 14%;
-    --sidebar-foreground: 210 15% 90%;
-    --sidebar-accent: 210 25% 22%;
-    --sidebar-border: 210 25% 25%;
+    --sidebar-background: 215 35% 12%;
+    --sidebar-foreground: 215 15% 92%;
+    --sidebar-accent: 215 30% 20%;
+    --sidebar-border: 215 30% 22%;
 
-    --header-height: 64px;
-    --brand-logo-height: 40px;
+    --header-height: 68px;
+    --brand-logo-height: 42px;
 
-    --shadow-sm: 0 1px 2px hsl(210 15% 25% / 0.05);
-    --shadow-md: 0 4px 6px -1px hsl(210 15% 25% / 0.1),
-    0 2px 4px -2px hsl(210 15% 25% / 0.1);
-    --shadow-lg: 0 10px 20px -3px hsl(210 15% 25% / 0.12);
+    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.04);
+    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
+    --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -1px rgba(0, 0, 0, 0.04);
+    --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -2px rgba(0, 0, 0, 0.03);
+    --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.10), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+    --shadow-2xl: 0 25px 50px -12px rgba(0, 0, 0, 0.15);
+
+    --gradient-primary: linear-gradient(135deg, hsl(210 90% 48%) 0%, hsl(195 85% 55%) 100%);
+    --gradient-subtle: linear-gradient(180deg, hsl(0 0% 100%) 0%, hsl(215 25% 98%) 100%);
 }
 
-/* 🧹 Reset e Base */
+/* 🧹 Reset e Base - Modernizado */
 * {
     box-sizing: border-box;
-    transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+    transition: background-color 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+                color 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+                border-color 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+                transform 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+                box-shadow 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 body {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', sans-serif;
     margin: 0;
     background: hsl(var(--background));
     color: hsl(var(--foreground));
     -webkit-font-smoothing: antialiased;
-    line-height: 1.5;
+    -moz-osx-font-smoothing: grayscale;
+    line-height: 1.6;
+    font-size: 15px;
 }
 
 /* 🌐 Layout Base */
@@ -69,16 +80,31 @@ body {
     min-height: 100vh;
 }
 
-/* 🔝 Header */
+/* 🔝 Header - Modernizado */
 .app-header {
-    background: hsl(var(--card) / 0.8);
-    backdrop-filter: blur(6px);
-    border-bottom: 1px solid hsl(var(--border));
+    background: hsla(var(--card), 0.85);
+    backdrop-filter: blur(12px) saturate(180%);
+    -webkit-backdrop-filter: blur(12px) saturate(180%);
+    border-bottom: 1px solid hsl(var(--border) / 0.5);
     height: var(--header-height);
-    padding: 0 24px;
+    padding: 0 28px;
     display: flex;
     align-items: center;
     box-shadow: var(--shadow-sm);
+    position: relative;
+}
+
+.app-header::after {
+    content: '';
+    position: absolute;
+    bottom: -1px;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: linear-gradient(90deg,
+        transparent 0%,
+        hsl(var(--primary) / 0.2) 50%,
+        transparent 100%);
 }
 
 .header-inner {
@@ -86,24 +112,53 @@ body {
     align-items: center;
     justify-content: space-between;
     width: 100%;
-    gap: 16px;
+    gap: 20px;
 }
 
 .brand-logo {
     height: var(--brand-logo-height);
     width: auto;
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.08));
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* 📚 Sidebar */
+.brand-logo:hover {
+    transform: scale(1.03);
+}
+
+/* 📚 Sidebar - Modernizada (Desktop Only) */
 .app-sidebar {
-    width: 240px;
-    background: hsl(var(--sidebar-background));
-    padding: 16px;
+    width: 260px;
+    background: linear-gradient(180deg, hsl(var(--sidebar-background)) 0%, hsl(215 38% 10%) 100%);
+    padding: 20px 16px;
     position: fixed;
     left: 0;
     top: var(--header-height);
     height: calc(100vh - var(--header-height));
-    border-right: 1px solid hsl(var(--sidebar-border));
+    border-right: 1px solid hsl(var(--sidebar-border) / 0.6);
+    box-shadow: var(--shadow-lg);
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+/* Hide sidebar on mobile, show on desktop */
+@media (max-width: 1024px) {
+    .app-sidebar {
+        display: none;
+    }
+}
+
+.app-sidebar::-webkit-scrollbar {
+    width: 6px;
+}
+
+.app-sidebar::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.app-sidebar::-webkit-scrollbar-thumb {
+    background: hsl(var(--sidebar-accent));
+    border-radius: 3px;
 }
 
 .sidebar-nav ul {
@@ -113,36 +168,57 @@ body {
 }
 
 .sidebar-nav li {
-    margin-bottom: 4px;
+    margin-bottom: 6px;
 }
 
 .nav-link {
-    color: hsl(var(--sidebar-foreground) / 0.8);
+    color: hsl(var(--sidebar-foreground) / 0.75);
     text-decoration: none;
-    padding: 10px 12px;
+    padding: 12px 14px;
     display: flex;
     align-items: center;
-    gap: 12px;
-    border-radius: 8px;
-    transition: all 0.25s ease;
-    font-size: 14px;
+    gap: 14px;
+    border-radius: 10px;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    font-size: 14.5px;
     font-weight: 500;
+    position: relative;
+    overflow: hidden;
+}
+
+.nav-link::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: hsl(var(--primary));
+    transform: scaleY(0);
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    border-radius: 0 2px 2px 0;
 }
 
 .nav-link:hover {
-    background: hsl(var(--sidebar-accent));
+    background: hsl(var(--sidebar-accent) / 0.8);
     color: hsl(var(--sidebar-foreground));
-    transform: translateX(2px);
+    transform: translateX(4px);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 
 .nav-link.active {
-    background: hsl(var(--primary));
+    background: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--primary) / 0.85) 100%);
     color: hsl(var(--primary-foreground));
     font-weight: 600;
-    box-shadow: 0 0 0 1px hsl(var(--primary) / 0.2);
+    box-shadow: 0 4px 12px hsl(var(--primary) / 0.25);
+    transform: translateX(4px);
 }
 
-/* 🧩 Conteúdo Principal */
+.nav-link.active::before {
+    transform: scaleY(1);
+}
+
+/* 🧩 Conteúdo Principal - Modernizado */
 .app-body {
     display: flex;
     min-height: calc(100vh - var(--header-height));
@@ -151,14 +227,23 @@ body {
 
 .app-main {
     flex: 1;
-    padding: 32px;
-    margin-left: 240px;
+    padding: 36px;
+    margin-left: 260px;
+    background: hsl(var(--background));
 }
 
-/* 📊 Tabelas */
+/* Mobile: No margin-left when sidebar is hidden */
+@media (max-width: 1024px) {
+    .app-main {
+        margin-left: 0;
+        padding: 24px 16px;
+    }
+}
+
+/* 📊 Tabelas - Modernizadas */
 .table-wrapper {
     max-width: 1500px;
-    margin: 0 auto 32px auto;
+    margin: 0 auto 36px auto;
 }
 
 table {
@@ -166,38 +251,57 @@ table {
     border-collapse: separate;
     border-spacing: 0;
     background: hsl(var(--card));
-    border-radius: 10px;
+    border-radius: 12px;
     overflow: hidden;
-    box-shadow: var(--shadow-sm);
-    border: 1px solid hsl(var(--border));
+    box-shadow: var(--shadow-md);
+    border: 1px solid hsl(var(--border) / 0.6);
 }
 
 thead {
-    background: hsl(var(--muted));
+    background: linear-gradient(180deg, hsl(var(--muted)) 0%, hsl(var(--muted) / 0.8) 100%);
+    position: relative;
+}
+
+thead::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: linear-gradient(90deg,
+        transparent 0%,
+        hsl(var(--primary) / 0.3) 50%,
+        transparent 100%);
 }
 
 thead th {
     text-align: left;
-    padding: 10px 14px;
+    padding: 14px 16px;
     font-size: 12px;
-    font-weight: 600;
+    font-weight: 700;
     color: hsl(var(--muted-foreground));
     text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.05em;
 }
 
 tbody tr {
-    border-bottom: 1px solid hsl(var(--border) / 0.4);
-    transition: background 0.15s ease;
+    border-bottom: 1px solid hsl(var(--border) / 0.3);
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 tbody tr:hover {
-    background: hsl(var(--muted) / 0.4);
+    background: hsl(var(--muted) / 0.35);
+    box-shadow: inset 0 0 0 1px hsl(var(--primary) / 0.1);
+}
+
+tbody tr:last-child {
+    border-bottom: none;
 }
 
 tbody td {
-    padding: 12px 14px;
-    font-size: 13px;
+    padding: 14px 16px;
+    font-size: 13.5px;
     color: hsl(var(--foreground));
     vertical-align: middle;
 }
@@ -207,103 +311,252 @@ tbody td {
     box-shadow: var(--shadow-md);
 }
 
-/* 🔐 Login */
+/* 🔐 Login - Modernizado */
 .login-page {
-    max-width: 480px;
-    margin: 40px auto;
-    padding: 28px;
-    border: 1px solid hsl(var(--border));
-    border-radius: 10px;
-    background: hsl(var(--card) / 0.85);
-    box-shadow: var(--shadow-lg);
-    backdrop-filter: blur(8px);
+    max-width: 500px;
+    margin: 60px auto;
+    padding: 36px;
+    border: 1px solid hsl(var(--border) / 0.6);
+    border-radius: 16px;
+    background: hsla(var(--card), 0.9);
+    box-shadow: var(--shadow-xl);
+    backdrop-filter: blur(16px) saturate(180%);
+    -webkit-backdrop-filter: blur(16px) saturate(180%);
+    position: relative;
+    overflow: hidden;
 }
 
-/* 🧠 Inputs */
+.login-page::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: var(--gradient-primary);
+}
+
+/* 🧠 Inputs - Modernizados */
 .login-page input {
     width: 100%;
-    padding: 8px 10px;
-    border: 1px solid hsl(var(--border));
-    border-radius: 6px;
-    margin-top: 6px;
-    font-size: 14px;
+    padding: 11px 14px;
+    border: 1.5px solid hsl(var(--border));
+    border-radius: 10px;
+    margin-top: 8px;
+    font-size: 14.5px;
+    background: hsl(var(--background) / 0.5);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .login-page input:focus {
     border-color: hsl(var(--primary));
     outline: none;
-    box-shadow: 0 0 0 2px hsl(var(--primary) / 0.2);
-}
-
-/* 🪄 Botões */
-.login-page button {
-    margin-top: 14px;
-    background: hsl(var(--primary));
-    color: hsl(var(--primary-foreground));
-    border: none;
-    padding: 10px 14px;
-    border-radius: 6px;
-    cursor: pointer;
-    font-weight: 600;
-    transition: all 0.2s ease;
-}
-
-.login-page button:hover {
-    background: hsl(var(--primary) / 0.9);
+    box-shadow: 0 0 0 3px hsl(var(--primary) / 0.12);
+    background: hsl(var(--card));
     transform: translateY(-1px);
 }
 
-/* 🌍 Language Toggle */
+/* 🪄 Botões - Modernizados */
+.login-page button {
+    margin-top: 18px;
+    background: var(--gradient-primary);
+    color: hsl(var(--primary-foreground));
+    border: none;
+    padding: 12px 18px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 15px;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: 0 4px 12px hsl(var(--primary) / 0.25);
+}
+
+.login-page button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px hsl(var(--primary) / 0.35);
+}
+
+.login-page button:active {
+    transform: translateY(0);
+    box-shadow: 0 2px 8px hsl(var(--primary) / 0.25);
+}
+
+/* 🌍 Language Toggle - Modernizado */
 .lang-toggle {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    min-width: 72px;
+    gap: 6px;
+    min-width: 80px;
+    background: hsl(var(--muted) / 0.5);
+    padding: 4px;
+    border-radius: 10px;
+    border: 1px solid hsl(var(--border) / 0.4);
 }
 
 .lang-button {
     background: transparent;
-    border: 1px solid hsl(var(--border));
-    border-radius: 6px;
+    border: none;
+    border-radius: 7px;
     cursor: pointer;
-    color: hsl(var(--foreground));
+    color: hsl(var(--foreground) / 0.7);
     font-weight: 600;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 34px;
-    height: 28px;
-    font-size: 12px;
-    transition: all 0.2s ease;
-}
-
-.lang-button.active {
-    background: hsl(var(--primary));
-    color: hsl(var(--primary-foreground));
-    border-color: hsl(var(--primary));
+    min-width: 36px;
+    height: 32px;
+    font-size: 12.5px;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .lang-button:hover {
-    background: hsl(var(--muted));
+    background: hsl(var(--card));
+    color: hsl(var(--foreground));
 }
 
-/* 📱 Responsivo */
-@media (max-width: 900px) {
-    .app-sidebar {
-        position: static;
-        width: 100%;
-        height: auto;
-        margin: 0 0 12px 0;
-        border-right: none;
+.lang-button.active {
+    background: hsl(var(--card));
+    color: hsl(var(--primary));
+    border: 1.5px solid hsl(var(--primary) / 0.2);
+    box-shadow: 0 2px 8px hsl(var(--primary) / 0.15);
+    font-weight: 700;
+}
+
+/* 🎨 Melhorias Globais de Inputs */
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="number"],
+textarea,
+select {
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+    outline: none;
+    border-color: hsl(var(--primary));
+    box-shadow: 0 0 0 3px hsl(var(--primary) / 0.12);
+}
+
+/* 🎯 Badges e Tags Modernos */
+.badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+}
+
+.badge-primary {
+    background: linear-gradient(135deg, hsl(var(--primary) / 0.12) 0%, hsl(var(--accent) / 0.12) 100%);
+    color: hsl(var(--primary));
+    border: 1px solid hsl(var(--primary) / 0.2);
+}
+
+.badge-success {
+    background: hsl(var(--success) / 0.12);
+    color: hsl(var(--success));
+    border: 1px solid hsl(var(--success) / 0.2);
+}
+
+.badge-warning {
+    background: hsl(var(--warning) / 0.12);
+    color: hsl(var(--warning) / 1.2);
+    border: 1px solid hsl(var(--warning) / 0.3);
+}
+
+.badge-danger {
+    background: hsl(var(--danger) / 0.12);
+    color: hsl(var(--danger));
+    border: 1px solid hsl(var(--danger) / 0.2);
+}
+
+/* 📱 Responsivo - Modernizado */
+@media (max-width: 1024px) {
+    .app-header {
+        padding: 0 16px;
+    }
+
+    table {
+        font-size: 13px;
+    }
+
+    thead th {
+        padding: 12px;
+        font-size: 11px;
+    }
+
+    tbody td {
+        padding: 12px;
+    }
+}
+
+@media (max-width: 640px) {
+    .app-header {
+        padding: 0 12px;
+    }
+
+    .header-inner {
+        gap: 8px !important;
+    }
+
+    .brand-logo {
+        height: 32px !important;
+    }
+
+    .title {
+        font-size: 16px !important;
     }
 
     .app-main {
-        margin-left: 0;
-        padding: 16px;
-    }
-
-    .app-body {
-        flex-direction: column;
-        padding: 0 12px;
+        padding: 16px 12px;
     }
 }
+
+/* ✨ Animações e Keyframes */
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes scaleIn {
+    from {
+        opacity: 0;
+        transform: scale(0.95);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@keyframes pulse {
+    0%, 100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.5;
+    }
+}
+
+.animate-fade-in {
+    animation: fadeIn 0.3s ease-out forwards;
+}
+
+
+.animate-scale-in {
+    animation: scaleIn 0.3s ease-out forwards;
+}
+
+.loading-pulse {
+    animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+

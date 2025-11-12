@@ -1,6 +1,6 @@
 ﻿import { useEntityList } from '@/hooks/useEntityList';
 import { useFormDialog } from '@/hooks/useFormDialog';
-import { Ship } from 'lucide-react';
+import { Layers } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, } from '@/components/ui/table';
 import { VesselTypeFormDialog } from '@/components/forms/VesselTypeForm';
 import { vesselTypeService, VesselType } from '@/services/vesselTypeService';
@@ -48,7 +48,7 @@ export default function VesselTypes() {
         onAdd={formDialog.openCreate}
         addButtonText="Register Vessel Type"
         searchPlaceholder="Search by name or description..."
-        icon={Ship}
+        icon={Layers}
       />
 
       <div className="rounded-md border">

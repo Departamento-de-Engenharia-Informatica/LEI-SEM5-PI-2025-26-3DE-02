@@ -1,7 +1,8 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import Header from './components/Header'
 import Sidebar from './components/Sidebar'
+import MobileNav from './components/MobileNav'
 import AppRoutes from './routes'
 import { AuthProvider, useAuth } from './contexts/AuthContext'
 
@@ -13,10 +14,18 @@ const queryClient = new QueryClient()
 const AppContent: React.FC = () => {
     const location = useLocation()
     const { isAuthenticated } = useAuth()
-    
+    const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
+
     // Hide sidebar and header on login and callback pages
     const isAuthPage = location.pathname === '/login' || location.pathname === '/auth/callback'
-    const showLayout = isAuthenticated && !isAuthPage
+
+    const handleMenuClick = () => {
+        setIsMobileMenuOpen(true)
+    }
+
+    const handleMenuClose = () => {
+        setIsMobileMenuOpen(false)
+    }
 
     if (isAuthPage || !isAuthenticated) {
         return (
@@ -30,9 +39,10 @@ const AppContent: React.FC = () => {
 
     return (
         <div className="app-root">
-            <Header />
+            <Header onMenuClick={handleMenuClick} />
+            <MobileNav isOpen={isMobileMenuOpen} onClose={handleMenuClose} />
             <div className="app-body">
-                <aside className="app-sidebar">
+                <aside className="app-sidebar hidden lg:block">
                     <Sidebar />
                 </aside>
                 <main className="app-main">

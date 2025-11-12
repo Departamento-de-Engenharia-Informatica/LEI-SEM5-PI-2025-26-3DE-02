@@ -250,7 +250,7 @@ export function ManageRepresentativesDialog({
                       </Button>
                     </PopoverTrigger>
 
-                    <PopoverContent className="w-full">
+                    <PopoverContent className="w-full bg-white">
                       <Command
                         filter={(value, search) => {
                           const rep = repsToAdd.find((r) => String(r.citizenId) === value);

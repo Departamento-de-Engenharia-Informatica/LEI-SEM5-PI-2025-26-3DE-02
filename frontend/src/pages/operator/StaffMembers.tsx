@@ -4,7 +4,7 @@ import { useFormDialog } from '@/hooks/useFormDialog';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { useToggleStatus } from '@/hooks/useToggleStatusMutation';
 import { EntityListHeader } from '@/components/shared/EntityListHeader';
-import { User } from 'lucide-react';
+import { UserCog } from 'lucide-react';
 import {
   Table,
   TableBody,
@@ -83,7 +83,7 @@ export default function StaffMembers() {
         onAdd={formDialog.openCreate}
         addButtonText="Register Staff Member"
         searchPlaceholder="Search by id, name, status and qualifications..."
-        icon={User}
+        icon={UserCog}
       />
 
       <div className="rounded-md border">

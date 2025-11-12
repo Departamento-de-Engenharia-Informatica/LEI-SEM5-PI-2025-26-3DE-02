@@ -34,7 +34,7 @@ public class DockController(IDockService service) : ControllerBase
     }
 
     [HttpPost]
-    [AuthorizeRole("Admin", "PortAuthorityOfficer")]
+    [AuthorizeRole("Administrator", "PortAuthorityOfficer")]
     public async Task<ActionResult<DockDto>> RegisterDock([FromBody] CreateDockDto newDock)
     {
         var dock = await service.RegisterDock(newDock);
