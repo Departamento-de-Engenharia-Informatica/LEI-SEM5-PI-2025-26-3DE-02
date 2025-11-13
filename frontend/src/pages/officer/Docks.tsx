@@ -77,7 +77,6 @@ export default function Docks() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Id</TableHead>
               <TableHead>Name</TableHead>
               <TableHead>Location</TableHead>
               <TableHead>Length (m)</TableHead>
@@ -101,7 +100,6 @@ export default function Docks() {
                   className="cursor-pointer hover:bg-muted/50"
                   onClick={() => formDialog.openEdit(d)}
                 >
-                  <TableCell className="font-medium">{d.id}</TableCell>
                   <TableCell className="font-medium">{d.name}</TableCell>
                   <TableCell>
                     <div className="text-sm">

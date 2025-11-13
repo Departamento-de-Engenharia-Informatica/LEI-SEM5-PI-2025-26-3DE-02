@@ -63,7 +63,6 @@ export default function Qualifications() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Id</TableHead>
               <TableHead>Name</TableHead>
               <TableHead>Code</TableHead>
               <TableHead>Created At</TableHead>
@@ -84,7 +83,6 @@ export default function Qualifications() {
                   className="cursor-pointer hover:bg-muted/50"
                   onClick={() => formDialog.openEdit(v)}
                 >
-                  <TableCell className="font-medium">{v.id}</TableCell>
                   <TableCell className="font-medium">{v.name}</TableCell>
                   <TableCell className="font-medium">{v.code}</TableCell>
                   <TableCell>

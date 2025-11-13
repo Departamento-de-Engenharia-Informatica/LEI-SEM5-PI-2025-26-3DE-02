@@ -40,14 +40,6 @@ export function QualificationFormDialog({
       form={form}
       onSubmit={handleSubmit}
     >
-      {qualification && (
-        <FormInputField
-          control={form.control}
-          name={'id'}
-          label={'Qualification ID'}
-          disabled={isSubmitting || Boolean(qualification)}
-        />
-      )}
 
       <FormInputField
         control={form.control}

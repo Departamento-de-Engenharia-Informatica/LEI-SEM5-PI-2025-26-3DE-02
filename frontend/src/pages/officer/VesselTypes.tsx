@@ -55,7 +55,6 @@ export default function VesselTypes() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Id</TableHead>
               <TableHead>Name</TableHead>
               <TableHead>Description</TableHead>
               <TableHead>Capacity (TEU)</TableHead>
@@ -79,7 +78,6 @@ export default function VesselTypes() {
                   className="cursor-pointer hover:bg-muted/50"
                   onClick={() => formDialog.openEdit(v)}
                 >
-                  <TableCell className="font-medium">{v.id}</TableCell>
                   <TableCell className="font-medium">{v.name}</TableCell>
                   <TableCell className="text-muted-foreground">{v.description}</TableCell>
                   <TableCell>{v.capacity.toLocaleString()}</TableCell>

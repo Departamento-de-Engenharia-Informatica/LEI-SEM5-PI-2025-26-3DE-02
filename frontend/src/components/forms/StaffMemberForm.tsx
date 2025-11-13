@@ -102,7 +102,7 @@ export function StaffMemberFormDialog({
             <FormInputField
               control={form.control}
               name="id"
-              label="Id"
+              label="Mecanographic Number (ID)"
               type="text"
               required
               disabled={isSubmitting}
