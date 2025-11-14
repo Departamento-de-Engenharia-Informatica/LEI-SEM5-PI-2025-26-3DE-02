@@ -14,7 +14,7 @@ import { Qualification, qualificationContainer } from '@/modules/qualification';
 interface StaffMemberFormFieldsProps {
   form: UseFormReturn<StaffMemberValidationData>;
   isSubmitting: boolean;
-  isEditing: boolean;
+  isEditing?: boolean;
 }
 
 const daysOfWeek = [
@@ -82,6 +82,7 @@ export function StaffMemberFormFields({ form, isSubmitting, isEditing }: StaffMe
               name="id"
               label="Mecanographic Number (ID)"
               type="text"
+              required
               disabled={isSubmitting}
             />
           )}
@@ -94,6 +95,7 @@ export function StaffMemberFormFields({ form, isSubmitting, isEditing }: StaffMe
             disabled={isSubmitting}
           />
         </div>
+
         <div className="grid grid-cols-2 gap-4">
           <FormInputField
             control={form.control}
@@ -245,3 +247,4 @@ export function StaffMemberFormFields({ form, isSubmitting, isEditing }: StaffMe
     </>
   );
 }
+

@@ -1,6 +1,10 @@
 ﻿import { UseFormReturn } from 'react-hook-form';
 import { FormInputField, FormFieldSet } from '@/presentation/components/shared/FormFields';
 import { OrganizationValidationData } from '@/modules/organization';
+import { useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { FormComboboxField } from '@/presentation/components/shared/FormComboboxField';
+import { representativeContainer } from '@/infrastructure/representative/di/representativeContainer';
 
 interface OrganizationFormFieldsProps {
   form: UseFormReturn<OrganizationValidationData>;
@@ -8,7 +12,20 @@ interface OrganizationFormFieldsProps {
   isEditing: boolean;
 }
 
-export function OrganizationFormFields({ form, isSubmitting, isEditing }: OrganizationFormFieldsProps) {
+export function OrganizationFormFields({
+  form,
+  isSubmitting,
+  isEditing,
+}: OrganizationFormFieldsProps) {
+  return (
+    <>
+      <OrganizationBasicFields form={form} isSubmitting={isSubmitting} isEditing={isEditing} />
+      <OrganizationRepresentativeField form={form} isSubmitting={isSubmitting} isEditing={isEditing} />
+    </>
+  );
+}
+
+function OrganizationBasicFields({ form, isSubmitting, isEditing }: OrganizationFormFieldsProps) {
   return (
     <>
       {!isEditing && (
@@ -74,17 +91,48 @@ export function OrganizationFormFields({ form, isSubmitting, isEditing }: Organi
           />
         </div>
       </FormFieldSet>
+    </>
+  );
+}
 
+function OrganizationRepresentativeField({
+  form,
+  isSubmitting,
+  isEditing,
+}: OrganizationFormFieldsProps) {
+  const { data: representatives = [], isLoading: isLoadingRepresentatives } = useQuery({
+    queryKey: ['representatives'],
+    queryFn: () => representativeContainer.getAllRepresentativesUseCase().execute(),
+  });
+
+  const representativesOptions = useMemo(
+    () =>
+      representatives
+        .filter((rep) => rep.citizenId !== undefined)
+        .map((rep) => ({
+          value: rep.citizenId as number,
+          label: rep.name,
+          searchTerms: [String(rep.citizenId), rep.name, rep.email || ''].filter(Boolean),
+        })),
+    [representatives],
+  );
+
+  return (
+    <>
       {!isEditing && (
-        <FormInputField
+        <FormComboboxField
           control={form.control}
           name="representativeId"
-          label="Representative ID"
-          type="number"
+          label="Representative"
+          required
+          options={representativesOptions}
+          placeholder="Select a Representative"
+          searchPlaceholder="Search by name, email or citizen ID..."
+          isLoading={isLoadingRepresentatives}
+          loadingText="Loading representatives..."
           disabled={isSubmitting}
         />
       )}
     </>
   );
 }
-

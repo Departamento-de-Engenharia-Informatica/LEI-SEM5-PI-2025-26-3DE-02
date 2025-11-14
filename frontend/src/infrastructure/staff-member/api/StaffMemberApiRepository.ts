@@ -59,8 +59,9 @@ export class StaffMemberApiRepository implements IStaffMemberRepository {
     return mapStaffMember(response.data);
   }
 
-  async create(staffMember: Omit<StaffMember, 'id' | 'status' | 'createdAt' | 'updatedAt'>): Promise<StaffMember> {
+  async create(staffMember: Omit<StaffMember, 'status' | 'createdAt' | 'updatedAt'>): Promise<StaffMember> {
     const response = await api.post(this.basePath, {
+      id: staffMember.id,
       shortName: staffMember.shortName,
       email: staffMember.email,
       phone: staffMember.phone,

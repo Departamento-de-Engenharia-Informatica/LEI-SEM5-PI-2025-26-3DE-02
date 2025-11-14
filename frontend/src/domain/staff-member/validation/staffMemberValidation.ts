@@ -1,7 +1,7 @@
 ﻿import { z } from 'zod';
 
 export const staffMemberValidationSchema = z.object({
-  id: z.string().optional(),
+  id: z.string().min(1, 'Mecanographic number is required'),
   shortName: z.string().min(1, 'Short name is required').max(100, 'Short name must be at most 100 characters'),
   email: z.string().email('Invalid email format'),
   phone: z.string().min(1, 'Phone is required').max(20, 'Phone must be at most 20 characters'),
@@ -14,6 +14,7 @@ export const staffMemberValidationSchema = z.object({
 export type StaffMemberValidationData = z.infer<typeof staffMemberValidationSchema>;
 
 export const staffMemberDefaultValues: StaffMemberValidationData = {
+  id: '',
   shortName: '',
   email: '',
   phone: '',

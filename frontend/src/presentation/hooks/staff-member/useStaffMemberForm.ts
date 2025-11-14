@@ -73,6 +73,7 @@ export const useStaffMemberForm = ({
         });
       }
       return createStaffMemberUseCase.execute({
+        id: data.id,
         shortName: data.shortName,
         email: data.email,
         phone: data.phone,
