@@ -33,12 +33,14 @@ public class ApplicationDbContext : DbContext
     public DbSet<ResourceEntity> Resources { get; set; } = null!;
     public DbSet<VesselVisitEntity> VesselVisits { get; set; } = null!;
     public DbSet<User> Users { get; set; } = null!;
+    public DbSet<RefreshToken> RefreshTokens { get; set; } = null!;
 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         // Auth
         modelBuilder.ApplyConfiguration(new UserConfiguration());
+        modelBuilder.ApplyConfiguration(new RefreshTokenConfiguration());
 
         // Qualification mapping moved to configuration class
         modelBuilder.ApplyConfiguration(new Infrastructure.Staff.QualificationConfiguration());

@@ -1,10 +1,10 @@
 using Application.Auth;
-using Domain.Auth;
+using Application.Auth.Dtos;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.Google;
 using Microsoft.AspNetCore.Mvc;
-using System.Security.Claims;
 using WebApi.Configuration;
 using WebApi.Middleware;
 
@@ -14,19 +14,16 @@ namespace WebApi.Controllers;
 [Route("api/[controller]")]
 public class AuthController : ControllerBase
 {
-    private readonly ITokenService _tokenService;
-    private readonly IUserService _userService;
+    private readonly IAuthService _authService;
     private readonly ILogger<AuthController> _logger;
     private readonly AppUrlSettings _appUrlSettings;
 
     public AuthController(
-        ITokenService tokenService, 
-        IUserService userService, 
+        IAuthService authService,
         ILogger<AuthController> logger,
         AppUrlSettings appUrlSettings)
     {
-        _tokenService = tokenService;
-        _userService = userService;
+        _authService = authService;
         _logger = logger;
         _appUrlSettings = appUrlSettings;
     }
@@ -61,7 +58,7 @@ public class AuthController : ControllerBase
 
             var claims = authenticateResult.Principal!.Claims.ToList();
             _logger.LogInformation("Claims received: {Claims}", string.Join(", ", claims.Select(c => $"{c.Type}={c.Value}")));
-            
+
             var email = claims.FirstOrDefault(c => c.Type == ClaimTypes.Email)?.Value;
             var googleId = claims.FirstOrDefault(c => c.Type == ClaimTypes.NameIdentifier)?.Value;
             var name = claims.FirstOrDefault(c => c.Type == ClaimTypes.Name)?.Value;
@@ -72,33 +69,34 @@ public class AuthController : ControllerBase
                 return Redirect($"{_appUrlSettings.FrontendUrl}/login?error=missing_claims");
             }
 
-            // Get or create user in database
-            var userDto = await _userService.GetOrCreateUserAsync(googleId, email, name ?? email);
-            
-            // Parse role from string to enum
-            if (!Enum.TryParse<Role>(userDto.Role, out var role))
-            {
-                role = Role.NoPermission;
-            }
-            
-            // Generate JWT token with user's role from database
-            var token = _tokenService.GenerateToken(userDto.Id, userDto.Email, role);
-            
-            _logger.LogInformation("User {Email} logged in successfully via Google with role {Role}", email, userDto.Role);
+            var authResponse = await _authService.AuthenticateWithGoogleAsync(
+                googleId,
+                email,
+                name ?? email
+            );
 
-            // Redirect to frontend with token and user data
-            var userJson = System.Text.Json.JsonSerializer.Serialize(new
+            _logger.LogInformation("User {Email} logged in successfully", email);
+
+            // Serialize tokens and user data for redirect
+            var tokenData = System.Text.Json.JsonSerializer.Serialize(new
             {
-                id = userDto.Id,
-                email = userDto.Email,
-                name = userDto.Name,
-                role = userDto.Role
+                accessToken = authResponse.AccessToken,
+                refreshToken = authResponse.RefreshToken,
+                accessTokenExpiresIn = authResponse.AccessTokenExpiresIn,
+                refreshTokenExpiresIn = authResponse.RefreshTokenExpiresIn,
+                user = new
+                {
+                    id = authResponse.User.Id,
+                    email = authResponse.User.Email,
+                    name = authResponse.User.Name,
+                    role = authResponse.User.Role
+                }
             });
             
-            var encodedUser = Uri.EscapeDataString(userJson);
-            var frontendUrl = $"{_appUrlSettings.FrontendUrl}/auth/callback?token={token}&user={encodedUser}";
+            var encodedTokenData = Uri.EscapeDataString(tokenData);
+            var frontendUrl = $"{_appUrlSettings.FrontendUrl}/auth/callback?data={encodedTokenData}";
             
-            _logger.LogInformation("Redirecting to frontend: {Url}", frontendUrl);
+            _logger.LogInformation("Redirecting to frontend with tokens");
             return Redirect(frontendUrl);
         }
         catch (Exception ex)
@@ -108,9 +106,54 @@ public class AuthController : ControllerBase
         }
     }
 
-    [HttpPost("logout")]
-    public IActionResult Logout()
+    [HttpPost("refresh")]
+    [SkipAuthentication]
+    public async Task<ActionResult<AuthResponseDto>> RefreshToken([FromBody] RefreshTokenRequestDto request)
     {
-        return Ok(new { message = "Logged out successfully" });
+        try
+        {
+            var authResponse = await _authService.RefreshTokenAsync(request.RefreshToken);
+            return Ok(authResponse);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            _logger.LogWarning(ex, "Refresh token validation failed");
+            return Unauthorized(new { message = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error refreshing token");
+            return StatusCode(500, new { message = "An error occurred while refreshing the token" });
+        }
+    }
+
+    [HttpPost("logout")]
+    public async Task<IActionResult> Logout([FromBody] RefreshTokenRequestDto request)
+    {
+        try
+        {
+            await _authService.RevokeRefreshTokenAsync(request.RefreshToken);
+            return Ok(new { message = "Logged out successfully" });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error during logout");
+            return Ok(new { message = "Logged out" });
+        }
+    }
+
+    [HttpPost("revoke-all")]
+    public async Task<IActionResult> RevokeAllTokens([FromQuery] string userId)
+    {
+        try
+        {
+            await _authService.RevokeAllUserTokensAsync(userId);
+            return Ok(new { message = "All tokens revoked successfully" });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error revoking all tokens");
+            return StatusCode(500, new { message = "An error occurred" });
+        }
     }
 }

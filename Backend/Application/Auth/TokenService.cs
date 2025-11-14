@@ -1,5 +1,6 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text;
 using Application.Auth.Dtos;
 using Domain.Auth;
@@ -99,11 +100,6 @@ public class TokenService : ITokenService
         }
     }
 
-    public async Task<string> RefreshTokenAsync(string expiredToken)
-    {
-        throw new NotImplementedException("Token refresh requires refresh token implementation");
-    }
-
     public async Task<TokenInfo> ParseTokenAsync(string token)
     {
         try
@@ -124,13 +120,13 @@ public class TokenService : ITokenService
         }
     }
 
-    public string GenerateToken(string userId, string email, Role role)
+    public string GenerateAccessToken(string userId, string email, Role role)
     {
         var jwtSettings = _configuration.GetSection("Authentication:Jwt");
         var secretKey = jwtSettings["SecretKey"];
         var issuer = jwtSettings["Issuer"];
         var audience = jwtSettings["Audience"];
-        var expirationMinutes = int.Parse(jwtSettings["ExpirationMinutes"] ?? "60");
+        var expirationMinutes = int.Parse(jwtSettings["ExpirationMinutes"] ?? "30");
 
         var claims = new[]
         {
@@ -152,5 +148,13 @@ public class TokenService : ITokenService
         );
 
         return _tokenHandler.WriteToken(token);
+    }
+
+    public string GenerateRefreshToken()
+    {
+        var randomBytes = new byte[64];
+        using var rng = RandomNumberGenerator.Create();
+        rng.GetBytes(randomBytes);
+        return Convert.ToBase64String(randomBytes);
     }
 }

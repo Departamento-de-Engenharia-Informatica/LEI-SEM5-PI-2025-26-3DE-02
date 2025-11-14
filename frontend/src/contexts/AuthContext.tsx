@@ -1,17 +1,18 @@
 import React, { createContext, useContext, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { User, AuthResponse } from "@/types/User"
+import { saveTokenData, clearAuthData, getTokenData } from '@/services/api'
+import api from '@/services/api'
 
 type AuthContextType = {
   isAuthenticated: boolean
   user?: User | null
   isLoading: boolean
   loginWithGoogle: () => void
-  handleGoogleCallback: (token: string, user: User) => void
+  handleGoogleCallback: (authResponse: AuthResponse) => void
   logout: () => void
 }
 
-const STORAGE_TOKEN_KEY = 'auth_token'
 const STORAGE_USER_KEY = 'auth_user'
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
@@ -25,17 +26,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Initialize from localStorage
   useEffect(() => {
     try {
-      const token = localStorage.getItem(STORAGE_TOKEN_KEY)
+      const tokenData = getTokenData()
       const userJson = localStorage.getItem(STORAGE_USER_KEY)
-      if (token && userJson) {
+      
+      if (tokenData && userJson) {
         const userData = JSON.parse(userJson)
-        setUser(userData)
-        setIsAuthenticated(true)
+        
+        // Check if refresh token is still valid
+        if (Date.now() < tokenData.refreshTokenExpiresAt) {
+          setUser(userData)
+          setIsAuthenticated(true)
+        } else {
+          // Refresh token expired, clear everything
+          clearAuthData()
+        }
       }
     } catch (err) {
       console.error('Error loading auth data:', err)
-      localStorage.removeItem(STORAGE_TOKEN_KEY)
-      localStorage.removeItem(STORAGE_USER_KEY)
+      clearAuthData()
     } finally {
       setIsLoading(false)
     }
@@ -47,13 +55,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     window.location.href = `${backendUrl}/api/auth/login/google`
   }
 
-  const handleGoogleCallback = (token: string, user: User) => {
+  const handleGoogleCallback = (authResponse: AuthResponse) => {
     try {
-      console.log('AuthContext: Saving auth data...', { user })
-      localStorage.setItem(STORAGE_TOKEN_KEY, token)
-      localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(user))
-      setUser(user)
+      console.log('AuthContext: Saving auth data...', { user: authResponse.user })
+      
+      // Calculate expiration timestamps
+      const now = Date.now()
+      const tokenData = {
+        accessToken: authResponse.accessToken,
+        refreshToken: authResponse.refreshToken,
+        accessTokenExpiresAt: now + authResponse.accessTokenExpiresIn * 1000,
+        refreshTokenExpiresAt: now + authResponse.refreshTokenExpiresIn * 1000
+      }
+      
+      saveTokenData(tokenData)
+      localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(authResponse.user))
+      
+      setUser(authResponse.user)
       setIsAuthenticated(true)
+      
       console.log('AuthContext: Auth state updated, navigating to /')
       navigate('/', { replace: true })
     } catch (err) {
@@ -61,16 +81,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }
 
-  const logout = () => {
+  const logout = async () => {
     try {
-      localStorage.removeItem(STORAGE_TOKEN_KEY)
-      localStorage.removeItem(STORAGE_USER_KEY)
+      const tokenData = getTokenData()
+      if (tokenData) {
+        // Call logout endpoint to revoke refresh token
+        await api.post('/auth/logout', {
+          refreshToken: tokenData.refreshToken
+        }).catch(() => {
+          // Ignore errors, we're logging out anyway
+        })
+      }
     } catch (err) {
-      console.error('Error clearing auth data:', err)
+      console.error('Error during logout:', err)
+    } finally {
+      clearAuthData()
+      setUser(null)
+      setIsAuthenticated(false)
+      navigate('/login')
     }
-    setUser(null)
-    setIsAuthenticated(false)
-    navigate('/login')
   }
 
   return (

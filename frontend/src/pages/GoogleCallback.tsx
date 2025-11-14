@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
 import { LoadingSpinner } from '@/components/ui/loading-spinner'
+import { AuthResponse } from '@/types/User'
 
 const GoogleCallback: React.FC = () => {
   const navigate = useNavigate()
@@ -23,28 +24,39 @@ const GoogleCallback: React.FC = () => {
           return
         }
 
-        // Get token and user from query params
-        const token = searchParams.get('token')
-        const userStr = searchParams.get('user')
+        // Get the data parameter from the URL
+        const dataParam = searchParams.get('data')
+        
+        console.log('GoogleCallback: Data parameter exists:', !!dataParam)
 
-        console.log('GoogleCallback: Token exists:', !!token)
-        console.log('GoogleCallback: User data exists:', !!userStr)
-
-        if (token && userStr) {
+        if (dataParam) {
           try {
-            const user = JSON.parse(decodeURIComponent(userStr))
-            console.log('GoogleCallback: Parsed user:', user)
-            handleGoogleCallback(token, user)
-            console.log('GoogleCallback: Auth callback completed, navigating to /')
-            // Navigation is handled by handleGoogleCallback
+            const decodedData = decodeURIComponent(dataParam)
+            const authResponse: AuthResponse = JSON.parse(decodedData)
+            
+            console.log('GoogleCallback: Parsed auth response:', {
+              hasAccessToken: !!authResponse.accessToken,
+              hasRefreshToken: !!authResponse.refreshToken,
+              user: authResponse.user
+            })
+
+            if (authResponse.accessToken && authResponse.refreshToken && authResponse.user) {
+              handleGoogleCallback(authResponse)
+              console.log('GoogleCallback: Auth callback completed')
+              // Navigation is handled by handleGoogleCallback
+            } else {
+              console.error('GoogleCallback: Missing required data in response')
+              setError('Authentication failed. Missing required data.')
+              setTimeout(() => navigate('/login'), 3000)
+            }
           } catch (parseError) {
-            console.error('GoogleCallback: Error parsing user data:', parseError)
-            setError('Failed to parse user data.')
+            console.error('GoogleCallback: Error parsing auth data:', parseError)
+            setError('Failed to parse authentication data.')
             setTimeout(() => navigate('/login'), 3000)
           }
         } else {
-          console.error('GoogleCallback: Missing token or user data')
-          setError('Authentication failed. No token received.')
+          console.error('GoogleCallback: Missing data parameter')
+          setError('Authentication failed. No data received.')
           setTimeout(() => navigate('/login'), 3000)
         }
       } catch (err) {

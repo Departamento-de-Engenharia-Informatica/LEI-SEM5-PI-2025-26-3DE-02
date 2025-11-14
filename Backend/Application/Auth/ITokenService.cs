@@ -7,7 +7,7 @@ public interface ITokenService
 {
     Task<TokenValidationResult> ValidateTokenAsync(string token);
     Task<bool> IsTokenExpiredAsync(string token);
-    Task<string> RefreshTokenAsync(string expiredToken);
     Task<TokenInfo> ParseTokenAsync(string token);
-    string GenerateToken(string userId, string email, Role role);
+    string GenerateAccessToken(string userId, string email, Role role);
+    string GenerateRefreshToken();
 }
