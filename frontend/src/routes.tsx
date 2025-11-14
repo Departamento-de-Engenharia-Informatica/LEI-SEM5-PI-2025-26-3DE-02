@@ -1,19 +1,19 @@
 import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
-import Dashboard from './pages/Dashboard';
-import Login from './pages/Login';
-import VesselsPage from './pages/officer/Vessels';
-import Port3D from './pages/Port3D';
-import Forbidden from './pages/Forbidden';
-import ProtectedRoute from './components/ProtectedRoute';
-import VesselTypesPage from './pages/officer/VesselTypes';
-import DocksPage from './pages/officer/Docks';
-import RepresentativesPage from '@/pages/officer/Representatives';
-import OrganizationsPage from '@/pages/officer/Organizations';
-import QualificationsPage from '@/pages/operator/Qualifications';
-import StaffMembersPage from '@/pages/operator/StaffMembers';
-import ResourcesPage from '@/pages/operator/Resources';
-import GoogleCallback from './pages/GoogleCallback'
+import Dashboard from '@/presentation/pages/Dashboard';
+import Login from '@/presentation/pages/Login';
+import VesselsPage from '@/modules/vessel-record';
+import Port3D from '@/presentation/pages/Port3D';
+import Forbidden from '@/presentation/pages/Forbidden';
+import ProtectedRoute from '@/presentation/components/ProtectedRoute';
+import VesselTypesPage from '@/modules/vessel-type';
+import DocksPage from '@/modules/dock';
+import RepresentativesPage from '@/modules/representative';
+import OrganizationsPage from '@/modules/organization';
+import QualificationsPage from '@/modules/qualification';
+import StaffMembersPage from '@/modules/staff-member';
+import ResourcesPage from '@/modules/resource';
+import GoogleCallback from '@/presentation/pages/GoogleCallback'
 
 const AppRoutes: React.FC = () => {
   return (

@@ -1,18 +1,18 @@
 /**
- * Dados mock do porto para visualização 3D
+ * Dados mock do porto para visualizaÃ§Ã£o 3D
  * Sprint B - User Story 3.3.1
  * 
- * Este ficheiro contém dados simulados de docas, armazéns e navios.
- * No futuro (US 3.3.2 e 3.3.3), estes dados serão obtidos via REST API.
+ * Este ficheiro contÃ©m dados simulados de docas, armazÃ©ns e navios.
+ * No futuro (US 3.3.2 e 3.3.3), estes dados serÃ£o obtidos via REST API.
  */
 
-import { PortData } from '../types/port3d'
+import { PortData } from '@/types/port3d'
 
 /**
- * Dados mock do porto com posições e dimensões de elementos
+ * Dados mock do porto com posiÃ§Ãµes e dimensÃµes de elementos
  */
 export const mockPortData: PortData = {
-  // Dimensões do plano do mar (largura x profundidade)
+  // DimensÃµes do plano do mar (largura x profundidade)
   seaDimensions: [200, 150],
 
   // Docas (cais) do porto
@@ -51,7 +51,7 @@ export const mockPortData: PortData = {
     }
   ],
 
-  // Armazéns de carga
+  // ArmazÃ©ns de carga
   warehouses: [
     {
       id: 'warehouse-1',
@@ -132,8 +132,8 @@ export const mockPortData: PortData = {
 }
 
 /**
- * Função para simular carregamento assíncrono de dados
- * (preparação para integração futura com API REST)
+ * FunÃ§Ã£o para simular carregamento assÃ­ncrono de dados
+ * (preparaÃ§Ã£o para integraÃ§Ã£o futura com API REST)
  * 
  * @returns Promise com dados do porto
  */
@@ -145,7 +145,7 @@ export const fetchPortData = async (): Promise<PortData> => {
 }
 
 /**
- * Função para obter cor baseada no status da doca
+ * FunÃ§Ã£o para obter cor baseada no status da doca
  */
 export const getDockColorByStatus = (status: string): string => {
   switch (status) {
@@ -156,6 +156,6 @@ export const getDockColorByStatus = (status: string): string => {
     case 'maintenance':
       return '#F44336' // Vermelho
     default:
-      return '#8B7355' // Marrom padrão
+      return '#8B7355' // Marrom padrÃ£o
   }
 }

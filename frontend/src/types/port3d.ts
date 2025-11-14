@@ -1,5 +1,5 @@
 /**
- * Tipos TypeScript para o módulo de visualização 3D do porto
+ * Tipos TypeScript para o mÃ³dulo de visualizaÃ§Ã£o 3D do porto
  * Sprint B - User Story 3.3.1
  */
 
@@ -16,7 +16,7 @@ export interface Dock {
 }
 
 /**
- * Representa um armazém no porto
+ * Representa um armazÃ©m no porto
  */
 export interface Warehouse {
   id: string
@@ -38,11 +38,11 @@ export interface Vessel {
   dimensions: [number, number, number]
   color: string
   type: 'cargo' | 'container' | 'tanker' | 'passenger'
-  dockId?: string // ID da doca onde está atracado (se aplicável)
+  dockId?: string // ID da doca onde estÃ¡ atracado (se aplicÃ¡vel)
 }
 
 /**
- * Dados completos do porto para visualização 3D
+ * Dados completos do porto para visualizaÃ§Ã£o 3D
  */
 export interface PortData {
   docks: Dock[]
