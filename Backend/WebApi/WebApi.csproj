@@ -25,6 +25,14 @@
     <ItemGroup>
       <ProjectReference Include="..\Application\Application.csproj" />
       <ProjectReference Include="..\Infrastructure\Infrastructure.csproj" />
+      <ProjectReference Include="..\PrologConnector\PrologConnector.csproj" />
+    </ItemGroup>
+
+    <!-- Ensure the Prolog script is available in WebApi output so swipl can consult it at runtime -->
+    <ItemGroup>
+      <None Include="..\PrologConnector\src\Interop\scheduler.pl">
+        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      </None>
     </ItemGroup>
 
 </Project>
