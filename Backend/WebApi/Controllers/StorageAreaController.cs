@@ -2,20 +2,16 @@ using Application.StorageArea;
 using Application.StorageArea.Dtos;
 using Domain.StorageArea;
 using Microsoft.AspNetCore.Mvc;
+using WebApi.Filters;
 
 namespace WebApi.Controllers;
 
-/// <summary>
-/// Controller HTTP para operações sobre StorageAreas (endpoints REST).
-/// Expõe endpoints para pesquisa, criação, obtenção por id e atualização.
-/// </summary>
+
 [Route("api/storage-areas")]
 [ApiController]
 public class StorageAreaController(IStorageAreaService service) : ControllerBase
 {
-    /// <summary>
-    /// Obtém todas as StorageAreas ou pesquisa por localização/tipo quando os parâmetros são fornecidos.
-    /// </summary>
+
     [HttpGet]
     public async Task<ActionResult<List<Domain.StorageArea.StorageArea>>> GetAllStorageAreas([FromQuery] string? location, [FromQuery] StorageAreaType? type)
     {
@@ -27,9 +23,7 @@ public class StorageAreaController(IStorageAreaService service) : ControllerBase
         return Ok(await service.GetAllStorageAreas());
     }
 
-    /// <summary>
-    /// Obtém uma StorageArea pelo seu GUID.
-    /// </summary>
+
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<Domain.StorageArea.StorageArea>> GetStorageAreaById(Guid id)
     {
@@ -37,10 +31,9 @@ public class StorageAreaController(IStorageAreaService service) : ControllerBase
         return Ok(storageArea);
     }
 
-    /// <summary>
-    /// Regista uma nova StorageArea a partir de um DTO e retorna 201 com o recurso criado.
-    /// </summary>
+
     [HttpPost]
+    [AuthorizeRole("Administrator", "PortAuthorityOfficer")]
     public async Task<ActionResult<Domain.StorageArea.StorageArea>> RegisterStorageArea([FromBody] CreateStorageAreaDto dto)
     {
         if (!ModelState.IsValid)
@@ -62,10 +55,9 @@ public class StorageAreaController(IStorageAreaService service) : ControllerBase
         }
     }
 
-    /// <summary>
-    /// Actualiza uma StorageArea identificada por GUID com os dados do DTO.
-    /// </summary>
+
     [HttpPut("{id:guid}")]
+    [AuthorizeRole("Administrator", "PortAuthorityOfficer")]
     public async Task<IActionResult> UpdateStorageArea(Guid id, [FromBody] UpdateStorageAreaDto dto)
     {
         if (!ModelState.IsValid)

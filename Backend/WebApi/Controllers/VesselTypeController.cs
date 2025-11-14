@@ -2,6 +2,7 @@ using Application.Vessel;
 using Application.Vessel.Dtos;
 using Domain.Vessel;
 using Microsoft.AspNetCore.Mvc;
+using WebApi.Filters;
 
 namespace WebApi.Controllers;
 
@@ -29,6 +30,7 @@ public class VesselTypeController(IVesselTypeService service) : ControllerBase
     }
 
     [HttpPost]
+    [AuthorizeRole("Administrator", "PortAuthorityOfficer")]
     public async Task<ActionResult<VesselTypeResponseDto>> RegisterVesselType([FromBody] CreateVesselTypeDto newVesselType)
     {
         var vesselType = await service.RegisterVesselType(newVesselType);
@@ -36,6 +38,7 @@ public class VesselTypeController(IVesselTypeService service) : ControllerBase
     }
 
     [HttpPut("{id:int}")]
+    [AuthorizeRole("Administrator", "PortAuthorityOfficer")]
     public async Task<IActionResult> UpdateVesselType(int id, UpdateVesselTypeDto dto)
     {
         await service.UpdateVesselType(new VesselTypeId(id), dto);

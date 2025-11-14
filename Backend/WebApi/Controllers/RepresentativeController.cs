@@ -2,6 +2,7 @@
 using Application.ShippingAgent;
 using Domain.ShippingAgent;
 using Application.ShippingAgent.Dtos;
+using WebApi.Filters;
 
 namespace WebApi.Controllers;
 
@@ -23,6 +24,7 @@ public class RepresentativeController(IRepresentativeService service) : Controll
     }
 
     [HttpPost]
+    [AuthorizeRole("Administrator", "PortAuthorityOfficer")]
     public async Task<ActionResult<RepresentativeResponseDto>> RegisterRepresentative([FromBody] CreateRepresentativeDto newRepresentative)
     {
         var representative = await service.RegisterRepresentative(newRepresentative);
@@ -34,6 +36,7 @@ public class RepresentativeController(IRepresentativeService service) : Controll
     }
 
     [HttpPut("{id:int}")]
+    [AuthorizeRole("Administrator", "PortAuthorityOfficer")]
     public async Task<IActionResult> UpdateRepresentative(int id, UpdateRepresentativeDto dto)
     {
         await service.UpdateRepresentative(new CitizenId(id), dto);
@@ -41,6 +44,7 @@ public class RepresentativeController(IRepresentativeService service) : Controll
     }
     
     [HttpPut("change-citizenId/{currentId}/{newId:int}")]
+    [AuthorizeRole("Administrator", "PortAuthorityOfficer")]
     public async Task<IActionResult> ChangeRepresentativeCitizenId(int currentId, int newId)
     {
         await service.ChangeCitizenId(new CitizenId(currentId), newId);
@@ -48,6 +52,7 @@ public class RepresentativeController(IRepresentativeService service) : Controll
     }
 
     [HttpPatch("deactivate/{id:int}")]
+    [AuthorizeRole("Administrator", "PortAuthorityOfficer")]
     public async Task<IActionResult> DeactivateRepresentative(int id)
     {
         await service.DeactivateRepresentative(new CitizenId(id));
@@ -55,6 +60,7 @@ public class RepresentativeController(IRepresentativeService service) : Controll
     }
 
     [HttpPatch("activate/{id:int}")]
+    [AuthorizeRole("Administrator", "PortAuthorityOfficer")]
     public async Task<IActionResult> ActivateRepresentative(int id)
     {
         await service.ActivateRepresentative(new CitizenId(id));

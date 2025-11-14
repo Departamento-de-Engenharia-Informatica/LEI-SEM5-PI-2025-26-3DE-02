@@ -2,6 +2,7 @@ using Application.Resource;
 using Application.Resource.Dtos;
 using Domain.Resource;
 using Microsoft.AspNetCore.Mvc;
+using WebApi.Filters;
 
 namespace WebApi.Controllers;
 
@@ -44,6 +45,7 @@ public class ResourceController : ControllerBase
 
 
     [HttpPost]
+    [AuthorizeRole("Administrator", "LogisticsOperator")]
     public async Task<ActionResult<ResourceDto>> CreateResource([FromBody] CreateResourceDto dto)
     {
         var resource = await _resourceService.CreateResource(dto);
@@ -52,6 +54,7 @@ public class ResourceController : ControllerBase
 
 
     [HttpPut("{id:int}")]
+    [AuthorizeRole("Administrator", "LogisticsOperator")]
     public async Task<ActionResult<ResourceDto>> UpdateResource(int id, [FromBody] UpdateResourceDto dto)
     {
         var resource = await _resourceService.UpdateResource(id, dto);
@@ -60,6 +63,7 @@ public class ResourceController : ControllerBase
 
 
     [HttpPatch("{id:int}/status")]
+    [AuthorizeRole("Administrator", "LogisticsOperator")]
     public async Task<IActionResult> UpdateResourceStatus(int id, [FromBody] UpdateResourceStatusDto dto)
     {
         await _resourceService.UpdateResourceStatus(id, dto);

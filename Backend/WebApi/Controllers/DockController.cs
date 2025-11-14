@@ -42,6 +42,7 @@ public class DockController(IDockService service) : ControllerBase
     }
 
     [HttpPut("{id:int}")]
+    [AuthorizeRole("Administrator", "PortAuthorityOfficer")]
     public async Task<IActionResult> UpdateDock(int id, UpdateDockDto dto)
     {
         var dock = await service.UpdateDock(id, dto);

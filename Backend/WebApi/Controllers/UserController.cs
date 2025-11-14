@@ -19,7 +19,7 @@ public class UserController : ControllerBase
     }
 
     [HttpGet]
-    [AuthorizeRole("Admin")]
+    [AuthorizeRole("Administrator")]
     public async Task<ActionResult<List<UserDto>>> GetAllUsers()
     {
         var users = await _userService.GetAllUsersAsync();
@@ -27,7 +27,7 @@ public class UserController : ControllerBase
     }
 
     [HttpGet("{id}")]
-    [AuthorizeRole("Admin")]
+    [AuthorizeRole("Administrator")]
     public async Task<ActionResult<UserDto>> GetUser(string id)
     {
         var user = await _userService.GetUserByIdAsync(id);
@@ -38,7 +38,7 @@ public class UserController : ControllerBase
     }
 
     [HttpPut("{id}/role")]
-    [AuthorizeRole("Admin")]
+    [AuthorizeRole("Administrator")]
     public async Task<ActionResult<UserDto>> UpdateUserRole(string id, [FromBody] UpdateUserRoleDto dto)
     {
         var user = await _userService.UpdateUserRoleAsync(id, dto.Role);
@@ -47,7 +47,7 @@ public class UserController : ControllerBase
     }
 
     [HttpDelete("{id}")]
-    [AuthorizeRole("Admin")]
+    [AuthorizeRole("Administrator")]
     public async Task<IActionResult> DeleteUser(string id)
     {
         await _userService.DeleteUserAsync(id);

@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.Google;
 using Microsoft.AspNetCore.Mvc;
 using WebApi.Configuration;
+using WebApi.Filters;
 using WebApi.Middleware;
 
 namespace WebApi.Controllers;
@@ -143,6 +144,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("revoke-all")]
+    [AuthorizeRole("Administrator")]
     public async Task<IActionResult> RevokeAllTokens([FromQuery] string userId)
     {
         try
