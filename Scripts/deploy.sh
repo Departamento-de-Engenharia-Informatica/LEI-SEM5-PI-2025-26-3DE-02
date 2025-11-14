@@ -2,8 +2,10 @@
 set -e
 
 # Configuration
-APP_NAME="lei-sem5-pi-webapp"
-DEPLOY_DIR="/var/www/$APP_NAME"
+APP_NAME_WEBAPI="lei-sem5-pi-webapi"
+APP_NAME_SCHEDULING="lei-sem5-pi-scheduling"
+DEPLOY_DIR="/var/www/lei-sem5-pi"
+PUBLISH_ROOT="$(cd "$(dirname "$0")/.." && pwd)/publish/backend"
 LOG_DIR="/var/log/deployments"
 TIMESTAMP=$(date +%F_%H-%M-%S)
 LOG_FILE="$LOG_DIR/deploy_$TIMESTAMP.log"
@@ -18,55 +20,59 @@ else
     SUDO="sudo"
 fi
 
-# Get the script directory (where this script is located)
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-# PROJECT_ROOT is one level up from Scripts folder
-PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
-SOURCE_DIR="$PROJECT_ROOT/publish/backend"
+echo "[$(date)] Deploying apps..." | tee -a "$LOG_FILE"
 
-mkdir -p "$LOG_DIR" "$DEPLOY_DIR"
-
-echo "[$(date)] Deploying $APP_NAME..." | tee -a "$LOG_FILE"
-
-# Check if source directory exists
-if [ ! -d "$SOURCE_DIR" ]; then
-    echo "[ERROR] Source directory not found: $SOURCE_DIR" | tee -a "$LOG_FILE"
-    echo "Please run build.sh first!" | tee -a "$LOG_FILE"
+# Basic checks
+if [ ! -d "$PUBLISH_ROOT" ]; then
+    echo "[ERROR] Publish directory not found: $PUBLISH_ROOT" | tee -a "$LOG_FILE"
     exit 1
 fi
 
-# Stop the application service
-echo "[$(date)] Stopping $APP_NAME service..." | tee -a "$LOG_FILE"
-$SUDO systemctl stop $APP_NAME || echo "[WARNING] Service $APP_NAME not found or already stopped" | tee -a "$LOG_FILE"
+# Stop the application services (if they exist)
+echo "[$(date)] Stopping services..." | tee -a "$LOG_FILE"
+$SUDO systemctl stop $APP_NAME_SCHEDULING || echo "[INFO] $APP_NAME_SCHEDULING service not found or already stopped" | tee -a "$LOG_FILE"
+$SUDO systemctl stop $APP_NAME_WEBAPI || echo "[INFO] $APP_NAME_WEBAPI service not found or already stopped" | tee -a "$LOG_FILE"
 
-# Backup current deployment (if exists)
+# Backup current deployment
 if [ -d "$DEPLOY_DIR" ] && [ "$(ls -A $DEPLOY_DIR)" ]; then
     BACKUP_DIR="$DEPLOY_DIR.backup.$TIMESTAMP"
     echo "[$(date)] Creating backup: $BACKUP_DIR" | tee -a "$LOG_FILE"
     $SUDO cp -r "$DEPLOY_DIR" "$BACKUP_DIR"
 fi
 
-# Deploy new version
+# Deploy new version: copy WebApi and SchedulingService directories
 echo "[$(date)] Copying files to $DEPLOY_DIR..." | tee -a "$LOG_FILE"
 $SUDO mkdir -p "$DEPLOY_DIR"
-$SUDO cp -r "$SOURCE_DIR"/* "$DEPLOY_DIR/"
+$SUDO rm -rf "$DEPLOY_DIR"/*
+
+$SUDO mkdir -p "$DEPLOY_DIR/WebApi"
+$SUDO mkdir -p "$DEPLOY_DIR/SchedulingService"
+
+$SUDO cp -r "$PUBLISH_ROOT/WebApi"/* "$DEPLOY_DIR/WebApi/"
+$SUDO cp -r "$PUBLISH_ROOT/SchedulingService"/* "$DEPLOY_DIR/SchedulingService/"
 
 # Set proper permissions
 echo "[$(date)] Setting permissions..." | tee -a "$LOG_FILE"
 $SUDO chown -R www-data:www-data "$DEPLOY_DIR"
 $SUDO chmod -R 755 "$DEPLOY_DIR"
 
-# Start the application service
-echo "[$(date)] Starting $APP_NAME service..." | tee -a "$LOG_FILE"
-$SUDO systemctl start $APP_NAME
+# Start the services (if unit files exist)
+echo "[$(date)] Starting services..." | tee -a "$LOG_FILE"
+$SUDO systemctl start $APP_NAME_WEBAPI || echo "[WARNING] Could not start $APP_NAME_WEBAPI - ensure the service unit exists" | tee -a "$LOG_FILE"
+$SUDO systemctl start $APP_NAME_SCHEDULING || echo "[WARNING] Could not start $APP_NAME_SCHEDULING - ensure the service unit exists" | tee -a "$LOG_FILE"
 
-# Verify service is running
+# Verify service(s) status
 sleep 2
-if $SUDO systemctl is-active --quiet $APP_NAME; then
-    echo "[$(date)] Deployment completed successfully! Service is running." | tee -a "$LOG_FILE"
+if $SUDO systemctl is-active --quiet $APP_NAME_WEBAPI; then
+    echo "[$(date)] $APP_NAME_WEBAPI is running." | tee -a "$LOG_FILE"
 else
-    echo "[ERROR] Service failed to start! Check logs with: sudo journalctl -u $APP_NAME" | tee -a "$LOG_FILE"
-    exit 1
+    echo "[WARNING] $APP_NAME_WEBAPI not running" | tee -a "$LOG_FILE"
+fi
+
+if $SUDO systemctl is-active --quiet $APP_NAME_SCHEDULING; then
+    echo "[$(date)] $APP_NAME_SCHEDULING is running." | tee -a "$LOG_FILE"
+else
+    echo "[WARNING] $APP_NAME_SCHEDULING not running" | tee -a "$LOG_FILE"
 fi
 
 echo "[$(date)] Deployment log saved to: $LOG_FILE"
