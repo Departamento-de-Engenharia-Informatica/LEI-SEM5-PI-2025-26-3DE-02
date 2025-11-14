@@ -53,7 +53,7 @@ public class DockSystemTests : IClassFixture<DockSystemTestsFixture>
 
         // Assert
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        var content = await response.Content.ReadFromJsonAsync<Domain.Dock.Dock>(DockSystemTestsFixture.JsonOptions);
+        var content = await response.Content.ReadFromJsonAsync<DockDto>(DockSystemTestsFixture.JsonOptions);
         Assert.NotNull(content);
         Assert.Equal(dto.Name, content.Name);
         Assert.Equal(dto.Length, content.Length);
@@ -82,9 +82,9 @@ public class DockSystemTests : IClassFixture<DockSystemTestsFixture>
         var response = await _client.PostAsJsonAsync("/api/dock", dto);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        var content = await response.Content.ReadFromJsonAsync<Domain.Dock.Dock>(DockSystemTestsFixture.JsonOptions);
+        var content = await response.Content.ReadFromJsonAsync<DockDto>(DockSystemTestsFixture.JsonOptions);
         Assert.NotNull(content);
-        Assert.Single(content.AllowedVesselTypes);
+        Assert.Single(content.AllowedVesselTypeIds);
     }
 
     [Fact]
@@ -135,7 +135,7 @@ public class DockSystemTests : IClassFixture<DockSystemTestsFixture>
     #region Update Tests
 
     [Fact]
-    public async Task PUT_UpdateDock_ValidData_Returns204NoContent()
+    public async Task PUT_UpdateDock_ValidData_Returns200Ok()
     {
         // Arrange - Register first
         var registerDto = new CreateDockDto
@@ -176,12 +176,11 @@ public class DockSystemTests : IClassFixture<DockSystemTestsFixture>
         var response = await _client.PutAsJsonAsync($"/api/dock/{id}", updateDto);
 
         // Assert
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-
-        // Verify the update persisted
-        var getResponse = await _client.GetAsync($"/api/dock/{id}");
-        var updated = await getResponse.Content.ReadFromJsonAsync<Domain.Dock.Dock>(DockSystemTestsFixture.JsonOptions);
-        Assert.Equal("E2E Updated Dock", updated?.Name);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var updated = await response.Content.ReadFromJsonAsync<DockDto>(DockSystemTestsFixture.JsonOptions);
+        Assert.NotNull(updated);
+        Assert.Equal("E2E Updated Dock", updated.Name);
+        Assert.Equal(180.0, updated.Length);
     }
 
     [Fact]
@@ -283,7 +282,7 @@ public class DockSystemTests : IClassFixture<DockSystemTestsFixture>
 
         // Assert
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var content = await response.Content.ReadFromJsonAsync<List<Domain.Dock.Dock>>(DockSystemTestsFixture.JsonOptions);
+        var content = await response.Content.ReadFromJsonAsync<List<DockDto>>(DockSystemTestsFixture.JsonOptions);
         Assert.NotNull(content);
         Assert.NotEmpty(content);
     }
@@ -317,8 +316,9 @@ public class DockSystemTests : IClassFixture<DockSystemTestsFixture>
 
         // Assert
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var content = await response.Content.ReadFromJsonAsync<Domain.Dock.Dock>(DockSystemTestsFixture.JsonOptions);
-        Assert.Equal("E2E Get By ID Dock", content?.Name);
+        var content = await response.Content.ReadFromJsonAsync<DockDto>(DockSystemTestsFixture.JsonOptions);
+        Assert.NotNull(content);
+        Assert.Equal("E2E Get By ID Dock", content.Name);
     }
 
     [Fact]
@@ -370,22 +370,16 @@ public class DockSystemTests : IClassFixture<DockSystemTestsFixture>
 
         // Assert
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var content = await response.Content.ReadFromJsonAsync<List<Domain.Dock.Dock>>(DockSystemTestsFixture.JsonOptions);
+        var content = await response.Content.ReadFromJsonAsync<List<DockDto>>(DockSystemTestsFixture.JsonOptions);
         Assert.NotNull(content);
         Assert.True(content.Count >= 2);
-        Assert.All(content, d => Assert.Contains("North", d.Name + d.Location.Terminal));
+        Assert.All(content, d => Assert.Contains("North", d.Name + d.Terminal));
     }
 
     [Fact]
     public async Task GET_SearchDocks_ByVesselType_ReturnsCompatibleDocks()
     {
-        // Arrange - First, get all docks to find the vessel type ID from a seeded dock
-        // The fixture seeds a VesselType "Container Ship"
-        // We need to find its actual ID by querying the API
-        var allDocksResponse = await _client.GetAsync("/api/dock");
-        var allDocks = await allDocksResponse.Content.ReadFromJsonAsync<List<Domain.Dock.Dock>>(DockSystemTestsFixture.JsonOptions);
-        
-        // Register a dock with vessel type - we'll use ID 1 which should be the seeded vessel type
+        // Arrange - Register a dock with vessel type - we'll use ID 1 which should be the seeded vessel type
         await _client.PostAsJsonAsync("/api/dock", new CreateDockDto
         {
             Name = "E2E Container Specific Dock",
@@ -406,11 +400,11 @@ public class DockSystemTests : IClassFixture<DockSystemTestsFixture>
 
         // Assert
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var content = await response.Content.ReadFromJsonAsync<List<Domain.Dock.Dock>>(DockSystemTestsFixture.JsonOptions);
+        var content = await response.Content.ReadFromJsonAsync<List<DockDto>>(DockSystemTestsFixture.JsonOptions);
         Assert.NotNull(content);
         Assert.NotEmpty(content);
-        // Check by vessel type name instead of ID to avoid null reference issues
-        Assert.All(content, d => Assert.Contains(d.AllowedVesselTypes, vt => vt.Name == "Container Ship"));
+        // Check that all returned docks have the vessel type ID 1
+        Assert.All(content, d => Assert.Contains(1, d.AllowedVesselTypeIds));
     }
 
     [Fact]
@@ -421,7 +415,7 @@ public class DockSystemTests : IClassFixture<DockSystemTestsFixture>
 
         // Assert
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var content = await response.Content.ReadFromJsonAsync<List<Domain.Dock.Dock>>(DockSystemTestsFixture.JsonOptions);
+        var content = await response.Content.ReadFromJsonAsync<List<DockDto>>(DockSystemTestsFixture.JsonOptions);
         Assert.NotNull(content);
         Assert.NotEmpty(content);
     }

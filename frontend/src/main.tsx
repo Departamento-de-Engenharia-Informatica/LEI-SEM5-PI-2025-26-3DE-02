@@ -4,7 +4,7 @@ import { BrowserRouter } from 'react-router-dom'
 import App from './App'
 import './global.css'
 import './i18n'
-import { Toaster } from "@/components/ui/toaster";
+import { Toaster } from "@/presentation/components/ui/toaster";
 
 const container = document.getElementById('root')!
 const root = createRoot(container)

@@ -3,30 +3,24 @@ using Application.Staff.Dtos;
 // Mapping inlined — removed dependency on Application.Staff.Mappers
 using Domain.Staff;
 using Microsoft.AspNetCore.Mvc;
+using WebApi.Filters;
 
 namespace WebApi.Controllers;
 
-/// <summary>
-/// Controller HTTP para operações de StaffMember (endpoints REST).
-/// Tradução leve entre DTOs e o serviço de aplicação.
-/// </summary>
+
 [ApiController]
 [Route("api/[controller]")]
 public class StaffMemberController(IStaffMemberService service) : ControllerBase
 {
-    /// <summary>
-    /// Endpoint POST para registar um novo StaffMember.
-    /// Aceita um <see cref="CreateStaffMemberDto"/> e retorna 201 com o recurso criado.
-    /// </summary>
+
     [HttpPost]
+    [AuthorizeRole("Administrator", "LogisticsOperator")]
     public async Task<IActionResult> Register([FromBody] CreateStaffMemberDto dto)
     {
         if (!ModelState.IsValid)
             return BadRequest(ModelState);
 
-        // Validate and convert incoming DTO fields to domain value objects here so
-        // malformed inputs produce a clean 400 Bad Request instead of an exception
-        // bubbling up to the global middleware (which logs stack traces).
+
         try
         {
             var typedId = new Domain.Staff.StaffMemberId(dto.Id);
@@ -61,16 +55,13 @@ public class StaffMemberController(IStaffMemberService service) : ControllerBase
         }
         catch (ArgumentException ex)
         {
-            // Bad format for id/email/phone/operational window — return 400 without
-            // bubbling a full exception to the global handler (avoids error-level logs)
+ 
             return BadRequest(new { error = ex.Message });
         }
     }
 
-    /// <summary>
-    /// Endpoint PUT para actualizar um StaffMember existente pelo id de rota.
-    /// </summary>
     [HttpPut("{id}")]
+    [AuthorizeRole("Administrator", "LogisticsOperator")]
     public async Task<IActionResult> Update(string id, [FromBody] UpdateStaffMemberDto dto)
     {
         if (!ModelState.IsValid)
@@ -102,10 +93,9 @@ public class StaffMemberController(IStaffMemberService service) : ControllerBase
         return Ok(response);
     }
 
-    /// <summary>
-    /// Endpoint PATCH para desativar um StaffMember.
-    /// </summary>
+
     [HttpPatch("{id}/deactivate")]
+    [AuthorizeRole("Administrator", "LogisticsOperator")]
     public async Task<IActionResult> Deactivate(string id)
     {
         var typedId = new Domain.Staff.StaffMemberId(id);
@@ -113,10 +103,9 @@ public class StaffMemberController(IStaffMemberService service) : ControllerBase
         return Ok();
     }
 
-    /// <summary>
-    /// Endpoint PATCH para reativar um StaffMember previamente desativado.
-    /// </summary>
+
     [HttpPatch("{id}/reactivate")]
+    [AuthorizeRole("Administrator", "LogisticsOperator")]
     public async Task<IActionResult> Reactivate(string id)
     {
         var typedId = new Domain.Staff.StaffMemberId(id);
@@ -124,9 +113,7 @@ public class StaffMemberController(IStaffMemberService service) : ControllerBase
         return Ok();
     }
 
-    /// <summary>
-    /// Endpoint GET para obter um StaffMember por id.
-    /// </summary>
+
     [HttpGet("{id}")]
     public async Task<IActionResult> GetById(string id)
     {
@@ -151,9 +138,7 @@ public class StaffMemberController(IStaffMemberService service) : ControllerBase
         return Ok(dto);
     }
 
-    /// <summary>
-    /// Endpoint GET de pesquisa de StaffMembers; suporta filtros querystring (id, name, status).
-    /// </summary>
+
     [HttpGet]
     public async Task<IActionResult> Search(
         [FromQuery] string? id = null, 
@@ -178,5 +163,3 @@ public class StaffMemberController(IStaffMemberService service) : ControllerBase
         return Ok(dtos);
     }
 }
-
-// Request DTOs moved to Application.Staff.Dtos

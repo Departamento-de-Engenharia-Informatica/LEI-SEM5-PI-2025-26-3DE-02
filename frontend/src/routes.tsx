@@ -1,102 +1,144 @@
-import React from 'react'
-import {Routes, Route, Navigate} from 'react-router-dom'
-import Dashboard from './pages/Dashboard'
-import Login from './pages/Login'
-import VesselsPage from './pages/officer/Vessels'
-import Port3D from './pages/Port3D'
-import Forbidden from './pages/Forbidden'
-import ProtectedRoute from './components/ProtectedRoute'
-import VesselTypesPage from './pages/officer/VesselTypes';
-import DocksPage from './pages/officer/Docks';
-import RepresentativesPage from '@/pages/officer/Representatives';
-import OrganizationsPage from '@/pages/officer/Organizations';
-import QualificationsPage from '@/pages/operator/Qualifications';
+import React from 'react';
+import { Routes, Route, Navigate } from 'react-router-dom';
+import Dashboard from '@/presentation/pages/Dashboard';
+import { LoginPage, GoogleCallbackPage, UserManagementPage, ActivationPage } from '@/modules/auth';
+import VesselsPage from '@/modules/vessel-record';
+import Port3D from '@/presentation/pages/Port3D';
+import Forbidden from '@/presentation/pages/Forbidden';
+import ProtectedRoute from '@/presentation/components/ProtectedRoute';
+import VesselTypesPage from '@/modules/vessel-type';
+import DocksPage from '@/modules/dock';
+import RepresentativesPage from '@/modules/representative';
+import OrganizationsPage from '@/modules/organization';
+import QualificationsPage from '@/modules/qualification';
+import StaffMembersPage from '@/modules/staff-member';
+import ResourcesPage from '@/modules/resource';
+import StorageAreasPage from '@/modules/storage-area';
 
 const AppRoutes: React.FC = () => {
-    return (
-        <Routes>
-            <Route path="/login" element={<Login/>}/>
+  return (
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/auth/callback" element={<GoogleCallbackPage />} />
+      <Route path="/activate" element={<ActivationPage />} />
 
-            {/* Dashboard: any authenticated role */}
-            <Route
-                path="/"
-                element={
-                    <ProtectedRoute>
-                        <Dashboard/>
-                    </ProtectedRoute>
-                }
-            />
+      {/* Dashboard: any authenticated role */}
+      <Route
+        path="/"
+        element={
+          <ProtectedRoute>
+            <Dashboard />
+          </ProtectedRoute>
+        }
+      />
 
-            {/* Vessels: admin and operator */}
-            <Route
-                path="/officer/vessels"
-                element={
-                    <ProtectedRoute allowedRoles={['Administrator', 'Port Authority Officer']}>
-                        <VesselsPage/>
-                    </ProtectedRoute>
-                }
-            />
+      {/* Vessels: admin and operator */}
+      <Route
+        path="/officer/vessels"
+        element={
+          <ProtectedRoute allowedRoles={['Administrator', 'PortAuthorityOfficer']}>
+            <VesselsPage />
+          </ProtectedRoute>
+        }
+      />
 
-            {/* VesselTypes: admin and operator */}
-            <Route
-                path="/officer/vessel-types"
-                element={
-                    <ProtectedRoute allowedRoles={['Administrator', 'Port Authority Officer']}>
-                        <VesselTypesPage/>
-                    </ProtectedRoute>
-                }
-            />
+      {/* VesselTypes: admin and operator */}
+      <Route
+        path="/officer/vessel-types"
+        element={
+          <ProtectedRoute allowedRoles={['Administrator', 'PortAuthorityOfficer']}>
+            <VesselTypesPage />
+          </ProtectedRoute>
+        }
+      />
 
-          <Route
-            path="/officer/docks"
-            element={
-              <ProtectedRoute allowedRoles={['Administrator', 'Port Authority Officer']}>
-                <DocksPage/>
-              </ProtectedRoute>
-            }
-          />
+      <Route
+        path="/officer/docks"
+        element={
+          <ProtectedRoute allowedRoles={['Administrator', 'PortAuthorityOfficer']}>
+            <DocksPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/officer/storage-areas"
+        element={
+          <ProtectedRoute allowedRoles={['Administrator', 'PortAuthorityOfficer']}>
+            <StorageAreasPage />
+          </ProtectedRoute>
+        }
+      />
 
-          <Route
-            path="/officer/representatives"
-            element={
-              <ProtectedRoute allowedRoles={['Administrator', 'Port Authority Officer']}>
-                <RepresentativesPage/>
-              </ProtectedRoute>
-            }
-          />
 
-          <Route
-            path="/officer/organizations"
-            element={
-              <ProtectedRoute allowedRoles={['Administrator', 'Port Authority Officer']}>
-                <OrganizationsPage/>
-              </ProtectedRoute>
-            }
-          />
+      <Route
+        path="/officer/representatives"
+        element={
+          <ProtectedRoute allowedRoles={['Administrator', 'PortAuthorityOfficer']}>
+            <RepresentativesPage />
+          </ProtectedRoute>
+        }
+      />
 
-          <Route
-            path="/operator/qualifications"
-            element={
-              <ProtectedRoute allowedRoles={['Administrator', 'Logistics Operator']}>
-                <QualificationsPage/>
-              </ProtectedRoute>
-            }
-          />
+      <Route
+        path="/officer/organizations"
+        element={
+          <ProtectedRoute allowedRoles={['Administrator', 'PortAuthorityOfficer']}>
+            <OrganizationsPage />
+          </ProtectedRoute>
+        }
+      />
 
-            {/* 3D Port View: all authenticated users */}
-            <Route
-                path="/port3d"
-                element={
-                    <ProtectedRoute allowedRoles={['Administrator', 'Logistics Operator', 'viewer']}>
-                        <Port3D/>
-                    </ProtectedRoute>
-                }
-            />
+      <Route
+        path="/operator/qualifications"
+        element={
+          <ProtectedRoute allowedRoles={['Administrator', 'LogisticsOperator']}>
+            <QualificationsPage />
+          </ProtectedRoute>
+        }
+      />
 
-            <Route path="/forbidden" element={<Forbidden/>}/>
-            <Route path="*" element={<Navigate to="/" replace/>}/>
-        </Routes>
-    )
-}
+      <Route
+        path="/operator/staffMembers"
+        element={
+          <ProtectedRoute allowedRoles={['Administrator', 'LogisticsOperator']}>
+            <StaffMembersPage />
+          </ProtectedRoute>
+        }
+      />
 
-export default AppRoutes
+      <Route
+        path="/operator/resources"
+        element={
+          <ProtectedRoute allowedRoles={['Administrator', 'LogisticsOperator']}>
+            <ResourcesPage />
+          </ProtectedRoute>
+        }
+      />
+
+      {/* User Management: admin only */}
+      <Route
+        path="/admin/users"
+        element={
+          <ProtectedRoute allowedRoles={['Administrator']}>
+            <UserManagementPage />
+          </ProtectedRoute>
+        }
+      />
+
+      {/* 3D Port View: all authenticated users */}
+      <Route
+        path="/port3d"
+        element={
+          <ProtectedRoute allowedRoles={['Administrator', 'LogisticsOperator']}>
+            <Port3D />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route path="/forbidden" element={<Forbidden />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+};
+
+export default AppRoutes;

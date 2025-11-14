@@ -12,7 +12,15 @@
     "staff": "Funcionários",
     "storage": "Áreas de Armazenamento",
     "port3d": "Vista 3D do Porto",
-    "vesselTypes": "Tipos de Embarcações"
+    "vesselTypes": "Tipos de Embarcações",
+    "docks": "Docas",
+    "storageAreas": "Áreas de Armazenamento",
+    "representatives": "Representantes",
+    "organizations": "Organizações",
+    "qualifications": "Qualificações",
+    "staffMembers": "Membros da Equipa",
+    "resources": "Recursos",
+    "userManagement": "Gestão de Utilizadores"
   },
   "dashboard": {
     "quickAccess": "Acesso Rápido",

@@ -1,12 +1,19 @@
 import React from 'react';
 import {
-  HomeIcon,
-  UsersIcon,
-  CubeIcon,
-  ArchiveBoxIcon,
-  ViewfinderCircleIcon,
-} from '@heroicons/react/24/outline';
-import { Role } from '@/types/User';
+  Home,
+  Ship,
+  Anchor,
+  Users,
+  Building2,
+  Award,
+  UserCog,
+  Boxes,
+  Map,
+  Layers,
+  ShieldCheck,
+  Warehouse,
+} from 'lucide-react';
+import { Role } from '@/domain/auth/entities/User';
 
 export type MenuItem = {
   to: string;
@@ -19,57 +26,86 @@ const menu: MenuItem[] = [
   {
     to: '/',
     labelKey: 'menu.dashboard',
-    icon: <HomeIcon />,
-    roles: ['Administrator', 'Logistics Operator', 'viewer', 'Port Authority Officer'],
+    icon: <Home className="w-5 h-5" />,
+    roles: ['Administrator', 'LogisticsOperator', 'PortAuthorityOfficer'],
   },
   {
     to: '/officer/vessels',
     labelKey: 'menu.vessels',
-    icon: <CubeIcon />,
-    roles: ['Administrator', 'Port Authority Officer'],
+    icon: <Ship className="w-5 h-5" />,
+    roles: ['Administrator', 'PortAuthorityOfficer'],
   },
   {
     to: '/officer/vessel-types',
     labelKey: 'menu.vesselTypes',
-    icon: <CubeIcon />,
-    roles: ['Administrator', 'Port Authority Officer'],
+    icon: <Layers className="w-5 h-5" />,
+    roles: ['Administrator', 'PortAuthorityOfficer'],
   },
   {
     to: '/officer/docks',
     labelKey: 'menu.docks',
-    icon: <CubeIcon />,
-    roles: ['Administrator', 'Port Authority Officer'],
+    icon: <Anchor className="w-5 h-5" />,
+    roles: ['Administrator', 'PortAuthorityOfficer'],
+  },
+  {
+    to: '/officer/storage-areas',
+    labelKey: 'menu.storageAreas',
+    icon: <Warehouse className="w-5 h-5" />,
+    roles: ['Administrator', 'PortAuthorityOfficer'],
   },
   {
     to: '/officer/representatives',
     labelKey: 'menu.representatives',
-    icon: <CubeIcon />,
-    roles: ['Administrator', 'Port Authority Officer'],
+    icon: <Users className="w-5 h-5" />,
+    roles: ['Administrator', 'PortAuthorityOfficer'],
   },
   {
     to: '/officer/organizations',
     labelKey: 'menu.organizations',
-    icon: <CubeIcon />,
-    roles: ['Administrator', 'Port Authority Officer'],
+    icon: <Building2 className="w-5 h-5" />,
+    roles: ['Administrator', 'PortAuthorityOfficer'],
   },
   {
     to: '/operator/qualifications',
     labelKey: 'menu.qualifications',
-    icon: <CubeIcon />,
-    roles: ['Administrator', 'Logistics Operator'],
+    icon: <Award className="w-5 h-5" />,
+    roles: ['Administrator', 'LogisticsOperator'],
   },
-  { to: '/staff', labelKey: 'menu.staff', icon: <UsersIcon />, roles: ['Administrator'] },
+  {
+    to: '/operator/staffMembers',
+    labelKey: 'menu.staffMembers',
+    icon: <UserCog className="w-5 h-5" />,
+    roles: ['Administrator', 'LogisticsOperator'],
+  },
+  {
+    to: '/operator/resources',
+    labelKey: 'menu.resources',
+    icon: <Boxes className="w-5 h-5" />,
+    roles: ['Administrator', 'LogisticsOperator'],
+  },
+  {
+    to: '/admin/users',
+    labelKey: 'menu.userManagement',
+    icon: <ShieldCheck className="w-5 h-5" />,
+    roles: ['Administrator'],
+  },
+  {
+    to: '/staff',
+    labelKey: 'menu.staff',
+    icon: <Users className="w-5 h-5" />,
+    roles: ['Administrator']
+  },
   {
     to: '/storage',
     labelKey: 'menu.storage',
-    icon: <ArchiveBoxIcon />,
-    roles: ['Administrator', 'Logistics Operator'],
+    icon: <Boxes className="w-5 h-5" />,
+    roles: ['Administrator', 'LogisticsOperator'],
   },
   {
     to: '/port3d',
     labelKey: 'menu.port3d',
-    icon: <ViewfinderCircleIcon />,
-    roles: ['Administrator', 'Logistics Operator', 'viewer', 'Port Authority Officer'],
+    icon: <Map className="w-5 h-5" />,
+    roles: ['Administrator', 'LogisticsOperator', 'PortAuthorityOfficer'],
   },
 ];
 

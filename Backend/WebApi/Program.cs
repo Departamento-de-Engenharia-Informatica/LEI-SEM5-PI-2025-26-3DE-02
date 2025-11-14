@@ -6,8 +6,12 @@ using Application.Vessel;
 using Application.VesselVisit;
 using Domain.Dock;
 using Domain.ShippingAgent;
+using Domain.Auth;
 using Application.ShippingAgent;
+using Application.Auth;
+using Application.Auth.Providers;
 using Infrastructure.ShippingAgent;
+using Infrastructure.Auth;
 using Domain.Resource;
 using Domain.Staff;
 using Domain.StorageArea;
@@ -28,11 +32,22 @@ using Domain.Shared;
 using PrologConnector.Models;
 using PrologConnector.Services;
 
+using WebApi.Configuration;
+using WebApi.Filters;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication.Google;
+using Microsoft.IdentityModel.Tokens;
+using System.Text;
+
 var builder = WebApplication.CreateBuilder(args);
 {
     builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
     builder.Services.AddProblemDetails();
-    builder.Services.AddControllers()
+    builder.Services.AddControllers(options =>
+        {
+            options.Filters.Add<AuthorizationFilter>();
+        })
         .AddJsonOptions(options => { options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()); });
 
     builder.Services.AddOpenApi();
@@ -40,15 +55,91 @@ var builder = WebApplication.CreateBuilder(args);
     builder.Services.AddDbContext<ApplicationDbContext>(options =>
         options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
+    var appUrlSettings = builder.Configuration.GetSection(AppUrlSettings.SectionName).Get<AppUrlSettings>();
+    if (appUrlSettings != null)
+    {
+        appUrlSettings.Validate();
+        builder.Services.AddSingleton(appUrlSettings);
+    }
+    else
+    {
+        appUrlSettings = new AppUrlSettings();
+        builder.Services.AddSingleton(appUrlSettings);
+    }
+
     builder.Services.AddCors(options =>
     {
         options.AddPolicy("AllowFrontend", policy =>
         {
-            policy.WithOrigins("http://localhost:5173")
+            policy.WithOrigins(appUrlSettings.FrontendUrl)
                 .AllowAnyHeader()
                 .AllowAnyMethod();
         });
     });
+    
+    builder.Services.AddHttpClient();
+    
+    var authSettings = builder.Configuration.GetSection(AuthSettings.SectionName).Get<AuthSettings>();
+    if (authSettings != null)
+    {
+        authSettings.Validate();
+        builder.Services.AddSingleton(authSettings);
+        builder.Logging.AddConsole();
+        builder.Services.AddLogging();
+    }
+    
+    builder.Services.AddAuthentication(options =>
+    {
+        options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+        options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+    })
+    .AddJwtBearer(options =>
+    {
+        var jwtSettings = authSettings!.Jwt;
+        var key = Encoding.UTF8.GetBytes(jwtSettings.SecretKey);
+        
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            ValidIssuer = jwtSettings.Issuer,
+            ValidAudience = jwtSettings.Audience,
+            IssuerSigningKey = new SymmetricSecurityKey(key),
+            ClockSkew = TimeSpan.Zero
+        };
+
+        options.Events = new JwtBearerEvents
+        {
+            OnAuthenticationFailed = context =>
+            {
+                context.HttpContext.Items["AuthenticationError"] = context.Exception.Message;
+                return Task.CompletedTask;
+            }
+        };
+    })
+    .AddGoogle(options =>
+    {
+        options.ClientId = authSettings!.Google.ClientId;
+        options.ClientSecret = authSettings.Google.ClientSecret;
+        options.SignInScheme = CookieAuthenticationDefaults.AuthenticationScheme;
+        options.SaveTokens = true;
+    })
+    .AddCookie();
+
+    builder.Services.AddAuthorization();
+    
+    builder.Services.AddScoped<ITokenService, TokenService>();
+    builder.Services.AddScoped<IEmailService, EmailService>();
+    builder.Services.AddScoped<IAuthenticationService, AuthenticationService>();
+    
+    builder.Services.AddScoped<IUserRepository, UserRepository>();
+    builder.Services.AddScoped<IUserCredentialRepository, UserCredentialRepository>();
+    builder.Services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+    builder.Services.AddScoped<IActivationTokenRepository, ActivationTokenRepository>();
+    
+    builder.Services.AddScoped<IAuthenticationProvider, GoogleAuthenticationProvider>();
     
     builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
     
@@ -89,26 +180,42 @@ var builder = WebApplication.CreateBuilder(args);
 
 var app = builder.Build();
 {
-    // Enable OpenAPI documentation in all environments
+    var logger = app.Services.GetRequiredService<ILogger<Program>>();
+    var authSettings = app.Services.GetService<AuthSettings>();
+    
+    if (authSettings != null)
+    {
+        logger.LogInformation("Google OAuth configured with ClientId: {ClientId}", authSettings.Google.ClientId);
+        logger.LogInformation("JWT configured with Issuer: {Issuer}, Audience: {Audience}", 
+            authSettings.Jwt.Issuer, 
+            authSettings.Jwt.Audience);
+    }
+    else
+    {
+        logger.LogWarning("Authentication configuration not found");
+    }
+
     app.MapOpenApi();
     app.MapScalarApiReference();
 
     app.UseExceptionHandler();
     app.UseHttpsRedirection();
     
-    // Serve static files (frontend) from wwwroot
     app.UseStaticFiles();
     
     app.UseCors("AllowFrontend");
+    
+    app.UseAuthentication();
+    app.UseMiddleware<AuthenticationMiddleware>();
     app.UseAuthorization();
     
     app.MapControllers();
     
-    // Serve index.html for SPA routing
-    app.MapFallbackToFile("index.html");
+    // Only use fallback for non-API routes (for SPA routing)
+    // Comment out if not serving a frontend from this API
+    // app.MapFallbackToFile("index.html").RequireHost("*:5000");
     
     app.Run();
 }
 
-// Make Program accessible for integration tests
 public partial class Program { }

@@ -1,11 +1,32 @@
 export type Role = 
-    | "Port Authority Officer"
-    | "Shipping Agent Representative"
-    | "Logistics Operator"
+    | "NoPermission"
     | "Administrator"
-    | "viewer";
+    | "PortAuthorityOfficer"
+    | "ShippingAgent"
+    | "LogisticsOperator";
 
 export interface User {
-  username: string;
+  id: string;
+  email: string;
+  name: string;
   role: Role;
+}
+
+export interface AuthResponse {
+  accessToken: string;
+  refreshToken: string;
+  accessTokenExpiresIn: number; // seconds
+  refreshTokenExpiresIn: number; // seconds
+  user: User;
+}
+
+export interface TokenData {
+  accessToken: string;
+  refreshToken: string;
+  accessTokenExpiresAt: number; // timestamp in ms
+  refreshTokenExpiresAt: number; // timestamp in ms
+}
+
+export interface RefreshTokenRequest {
+  refreshToken: string;
 }

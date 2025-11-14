@@ -2,6 +2,7 @@ using Application.Staff;
 using Application.Staff.Dtos;
 using Domain.Staff;
 using Microsoft.AspNetCore.Mvc;
+using WebApi.Filters;
 
 namespace WebApi.Controllers;
 
@@ -16,6 +17,7 @@ public class QualificationsController : ControllerBase
     }
 
     [HttpPost]
+    [AuthorizeRole("Administrator", "LogisticsOperator")]
     public async Task<IActionResult> Create([FromBody] CreateQualificationDto cmd)
     {
         if (!ModelState.IsValid)
@@ -37,6 +39,7 @@ public class QualificationsController : ControllerBase
     }
 
     [HttpPut("{id}")]
+    [AuthorizeRole("Administrator", "LogisticsOperator")]
     public async Task<IActionResult> Update(Guid id, [FromBody] UpdateQualificationDto cmd)
     {
         if (!ModelState.IsValid)

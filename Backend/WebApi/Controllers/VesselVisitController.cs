@@ -3,6 +3,7 @@ using Application.VesselVisit.Dtos;
 using Domain.ShippingAgent;
 using Domain.VesselVisit;
 using Microsoft.AspNetCore.Mvc;
+using WebApi.Filters;
 
 namespace WebApi.Controllers;
 
@@ -68,6 +69,7 @@ public class VesselVisitController : ControllerBase
     }
     
     [HttpPost]
+    [AuthorizeRole("Administrator", "ShippingAgent")]
     public async Task<ActionResult<VesselVisitDto>> Create([FromBody] CreateVesselVisitDto dto)
     {
         var vesselVisit = await _service.Create(dto, dto.ShippingAgentRepresentativeId);
@@ -80,6 +82,7 @@ public class VesselVisitController : ControllerBase
     }
     
     [HttpPatch("{id}")]
+    [AuthorizeRole("Administrator", "ShippingAgent")]
     public async Task<ActionResult<VesselVisitDto>> Update(int id, [FromBody] UpdateVesselVisitDto dto, [FromQuery] int representativeId)
     {
         var updated = await _service.Update(id, dto, representativeId);
@@ -87,6 +90,7 @@ public class VesselVisitController : ControllerBase
     }
     
     [HttpPost("{id}/submit")]
+    [AuthorizeRole("Administrator", "ShippingAgent")]
     public async Task<ActionResult<VesselVisitDto>> Submit(
         int id,
         [FromQuery] int representativeId)
@@ -97,6 +101,7 @@ public class VesselVisitController : ControllerBase
 
     
     [HttpPost("{id}/approve")]
+    [AuthorizeRole("Administrator", "PortAuthorityOfficer")]
     public async Task<ActionResult<VesselVisitDto>> Approve(int id, [FromBody] ApproveVesselVisitDto dto)
     {
         var approved = await _service.Approve(id, dto);
@@ -104,6 +109,7 @@ public class VesselVisitController : ControllerBase
     }
     
     [HttpPost("{id}/reject")]
+    [AuthorizeRole("Administrator", "PortAuthorityOfficer")]
     public async Task<ActionResult<VesselVisitDto>> Reject(int id, [FromBody] RejectVesselVisitDto dto)
     {
         var rejected = await _service.Reject(id, dto);
@@ -118,6 +124,7 @@ public class VesselVisitController : ControllerBase
     }
 
     [HttpPost("{id}/cargo-manifests")]
+    [AuthorizeRole("Administrator", "ShippingAgent")]
     public async Task<ActionResult<VesselVisitDto>> AddCargoManifest(
         int id, 
         [FromBody] CreateCargoManifestDto dto, [FromQuery] int representativeId)
@@ -127,6 +134,7 @@ public class VesselVisitController : ControllerBase
     }
     
     [HttpDelete("{id}/cargo-manifests/{type}")]
+    [AuthorizeRole("Administrator", "ShippingAgent")]
     public async Task<ActionResult<VesselVisitDto>> RemoveCargoManifest(
         int id, 
         ManifestType type, [FromQuery] int representativeId)
@@ -136,6 +144,7 @@ public class VesselVisitController : ControllerBase
     }
     
     [HttpPost("{id}/crew-members")]
+    [AuthorizeRole("Administrator", "ShippingAgent")]
     public async Task<ActionResult<VesselVisitDto>> AddCrewMembers(
         int id, 
         [FromBody] List<CreateCrewMemberDto> crewMembers, [FromQuery] int representativeId)

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Application.ShippingAgent;
 using Domain.ShippingAgent;
 using Application.ShippingAgent.Dtos;
+using WebApi.Filters;
 
 [Route("api/organization")]
 [ApiController]
@@ -23,6 +24,7 @@ public class OrganizationController(IOrganizationService service) : ControllerBa
     }
     
     [HttpPost]
+    [AuthorizeRole("Administrator", "PortAuthorityOfficer")]
     public async Task<ActionResult<OrganizationResponseDto>> RegisterRepresentative([FromBody] CreateOrganizationDto newOrganization)
     {
         var organization = await service.RegisterOrganization(newOrganization);
@@ -34,6 +36,7 @@ public class OrganizationController(IOrganizationService service) : ControllerBa
     }
 
     [HttpPut("{id}")]
+    [AuthorizeRole("Administrator", "PortAuthorityOfficer")]
     public async Task<IActionResult> UpdateOrganization(string id, UpdateOrganizationDto dto)
     {
         await service.UpdateOrganization(new OrganizationId(id), dto);
@@ -41,6 +44,7 @@ public class OrganizationController(IOrganizationService service) : ControllerBa
     }
 
     [HttpPut("add-representative/{organizationId}/{representativeId:int}")]
+    [AuthorizeRole("Administrator", "PortAuthorityOfficer")]
     public async Task<IActionResult> AddRepresentativeToOrganization(string organizationId, int representativeId)
     {
         await service.AddRepresentativeToOrganization(new OrganizationId(organizationId), representativeId);
@@ -48,6 +52,7 @@ public class OrganizationController(IOrganizationService service) : ControllerBa
     }
     
     [HttpPut("remove-representative/{organizationId}/{representativeId:int}")]
+    [AuthorizeRole("Administrator", "PortAuthorityOfficer")]
     public async Task<IActionResult> RemoveRepresentativeFromOrganization(string organizationId, int representativeId)
     {
         await service.RemoveRepresentativeFromOrganization(new OrganizationId(organizationId), representativeId);
