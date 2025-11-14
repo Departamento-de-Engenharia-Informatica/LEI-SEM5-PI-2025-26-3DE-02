@@ -1,7 +1,7 @@
 import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import Dashboard from '@/presentation/pages/Dashboard';
-import Login from '@/presentation/pages/Login';
+import { LoginPage, GoogleCallbackPage } from '@/modules/auth';
 import VesselsPage from '@/modules/vessel-record';
 import Port3D from '@/presentation/pages/Port3D';
 import Forbidden from '@/presentation/pages/Forbidden';
@@ -13,13 +13,12 @@ import OrganizationsPage from '@/modules/organization';
 import QualificationsPage from '@/modules/qualification';
 import StaffMembersPage from '@/modules/staff-member';
 import ResourcesPage from '@/modules/resource';
-import GoogleCallback from '@/presentation/pages/GoogleCallback'
 
 const AppRoutes: React.FC = () => {
   return (
     <Routes>
-      <Route path="/login" element={<Login />} />
-      <Route path="/auth/callback" element={<GoogleCallback/>}/>
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/auth/callback" element={<GoogleCallbackPage />} />
 
       {/* Dashboard: any authenticated role */}
       <Route

@@ -129,6 +129,9 @@ var builder = WebApplication.CreateBuilder(args);
     builder.Services.AddScoped<IUserRepository, UserRepository>();
     builder.Services.AddScoped<IUserService, UserService>();
     builder.Services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+    builder.Services.AddScoped<IActivationTokenRepository, ActivationTokenRepository>();
+    builder.Services.AddScoped<IActivationService, ActivationService>();
+    builder.Services.AddScoped<IEmailService, EmailService>();
     
     builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
     
@@ -197,7 +200,9 @@ var app = builder.Build();
     
     app.MapControllers();
     
-    app.MapFallbackToFile("index.html");
+    // Only use fallback for non-API routes (for SPA routing)
+    // Comment out if not serving a frontend from this API
+    // app.MapFallbackToFile("index.html").RequireHost("*:5000");
     
     app.Run();
 }

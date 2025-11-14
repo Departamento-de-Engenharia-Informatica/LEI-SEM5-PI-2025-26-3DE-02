@@ -27,6 +27,18 @@ public class User : Entity<UserId>, IAggregateRoot
         IsActive = true;
     }
 
+    public User(UserId id, string googleId, string email, string name, Role role, bool isActive)
+    {
+        Id = id ?? throw new ArgumentNullException(nameof(id));
+        GoogleId = googleId ?? throw new ArgumentNullException(nameof(googleId));
+        Email = email ?? throw new ArgumentNullException(nameof(email));
+        Name = name ?? throw new ArgumentNullException(nameof(name));
+        Role = role;
+        CreatedAt = DateTime.UtcNow;
+        UpdatedAt = DateTime.UtcNow;
+        IsActive = isActive;
+    }
+
     public void UpdateRole(Role newRole)
     {
         Role = newRole;

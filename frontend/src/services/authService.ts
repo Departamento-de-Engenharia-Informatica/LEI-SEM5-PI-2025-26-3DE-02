@@ -1,5 +1,5 @@
 import api from "@/infrastructure/api";
-import { AuthResponse, RefreshTokenRequest } from '@/types/User'
+import { AuthResponse, RefreshTokenRequest } from '@/domain/auth/entities/User'
 
 export const authService = {
   /**

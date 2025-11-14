@@ -1,5 +1,5 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios'
-import { AuthResponse, RefreshTokenRequest, TokenData } from '@/types/User'
+import { AuthResponse, RefreshTokenRequest, TokenData } from '@/domain/auth/entities/User'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api'
 

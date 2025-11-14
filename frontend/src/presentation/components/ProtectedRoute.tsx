@@ -1,7 +1,7 @@
 import React from 'react'
 import { Navigate } from 'react-router-dom'
 import { useAuth} from '@/contexts/AuthContext'
-import { Role } from '@/types/User'
+import { Role } from '@/domain/auth/entities/User'
 import { LoadingSpinner } from './ui/loading-spinner'
 
 type ProtectedRouteProps = {

@@ -7,10 +7,12 @@ namespace Application.Auth;
 public class UserService : IUserService
 {
     private readonly IUserRepository _userRepository;
+    private readonly IActivationService _activationService;
 
-    public UserService(IUserRepository userRepository)
+    public UserService(IUserRepository userRepository, IActivationService activationService)
     {
         _userRepository = userRepository;
+        _activationService = activationService;
     }
 
     public async Task<UserDto?> GetUserByIdAsync(string id)
@@ -40,8 +42,16 @@ public class UserService : IUserService
         if (!Enum.TryParse<Role>(roleString, out var role))
             throw new BadRequestHttpException("Invalid role");
 
+        var previousRole = user.Role;
         user.UpdateRole(role);
         await _userRepository.UpdateAsync(user);
+
+        if (previousRole == Role.NoPermission && role != Role.NoPermission)
+        {
+            user.Deactivate();
+            await _userRepository.UpdateAsync(user);
+            await _activationService.CreateActivationTokenAsync(id);
+        }
 
         return UserDto.FromDomain(user);
     }

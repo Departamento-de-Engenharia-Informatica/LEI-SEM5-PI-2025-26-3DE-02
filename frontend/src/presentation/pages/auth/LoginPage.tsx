@@ -1,11 +1,11 @@
 import React from 'react'
 import { Navigate } from 'react-router-dom'
-import { useAuth } from '@/contexts/AuthContext'
+import { useAuth } from '@/presentation/hooks/auth/useAuth'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/presentation/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/presentation/components/ui/card'
 
-const Login: React.FC = () => {
+const LoginPage: React.FC = () => {
   const { loginWithGoogle, isLoading, isAuthenticated } = useAuth()
   const { t } = useTranslation()
 
@@ -93,4 +93,4 @@ const Login: React.FC = () => {
   )
 }
 
-export default Login
+export default LoginPage

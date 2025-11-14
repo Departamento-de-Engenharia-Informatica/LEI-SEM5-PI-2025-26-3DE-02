@@ -16,15 +16,18 @@ namespace WebApi.Controllers;
 public class AuthController : ControllerBase
 {
     private readonly IAuthService _authService;
+    private readonly IActivationService _activationService;
     private readonly ILogger<AuthController> _logger;
     private readonly AppUrlSettings _appUrlSettings;
 
     public AuthController(
         IAuthService authService,
+        IActivationService activationService,
         ILogger<AuthController> logger,
         AppUrlSettings appUrlSettings)
     {
         _authService = authService;
+        _activationService = activationService;
         _logger = logger;
         _appUrlSettings = appUrlSettings;
     }
@@ -156,6 +159,58 @@ public class AuthController : ControllerBase
         {
             _logger.LogError(ex, "Error revoking all tokens");
             return StatusCode(500, new { message = "An error occurred" });
+        }
+    }
+
+    [HttpGet("activation/validate")]
+    [SkipAuthentication]
+    public async Task<ActionResult<ActivationTokenValidationDto>> ValidateActivationToken([FromQuery] string token)
+    {
+        try
+        {
+            var result = await _activationService.ValidateActivationTokenAsync(token);
+            return Ok(result);
+        }
+        catch (Domain.Common.BadRequestHttpException ex)
+        {
+            _logger.LogWarning(ex, "Invalid activation token");
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (Domain.Common.NotFoundHttpException ex)
+        {
+            _logger.LogWarning(ex, "Activation token not found");
+            return NotFound(new { message = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error validating activation token");
+            return StatusCode(500, new { message = "An error occurred while validating the token" });
+        }
+    }
+
+    [HttpPost("activation/complete")]
+    [SkipAuthentication]
+    public async Task<ActionResult<ActivationCompleteResponseDto>> CompleteActivation([FromBody] ActivationCompleteRequestDto request)
+    {
+        try
+        {
+            var result = await _activationService.CompleteActivationAsync(request);
+            return Ok(result);
+        }
+        catch (Domain.Common.BadRequestHttpException ex)
+        {
+            _logger.LogWarning(ex, "Invalid activation request");
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (Domain.Common.NotFoundHttpException ex)
+        {
+            _logger.LogWarning(ex, "Activation token not found");
+            return NotFound(new { message = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error completing activation");
+            return StatusCode(500, new { message = "An error occurred while completing activation" });
         }
     }
 }

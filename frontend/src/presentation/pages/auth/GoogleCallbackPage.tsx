@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { useAuth } from '@/contexts/AuthContext'
+import { useAuth } from '@/presentation/hooks/auth/useAuth'
 import { LoadingSpinner } from '@/presentation/components/ui/loading-spinner'
-import { AuthResponse } from '@/types/User'
+import { AuthResponse } from '@/domain/auth/entities/User'
 
-const GoogleCallback: React.FC = () => {
+const GoogleCallbackPage: React.FC = () => {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { handleGoogleCallback } = useAuth()
@@ -90,4 +90,4 @@ const GoogleCallback: React.FC = () => {
   )
 }
 
-export default GoogleCallback
+export default GoogleCallbackPage

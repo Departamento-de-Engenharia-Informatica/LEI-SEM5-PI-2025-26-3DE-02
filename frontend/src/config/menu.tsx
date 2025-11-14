@@ -11,7 +11,7 @@ import {
   Map,
   Layers,
 } from 'lucide-react';
-import { Role } from '@/types/User';
+import { Role } from '@/domain/auth/entities/User';
 
 export type MenuItem = {
   to: string;

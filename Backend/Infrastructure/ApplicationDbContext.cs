@@ -34,6 +34,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<VesselVisitEntity> VesselVisits { get; set; } = null!;
     public DbSet<User> Users { get; set; } = null!;
     public DbSet<RefreshToken> RefreshTokens { get; set; } = null!;
+    public DbSet<ActivationToken> ActivationTokens { get; set; } = null!;
 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -41,6 +42,7 @@ public class ApplicationDbContext : DbContext
         // Auth
         modelBuilder.ApplyConfiguration(new UserConfiguration());
         modelBuilder.ApplyConfiguration(new RefreshTokenConfiguration());
+        modelBuilder.ApplyConfiguration(new ActivationTokenConfiguration());
 
         // Qualification mapping moved to configuration class
         modelBuilder.ApplyConfiguration(new Infrastructure.Staff.QualificationConfiguration());
