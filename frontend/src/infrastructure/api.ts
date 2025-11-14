@@ -57,10 +57,11 @@ const isTokenExpired = (expiresAt: number): boolean => {
 // Request interceptor: Attach JWT token
 api.interceptors.request.use(
   async (config: InternalAxiosRequestConfig) => {
-    // Skip auth for refresh endpoint and login endpoints
+    // Skip auth for refresh endpoint, login endpoints, and activation endpoints
     if (config.url?.includes('/auth/refresh') || 
         config.url?.includes('/auth/login') ||
-        config.url?.includes('/auth/callback')) {
+        config.url?.includes('/auth/callback') ||
+        config.url?.includes('/auth/activation')) {
       return config
     }
 

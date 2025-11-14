@@ -10,6 +10,7 @@ import {
   Boxes,
   Map,
   Layers,
+  ShieldCheck,
 } from 'lucide-react';
 import { Role } from '@/domain/auth/entities/User';
 
@@ -74,6 +75,12 @@ const menu: MenuItem[] = [
     labelKey: 'menu.resources',
     icon: <Boxes className="w-5 h-5" />,
     roles: ['Administrator', 'LogisticsOperator'],
+  },
+  {
+    to: '/admin/users',
+    labelKey: 'menu.userManagement',
+    icon: <ShieldCheck className="w-5 h-5" />,
+    roles: ['Administrator'],
   },
   {
     to: '/staff',

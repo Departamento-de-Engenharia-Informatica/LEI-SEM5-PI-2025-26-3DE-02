@@ -1,7 +1,7 @@
 import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import Dashboard from '@/presentation/pages/Dashboard';
-import { LoginPage, GoogleCallbackPage } from '@/modules/auth';
+import { LoginPage, GoogleCallbackPage, UserManagementPage, ActivationPage } from '@/modules/auth';
 import VesselsPage from '@/modules/vessel-record';
 import Port3D from '@/presentation/pages/Port3D';
 import Forbidden from '@/presentation/pages/Forbidden';
@@ -19,6 +19,7 @@ const AppRoutes: React.FC = () => {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/auth/callback" element={<GoogleCallbackPage />} />
+      <Route path="/activate" element={<ActivationPage />} />
 
       {/* Dashboard: any authenticated role */}
       <Route
@@ -100,6 +101,16 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute allowedRoles={['Administrator', 'LogisticsOperator']}>
             <ResourcesPage />
+          </ProtectedRoute>
+        }
+      />
+
+      {/* User Management: admin only */}
+      <Route
+        path="/admin/users"
+        element={
+          <ProtectedRoute allowedRoles={['Administrator']}>
+            <UserManagementPage />
           </ProtectedRoute>
         }
       />

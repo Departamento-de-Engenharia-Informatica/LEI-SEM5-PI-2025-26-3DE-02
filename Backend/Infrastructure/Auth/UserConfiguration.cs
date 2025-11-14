@@ -16,13 +16,6 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
                 value => new UserId(value))
             .ValueGeneratedOnAdd();
 
-        builder.Property(u => u.GoogleId)
-            .IsRequired()
-            .HasMaxLength(255);
-
-        builder.HasIndex(u => u.GoogleId)
-            .IsUnique();
-
         builder.Property(u => u.Email)
             .IsRequired()
             .HasMaxLength(255);

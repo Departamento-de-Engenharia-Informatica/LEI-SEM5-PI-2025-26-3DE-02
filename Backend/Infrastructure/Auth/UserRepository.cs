@@ -17,11 +17,6 @@ public class UserRepository : IUserRepository
         return await _context.Users.FindAsync(id);
     }
 
-    public async Task<User?> GetByGoogleIdAsync(string googleId)
-    {
-        return await _context.Users.FirstOrDefaultAsync(u => u.GoogleId == googleId);
-    }
-
     public async Task<User?> GetByEmailAsync(string email)
     {
         return await _context.Users.FirstOrDefaultAsync(u => u.Email == email);
@@ -29,7 +24,7 @@ public class UserRepository : IUserRepository
 
     public async Task<List<User>> GetAllAsync()
     {
-        return await _context.Users.Where(u => u.IsActive).OrderBy(u => u.Name).ToListAsync();
+        return await _context.Users.OrderBy(u => u.Name).ToListAsync();
     }
 
     public async Task<User> AddAsync(User user)
@@ -51,7 +46,7 @@ public class UserRepository : IUserRepository
         var user = await GetByIdAsync(id);
         if (user != null)
         {
-            user.Deactivate();
+            _context.Users.Remove(user);
             await _context.SaveChangesAsync();
         }
     }

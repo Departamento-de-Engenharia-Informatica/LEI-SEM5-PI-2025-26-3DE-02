@@ -1,4 +1,3 @@
-using Application.Auth.Dtos;
 using Domain.Auth;
 
 namespace Application.Auth;

@@ -37,3 +37,5 @@ export { useAuth, getTokenData, saveTokenData, clearAuthData } from '@/presentat
 // Presentation Layer - Pages
 export { default as LoginPage } from '@/presentation/pages/auth/LoginPage';
 export { default as GoogleCallbackPage } from '@/presentation/pages/auth/GoogleCallbackPage';
+export { default as UserManagementPage } from '@/presentation/pages/auth/UserManagementPage';
+export { default as ActivationPage } from '@/presentation/pages/auth/ActivationPage';

@@ -12,7 +12,14 @@
     "staff": "Staff Members",
     "storage": "Storage Areas",
     "port3d": "3D Port View",
-    "vesselTypes": "Vessel Types"
+    "vesselTypes": "Vessel Types",
+    "docks": "Docks",
+    "representatives": "Representatives",
+    "organizations": "Organizations",
+    "qualifications": "Qualifications",
+    "staffMembers": "Staff Members",
+    "resources": "Resources",
+    "userManagement": "User Management"
   },
   "dashboard": {
     "quickAccess": "Quick Access",

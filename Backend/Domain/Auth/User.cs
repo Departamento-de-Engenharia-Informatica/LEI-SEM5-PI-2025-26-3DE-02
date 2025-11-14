@@ -4,9 +4,8 @@ using Domain.Shared;
 
 public class User : Entity<UserId>, IAggregateRoot
 {
-    public string GoogleId { get; private set; }
-    public string Email { get; private set; }
-    public string Name { get; private set; }
+    public string Email { get; private set; } = string.Empty;
+    public string Name { get; private set; } = string.Empty;
     public Role Role { get; private set; }
     public DateTime CreatedAt { get; private set; }
     public DateTime UpdatedAt { get; private set; }
@@ -15,10 +14,9 @@ public class User : Entity<UserId>, IAggregateRoot
 
     protected User() { }
 
-    public User(UserId id, string googleId, string email, string name, Role role = Role.NoPermission)
+    public User(UserId id, string email, string name, Role role = Role.NoPermission)
     {
         Id = id ?? throw new ArgumentNullException(nameof(id));
-        GoogleId = googleId ?? throw new ArgumentNullException(nameof(googleId));
         Email = email ?? throw new ArgumentNullException(nameof(email));
         Name = name ?? throw new ArgumentNullException(nameof(name));
         Role = role;
@@ -27,10 +25,9 @@ public class User : Entity<UserId>, IAggregateRoot
         IsActive = true;
     }
 
-    public User(UserId id, string googleId, string email, string name, Role role, bool isActive)
+    public User(UserId id, string email, string name, Role role, bool isActive)
     {
         Id = id ?? throw new ArgumentNullException(nameof(id));
-        GoogleId = googleId ?? throw new ArgumentNullException(nameof(googleId));
         Email = email ?? throw new ArgumentNullException(nameof(email));
         Name = name ?? throw new ArgumentNullException(nameof(name));
         Role = role;

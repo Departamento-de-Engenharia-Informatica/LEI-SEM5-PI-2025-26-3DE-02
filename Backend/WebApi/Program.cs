@@ -9,6 +9,7 @@ using Domain.ShippingAgent;
 using Domain.Auth;
 using Application.ShippingAgent;
 using Application.Auth;
+using Application.Auth.Providers;
 using Infrastructure.ShippingAgent;
 using Infrastructure.Auth;
 using Domain.Resource;
@@ -73,6 +74,8 @@ var builder = WebApplication.CreateBuilder(args);
         });
     });
     
+    builder.Services.AddHttpClient();
+    
     var authSettings = builder.Configuration.GetSection(AuthSettings.SectionName).Get<AuthSettings>();
     if (authSettings != null)
     {
@@ -125,13 +128,15 @@ var builder = WebApplication.CreateBuilder(args);
     builder.Services.AddAuthorization();
     
     builder.Services.AddScoped<ITokenService, TokenService>();
-    builder.Services.AddScoped<IAuthService, AuthService>();
+    builder.Services.AddScoped<IEmailService, EmailService>();
+    builder.Services.AddScoped<IAuthenticationService, AuthenticationService>();
+    
     builder.Services.AddScoped<IUserRepository, UserRepository>();
-    builder.Services.AddScoped<IUserService, UserService>();
+    builder.Services.AddScoped<IUserCredentialRepository, UserCredentialRepository>();
     builder.Services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
     builder.Services.AddScoped<IActivationTokenRepository, ActivationTokenRepository>();
-    builder.Services.AddScoped<IActivationService, ActivationService>();
-    builder.Services.AddScoped<IEmailService, EmailService>();
+    
+    builder.Services.AddScoped<IAuthenticationProvider, GoogleAuthenticationProvider>();
     
     builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
     

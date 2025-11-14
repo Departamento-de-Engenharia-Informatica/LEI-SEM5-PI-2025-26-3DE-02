@@ -35,14 +35,15 @@ public class ApplicationDbContext : DbContext
     public DbSet<User> Users { get; set; } = null!;
     public DbSet<RefreshToken> RefreshTokens { get; set; } = null!;
     public DbSet<ActivationToken> ActivationTokens { get; set; } = null!;
+    public DbSet<UserCredential> UserCredentials { get; set; } = null!;
 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        // Auth
         modelBuilder.ApplyConfiguration(new UserConfiguration());
         modelBuilder.ApplyConfiguration(new RefreshTokenConfiguration());
         modelBuilder.ApplyConfiguration(new ActivationTokenConfiguration());
+        modelBuilder.ApplyConfiguration(new UserCredentialConfiguration());
 
         // Qualification mapping moved to configuration class
         modelBuilder.ApplyConfiguration(new Infrastructure.Staff.QualificationConfiguration());

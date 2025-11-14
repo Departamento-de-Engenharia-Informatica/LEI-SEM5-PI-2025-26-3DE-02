@@ -2,7 +2,6 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
-using Application.Auth.Dtos;
 using Domain.Auth;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
@@ -20,7 +19,7 @@ public class TokenService : ITokenService
         _tokenHandler = new JwtSecurityTokenHandler();
     }
 
-    public async Task<Dtos.TokenValidationResult> ValidateTokenAsync(string token)
+    public async Task<TokenValidationResult> ValidateTokenAsync(string token)
     {
         try
         {
@@ -29,7 +28,7 @@ public class TokenService : ITokenService
             
             if (string.IsNullOrWhiteSpace(secretKey))
             {
-                return new Dtos.TokenValidationResult 
+                return new TokenValidationResult 
                 { 
                     IsValid = false, 
                     ErrorMessage = "JWT secret not configured" 
@@ -60,7 +59,7 @@ public class TokenService : ITokenService
                 role = parsedRole;
             }
 
-            return new Dtos.TokenValidationResult
+            return new TokenValidationResult
             {
                 IsValid = true,
                 UserId = userId,
@@ -71,7 +70,7 @@ public class TokenService : ITokenService
         }
         catch (SecurityTokenExpiredException)
         {
-            return new Dtos.TokenValidationResult 
+            return new TokenValidationResult 
             { 
                 IsValid = false, 
                 ErrorMessage = "Token has expired" 
@@ -79,7 +78,7 @@ public class TokenService : ITokenService
         }
         catch (Exception ex)
         {
-            return new Dtos.TokenValidationResult 
+            return new TokenValidationResult 
             { 
                 IsValid = false, 
                 ErrorMessage = $"Token validation failed: {ex.Message}" 

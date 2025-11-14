@@ -9,11 +9,12 @@ interface EntityListHeaderProps {
   description?: string;
   searchQuery: string;
   onSearchChange: (value: string) => void;
-  onAdd: () => void;
+  onAdd?: () => void;
   addButtonText?: string;
   searchPlaceholder?: string;
   icon?: LucideIcon;
   extraActions?: ReactNode;
+  showAddButton?: boolean;
 }
 
 export function EntityListHeader({
@@ -25,6 +26,7 @@ export function EntityListHeader({
   searchPlaceholder = 'Search...',
   icon: Icon,
   extraActions,
+  showAddButton = true,
 }: EntityListHeaderProps) {
   return (
     <>
@@ -47,13 +49,15 @@ export function EntityListHeader({
               />
             </div>
             {extraActions}
-            <Button
-              className="gap-2 bg-blue-600 text-white hover:bg-primary/90"
-              onClick={onAdd}
-            >
-              <Plus className="h-4 w-4" />
-              {addButtonText}
-            </Button>
+            {showAddButton && onAdd && (
+              <Button
+                className="gap-2 bg-blue-600 text-white hover:bg-primary/90"
+                onClick={onAdd}
+              >
+                <Plus className="h-4 w-4" />
+                {addButtonText}
+              </Button>
+            )}
           </div>
         </CardContent>
       </Card>

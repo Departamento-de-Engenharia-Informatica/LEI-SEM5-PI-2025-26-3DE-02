@@ -1,5 +1,4 @@
 using Application.Auth;
-using Application.Auth.Dtos;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -8,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using WebApi.Configuration;
 using WebApi.Filters;
 using WebApi.Middleware;
+using Domain.Auth;
 
 namespace WebApi.Controllers;
 
@@ -15,31 +15,34 @@ namespace WebApi.Controllers;
 [Route("api/[controller]")]
 public class AuthController : ControllerBase
 {
-    private readonly IAuthService _authService;
-    private readonly IActivationService _activationService;
+    private readonly Application.Auth.IAuthenticationService _authService;
     private readonly ILogger<AuthController> _logger;
     private readonly AppUrlSettings _appUrlSettings;
 
     public AuthController(
-        IAuthService authService,
-        IActivationService activationService,
+        Application.Auth.IAuthenticationService authService,
         ILogger<AuthController> logger,
         AppUrlSettings appUrlSettings)
     {
         _authService = authService;
-        _activationService = activationService;
         _logger = logger;
         _appUrlSettings = appUrlSettings;
     }
 
     [HttpGet("login/google")]
     [SkipAuthentication]
-    public IActionResult LoginGoogle()
+    public IActionResult LoginGoogle([FromQuery] string? state)
     {
         var properties = new AuthenticationProperties
         {
             RedirectUri = Url.Action(nameof(GoogleCallback))
         };
+        
+        // Store state in authentication properties to retrieve after Google auth
+        if (!string.IsNullOrWhiteSpace(state))
+        {
+            properties.Items["state"] = state;
+        }
         
         return Challenge(properties, GoogleDefaults.AuthenticationScheme);
     }
@@ -73,11 +76,62 @@ public class AuthController : ControllerBase
                 return Redirect($"{_appUrlSettings.FrontendUrl}/login?error=missing_claims");
             }
 
-            var authResponse = await _authService.AuthenticateWithGoogleAsync(
-                googleId,
-                email,
-                name ?? email
-            );
+            // Check if this is an activation callback
+            string? state = null;
+            authenticateResult.Properties?.Items.TryGetValue("state", out state);
+            if (!string.IsNullOrWhiteSpace(state))
+            {
+                try
+                {
+                    var stateData = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(state);
+                    if (stateData != null && stateData.ContainsKey("activationToken"))
+                    {
+                        var activationToken = stateData["activationToken"];
+                        _logger.LogInformation("Processing activation for token");
+
+                        // Complete the activation
+                        var activationRequest = new ActivationCompleteRequestDto
+                        {
+                            Token = activationToken,
+                            Email = email,
+                            ExternalId = googleId
+                        };
+
+                        var activationResponse = await _authService.CompleteActivationAsync(activationRequest);
+
+                        _logger.LogInformation("User {Email} activated successfully", email);
+
+                        // Serialize activation response with tokens
+                        var activationTokenData = System.Text.Json.JsonSerializer.Serialize(new
+                        {
+                            accessToken = activationResponse.AccessToken,
+                            refreshToken = activationResponse.RefreshToken,
+                            accessTokenExpiresIn = activationResponse.AccessTokenExpiresIn,
+                            refreshTokenExpiresIn = activationResponse.RefreshTokenExpiresIn,
+                            user = new
+                            {
+                                id = activationResponse.User?.Id,
+                                email = activationResponse.User?.Email,
+                                name = activationResponse.User?.Name,
+                                role = activationResponse.User?.Role
+                            }
+                        });
+                        
+                        var encodedActivationTokenData = Uri.EscapeDataString(activationTokenData);
+                        var activationFrontendUrl = $"{_appUrlSettings.FrontendUrl}/auth/callback?data={encodedActivationTokenData}";
+                        
+                        _logger.LogInformation("Redirecting to frontend with activation tokens");
+                        return Redirect(activationFrontendUrl);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Error processing activation state");
+                    // Continue with normal login if activation fails
+                }
+            }
+
+            var authResponse = await _authService.AuthenticateAsync(AuthProvider.Google, googleId, email, name ?? email);
 
             _logger.LogInformation("User {Email} logged in successfully", email);
 
@@ -168,7 +222,7 @@ public class AuthController : ControllerBase
     {
         try
         {
-            var result = await _activationService.ValidateActivationTokenAsync(token);
+            var result = await _authService.ValidateActivationTokenAsync(token);
             return Ok(result);
         }
         catch (Domain.Common.BadRequestHttpException ex)
@@ -194,7 +248,7 @@ public class AuthController : ControllerBase
     {
         try
         {
-            var result = await _activationService.CompleteActivationAsync(request);
+            var result = await _authService.CompleteActivationAsync(request);
             return Ok(result);
         }
         catch (Domain.Common.BadRequestHttpException ex)
