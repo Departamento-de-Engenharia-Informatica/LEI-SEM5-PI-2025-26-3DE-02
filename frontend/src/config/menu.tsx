@@ -11,6 +11,7 @@ import {
   Map,
   Layers,
   ShieldCheck,
+  Warehouse,
 } from 'lucide-react';
 import { Role } from '@/domain/auth/entities/User';
 
@@ -44,6 +45,12 @@ const menu: MenuItem[] = [
     to: '/officer/docks',
     labelKey: 'menu.docks',
     icon: <Anchor className="w-5 h-5" />,
+    roles: ['Administrator', 'PortAuthorityOfficer'],
+  },
+  {
+    to: '/officer/storage-areas',
+    labelKey: 'menu.storageAreas',
+    icon: <Warehouse className="w-5 h-5" />,
     roles: ['Administrator', 'PortAuthorityOfficer'],
   },
   {

@@ -13,6 +13,7 @@ import OrganizationsPage from '@/modules/organization';
 import QualificationsPage from '@/modules/qualification';
 import StaffMembersPage from '@/modules/staff-member';
 import ResourcesPage from '@/modules/resource';
+import StorageAreasPage from '@/modules/storage-area';
 
 const AppRoutes: React.FC = () => {
   return (
@@ -59,6 +60,15 @@ const AppRoutes: React.FC = () => {
           </ProtectedRoute>
         }
       />
+      <Route
+        path="/officer/storage-areas"
+        element={
+          <ProtectedRoute allowedRoles={['Administrator', 'PortAuthorityOfficer']}>
+            <StorageAreasPage />
+          </ProtectedRoute>
+        }
+      />
+
 
       <Route
         path="/officer/representatives"
