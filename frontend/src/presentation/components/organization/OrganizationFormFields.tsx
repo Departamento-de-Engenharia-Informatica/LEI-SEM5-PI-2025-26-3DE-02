@@ -79,7 +79,7 @@ export function OrganizationFormFields({ form, isSubmitting, isEditing }: Organi
         <FormInputField
           control={form.control}
           name="representativeId"
-          label="Representative ID (Optional)"
+          label="Representative ID"
           type="number"
           disabled={isSubmitting}
         />

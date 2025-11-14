@@ -14,7 +14,7 @@ const GoogleCallback: React.FC = () => {
     const handleCallback = async () => {
       try {
         console.log('GoogleCallback: Processing authentication...')
-        
+
         // Check for error in URL
         const errorParam = searchParams.get('error')
         if (errorParam) {

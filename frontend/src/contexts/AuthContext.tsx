@@ -1,8 +1,8 @@
 import React, { createContext, useContext, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { User, AuthResponse } from "@/types/User"
-import { saveTokenData, clearAuthData, getTokenData } from '@/services/api'
-import api from '@/services/api'
+import { saveTokenData, clearAuthData, getTokenData } from "@/infrastructure/api";
+import api from "@/infrastructure/api";
 
 type AuthContextType = {
   isAuthenticated: boolean
