@@ -37,7 +37,6 @@ const GoogleCallbackPage: React.FC = () => {
             console.log('GoogleCallback: Parsed auth response:', {
               hasAccessToken: !!authResponse.accessToken,
               hasRefreshToken: !!authResponse.refreshToken,
-              user: authResponse.user
             })
 
             if (authResponse.accessToken && authResponse.refreshToken && authResponse.user) {

@@ -147,7 +147,8 @@ public class AuthController : ControllerBase
                     id = authResponse.User.Id,
                     email = authResponse.User.Email,
                     name = authResponse.User.Name,
-                    role = authResponse.User.Role
+                    role = authResponse.User.Role,
+                    isActive = authResponse.User.IsActive
                 }
             });
             
@@ -265,6 +266,50 @@ public class AuthController : ControllerBase
         {
             _logger.LogError(ex, "Error completing activation");
             return StatusCode(500, new { message = "An error occurred while completing activation" });
+        }
+    }
+
+    [HttpGet("me")]
+    public async Task<ActionResult<UserDto>> GetCurrentUser()
+    {
+        try
+        {
+            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            
+            if (string.IsNullOrWhiteSpace(userId))
+            {
+                _logger.LogWarning("User ID not found in token claims");
+                return Unauthorized(new { message = "Invalid authentication token" });
+            }
+
+            var user = await _authService.GetUserByIdAsync(userId);
+            
+            if (user == null)
+            {
+                _logger.LogWarning("User {UserId} not found", userId);
+                return NotFound(new { message = "User not found" });
+            }
+
+            // Check if user is active
+            if (!user.IsActive)
+            {
+                _logger.LogWarning("Inactive user {UserId} attempted to access profile", userId);
+                return StatusCode(403, new { message = "Access denied. User account is inactive." });
+            }
+
+            // Check if user has a valid role (not NoPermission)
+            if (user.Role == Role.NoPermission.ToString())
+            {
+                _logger.LogWarning("User {UserId} has no assigned role", userId);
+                return StatusCode(403, new { message = "Access denied. No role assigned to this user." });
+            }
+
+            return Ok(user);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error retrieving current user profile");
+            return StatusCode(500, new { message = "An error occurred while retrieving user profile" });
         }
     }
 }
