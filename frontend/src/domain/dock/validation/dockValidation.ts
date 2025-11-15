@@ -16,10 +16,10 @@ export const dockValidationSchema = z.object({
   x: z.coerce.number(),
   y: z.coerce.number(),
   z: z.coerce.number(),
-  length: z.coerce.number().min(0.01, 'Length must be at least 0.01'),
-  depth: z.coerce.number().min(0.01, 'Depth must be at least 0.01'),
-  maxDraft: z.coerce.number().min(0.01, 'Max draft must be at least 0.01'),
-  numberOfSTSCranes: z.coerce.number().min(0, 'Number of STS cranes must be at least 0'),
+  length: z.coerce.number().min(0.01, 'Length must be positive'),
+  depth: z.coerce.number().min(0.01, 'Depth must be positive'),
+  maxDraft: z.coerce.number().min(0.01, 'Max draft must be positive'),
+  numberOfSTSCranes: z.coerce.number().min(0, 'Number of STS cranes must be positive'),
   allowedVesselTypeIds: z.array(z.coerce.number()).optional(),
 });
 

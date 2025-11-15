@@ -10,7 +10,7 @@ export const storageAreaValidationSchema = z.object({
     .max(200, 'Location must be at most 200 characters'),
   maxCapacityTEU: z.coerce
     .number()
-    .min(1, 'Max capacity must be at least 1 TEU'),
+    .min(1, 'Maximum capacity must be greater than zero'),
   currentOccupancyTEU: z.coerce
     .number()
     .min(0, 'Current occupancy cannot be negative'),
@@ -23,7 +23,13 @@ export const storageAreaValidationSchema = z.object({
     message: 'Current occupancy cannot exceed max capacity',
     path: ['currentOccupancyTEU'],
   }
-);
+).refine(
+  (data) => data.servesAllDocks || (data.associatedDocks.length > 0),
+  {
+    message: 'At least one associated dock must be selected if not serving all docks',
+    path: ['associatedDocks'],
+  }
+)
 
 export type StorageAreaValidationData = z.infer<typeof storageAreaValidationSchema>;
 
