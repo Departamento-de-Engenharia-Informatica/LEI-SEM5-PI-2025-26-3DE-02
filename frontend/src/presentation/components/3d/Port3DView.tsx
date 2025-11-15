@@ -80,7 +80,7 @@ const Port3DView = () => {
 
     const scene = new THREE.Scene()
     scene.background = new THREE.Color('#8ec5ff')
-    scene.fog = new THREE.Fog(0x8ec5ff, 200, 700)
+    scene.fog = new THREE.Fog(0x8ec5ff, 300, 1200)
 
     const camera = new THREE.PerspectiveCamera(60, clientWidth / clientHeight, 0.1, 1000)
     camera.position.set(80, 60, 80)
@@ -88,31 +88,32 @@ const Port3DView = () => {
     const controls = new OrbitControls(camera, renderer.domElement)
     controls.enableDamping = true
     controls.dampingFactor = 0.05
-    controls.minDistance = 30
-    controls.maxDistance = 200
+    controls.minDistance = 80
+    controls.maxDistance = 700
     controls.maxPolarAngle = Math.PI / 2.1
     controls.target.set(0, 0, 0)
 
-    scene.add(new THREE.AmbientLight(0xffffff, 0.4))
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.4)
+    scene.add(ambientLight)
 
-    const directional = new THREE.DirectionalLight(0xffffff, 1)
-    directional.position.set(50, 50, 25)
-    directional.castShadow = true
-    directional.shadow.mapSize.set(2048, 2048)
-    const shadowCam = directional.shadow.camera as THREE.OrthographicCamera
+    const sunLight = new THREE.DirectionalLight(0xffffff, 1)
+    sunLight.position.set(50, 50, 25)
+    sunLight.castShadow = true
+    sunLight.shadow.mapSize.set(2048, 2048)
+    const shadowCam = sunLight.shadow.camera as THREE.OrthographicCamera
     const shadowRange = 120
     shadowCam.left = -shadowRange
     shadowCam.right = shadowRange
     shadowCam.top = shadowRange
     shadowCam.bottom = -shadowRange
-    scene.add(directional)
+    scene.add(sunLight)
 
-    const hemisphere = new THREE.HemisphereLight('#87CEEB', '#654321', 0.3)
-    scene.add(hemisphere)
+    const hemisphereLight = new THREE.HemisphereLight('#87CEEB', '#654321', 0.3)
+    scene.add(hemisphereLight)
 
-    const accent = new THREE.PointLight('#ffffff', 0.5, 150)
-    accent.position.set(0, 30, 0)
-    scene.add(accent)
+    const accentLight = new THREE.PointLight('#ffffff', 0.5, 150)
+    accentLight.position.set(0, 30, 0)
+    scene.add(accentLight)
 
     const sky = new Sky()
     sky.scale.setScalar(450000)
@@ -123,7 +124,7 @@ const Port3DView = () => {
     sky.material.uniforms.mieDirectionalG.value = 0.8
     scene.add(sky)
 
-    const grid = new THREE.GridHelper(200, 20, new THREE.Color('#3b82f6'), new THREE.Color('#6b7280'))
+    const grid = new THREE.GridHelper(800, 32, new THREE.Color('#3b82f6'), new THREE.Color('#6b7280'))
     grid.position.set(0, -0.01, 0)
     scene.add(grid)
 

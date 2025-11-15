@@ -30,7 +30,11 @@ const createWarehouseModel = ({ position, dimensions, color, label, capacity = 1
   const loadPercentage = Math.min((currentLoad / capacity) * 100, 100)
   const loadColor = new THREE.Color(getLoadColor(loadPercentage))
 
-  const shellMaterial = new THREE.MeshStandardMaterial({ color: '#B0B0B0', metalness: 0.4, roughness: 0.7 })
+  const shellMaterial = new THREE.MeshStandardMaterial({
+    color: '#9A9A9A',
+    metalness: 0.35,
+    roughness: 0.65,
+  })
   const shellGeometry = new THREE.BoxGeometry(dimensions[0], dimensions[1], dimensions[2])
   const shell = new THREE.Mesh(shellGeometry, shellMaterial)
   shell.castShadow = true

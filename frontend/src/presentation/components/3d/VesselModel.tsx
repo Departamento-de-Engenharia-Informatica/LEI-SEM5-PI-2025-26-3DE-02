@@ -49,7 +49,11 @@ const createVesselModel = ({ position, dimensions, color, label, type = 'cargo',
 
   const lowerHull = new THREE.Mesh(
     new THREE.BoxGeometry(dimensions[0] * 1.01, dimensions[1] * 0.15, dimensions[2] * 1.01),
-    new THREE.MeshStandardMaterial({ color: '#8B0000', metalness: 0.3, roughness: 0.7 })
+    new THREE.MeshStandardMaterial({
+      color: '#5C0000',
+      metalness: 0.25,
+      roughness: 0.7,
+    })
   )
   lowerHull.position.set(0, -dimensions[1] * 0.45, 0)
   lowerHull.castShadow = true
@@ -66,7 +70,11 @@ const createVesselModel = ({ position, dimensions, color, label, type = 'cargo',
   bulbusBow.castShadow = true
   group.add(bulbusBow)
 
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(dimensions[0] * 0.95, 0.2, dimensions[2] * 0.95), new THREE.MeshStandardMaterial({ color: '#A9A9A9', metalness: 0.5, roughness: 0.6 }))
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(dimensions[0] * 0.95, 0.2, dimensions[2] * 0.95), new THREE.MeshStandardMaterial({
+    color: '#7A7A7A',
+    metalness: 0.45,
+    roughness: 0.55,
+  }))
   deck.position.set(0, dimensions[1] * 0.1, 0)
   deck.castShadow = true
   group.add(deck)
@@ -74,17 +82,29 @@ const createVesselModel = ({ position, dimensions, color, label, type = 'cargo',
   const superStructure = new THREE.Group()
   superStructure.position.set(-dimensions[0] / 3, dimensions[1] * 0.2, 0)
 
-  const level1 = new THREE.Mesh(new THREE.BoxGeometry(dimensions[0] / 3.5, 3, dimensions[2] * 0.7), new THREE.MeshStandardMaterial({ color: '#F5F5F5', metalness: 0.3, roughness: 0.7 }))
+  const level1 = new THREE.Mesh(new THREE.BoxGeometry(dimensions[0] / 3.5, 3, dimensions[2] * 0.7), new THREE.MeshStandardMaterial({
+    color: '#E0E0E0',
+    metalness: 0.2,
+    roughness: 0.65,
+  }))
   level1.position.set(0, 1.5, 0)
   level1.castShadow = true
   superStructure.add(level1)
 
-  const level2 = new THREE.Mesh(new THREE.BoxGeometry(dimensions[0] / 4, 2, dimensions[2] * 0.6), new THREE.MeshStandardMaterial({ color: '#E8E8E8', metalness: 0.3, roughness: 0.7 }))
+  const level2 = new THREE.Mesh(new THREE.BoxGeometry(dimensions[0] / 4, 2, dimensions[2] * 0.6), new THREE.MeshStandardMaterial({
+    color: '#D5D5D5',
+    metalness: 0.25,
+    roughness: 0.6,
+  }))
   level2.position.set(0, 3.5, 0)
   level2.castShadow = true
   superStructure.add(level2)
 
-  const bridge = new THREE.Mesh(new THREE.BoxGeometry(dimensions[0] / 4.5, 1, dimensions[2] * 0.65), new THREE.MeshStandardMaterial({ color: '#FFFFFF', metalness: 0.4, roughness: 0.6 }))
+  const bridge = new THREE.Mesh(new THREE.BoxGeometry(dimensions[0] / 4.5, 1, dimensions[2] * 0.65), new THREE.MeshStandardMaterial({
+    color: '#F0F0F0',
+    metalness: 0.3,
+    roughness: 0.5,
+  }))
   bridge.position.set(0, 5, 0)
   bridge.castShadow = true
   superStructure.add(bridge)
@@ -102,24 +122,44 @@ const createVesselModel = ({ position, dimensions, color, label, type = 'cargo',
 
   const funnelGroup = new THREE.Group()
   funnelGroup.position.set(-dimensions[0] / 3, dimensions[1] * 0.2 + 5.5, dimensions[2] * 0.2)
-  const funnelBase = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.2, 3, 12), new THREE.MeshStandardMaterial({ color: '#FF6347', metalness: 0.6, roughness: 0.4 }))
+  const funnelBase = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.2, 3, 12), new THREE.MeshStandardMaterial({
+    color: '#E53935',
+    metalness: 0.7,
+    roughness: 0.35,
+  }))
   funnelBase.castShadow = true
   funnelGroup.add(funnelBase)
-  const funnelTop = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1, 0.4, 12), new THREE.MeshStandardMaterial({ color: '#2C2C2C', metalness: 0.8, roughness: 0.3 }))
+  const funnelTop = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1, 0.4, 12), new THREE.MeshStandardMaterial({
+    color: '#1A1A1A',
+    metalness: 0.9,
+    roughness: 0.25,
+  }))
   funnelTop.position.set(0, 1.8, 0)
   funnelTop.castShadow = true
   funnelGroup.add(funnelTop)
-  const funnelBand = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.15, 0.5, 12), new THREE.MeshStandardMaterial({ color: '#FFD700', metalness: 0.7, roughness: 0.3 }))
+  const funnelBand = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.15, 0.5, 12), new THREE.MeshStandardMaterial({
+    color: '#FFC107',
+    metalness: 0.8,
+    roughness: 0.25,
+  }))
   funnelBand.position.set(0, 0.5, 0)
   funnelGroup.add(funnelBand)
   group.add(funnelGroup)
 
   const mastGroup = new THREE.Group()
   mastGroup.position.set(-dimensions[0] / 3, dimensions[1] * 0.2 + 5.8, -dimensions[2] * 0.2)
-  const mastPole = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, 6, 8), new THREE.MeshStandardMaterial({ color: '#696969', metalness: 0.7, roughness: 0.3 }))
+  const mastPole = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, 6, 8), new THREE.MeshStandardMaterial({
+    color: '#A0A0A0',
+    metalness: 0.75,
+    roughness: 0.25,
+  }))
   mastPole.castShadow = true
   mastGroup.add(mastPole)
-  const radar = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.1, 1.2), new THREE.MeshStandardMaterial({ color: '#4A4A4A', metalness: 0.8, roughness: 0.2 }))
+  const radar = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.1, 1.2), new THREE.MeshStandardMaterial({
+    color: '#C0C0C0',
+    metalness: 0.85,
+    roughness: 0.2,
+  }))
   radar.position.set(0, 3.5, 0)
   mastGroup.add(radar)
   group.add(mastGroup)
@@ -127,10 +167,18 @@ const createVesselModel = ({ position, dimensions, color, label, type = 'cargo',
   if (type === 'cargo' || type === 'container') {
     const craneGroup = new THREE.Group()
     craneGroup.position.set(dimensions[0] / 4, dimensions[1] * 0.2, 0)
-    const craneBase = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 6, 8), new THREE.MeshStandardMaterial({ color: '#FFD700', metalness: 0.6, roughness: 0.4 }))
+    const craneBase = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 6, 8), new THREE.MeshStandardMaterial({
+      color: '#D4A574',
+      metalness: 0.7,
+      roughness: 0.35,
+    }))
     craneBase.castShadow = true
     craneGroup.add(craneBase)
-    const craneArm = new THREE.Mesh(new THREE.BoxGeometry(4, 0.3, 0.3), new THREE.MeshStandardMaterial({ color: '#FF8C00', metalness: 0.7, roughness: 0.3 }))
+    const craneArm = new THREE.Mesh(new THREE.BoxGeometry(4, 0.3, 0.3), new THREE.MeshStandardMaterial({
+      color: '#C85A17',
+      metalness: 0.65,
+      roughness: 0.4,
+    }))
     craneArm.position.set(2, 2.5, 0)
     craneArm.rotation.z = -Math.PI / 6
     craneArm.castShadow = true
@@ -147,7 +195,11 @@ const createVesselModel = ({ position, dimensions, color, label, type = 'cargo',
         const colorIdx = (row * 4 + (col + 2)) % containerPalette.length
         const containerMesh = new THREE.Mesh(
           new THREE.BoxGeometry(1.8, 2, dimensions[2] * 0.5),
-          new THREE.MeshStandardMaterial({ color: containerPalette[colorIdx], metalness: 0.7, roughness: 0.3 })
+          new THREE.MeshStandardMaterial({
+            color: containerPalette[colorIdx],
+            metalness: 0.5,
+            roughness: 0.55,
+          })
         )
         containerMesh.position.set(col * 2, 0.6 + row * 2.2, 0)
         containerMesh.castShadow = true
@@ -177,7 +229,11 @@ const createVesselModel = ({ position, dimensions, color, label, type = 'cargo',
   ;[-1, 1].forEach((side, idx) => {
     const lifeboatGroup = new THREE.Group()
     lifeboatGroup.position.set(-dimensions[0] / 4, dimensions[1] * 0.2 + 1, (side * dimensions[2]) / 2)
-    const boat = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, 1.5, 8, 12), new THREE.MeshStandardMaterial({ color: '#FF6B35', metalness: 0.4, roughness: 0.6 }))
+    const boat = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, 1.5, 8, 12), new THREE.MeshStandardMaterial({
+      color: '#D32F2F',
+      metalness: 0.3,
+      roughness: 0.65,
+    }))
     boat.castShadow = true
     lifeboatGroup.add(boat)
     group.add(lifeboatGroup)

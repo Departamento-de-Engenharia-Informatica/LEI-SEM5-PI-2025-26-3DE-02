@@ -13,7 +13,7 @@ import { PortData } from '@/types/port3d'
  */
 export const mockPortData: PortData = {
   // DimensÃµes do plano do mar (largura x profundidade)
-  seaDimensions: [200, 150],
+  seaDimensions: [800, 600],
 
   // Docas (cais) do porto
   docks: [

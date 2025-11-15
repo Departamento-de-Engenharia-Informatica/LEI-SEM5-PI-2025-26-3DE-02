@@ -30,7 +30,13 @@ const createDockModel = ({ position, dimensions, color, label, status = 'availab
   group.position.set(position[0], position[1], position[2])
 
   const dockGeometry = new THREE.BoxGeometry(dimensions[0], dimensions[1], dimensions[2])
-  const dockMaterial = new THREE.MeshStandardMaterial({ color: '#5A5A5A', metalness: 0.1, roughness: 0.95 })
+  const dockMaterial = new THREE.MeshStandardMaterial({
+    color: '#3d3d3d',
+    metalness: 0.15,
+    roughness: 0.85,
+    map: undefined,
+    normalScale: new THREE.Vector2(1, 1),
+  })
   const dockMesh = new THREE.Mesh(dockGeometry, dockMaterial)
   dockMesh.castShadow = true
   dockMesh.receiveShadow = true
