@@ -1,24 +1,22 @@
 /**
- * Componente Port3DView - VisualizaÃ§Ã£o 3D completa do porto
+ * Componente Port3DView - Visualizacao 3D completa do porto
  * Sprint B - User Story 3.3.1
- * 
- * Este componente integra todos os elementos 3D (mar, docas, armazÃ©ns, navios)
- * e fornece controles de cÃ¢mara interativos para navegaÃ§Ã£o.
+ *
+ * Esta versao utiliza three.js puro (sem react-three-fiber) para renderizar
+ * o porto com camara orbit, luzes e modelos customizados.
  */
 
-import { Suspense, useEffect, useState } from 'react'
-import { Canvas } from '@react-three/fiber'
-import { OrbitControls, PerspectiveCamera, Sky, Grid } from '@react-three/drei'
-import SeaPlane from './SeaPlane'
-import DockModel from './DockModel'
-import WarehouseModel from './WarehouseModel'
-import VesselModel from './VesselModel'
+import { useEffect, useRef, useState } from 'react'
+import * as THREE from 'three'
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls'
+import { Sky } from 'three/examples/jsm/objects/Sky'
+import createSeaPlane from './SeaPlane'
+import createDockModel, { DockModelInstance } from './DockModel'
+import createWarehouseModel, { WarehouseModelInstance } from './WarehouseModel'
+import createVesselModel, { VesselModelInstance } from './VesselModel'
 import { PortData } from '@/types/port3d'
 import { fetchPortData } from '@/data/mockPortData'
 
-/**
- * Componente de loading enquanto os modelos 3D carregam
- */
 const LoadingFallback = () => (
   <div className="flex items-center justify-center h-full bg-gray-900 text-white">
     <div className="text-center">
@@ -28,124 +26,25 @@ const LoadingFallback = () => (
   </div>
 )
 
-/**
- * Componente interno com a cena 3D
- */
-const PortScene = ({ portData }: { portData: PortData }) => {
-  return (
-    <>
-      {/* CÃ¢mara com posiÃ§Ã£o inicial */}
-      <PerspectiveCamera makeDefault position={[80, 60, 80]} fov={60} />
-
-      {/* Controles de Ã³rbita (rotaÃ§Ã£o, zoom, pan) */}
-      <OrbitControls
-        enableDamping
-        dampingFactor={0.05}
-        minDistance={30}
-        maxDistance={200}
-        maxPolarAngle={Math.PI / 2.1}
-        target={[0, 0, 0]}
-      />
-
-      {/* IluminaÃ§Ã£o */}
-      {/* Luz ambiente para iluminaÃ§Ã£o base */}
-      <ambientLight intensity={0.4} />
-      
-      {/* Luz direcional simulando o sol */}
-      <directionalLight
-        position={[50, 50, 25]}
-        intensity={1}
-        castShadow
-        shadow-mapSize-width={2048}
-        shadow-mapSize-height={2048}
-        shadow-camera-left={-100}
-        shadow-camera-right={100}
-        shadow-camera-top={100}
-        shadow-camera-bottom={-100}
-      />
-
-      {/* Luz hemisfÃ©rica para transiÃ§Ã£o cÃ©u-terra */}
-      <hemisphereLight args={['#87CEEB', '#654321', 0.3]} />
-
-      {/* Luz pontual adicional para realce */}
-      <pointLight position={[0, 30, 0]} intensity={0.5} distance={150} />
-
-      {/* CÃ©u */}
-      <Sky 
-        distance={450000} 
-        sunPosition={[100, 20, 100]} 
-        inclination={0.6} 
-        azimuth={0.25} 
-      />
-
-      {/* Grade de referÃªncia (opcional, Ãºtil para desenvolvimento) */}
-      <Grid
-        args={[200, 200]}
-        cellSize={10}
-        cellThickness={0.5}
-        cellColor="#6b7280"
-        sectionSize={50}
-        sectionThickness={1}
-        sectionColor="#3b82f6"
-        fadeDistance={200}
-        fadeStrength={1}
-        followCamera={false}
-        position={[0, -0.01, 0]}
-      />
-
-      {/* Plano do mar */}
-      <SeaPlane width={portData.seaDimensions[0]} depth={portData.seaDimensions[1]} />
-
-      {/* Renderizar todas as docas */}
-      {portData.docks.map((dock) => (
-        <DockModel
-          key={dock.id}
-          position={dock.position}
-          dimensions={dock.dimensions}
-          color={dock.color}
-          label={dock.name}
-          status={dock.status}
-        />
-      ))}
-
-      {/* Renderizar todos os armazÃ©ns */}
-      {portData.warehouses.map((warehouse) => (
-        <WarehouseModel
-          key={warehouse.id}
-          position={warehouse.position}
-          dimensions={warehouse.dimensions}
-          color={warehouse.color}
-          label={warehouse.name}
-          capacity={warehouse.capacity}
-          currentLoad={warehouse.currentLoad}
-        />
-      ))}
-
-      {/* Renderizar todos os navios */}
-      {portData.vessels.map((vessel) => (
-        <VesselModel
-          key={vessel.id}
-          position={vessel.position}
-          dimensions={vessel.dimensions}
-          color={vessel.color}
-          label={vessel.name}
-          type={vessel.type}
-          isDockedAt={vessel.dockId}
-        />
-      ))}
-    </>
-  )
+type HoverInfo = {
+  title: string
+  subtitle: string
+  details?: string
 }
 
-/**
- * Componente principal de visualizaÃ§Ã£o 3D do porto
- */
+type InteractionData = {
+  onHover?: (hovered: boolean) => void
+  info: HoverInfo
+}
+
 const Port3DView = () => {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const rendererRef = useRef<THREE.WebGLRenderer | null>(null)
   const [portData, setPortData] = useState<PortData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [hoverInfo, setHoverInfo] = useState<HoverInfo | null>(null)
 
-  // Carregar dados do porto ao montar o componente
   useEffect(() => {
     const loadData = async () => {
       try {
@@ -163,19 +62,236 @@ const Port3DView = () => {
     loadData()
   }, [])
 
-  // Estado de loading
+  useEffect(() => {
+    if (!portData || !containerRef.current) {
+      return
+    }
+
+    const container = containerRef.current
+    const { clientWidth, clientHeight } = container
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false })
+    renderer.setSize(clientWidth, clientHeight)
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+    renderer.shadowMap.enabled = true
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    container.appendChild(renderer.domElement)
+    rendererRef.current = renderer
+
+    const scene = new THREE.Scene()
+    scene.background = new THREE.Color('#8ec5ff')
+    scene.fog = new THREE.Fog(0x8ec5ff, 200, 700)
+
+    const camera = new THREE.PerspectiveCamera(60, clientWidth / clientHeight, 0.1, 1000)
+    camera.position.set(80, 60, 80)
+
+    const controls = new OrbitControls(camera, renderer.domElement)
+    controls.enableDamping = true
+    controls.dampingFactor = 0.05
+    controls.minDistance = 30
+    controls.maxDistance = 200
+    controls.maxPolarAngle = Math.PI / 2.1
+    controls.target.set(0, 0, 0)
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.4))
+
+    const directional = new THREE.DirectionalLight(0xffffff, 1)
+    directional.position.set(50, 50, 25)
+    directional.castShadow = true
+    directional.shadow.mapSize.set(2048, 2048)
+    const shadowCam = directional.shadow.camera as THREE.OrthographicCamera
+    const shadowRange = 120
+    shadowCam.left = -shadowRange
+    shadowCam.right = shadowRange
+    shadowCam.top = shadowRange
+    shadowCam.bottom = -shadowRange
+    scene.add(directional)
+
+    const hemisphere = new THREE.HemisphereLight('#87CEEB', '#654321', 0.3)
+    scene.add(hemisphere)
+
+    const accent = new THREE.PointLight('#ffffff', 0.5, 150)
+    accent.position.set(0, 30, 0)
+    scene.add(accent)
+
+    const sky = new Sky()
+    sky.scale.setScalar(450000)
+    sky.material.uniforms.sunPosition.value.set(100, 20, 100)
+    sky.material.uniforms.turbidity.value = 10
+    sky.material.uniforms.rayleigh.value = 2
+    sky.material.uniforms.mieCoefficient.value = 0.005
+    sky.material.uniforms.mieDirectionalG.value = 0.8
+    scene.add(sky)
+
+    const grid = new THREE.GridHelper(200, 20, new THREE.Color('#3b82f6'), new THREE.Color('#6b7280'))
+    grid.position.set(0, -0.01, 0)
+    scene.add(grid)
+
+    const updatables: Array<(elapsed: number) => void> = []
+    const interactiveObjects: THREE.Object3D[] = []
+    const interactionMap = new Map<THREE.Object3D, InteractionData>()
+
+    const registerInteractive = (object: THREE.Object3D, info: HoverInfo, onHover?: (hovered: boolean) => void) => {
+      interactiveObjects.push(object)
+      interactionMap.set(object, { info, onHover })
+    }
+
+    const seaPlane = createSeaPlane({ width: portData.seaDimensions[0], depth: portData.seaDimensions[1] })
+    scene.add(seaPlane.mesh)
+    updatables.push(seaPlane.update)
+
+    portData.docks.forEach((dock) => {
+      const dockModel: DockModelInstance = createDockModel({
+        position: dock.position,
+        dimensions: dock.dimensions,
+        color: dock.color,
+        label: dock.name,
+        status: dock.status,
+      })
+      scene.add(dockModel.object)
+      registerInteractive(dockModel.object, {
+        title: dock.name,
+        subtitle: 'Dock',
+        details: `Status: ${dock.status}`,
+      }, dockModel.onHover)
+    })
+
+    portData.warehouses.forEach((warehouse) => {
+      const warehouseModel: WarehouseModelInstance = createWarehouseModel({
+        position: warehouse.position,
+        dimensions: warehouse.dimensions,
+        color: warehouse.color,
+        label: warehouse.name,
+        capacity: warehouse.capacity,
+        currentLoad: warehouse.currentLoad,
+      })
+      scene.add(warehouseModel.object)
+      registerInteractive(warehouseModel.object, {
+        title: warehouse.name,
+        subtitle: 'Warehouse',
+        details: `Load: ${warehouse.currentLoad}/${warehouse.capacity}t`,
+      }, warehouseModel.onHover)
+    })
+
+    portData.vessels.forEach((vessel) => {
+      const vesselModel: VesselModelInstance = createVesselModel({
+        position: vessel.position,
+        dimensions: vessel.dimensions,
+        color: vessel.color,
+        label: vessel.name,
+        type: vessel.type,
+        isDockedAt: vessel.dockId,
+      })
+      scene.add(vesselModel.object)
+      if (vesselModel.update) {
+        updatables.push(vesselModel.update)
+      }
+      registerInteractive(vesselModel.object, {
+        title: vessel.name,
+        subtitle: 'Vessel',
+        details: vessel.dockId ? `Docked at ${vessel.dockId}` : 'Anchored',
+      }, vesselModel.onHover)
+    })
+
+    const raycaster = new THREE.Raycaster()
+    const pointer = new THREE.Vector2()
+    let hoveredObject: THREE.Object3D | null = null
+
+    const findInteractiveParent = (object: THREE.Object3D | null): THREE.Object3D | null => {
+      let current: THREE.Object3D | null = object
+      while (current) {
+        if (interactionMap.has(current)) {
+          return current
+        }
+        current = current.parent
+      }
+      return null
+    }
+
+    const handlePointerMove = (event: PointerEvent) => {
+      if (!rendererRef.current) {
+        return
+      }
+      const bounds = rendererRef.current.domElement.getBoundingClientRect()
+      pointer.x = ((event.clientX - bounds.left) / bounds.width) * 2 - 1
+      pointer.y = -((event.clientY - bounds.top) / bounds.height) * 2 + 1
+      raycaster.setFromCamera(pointer, camera)
+      const intersections = raycaster.intersectObjects(interactiveObjects, true)
+      const candidate = intersections.length ? findInteractiveParent(intersections[0].object) : null
+      if (candidate !== hoveredObject) {
+        if (hoveredObject) {
+          interactionMap.get(hoveredObject)?.onHover?.(false)
+        }
+        hoveredObject = candidate
+        if (hoveredObject) {
+          const interaction = interactionMap.get(hoveredObject)
+          interaction?.onHover?.(true)
+          setHoverInfo(interaction?.info ?? null)
+        } else {
+          setHoverInfo(null)
+        }
+      }
+    }
+
+    const handlePointerLeave = () => {
+      if (hoveredObject) {
+        interactionMap.get(hoveredObject)?.onHover?.(false)
+        hoveredObject = null
+      }
+      setHoverInfo(null)
+    }
+
+    const handleResize = () => {
+      if (!containerRef.current || !rendererRef.current) {
+        return
+      }
+      const { clientWidth: width, clientHeight: height } = containerRef.current
+      camera.aspect = width / height
+      camera.updateProjectionMatrix()
+      rendererRef.current.setSize(width, height)
+    }
+
+    renderer.domElement.addEventListener('pointermove', handlePointerMove)
+    renderer.domElement.addEventListener('pointerleave', handlePointerLeave)
+    window.addEventListener('resize', handleResize)
+
+    const clock = new THREE.Clock()
+    let frameId = 0
+
+    const animate = () => {
+      const elapsed = clock.getElapsedTime()
+      updatables.forEach((updateFn) => updateFn(elapsed))
+      controls.update()
+      renderer.render(scene, camera)
+      frameId = requestAnimationFrame(animate)
+    }
+
+    animate()
+
+    return () => {
+      cancelAnimationFrame(frameId)
+      renderer.domElement.removeEventListener('pointermove', handlePointerMove)
+      renderer.domElement.removeEventListener('pointerleave', handlePointerLeave)
+      window.removeEventListener('resize', handleResize)
+      controls.dispose()
+      renderer.dispose()
+      container.removeChild(renderer.domElement)
+      rendererRef.current = null
+      setHoverInfo(null)
+    }
+  }, [portData])
+
   if (loading) {
     return <LoadingFallback />
   }
 
-  // Estado de erro
   if (error || !portData) {
     return (
       <div className="flex items-center justify-center h-full bg-gray-900 text-white">
         <div className="text-center">
-          <p className="text-red-500 text-xl mb-4">âš ï¸ {error || 'Failed to load data'}</p>
-          <button 
-            onClick={() => window.location.reload()} 
+          <p className="text-red-500 text-xl mb-4">Warning: {error || 'Failed to load data'}</p>
+          <button
+            onClick={() => window.location.reload()}
             className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded"
           >
             Retry
@@ -187,19 +303,12 @@ const Port3DView = () => {
 
   return (
     <div className="w-full h-full relative">
-      {/* Canvas 3D */}
-      <Canvas
-        shadows
-        style={{ width: '100%', height: '700px' }}
-        className="bg-gradient-to-b from-sky-400 to-sky-200 w-full"
-        gl={{ antialias: true, alpha: false }}
-      >
-        <Suspense fallback={null}>
-          <PortScene portData={portData} />
-        </Suspense>
-      </Canvas>
+      <div
+        ref={containerRef}
+        className="w-full h-[700px] bg-gradient-to-b from-sky-400 to-sky-200"
+        role="presentation"
+      />
 
-      {/* Unified frosted-glass control panel (Controls / Statistics / Legend) */}
       <div
         className="absolute top-4 right-4 w-[360px] bg-white/6 backdrop-blur-md border border-white/10 rounded-2xl shadow-lg text-white p-4"
         style={{ backdropFilter: 'blur(6px)' }}
@@ -209,13 +318,12 @@ const Port3DView = () => {
         <div className="flex items-start justify-between gap-3">
           <div>
             <h4 className="text-sm uppercase tracking-wider text-gray-200 font-semibold">Port Overview</h4>
-            <p className="text-xs text-gray-300 mt-1">Controls Â· Stats Â· Legend</p>
+            <p className="text-xs text-gray-300 mt-1">Controls / Stats / Legend</p>
           </div>
           <div className="text-xs text-gray-400">3D</div>
         </div>
 
         <div className="mt-3 grid grid-cols-2 gap-3">
-          {/* Left column: Controls + Stats */}
           <div className="space-y-3">
             <div className="bg-black bg-opacity-25 p-2 rounded-lg">
               <h5 className="text-xs text-gray-200 font-medium">Controls</h5>
@@ -233,12 +341,11 @@ const Port3DView = () => {
                 <div className="flex justify-between"><span>Vessels</span><span className="font-medium">{portData.vessels.length}</span></div>
                 <div className="flex justify-between"><span>Docks</span><span className="font-medium">{portData.docks.length}</span></div>
                 <div className="flex justify-between"><span>Warehouses</span><span className="font-medium">{portData.warehouses.length}</span></div>
-                <div className="flex justify-between"><span>Available</span><span className="font-medium">{portData.docks.filter(d => d.status === 'available').length}</span></div>
+                <div className="flex justify-between"><span>Available</span><span className="font-medium">{portData.docks.filter((d) => d.status === 'available').length}</span></div>
               </div>
             </div>
           </div>
 
-          {/* Right column: Legend */}
           <div className="bg-black bg-opacity-25 p-2 rounded-lg">
             <h5 className="text-xs text-gray-200 font-medium">Legend</h5>
             <div className="mt-2 text-xs text-gray-300 space-y-2">
@@ -269,6 +376,14 @@ const Port3DView = () => {
           </div>
         </div>
       </div>
+
+      {hoverInfo && (
+        <div className="absolute bottom-6 left-6 bg-slate-900/80 text-white px-4 py-3 rounded-xl border border-white/10 shadow-lg backdrop-blur">
+          <p className="text-sm uppercase tracking-wide text-sky-300">{hoverInfo.subtitle}</p>
+          <p className="text-lg font-semibold">{hoverInfo.title}</p>
+          {hoverInfo.details && <p className="text-sm text-gray-200">{hoverInfo.details}</p>}
+        </div>
+      )}
     </div>
   )
 }

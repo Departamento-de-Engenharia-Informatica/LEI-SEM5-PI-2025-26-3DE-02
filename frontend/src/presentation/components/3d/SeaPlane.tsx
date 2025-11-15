@@ -3,9 +3,12 @@
  * Sprint B - User Story 3.3.1
  */
 
-import { useRef } from 'react'
-import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+
+export interface SeaPlaneInstance {
+  mesh: THREE.Mesh
+  update: (elapsed: number) => void
+}
 
 interface SeaPlaneProps {
   width: number
@@ -13,35 +16,27 @@ interface SeaPlaneProps {
 }
 
 /**
- * Componente que renderiza o plano do mar com efeito de ondulaÃ§Ã£o
+ * FunÃ§Ã£o que cria o plano do mar em three.js puro.
  */
-const SeaPlane = ({ width, depth }: SeaPlaneProps) => {
-  const meshRef = useRef<THREE.Mesh>(null)
-
-  // AnimaÃ§Ã£o sutil de ondulaÃ§Ã£o do mar
-  useFrame((state) => {
-    if (meshRef.current) {
-      const time = state.clock.getElapsedTime()
-      // Movimento sutil de ondulaÃ§Ã£o vertical
-      meshRef.current.position.y = Math.sin(time * 0.5) * 0.1
-    }
+const createSeaPlane = ({ width, depth }: SeaPlaneProps): SeaPlaneInstance => {
+  const geometry = new THREE.PlaneGeometry(width, depth, 32, 32)
+  const material = new THREE.MeshStandardMaterial({
+    color: '#1e90ff',
+    metalness: 0.3,
+    roughness: 0.4,
+    transparent: true,
+    opacity: 0.9,
   })
 
-  return (
-    <mesh ref={meshRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
-      {/* Geometria do plano */}
-      <planeGeometry args={[width, depth, 32, 32]} />
-      
-      {/* Material do mar com cor azul e propriedades realistas */}
-      <meshStandardMaterial
-        color="#1e90ff"
-        metalness={0.3}
-        roughness={0.4}
-        transparent
-        opacity={0.9}
-      />
-    </mesh>
-  )
+  const mesh = new THREE.Mesh(geometry, material)
+  mesh.rotation.x = -Math.PI / 2
+  mesh.receiveShadow = true
+
+  const update = (elapsed: number) => {
+    mesh.position.y = Math.sin(elapsed * 0.5) * 0.1
+  }
+
+  return { mesh, update }
 }
 
-export default SeaPlane
+export default createSeaPlane
