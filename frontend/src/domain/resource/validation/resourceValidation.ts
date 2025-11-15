@@ -5,15 +5,19 @@ export const resourceValidationSchema = z.object({
     code: z
         .string()
         .min(1, 'Code is required')
-        .max(50)
+        .max(50, 'Code cannot exceed 50 characters')
         .regex(/^[a-zA-Z0-9]*$/, 'Code must be alphanumeric'),
-    description: z.string().min(1, 'Description is required').max(500),
+    description: z.string()
+      .min(1, 'Description is required')
+      .max(500, 'Description cannot exceed 500 characters'),
     kind: z.enum(['Crane_Fixed', 'Crane_Mobile', 'Truck', 'Other']),
-    assignedArea: z.string().max(200).optional(),
+    assignedArea: z.string()
+      .max(200, 'Assigned area cannot exceed 200 characters')
+      .optional(),
     setupTimeMinutes: z
         .coerce.number({ invalid_type_error: 'Setup time must be a number' })
-        .min(0)
-        .max(1440),
+        .min(0, 'Setup time cannot be negative')
+        .max(1440, 'Setup time cannot exceed 1440 minutes'),
     requiredQualificationCodes: z.array(z.string()).optional(),
     containersPerHour: z.preprocess(
         (val) => (val === null || val === '' ? undefined : val),

@@ -14,11 +14,23 @@ export const vesselRecordValidationSchema = z.object({
     .string()
     .min(1, 'Vessel Operator is required')
     .max(100, 'Vessel Operator must be at most 100 characters'),
-  length: z.coerce.number().min(0.01, 'Length must be at least 0.01'),
-  beam: z.coerce.number().min(0.01, 'Beam must be at least 0.01'),
-  draft: z.coerce.number().min(0.01, 'Draft must be at least 0.01'),
+  length: z.coerce.number().min(0.01, 'Length must be positive.'),
+  beam: z.coerce.number().min(0.01, 'Beam must be positive.'),
+  draft: z.coerce.number().min(0.01, 'Draft must be positive.'),
   vesselTypeId: z.coerce.number().min(1, 'Vessel Type is required'),
-});
+}).refine(
+  (data) => data.beam < data.length,
+  {
+    message: 'Beam cannot be greater than length.',
+    path: ['beam'],
+  }
+).refine(
+  (data) => data.draft < data.beam/2,
+  {
+    message: 'Draft is unrealistically large compared to beam.',
+    path: ['draft'],
+  }
+)
 
 export type VesselRecordValidationData = z.infer<typeof vesselRecordValidationSchema>;
 

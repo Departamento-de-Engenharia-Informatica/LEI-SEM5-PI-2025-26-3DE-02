@@ -18,6 +18,7 @@ import { Button } from '@/presentation/components/ui/button';
 import { Check, ChevronsUpDown, X } from 'lucide-react';
 import { Input } from '@/presentation/components/ui/input';
 import { Label } from '@/presentation/components/ui/label';
+import { FormField } from '@/presentation/components/ui/form';
 
 interface StorageAreaFormFieldsProps {
   form: UseFormReturn<StorageAreaValidationData>;
@@ -151,98 +152,114 @@ function StorageAreaDockAssociationFields({ form, isSubmitting }: StorageAreaFor
 
   return (
     <FormFieldSet legend="Dock Association">
-      <FormSwitchField
+      <FormField
         control={form.control}
-        name="servesAllDocks"
-        label="Serves All Docks"
-        description="If enabled, this storage area can serve all docks in the port"
-        disabled={isSubmitting}
-      />
+        name="associatedDocks"
+        render={({ fieldState }) => (
+          <div className="space-y-3">
 
-      {!servesAllDocks && (
-        <div className="space-y-3">
-          <div className="flex gap-2">
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="outline"
-                  className="w-full justify-between bg-white h-10"
-                  disabled={isLoadingDocks || availableDocks.length === 0 || isSubmitting}
-                >
-                  {isLoadingDocks
-                    ? 'Loading docks...'
-                    : availableDocks.length === 0
-                    ? 'All docks selected'
-                    : 'Select associated docks'}
-                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-[400px] p-0 bg-white">
-                <Command>
-                  <CommandInput placeholder="Search docks..." />
-                  <CommandList>
-                    <CommandEmpty>No docks found.</CommandEmpty>
-                    <CommandGroup>
-                      {availableDocks.map((dock) => (
-                        <CommandItem
-                          key={dock.id}
-                          onSelect={() => {
-                            if (dock.id !== undefined) {
-                              addDockToForm(dock.id);
-                            }
-                          }}
+            <FormSwitchField
+              control={form.control}
+              name="servesAllDocks"
+              label="Serves All Docks"
+              description="If enabled, this storage area can serve all docks in the port"
+              disabled={isSubmitting}
+            />
+
+            {!servesAllDocks && (
+              <>
+                <div className="flex gap-2">
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button
+                        variant="outline"
+                        className="w-full justify-between bg-white h-10"
+                        disabled={isLoadingDocks || availableDocks.length === 0 || isSubmitting}
+                      >
+                        {isLoadingDocks
+                          ? "Loading docks..."
+                          : availableDocks.length === 0
+                            ? "All docks selected"
+                            : "Select associated docks"}
+                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                      </Button>
+                    </PopoverTrigger>
+
+                    <PopoverContent className="w-[400px] p-0 bg-white">
+                      <Command>
+                        <CommandInput placeholder="Search docks..." />
+                        <CommandList>
+                          <CommandEmpty>No docks found.</CommandEmpty>
+                          <CommandGroup>
+                            {availableDocks.map((dock) => (
+                              <CommandItem
+                                key={dock.id}
+                                onSelect={() => dock.id && addDockToForm(dock.id)}
+                              >
+                                <Check className="mr-2 h-4 w-4 opacity-0" />
+                                <span>{dock.name}</span>
+                              </CommandItem>
+                            ))}
+                          </CommandGroup>
+                        </CommandList>
+                      </Command>
+                    </PopoverContent>
+                  </Popover>
+                </div>
+
+                {selectedDockIds.length > 0 && (
+                  <div className="space-y-2">
+                    <Label>Associated Docks & Distances</Label>
+
+                    {selectedDockIds.map((id) => {
+                      const dock = allDocks.find((d) => d.id === id);
+                      return (
+                        <div
+                          key={id}
+                          className="flex items-center gap-2 p-2 border rounded-md bg-gray-50"
                         >
-                          <Check className="mr-2 h-4 w-4 opacity-0" />
-                          <span>{dock.name}</span>
-                        </CommandItem>
-                      ))}
-                    </CommandGroup>
-                  </CommandList>
-                </Command>
-              </PopoverContent>
-            </Popover>
-          </div>
+                          <Badge variant="secondary">{dock?.name || `ID: ${id}`}</Badge>
 
-          {selectedDockIds.length > 0 && (
-            <div className="space-y-2">
-              <Label>Associated Docks & Distances</Label>
-              {selectedDockIds.map((id) => {
-                const dock = allDocks.find((d) => d.id === id);
-                return (
-                  <div key={id} className="flex items-center gap-2 p-2 border rounded-md bg-gray-50">
-                    <Badge variant="secondary" className="flex-shrink-0">
-                      {dock?.name || `ID: ${id}`}
-                    </Badge>
-                    <div className="flex-1 flex items-center gap-2">
-                      <Label htmlFor={`distance-${id}`} className="text-xs whitespace-nowrap">
-                        Distance (m):
-                      </Label>
-                      <Input
-                        id={`distance-${id}`}
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        value={distanceToDock[id] || 0}
-                        onChange={(e) => updateDistance(id, parseFloat(e.target.value) || 0)}
-                        disabled={isSubmitting}
-                        className="h-8 w-24"
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => removeDockFromForm(id)}
-                      className="ring-offset-background rounded-full outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
-                      disabled={isSubmitting}
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
+                          <div className="flex-1 flex items-center gap-2">
+                            <Label htmlFor={`distance-${id}`} className="text-xs whitespace-nowrap">
+                              Distance (m):
+                            </Label>
+                            <Input
+                              id={`distance-${id}`}
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              value={distanceToDock[id] ?? 0}
+                              onChange={(e) =>
+                                updateDistance(id, parseFloat(e.target.value) || 0)
+                              }
+                              disabled={isSubmitting}
+                              className="h-8 w-24"
+                            />
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => removeDockFromForm(id)}
+                            disabled={isSubmitting}
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+                      );
+                    })}
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
+                )}
+
+                {/* ERROR MESSAGE HERE */}
+                {fieldState.error && (
+                  <p className="text-sm text-red-500">{fieldState.error.message}</p>
+                )}
+              </>
+            )}
+          </div>
+        )}
+      />
     </FormFieldSet>
   );
 }
