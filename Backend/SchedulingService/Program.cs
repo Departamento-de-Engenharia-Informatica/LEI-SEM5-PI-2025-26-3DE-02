@@ -9,12 +9,6 @@ using SchedulingService.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var serviceUrl = builder.Configuration.GetValue<string>("ServiceUrl");
-if (!string.IsNullOrWhiteSpace(serviceUrl))
-{
-    builder.WebHost.UseUrls(serviceUrl);
-}
-
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
@@ -28,21 +22,12 @@ builder.Services.AddSwaggerGen(options =>
 
 builder.Services.Configure<ExternalServicesOptions>(builder.Configuration.GetSection("ExternalServices"));
 builder.Services.Configure<PrologSettings>(builder.Configuration.GetSection("Prolog"));
-builder.Services.Configure<JwtAuthOptions>(builder.Configuration.GetSection("Authentication:Jwt"));
 
-builder.Services.AddSingleton<IJwtTokenProvider, JwtTokenProvider>();
-builder.Services.AddTransient<AuthorizationHeaderHandler>();
-
-builder.Services.AddHttpClient<VvnClient>((sp, client) => client.BaseAddress = ResolveExternalBaseUrl(sp))
-    .AddHttpMessageHandler<AuthorizationHeaderHandler>();
-builder.Services.AddHttpClient<DockClient>((sp, client) => client.BaseAddress = ResolveExternalBaseUrl(sp))
-    .AddHttpMessageHandler<AuthorizationHeaderHandler>();
-builder.Services.AddHttpClient<StaffClient>((sp, client) => client.BaseAddress = ResolveExternalBaseUrl(sp))
-    .AddHttpMessageHandler<AuthorizationHeaderHandler>();
-builder.Services.AddHttpClient<ResourceClient>((sp, client) => client.BaseAddress = ResolveExternalBaseUrl(sp))
-    .AddHttpMessageHandler<AuthorizationHeaderHandler>();
-builder.Services.AddHttpClient<StorageAreaClient>((sp, client) => client.BaseAddress = ResolveExternalBaseUrl(sp))
-    .AddHttpMessageHandler<AuthorizationHeaderHandler>();
+builder.Services.AddHttpClient<VvnClient>((sp, client) => client.BaseAddress = ResolveExternalBaseUrl(sp));
+builder.Services.AddHttpClient<DockClient>((sp, client) => client.BaseAddress = ResolveExternalBaseUrl(sp));
+builder.Services.AddHttpClient<StaffClient>((sp, client) => client.BaseAddress = ResolveExternalBaseUrl(sp));
+builder.Services.AddHttpClient<ResourceClient>((sp, client) => client.BaseAddress = ResolveExternalBaseUrl(sp));
+builder.Services.AddHttpClient<StorageAreaClient>((sp, client) => client.BaseAddress = ResolveExternalBaseUrl(sp));
 
 // Real implementation using PrologConnector
 builder.Services.AddScoped<IDailySchedulingService, PrologDailySchedulingService>();

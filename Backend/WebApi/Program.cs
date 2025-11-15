@@ -29,6 +29,8 @@ using Scalar.AspNetCore;
 using WebApi.Middleware;
 using System.Text.Json.Serialization;
 using Domain.Shared;
+using PrologConnector.Models;
+using PrologConnector.Services;
 
 using WebApi.Configuration;
 using WebApi.Filters;
@@ -171,6 +173,8 @@ var builder = WebApplication.CreateBuilder(args);
     builder.Services.AddScoped<IVesselVisitRepository, VesselVisitRepository>();
     builder.Services.AddScoped<IVesselVisitService, VesselVisitService>();
 
+    builder.Services.Configure<PrologSettings>(builder.Configuration.GetSection("PrologSettings"));
+    builder.Services.AddSingleton<ISchedulingService, PrologProcessService>();
 }
 
 
