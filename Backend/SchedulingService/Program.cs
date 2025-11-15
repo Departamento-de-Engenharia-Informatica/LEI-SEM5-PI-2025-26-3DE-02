@@ -9,6 +9,9 @@ using SchedulingService.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Bind this service to a non-conflicting port by default
+// Use 5182 to avoid clashing with WebApi which listens on 5000
+builder.WebHost.UseUrls("http://localhost:5182");
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
