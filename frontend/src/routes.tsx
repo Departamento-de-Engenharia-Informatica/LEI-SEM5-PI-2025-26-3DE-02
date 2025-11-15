@@ -7,6 +7,7 @@ import Port3D from '@/presentation/pages/Port3D';
 import Forbidden from '@/presentation/pages/Forbidden';
 import ProtectedRoute from '@/presentation/components/ProtectedRoute';
 import VesselTypesPage from '@/modules/vessel-type';
+import VesselVisitsPage from '@/modules/vessel-visit';
 import DocksPage from '@/modules/dock';
 import RepresentativesPage from '@/modules/representative';
 import OrganizationsPage from '@/modules/organization';
@@ -48,6 +49,16 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute allowedRoles={['Administrator', 'PortAuthorityOfficer']}>
             <VesselTypesPage />
+          </ProtectedRoute>
+        }
+      />
+
+      {/* VesselVisits: admin, officer, and shipping agent */}
+      <Route
+        path="/officer/vessel-visits"
+        element={
+          <ProtectedRoute allowedRoles={['Administrator', 'PortAuthorityOfficer', 'ShippingAgent']}>
+            <VesselVisitsPage />
           </ProtectedRoute>
         }
       />

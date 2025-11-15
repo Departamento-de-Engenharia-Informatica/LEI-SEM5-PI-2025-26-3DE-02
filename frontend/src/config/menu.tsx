@@ -12,6 +12,7 @@ import {
   Layers,
   ShieldCheck,
   Warehouse,
+  Calendar,
 } from 'lucide-react';
 import { Role } from '@/domain/auth/entities/User';
 
@@ -40,6 +41,12 @@ const menu: MenuItem[] = [
     labelKey: 'menu.vesselTypes',
     icon: <Layers className="w-5 h-5" />,
     roles: ['Administrator', 'PortAuthorityOfficer'],
+  },
+  {
+    to: '/officer/vessel-visits',
+    labelKey: 'menu.vesselVisits',
+    icon: <Calendar className="w-5 h-5" />,
+    roles: ['Administrator', 'PortAuthorityOfficer', 'ShippingAgent'],
   },
   {
     to: '/officer/docks',
