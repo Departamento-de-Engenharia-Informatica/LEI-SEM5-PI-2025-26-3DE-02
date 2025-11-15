@@ -6,6 +6,7 @@ APP_NAME_WEBAPI="lei-sem5-pi-webapi"
 APP_NAME_SCHEDULING="lei-sem5-pi-scheduling"
 DEPLOY_DIR="/var/www/lei-sem5-pi"
 PUBLISH_ROOT="$(cd "$(dirname "$0")/.." && pwd)/publish/backend"
+PUBLISH_FRONTEND="$(cd "$(dirname "$0")/.." && pwd)/publish/frontend"
 LOG_DIR="/var/log/deployments"
 TIMESTAMP=$(date +%F_%H-%M-%S)
 LOG_FILE="$LOG_DIR/deploy_$TIMESTAMP.log"
@@ -51,10 +52,29 @@ $SUDO mkdir -p "$DEPLOY_DIR/SchedulingService"
 $SUDO cp -r "$PUBLISH_ROOT/WebApi"/* "$DEPLOY_DIR/WebApi/"
 $SUDO cp -r "$PUBLISH_ROOT/SchedulingService"/* "$DEPLOY_DIR/SchedulingService/"
 
+# Deploy frontend if available
+$SUDO mkdir -p "$DEPLOY_DIR/frontend"
+if [ -d "$PUBLISH_FRONTEND" ]; then
+    echo "[$(date)] Deploying frontend from $PUBLISH_FRONTEND to $DEPLOY_DIR/frontend" | tee -a "$LOG_FILE"
+    # copy content (use rsync if available for safe sync)
+    if command -v rsync >/dev/null 2>&1; then
+        $SUDO rsync -a --delete "$PUBLISH_FRONTEND/" "$DEPLOY_DIR/frontend/"
+    else
+        $SUDO rm -rf "$DEPLOY_DIR/frontend"/* || true
+        $SUDO cp -r "$PUBLISH_FRONTEND"/* "$DEPLOY_DIR/frontend/" || true
+    fi
+else
+    echo "[$(date)] Frontend publish not found: $PUBLISH_FRONTEND" | tee -a "$LOG_FILE"
+fi
+
 # Set proper permissions
 echo "[$(date)] Setting permissions..." | tee -a "$LOG_FILE"
 $SUDO chown -R www-data:www-data "$DEPLOY_DIR"
 $SUDO chmod -R 755 "$DEPLOY_DIR"
+
+# Reload nginx so updated frontend is served (if nginx present)
+echo "[$(date)] Reloading nginx (if installed)" | tee -a "$LOG_FILE"
+$SUDO systemctl reload nginx || echo "[INFO] nginx reload failed or nginx not installed" | tee -a "$LOG_FILE"
 
 # Start the services (if unit files exist)
 echo "[$(date)] Starting services..." | tee -a "$LOG_FILE"
