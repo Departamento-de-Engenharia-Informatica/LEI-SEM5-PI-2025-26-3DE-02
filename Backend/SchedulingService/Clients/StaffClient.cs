@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using Microsoft.Extensions.Logging;
 using SchedulingService.Clients.Models;
+using SchedulingService.Serialization;
 
 namespace SchedulingService.Clients;
 
@@ -22,7 +23,7 @@ public class StaffClient
 
         try
         {
-            var staff = await _httpClient.GetFromJsonAsync<List<StaffMemberSummary>>(endpoint, cancellationToken: ct);
+            var staff = await _httpClient.GetFromJsonAsync<List<StaffMemberSummary>>(endpoint, JsonDefaults.Options, ct);
             return staff ?? new List<StaffMemberSummary>();
         }
         catch (Exception ex)

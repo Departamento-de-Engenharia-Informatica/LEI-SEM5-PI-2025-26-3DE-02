@@ -37,12 +37,24 @@ builder.Services.AddSwaggerGen(options =>
 
 builder.Services.Configure<ExternalServicesOptions>(builder.Configuration.GetSection("ExternalServices"));
 builder.Services.Configure<PrologSettings>(builder.Configuration.GetSection("Prolog"));
+builder.Services.Configure<ServiceAccountOptions>(builder.Configuration.GetSection("ServiceAccount"));
 
-builder.Services.AddHttpClient<VvnClient>((sp, client) => client.BaseAddress = ResolveExternalBaseUrl(sp));
-builder.Services.AddHttpClient<DockClient>((sp, client) => client.BaseAddress = ResolveExternalBaseUrl(sp));
-builder.Services.AddHttpClient<StaffClient>((sp, client) => client.BaseAddress = ResolveExternalBaseUrl(sp));
-builder.Services.AddHttpClient<ResourceClient>((sp, client) => client.BaseAddress = ResolveExternalBaseUrl(sp));
-builder.Services.AddHttpClient<StorageAreaClient>((sp, client) => client.BaseAddress = ResolveExternalBaseUrl(sp));
+builder.Services.AddHttpClient();
+builder.Services.AddHttpClient("ServiceTokenClient");
+
+builder.Services.AddSingleton<IServiceTokenProvider, ServiceTokenProvider>();
+builder.Services.AddTransient<ServiceAccountAuthenticationHandler>();
+
+builder.Services.AddHttpClient<VvnClient>((sp, client) => client.BaseAddress = ResolveExternalBaseUrl(sp))
+    .AddHttpMessageHandler<ServiceAccountAuthenticationHandler>();
+builder.Services.AddHttpClient<DockClient>((sp, client) => client.BaseAddress = ResolveExternalBaseUrl(sp))
+    .AddHttpMessageHandler<ServiceAccountAuthenticationHandler>();
+builder.Services.AddHttpClient<StaffClient>((sp, client) => client.BaseAddress = ResolveExternalBaseUrl(sp))
+    .AddHttpMessageHandler<ServiceAccountAuthenticationHandler>();
+builder.Services.AddHttpClient<ResourceClient>((sp, client) => client.BaseAddress = ResolveExternalBaseUrl(sp))
+    .AddHttpMessageHandler<ServiceAccountAuthenticationHandler>();
+builder.Services.AddHttpClient<StorageAreaClient>((sp, client) => client.BaseAddress = ResolveExternalBaseUrl(sp))
+    .AddHttpMessageHandler<ServiceAccountAuthenticationHandler>();
 
 // Real implementation using PrologConnector
 builder.Services.AddScoped<IDailySchedulingService, PrologDailySchedulingService>();

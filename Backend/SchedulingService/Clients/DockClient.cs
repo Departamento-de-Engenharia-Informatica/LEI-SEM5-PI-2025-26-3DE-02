@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using Microsoft.Extensions.Logging;
 using SchedulingService.Clients.Models;
+using SchedulingService.Serialization;
 
 namespace SchedulingService.Clients;
 
@@ -19,7 +20,7 @@ public class DockClient
     {
         try
         {
-            var docks = await _httpClient.GetFromJsonAsync<List<DockSummary>>("api/dock", cancellationToken: ct);
+            var docks = await _httpClient.GetFromJsonAsync<List<DockSummary>>("api/dock", JsonDefaults.Options, ct);
             return docks ?? new List<DockSummary>();
         }
         catch (Exception ex)

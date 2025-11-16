@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using Microsoft.Extensions.Logging;
 using SchedulingService.Clients.Models;
+using SchedulingService.Serialization;
 
 namespace SchedulingService.Clients;
 
@@ -19,7 +20,7 @@ public class StorageAreaClient
     {
         try
         {
-            var storageAreas = await _httpClient.GetFromJsonAsync<List<StorageAreaSummary>>("api/storage-areas", cancellationToken: ct);
+            var storageAreas = await _httpClient.GetFromJsonAsync<List<StorageAreaSummary>>("api/storage-areas", JsonDefaults.Options, ct);
             return storageAreas ?? new List<StorageAreaSummary>();
         }
         catch (Exception ex)

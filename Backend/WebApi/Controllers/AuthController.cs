@@ -18,15 +18,48 @@ public class AuthController : ControllerBase
     private readonly Application.Auth.IAuthenticationService _authService;
     private readonly ILogger<AuthController> _logger;
     private readonly AppUrlSettings _appUrlSettings;
+    private readonly ITokenService _tokenService;
+    private readonly AuthSettings _authSettings;
 
     public AuthController(
         Application.Auth.IAuthenticationService authService,
         ILogger<AuthController> logger,
-        AppUrlSettings appUrlSettings)
+        AppUrlSettings appUrlSettings,
+        ITokenService tokenService,
+        AuthSettings authSettings)
     {
         _authService = authService;
         _logger = logger;
         _appUrlSettings = appUrlSettings;
+        _tokenService = tokenService;
+        _authSettings = authSettings;
+    }
+
+    [HttpPost("service-token")]
+    [SkipAuthentication]
+    public IActionResult GenerateServiceToken([FromBody] ServiceTokenRequestDto request)
+    {
+        if (!_authSettings.ServiceAccount.Enabled)
+        {
+            _logger.LogWarning("Service account token flow invoked but disabled");
+            return Unauthorized(new { error = "Service account authentication is disabled" });
+        }
+
+        if (!string.Equals(request.ClientId, _authSettings.ServiceAccount.ClientId, StringComparison.Ordinal) ||
+            !string.Equals(request.ClientSecret, _authSettings.ServiceAccount.ClientSecret, StringComparison.Ordinal))
+        {
+            _logger.LogWarning("Invalid service account credentials provided for clientId {ClientId}", request.ClientId);
+            return Unauthorized(new { error = "Invalid service account credentials" });
+        }
+
+        var token = _tokenService.GenerateAccessToken(
+            _authSettings.ServiceAccount.UserId,
+            _authSettings.ServiceAccount.Email,
+            _authSettings.ServiceAccount.Role);
+
+        var expiresInSeconds = _authSettings.Jwt.ExpirationMinutes * 60;
+
+        return Ok(new ServiceTokenResponseDto(token, expiresInSeconds));
     }
 
     [HttpGet("login/google")]
@@ -313,3 +346,7 @@ public class AuthController : ControllerBase
         }
     }
 }
+
+public record ServiceTokenRequestDto(string ClientId, string ClientSecret);
+
+public record ServiceTokenResponseDto(string AccessToken, int ExpiresInSeconds);

@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using Microsoft.Extensions.Logging;
 using SchedulingService.Clients.Models;
+using SchedulingService.Serialization;
 
 namespace SchedulingService.Clients;
 
@@ -19,7 +20,7 @@ public class ResourceClient
     {
         try
         {
-            var resources = await _httpClient.GetFromJsonAsync<List<ResourceSummary>>("api/resources", cancellationToken: ct);
+            var resources = await _httpClient.GetFromJsonAsync<List<ResourceSummary>>("api/resources", JsonDefaults.Options, ct);
             var cranes = resources?
                 .Where(r => r.Kind.Contains("Crane", StringComparison.OrdinalIgnoreCase))
                 .ToList();

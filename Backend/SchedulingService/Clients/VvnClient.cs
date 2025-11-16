@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using Microsoft.Extensions.Logging;
 using SchedulingService.Clients.Models;
+using SchedulingService.Serialization;
 
 namespace SchedulingService.Clients;
 
@@ -30,7 +31,7 @@ public class VvnClient
                 return Array.Empty<VesselVisitSummary>();
             }
 
-            var payload = await response.Content.ReadFromJsonAsync<List<VesselVisitSummary>>(cancellationToken: ct);
+            var payload = await response.Content.ReadFromJsonAsync<List<VesselVisitSummary>>(JsonDefaults.Options, cancellationToken: ct);
             return payload ?? new List<VesselVisitSummary>();
         }
         catch (Exception ex)
