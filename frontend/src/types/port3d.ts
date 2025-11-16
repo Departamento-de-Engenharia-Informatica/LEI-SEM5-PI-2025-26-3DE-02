@@ -26,6 +26,7 @@ export interface Warehouse {
   color: string
   capacity: number
   currentLoad: number
+  category?: 'warehouse' | 'yard'
 }
 
 /**

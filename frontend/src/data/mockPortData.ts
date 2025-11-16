@@ -131,18 +131,6 @@ export const mockPortData: PortData = {
   ]
 }
 
-/**
- * FunÃ§Ã£o para simular carregamento assÃ­ncrono de dados
- * (preparaÃ§Ã£o para integraÃ§Ã£o futura com API REST)
- * 
- * @returns Promise com dados do porto
- */
-export const fetchPortData = async (): Promise<PortData> => {
-  // Simula delay de rede
-  await new Promise(resolve => setTimeout(resolve, 500))
-  
-  return mockPortData
-}
 
 /**
  * FunÃ§Ã£o para obter cor baseada no status da doca

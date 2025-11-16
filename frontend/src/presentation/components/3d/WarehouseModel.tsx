@@ -10,6 +10,7 @@ import { createTextSprite } from './utils/textSprite'
 interface WarehouseModelProps extends Model3DProps {
   capacity?: number
   currentLoad?: number
+  unitLabel?: string
 }
 
 export interface WarehouseModelInstance {
@@ -23,7 +24,15 @@ const getLoadColor = (percentage: number) => {
   return '#4CAF50'
 }
 
-const createWarehouseModel = ({ position, dimensions, color, label, capacity = 1000, currentLoad = 500 }: WarehouseModelProps): WarehouseModelInstance => {
+const createWarehouseModel = ({
+  position,
+  dimensions,
+  color,
+  label,
+  capacity = 1000,
+  currentLoad = 500,
+  unitLabel = 't',
+}: WarehouseModelProps): WarehouseModelInstance => {
   const group = new THREE.Group()
   group.position.set(position[0], position[1], position[2])
 
@@ -141,7 +150,7 @@ const createWarehouseModel = ({ position, dimensions, color, label, capacity = 1
     group.add(labelSprite)
   }
 
-  const loadSprite = createTextSprite(`${loadPercentage.toFixed(0)}% (${currentLoad}/${capacity}t)`, {
+  const loadSprite = createTextSprite(`${loadPercentage.toFixed(0)}% (${currentLoad}/${capacity} ${unitLabel})`, {
     fontSize: 38,
     scale: 0.009,
     backgroundColor: 'rgba(0,0,0,0.6)',

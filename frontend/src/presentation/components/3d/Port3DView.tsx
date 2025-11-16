@@ -15,7 +15,7 @@ import createDockModel, { DockModelInstance } from './DockModel'
 import createWarehouseModel, { WarehouseModelInstance } from './WarehouseModel'
 import createVesselModel, { VesselModelInstance } from './VesselModel'
 import { PortData } from '@/types/port3d'
-import { fetchPortData } from '@/data/mockPortData'
+import { fetchPortData } from '@/data/portDataService'
 
 const LoadingFallback = () => (
   <div className="flex items-center justify-center h-full bg-gray-900 text-white">
@@ -158,6 +158,8 @@ const Port3DView = () => {
     })
 
     portData.warehouses.forEach((warehouse) => {
+      const subtitle = warehouse.category === 'yard' ? 'Container Yard' : 'Warehouse'
+      const unitLabel = warehouse.category ? 'TEU' : 't'
       const warehouseModel: WarehouseModelInstance = createWarehouseModel({
         position: warehouse.position,
         dimensions: warehouse.dimensions,
@@ -165,12 +167,13 @@ const Port3DView = () => {
         label: warehouse.name,
         capacity: warehouse.capacity,
         currentLoad: warehouse.currentLoad,
+        unitLabel,
       })
       scene.add(warehouseModel.object)
       registerInteractive(warehouseModel.object, {
         title: warehouse.name,
-        subtitle: 'Warehouse',
-        details: `Load: ${warehouse.currentLoad}/${warehouse.capacity}t`,
+        subtitle,
+        details: `Occupancy: ${warehouse.currentLoad}/${warehouse.capacity} ${unitLabel}`,
       }, warehouseModel.onHover)
     })
 
