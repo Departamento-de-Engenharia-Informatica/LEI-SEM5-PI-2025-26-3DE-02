@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Warehouse,
   Calendar,
+  CalendarClock,
 } from 'lucide-react';
 import { Role } from '@/domain/auth/entities/User';
 
@@ -88,6 +89,12 @@ const menu: MenuItem[] = [
     to: '/operator/resources',
     labelKey: 'menu.resources',
     icon: <Boxes className="w-5 h-5" />,
+    roles: ['Administrator', 'LogisticsOperator'],
+  },
+  {
+    to: '/operator/scheduling',
+    labelKey: 'menu.scheduling',
+    icon: <CalendarClock className="w-5 h-5" />,
     roles: ['Administrator', 'LogisticsOperator'],
   },
   {

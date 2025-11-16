@@ -15,6 +15,7 @@ import QualificationsPage from '@/modules/qualification';
 import StaffMembersPage from '@/modules/staff-member';
 import ResourcesPage from '@/modules/resource';
 import StorageAreasPage from '@/modules/storage-area';
+import SchedulingPage from '@/modules/scheduling';
 
 const AppRoutes: React.FC = () => {
   return (
@@ -122,6 +123,15 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute allowedRoles={['Administrator', 'LogisticsOperator']}>
             <ResourcesPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/operator/scheduling"
+        element={
+          <ProtectedRoute allowedRoles={['Administrator', 'LogisticsOperator']}>
+            <SchedulingPage />
           </ProtectedRoute>
         }
       />

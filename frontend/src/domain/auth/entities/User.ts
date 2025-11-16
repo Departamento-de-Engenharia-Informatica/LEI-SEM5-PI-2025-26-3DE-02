@@ -10,6 +10,7 @@ export interface User {
   email: string;
   name: string;
   role: Role;
+  isActive: boolean;
 }
 
 export interface AuthResponse {

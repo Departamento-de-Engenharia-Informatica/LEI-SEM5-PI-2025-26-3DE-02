@@ -8,10 +8,10 @@ interface ResourceListHeaderProps {
 }
 
 export function ResourceListHeader({
-                                     searchQuery,
-                                     onSearchChange,
-                                     onAdd,
-                                   }: ResourceListHeaderProps) {
+  searchQuery,
+  onSearchChange,
+  onAdd,
+}: ResourceListHeaderProps) {
   return (
     <EntityListHeader
       title="Resource Management"

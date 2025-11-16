@@ -12,6 +12,18 @@ var builder = WebApplication.CreateBuilder(args);
 // Bind this service to a non-conflicting port by default
 // Use 5182 to avoid clashing with WebApi which listens on 5000
 builder.WebHost.UseUrls("http://localhost:5182");
+
+// Add CORS policy to allow frontend requests
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowFrontend", policy =>
+    {
+        policy.WithOrigins("http://localhost:5173", "http://localhost:5000")
+              .AllowAnyMethod()
+              .AllowAnyHeader();
+    });
+});
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
@@ -46,6 +58,9 @@ var app = builder.Build();
 
     app.UseSwagger();
     app.UseSwaggerUI();
+
+// Enable CORS
+app.UseCors("AllowFrontend");
 
 app.UseHttpsRedirection();
 
