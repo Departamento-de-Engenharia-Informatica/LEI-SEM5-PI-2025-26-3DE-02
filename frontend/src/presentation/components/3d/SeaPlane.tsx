@@ -1,5 +1,5 @@
 /**
- * Componente SeaPlane - Plano do mar para a visualizaÃ§Ã£o 3D do porto
+ * Componente SeaPlane - Plano do mar para a visualização 3D do porto
  * Sprint B - User Story 3.3.1
  */
 

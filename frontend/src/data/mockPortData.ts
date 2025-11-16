@@ -2,17 +2,17 @@
  * Dados mock do porto para visualizaÃ§Ã£o 3D
  * Sprint B - User Story 3.3.1
  * 
- * Este ficheiro contÃ©m dados simulados de docas, armazÃ©ns e navios.
- * No futuro (US 3.3.2 e 3.3.3), estes dados serÃ£o obtidos via REST API.
+ * Este ficheiro contém dados simulados de docas, armazéns e navios.
+ * No futuro (US 3.3.2 e 3.3.3), estes dados serão obtidos via REST API.
  */
 
 import { PortData } from '@/types/port3d'
 
 /**
- * Dados mock do porto com posiÃ§Ãµes e dimensÃµes de elementos
+ * Dados mock do porto com posições e dimensões de elementos
  */
 export const mockPortData: PortData = {
-  // DimensÃµes do plano do mar (largura x profundidade)
+  // Dimensões do plano do mar (largura x profundidade)
   seaDimensions: [800, 600],
 
   // Docas (cais) do porto
@@ -133,7 +133,7 @@ export const mockPortData: PortData = {
 
 
 /**
- * FunÃ§Ã£o para obter cor baseada no status da doca
+ * Função para obter cor baseada no status da doca
  */
 export const getDockColorByStatus = (status: string): string => {
   switch (status) {
@@ -144,6 +144,6 @@ export const getDockColorByStatus = (status: string): string => {
     case 'maintenance':
       return '#F44336' // Vermelho
     default:
-      return '#8B7355' // Marrom padrÃ£o
+      return '#8B7355' // Castanho
   }
 }
