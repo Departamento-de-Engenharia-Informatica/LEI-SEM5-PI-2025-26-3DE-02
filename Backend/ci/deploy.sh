@@ -34,9 +34,31 @@ if [ -n "$EXISTING" ]; then
 fi
 
 echo "Starting container $CONTAINER_NAME" | tee -a "$DEPLOY_LOG"
+# Determine service name from container name (strip leading 'port-')
+SERVICE="$CONTAINER_NAME"
+SERVICE=${SERVICE#port-}
+
+# Look for optional configuration files on the host and add mounts/args
+CONFIG_PATH="/opt/port-management/config/${SERVICE}.appsettings.Production.json"
+ENV_PATH="/opt/port-management/secrets/${SERVICE}.env"
+CONFIG_MOUNT=""
+ENV_ARGS=""
+
+if [ -f "$CONFIG_PATH" ]; then
+  echo "Found config file for $SERVICE -> $CONFIG_PATH" | tee -a "$DEPLOY_LOG"
+  CONFIG_MOUNT="-v $CONFIG_PATH:/app/appsettings.Production.json:ro"
+fi
+
+if [ -f "$ENV_PATH" ]; then
+  echo "Found env file for $SERVICE -> $ENV_PATH" | tee -a "$DEPLOY_LOG"
+  ENV_ARGS="--env-file $ENV_PATH"
+fi
+
 docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
+  $ENV_ARGS \
+  $CONFIG_MOUNT \
   -p ${PORT_MAPPING} \
   -v "$LOG_DIR":/var/log/port-management \
   "$IMAGE" 2>&1 | tee -a "$DEPLOY_LOG"

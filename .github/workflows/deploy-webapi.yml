@@ -134,6 +134,36 @@ jobs:
           echo "image_scheduling=$IMAGE_SCHEDULING" >> $GITHUB_OUTPUT
           echo "image_frontend=$IMAGE_FRONTEND" >> $GITHUB_OUTPUT
 
+      - name: Ensure config and secrets on runner
+        if: runner.labels && contains(runner.labels, 'self-hosted')
+        run: |
+          sudo mkdir -p /opt/port-management/config
+          sudo mkdir -p /opt/port-management/secrets
+          sudo chown $USER:$USER /opt/port-management/config /opt/port-management/secrets
+          sudo chmod 700 /opt/port-management
+
+      - name: Write WebApi appsettings on runner
+        if: runner.labels && contains(runner.labels, 'self-hosted')
+        run: |
+          if [ -n "${{ secrets.WEBAPI_APPSETTINGS_JSON }}" ]; then
+            printf '%s' "${{ secrets.WEBAPI_APPSETTINGS_JSON }}" | sudo tee /opt/port-management/config/webapi.appsettings.Production.json > /dev/null
+            sudo chown root:root /opt/port-management/config/webapi.appsettings.Production.json
+            sudo chmod 600 /opt/port-management/config/webapi.appsettings.Production.json
+          else
+            echo "WEBAPI_APPSETTINGS_JSON secret not set; skipping webapi config write"
+          fi
+
+      - name: Write Scheduling appsettings on runner
+        if: runner.labels && contains(runner.labels, 'self-hosted')
+        run: |
+          if [ -n "${{ secrets.SCHEDULING_APPSETTINGS_JSON }}" ]; then
+            printf '%s' "${{ secrets.SCHEDULING_APPSETTINGS_JSON }}" | sudo tee /opt/port-management/config/scheduling.appsettings.Production.json > /dev/null
+            sudo chown root:root /opt/port-management/config/scheduling.appsettings.Production.json
+            sudo chmod 600 /opt/port-management/config/scheduling.appsettings.Production.json
+          else
+            echo "SCHEDULING_APPSETTINGS_JSON secret not set; skipping scheduling config write"
+          fi
+
       - name: Login to GHCR (runner)
         uses: docker/login-action@v2
         with:
