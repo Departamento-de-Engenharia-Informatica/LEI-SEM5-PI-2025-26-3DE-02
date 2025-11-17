@@ -1,21 +1,17 @@
-FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
-
-# Use repository root as build context; copy everything into /src
+FROM mcr.microsoft.com/dotnet/sdk:7.0 AS build
 WORKDIR /src
-COPY ./ ./
 
-# Switch to the WebApi project folder so dotnet commands find the .csproj and project references
-WORKDIR /src/Backend/WebApi
+# copy csproj and restore
+COPY ["WebApi.csproj", "./"]
+RUN dotnet restore "./WebApi.csproj"
 
-# restore and publish from the project folder
-RUN dotnet restore "WebApi.csproj"
-RUN dotnet publish "WebApi.csproj" -c Release -o /app/publish /p:UseAppHost=false
+# copy everything else and publish
+COPY . .
+RUN dotnet publish "WebApi.csproj" -c Release -o /app/publish
 
-FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:7.0 AS runtime
 WORKDIR /app
 COPY --from=build /app/publish ./
-
 ENV ASPNETCORE_URLS=http://+:80
 EXPOSE 80
-
 ENTRYPOINT ["dotnet", "WebApi.dll"]

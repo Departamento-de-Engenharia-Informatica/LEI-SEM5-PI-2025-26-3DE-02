@@ -1,3 +1,6 @@
+# Ignore local appsettings files containing secrets
+**/appsettings.json
+**/appsettings.Development.json
 # Ignore production appsettings and env files
 Backend/**/appsettings*.json
 Backend/**/.env

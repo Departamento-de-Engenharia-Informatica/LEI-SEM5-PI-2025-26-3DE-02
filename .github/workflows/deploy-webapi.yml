@@ -1,195 +1,135 @@
-name: CI / CD - WebApi
+name: Build Test and Deploy WebApi
 
 on:
   push:
     branches: [ main ]
-  workflow_dispatch:
-    inputs:
-      image_tag:
-        description: 'Optional image tag to deploy (defaults to sha)'
-        required: false
+  workflow_dispatch: {}
   schedule:
-    # Default: nightly at 02:00 UTC. Edit this cron to change schedule.
+    # configurable nightly run (edit to suit)
     - cron: '0 2 * * *'
 
-permissions:
-  contents: read
-  packages: write
-
-env:
-  REGISTRY: ghcr.io
-  IMAGE_NAME_WEBAPI: ${{ github.repository_owner }}/webapi
-  IMAGE_NAME_SCHEDULING: ${{ github.repository_owner }}/scheduling
-
 jobs:
-  build-and-test:
-    name: Build, Test, Publish Image
+  build_and_test_all:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set lowercase owner
-        run: |
-          # Ensure docker repository owner is lowercase (Docker requires lowercase repo names)
-          echo "OWNER_LOWER=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')" >> $GITHUB_ENV
-
-      - name: Setup .NET 9
+      - name: Setup .NET
         uses: actions/setup-dotnet@v3
         with:
-          dotnet-version: '9.0.x'
+          dotnet-version: '7.0.x'
 
-      - name: Restore
+      - name: Restore and Build WebApi
         run: |
-          dotnet restore ./Backend/WebApi/WebApi.csproj
-          dotnet restore ./Backend/SchedulingService/SchedulingService.csproj
+          dotnet restore Backend/WebApi/WebApi.csproj
+          dotnet build Backend/WebApi/WebApi.csproj -c Release --no-restore
 
-      # - name: Run tests (all solution tests)
-      #   run: |
-      #     dotnet test ./Backend/Domain.Tests/Domain.Tests.csproj --logger "trx;LogFileName=Domain.TestResults.trx" --results-directory ./Backend/Domain.Tests/TestResults || true
-      #     dotnet test ./Backend/Application.Tests/Application.Tests.csproj --logger "trx;LogFileName=App.TestResults.trx" --results-directory ./Backend/Application.Tests/TestResults || true
-      #   continue-on-error: false
+      - name: Restore and Build SchedulingService
+        run: |
+          dotnet restore Backend/SchedulingService/SchedulingService.csproj
+          dotnet build Backend/SchedulingService/SchedulingService.csproj -c Release --no-restore
 
-      - name: Upload test results
+      - name: Run backend tests
+        run: |
+          dotnet test Backend/Application.Tests/Application.Tests.csproj --logger "trx;LogFileName=backend-tests.trx" --results-directory ./test-results
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+
+      - name: Install and build frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Publish test results
         uses: actions/upload-artifact@v4
         with:
-          name: test-results
-          path: |
-            Backend/**/TestResults
+          name: all-test-results
+          path: ./test-results
 
-      - name: Login to GHCR
-        uses: docker/login-action@v2
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GHCR_PAT || secrets.GITHUB_TOKEN }}
-
-      - name: Build and push WebApi image
-        uses: docker/build-push-action@v4
-        with:
-          # Use repository root as build context so referenced projects are available
-          context: .
-          file: ./Backend/WebApi/Dockerfile
-          push: true
-          tags: |
-            ${{ env.REGISTRY }}/${{ env.OWNER_LOWER }}/webapi:${{ github.sha }}
-            ${{ env.REGISTRY }}/${{ env.OWNER_LOWER }}/webapi:latest
-
-      - name: Build and push SchedulingService image
-        uses: docker/build-push-action@v4
-        with:
-          # Use repository root as build context so referenced projects are available
-          context: .
-          file: ./Backend/SchedulingService/Dockerfile
-          push: true
-          tags: |
-            ${{ env.REGISTRY }}/${{ env.OWNER_LOWER }}/scheduling:${{ github.sha }}
-            ${{ env.REGISTRY }}/${{ env.OWNER_LOWER }}/scheduling:latest
-
-      - name: Build and push Frontend image
-        uses: docker/build-push-action@v4
-        with:
-          # Build from the frontend directory to keep the context small
-          context: ./frontend
-          file: ./frontend/Dockerfile
-          build-args: |
-            VITE_API_BASE_URL=http://10.9.10.25:5182/api
-          push: true
-          tags: |
-            ${{ env.REGISTRY }}/${{ env.OWNER_LOWER }}/frontend:${{ github.sha }}
-            ${{ env.REGISTRY }}/${{ env.OWNER_LOWER }}/frontend:latest
-
-      - name: Save image tag info
+      - name: Build Docker images
         run: |
-          echo "IMAGE_WEBAPI=${{ env.REGISTRY }}/${{ env.OWNER_LOWER }}/webapi:${{ github.sha }}" > image-info.txt
-          echo "IMAGE_SCHEDULING=${{ env.REGISTRY }}/${{ env.OWNER_LOWER }}/scheduling:${{ github.sha }}" >> image-info.txt
-          echo "IMAGE_FRONTEND=${{ env.REGISTRY }}/${{ env.OWNER_LOWER }}/frontend:${{ github.sha }}" >> image-info.txt
+          docker build -t webapi:latest -f Backend/WebApi/Dockerfile Backend/WebApi
+          docker build -t schedulingservice:latest -f Backend/SchedulingService/Dockerfile Backend/SchedulingService
+          docker build -t frontend:latest -f frontend/Dockerfile frontend
 
-      - name: Upload image info
+      - name: Save images to tar
+        run: |
+          mkdir -p artifacts
+          docker save webapi:latest -o artifacts/webapi_image.tar
+          docker save schedulingservice:latest -o artifacts/scheduling_image.tar
+          docker save frontend:latest -o artifacts/frontend_image.tar
+
+      - name: Upload image artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: image-info
-          path: image-info.txt
+          name: images
+          path: artifacts
 
   deploy:
-    name: Deploy to Debian VM (self-hosted runner required)
-    needs: build-and-test
-    runs-on: [self-hosted, linux]
-    if: always()
+    needs: build_and_test_all
+    runs-on: ubuntu-latest
+    if: success()
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Download image info
+      - name: Download image artifact
         uses: actions/download-artifact@v4
         with:
-          name: image-info
+          name: images
+          path: ./artifacts
 
-      - name: Read image names
-        id: img
+      - name: Prepare deploy files
         run: |
-          cat image-info.txt
-          IMAGE_WEBAPI=$(grep IMAGE_WEBAPI image-info.txt | sed 's/IMAGE_WEBAPI=//')
-          IMAGE_SCHEDULING=$(grep IMAGE_SCHEDULING image-info.txt | sed 's/IMAGE_SCHEDULING=//')
-          IMAGE_FRONTEND=$(grep IMAGE_FRONTEND image-info.txt | sed 's/IMAGE_FRONTEND=//') || true
-          echo "image_webapi=$IMAGE_WEBAPI" >> $GITHUB_OUTPUT
-          echo "image_scheduling=$IMAGE_SCHEDULING" >> $GITHUB_OUTPUT
-          echo "image_frontend=$IMAGE_FRONTEND" >> $GITHUB_OUTPUT
+          mkdir -p deploy
+          cp Backend/deploy/docker-compose.full.yml deploy/docker-compose.webapi.yml
+          cp Backend/ci/deploy_to_vm.sh deploy/
+          cp ./artifacts/webapi_image.tar deploy/webapi_image.tar
+          cp ./artifacts/scheduling_image.tar deploy/scheduling_image.tar
+          cp ./artifacts/frontend_image.tar deploy/frontend_image.tar
+          chmod +x deploy/deploy_to_vm.sh
 
-      - name: Ensure config and secrets on runner
-        if: runner.labels && contains(runner.labels, 'self-hosted')
-        run: |
-          sudo mkdir -p /opt/port-management/config
-          sudo mkdir -p /opt/port-management/secrets
-          sudo mkdir -p /opt/port-management/dataprotection
-          sudo chown $USER:$USER /opt/port-management/config /opt/port-management/secrets
-          sudo chmod 700 /opt/port-management
-
-      - name: Write WebApi appsettings on runner
-        if: runner.labels && contains(runner.labels, 'self-hosted')
-        run: |
-          if [ -n "${{ secrets.WEBAPI_APPSETTINGS_JSON }}" ]; then
-            printf '%s' "${{ secrets.WEBAPI_APPSETTINGS_JSON }}" | sudo tee /opt/port-management/config/webapi.appsettings.Production.json > /dev/null
-            sudo chown root:root /opt/port-management/config/webapi.appsettings.Production.json
-            sudo chmod 600 /opt/port-management/config/webapi.appsettings.Production.json
-          else
-            echo "WEBAPI_APPSETTINGS_JSON secret not set; skipping webapi config write"
-          fi
-
-      - name: Write Scheduling appsettings on runner
-        if: runner.labels && contains(runner.labels, 'self-hosted')
-        run: |
-          if [ -n "${{ secrets.SCHEDULING_APPSETTINGS_JSON }}" ]; then
-            printf '%s' "${{ secrets.SCHEDULING_APPSETTINGS_JSON }}" | sudo tee /opt/port-management/config/scheduling.appsettings.Production.json > /dev/null
-            sudo chown root:root /opt/port-management/config/scheduling.appsettings.Production.json
-            sudo chmod 600 /opt/port-management/config/scheduling.appsettings.Production.json
-          else
-            echo "SCHEDULING_APPSETTINGS_JSON secret not set; skipping scheduling config write"
-          fi
-
-      - name: Login to GHCR (runner)
-        uses: docker/login-action@v2
+      - name: Copy to remote host
+        uses: appleboy/scp-action@v0.1.6
         with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GHCR_PAT }}
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          port: ${{ secrets.SSH_PORT }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          source: "deploy/*"
+          target: "${{ secrets.REMOTE_DEPLOY_DIR }}"
 
-      - name: Run deploy scripts on runner (webapi + scheduling)
-        run: |
-          chmod +x ./Backend/ci/deploy.sh
-          echo "Deploying WebApi: ${{ steps.img.outputs.image_webapi }}"
-          ./Backend/ci/deploy.sh "${{ steps.img.outputs.image_webapi }}" port-webapi /opt/port-management/logs /opt/port-management/deployments 5182:80
-          echo "Deploying SchedulingService: ${{ steps.img.outputs.image_scheduling }}"
-          ./Backend/ci/deploy.sh "${{ steps.img.outputs.image_scheduling }}" port-scheduling /opt/port-management/scheduling-logs /opt/port-management/deployments 5183:80
-          if [ -n "${{ steps.img.outputs.image_frontend }}" ]; then
-            echo "Deploying Frontend: ${{ steps.img.outputs.image_frontend }}"
-            ./Backend/ci/deploy.sh "${{ steps.img.outputs.image_frontend }}" port-frontend /opt/port-management/frontend-logs /opt/port-management/deployments 8080:80
-          else
-            echo "No frontend image specified; skipping frontend deploy"
-          fi
+      - name: Run remote deploy script
+        uses: appleboy/ssh-action@v0.1.7
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          port: ${{ secrets.SSH_PORT }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          script: |
+            set -e
+            cd ${{ secrets.REMOTE_DEPLOY_DIR }}
+            ./deploy_to_vm.sh ${{ secrets.REMOTE_DEPLOY_DIR }}
+            # archive logs and send back
+            tar -czf deploy_artifacts.tar deploy_logs.txt || true
 
-      - name: Upload deployment artifacts
+      - name: Download remote logs
+        uses: appleboy/scp-action@v0.1.6
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          port: ${{ secrets.SSH_PORT }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          source: "${{ secrets.REMOTE_DEPLOY_DIR }}/deploy_logs.txt"
+          target: "./remote-logs"
+
+      - name: Upload deploy logs
         uses: actions/upload-artifact@v4
         with:
-          name: deployment-logs
-          path: /opt/port-management/deployments
+          name: webapi-deploy-logs
+          path: ./remote-logs
