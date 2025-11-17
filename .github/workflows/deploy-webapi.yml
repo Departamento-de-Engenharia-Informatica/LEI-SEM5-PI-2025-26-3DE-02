@@ -18,9 +18,8 @@ permissions:
 
 env:
   REGISTRY: ghcr.io
-  # Docker/OCI repository names must be lowercase. Force lowercase owner here.
-  IMAGE_NAME_WEBAPI: ${{ toLower(github.repository_owner) }}/webapi
-  IMAGE_NAME_SCHEDULING: ${{ toLower(github.repository_owner) }}/scheduling
+  IMAGE_NAME_WEBAPI: ${{ github.repository_owner }}/webapi
+  IMAGE_NAME_SCHEDULING: ${{ github.repository_owner }}/scheduling
 
 jobs:
   build-and-test:
@@ -29,6 +28,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Set lowercase owner
+        run: |
+          # Ensure docker repository owner is lowercase (Docker requires lowercase repo names)
+          echo "OWNER_LOWER=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')" >> $GITHUB_ENV
 
       - name: Setup .NET 9
         uses: actions/setup-dotnet@v3
@@ -67,8 +71,8 @@ jobs:
           file: ./Backend/WebApi/Dockerfile
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_WEBAPI }}:${{ github.sha }}
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_WEBAPI }}:latest
+            ${{ env.REGISTRY }}/${{ env.OWNER_LOWER }}/webapi:${{ github.sha }}
+            ${{ env.REGISTRY }}/${{ env.OWNER_LOWER }}/webapi:latest
 
       - name: Build and push SchedulingService image
         uses: docker/build-push-action@v4
@@ -77,13 +81,13 @@ jobs:
           file: ./Backend/SchedulingService/Dockerfile
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_SCHEDULING }}:${{ github.sha }}
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_SCHEDULING }}:latest
+            ${{ env.REGISTRY }}/${{ env.OWNER_LOWER }}/scheduling:${{ github.sha }}
+            ${{ env.REGISTRY }}/${{ env.OWNER_LOWER }}/scheduling:latest
 
       - name: Save image tag info
         run: |
-          echo "IMAGE_WEBAPI=${{ env.REGISTRY }}/${{ env.IMAGE_NAME_WEBAPI }}:${{ github.sha }}" > image-info.txt
-          echo "IMAGE_SCHEDULING=${{ env.REGISTRY }}/${{ env.IMAGE_NAME_SCHEDULING }}:${{ github.sha }}" >> image-info.txt
+          echo "IMAGE_WEBAPI=${{ env.REGISTRY }}/${{ env.OWNER_LOWER }}/webapi:${{ github.sha }}" > image-info.txt
+          echo "IMAGE_SCHEDULING=${{ env.REGISTRY }}/${{ env.OWNER_LOWER }}/scheduling:${{ github.sha }}" >> image-info.txt
 
       - name: Upload image info
         uses: actions/upload-artifact@v4
