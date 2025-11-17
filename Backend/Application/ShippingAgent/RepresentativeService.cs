@@ -1,11 +1,13 @@
 ﻿using Domain.ShippingAgent;
 using Domain.Common;
 using Domain.Shared;
+using Domain.Auth;
 using Application.ShippingAgent.Dtos;
 namespace Application.ShippingAgent;
 
 public class RepresentativeService(
     IRepresentativeRepository representativeRepository,
+    IUserRepository userRepository,
     IUnitOfWork unitOfWork) : IRepresentativeService
 {
     public async Task<List<RepresentativeResponseDto>> GetRepresentatives()
@@ -31,13 +33,35 @@ public class RepresentativeService(
             organizationId = new OrganizationId(newRepresentative.ShippingAgentOrganizationId);
         }
         
+        // Check if a user with this email exists, if not create an inactive one
+        var user = await userRepository.GetByEmailAsync(newRepresentative.Email);
+        UserId? userId = null;
+        
+        if (user == null)
+        {
+            // Create an inactive user with ShippingAgent role
+            user = new User(
+                new UserId(Guid.NewGuid()),
+                newRepresentative.Email,
+                newRepresentative.Name,
+                Role.ShippingAgent,
+                isActive: false);
+            user = await userRepository.AddAsync(user);
+            userId = user.Id;
+        }
+        else
+        {
+            userId = user.Id;
+        }
+        
         var representative = new Representative(
             new CitizenId(newRepresentative.CitizenId),
             newRepresentative.Name,
             newRepresentative.Nationality,
             new Email(newRepresentative.Email),
             new Phone(newRepresentative.Phone),
-            organizationId);
+            organizationId,
+            userId);
 
         await representativeRepository.AddAsync(representative);
         await unitOfWork.CommitAsync();
@@ -54,12 +78,36 @@ public class RepresentativeService(
         var exists = await representativeRepository.RepresentativeExists(id, new Email(dto.Email), new Phone(dto.Phone));
         if (exists) throw new ConflictHttpException("Representative with the same citizen ID, email or phone number already exists");
         
+        // If email is changing, update the user link
+        UserId? userId = representative.UserId;
+        if (dto.Email != representative.Email.Value)
+        {
+            var user = await userRepository.GetByEmailAsync(dto.Email);
+            if (user == null)
+            {
+                // Create an inactive user with ShippingAgent role
+                user = new User(
+                    new UserId(Guid.NewGuid()),
+                    dto.Email,
+                    dto.Name,
+                    Role.ShippingAgent,
+                    isActive: false);
+                user = await userRepository.AddAsync(user);
+            }
+            userId = user.Id;
+        }
+        
         representative.Update(
             dto.Name,
             dto.Nationality,
             new Email(dto.Email),
             new Phone(dto.Phone),
             representative.ShippingAgentOrganizationId);
+        
+        if (userId != null)
+        {
+            representative.LinkToUser(userId);
+        }
         
         await unitOfWork.CommitAsync();
 
@@ -89,7 +137,8 @@ public class RepresentativeService(
             representative.Nationality,
             representative.Email,
             representative.PhoneNumber,
-            representative.ShippingAgentOrganizationId);
+            representative.ShippingAgentOrganizationId,
+            representative.UserId);
         
         representativeRepository.Remove(representative);
         await unitOfWork.CommitAsync();

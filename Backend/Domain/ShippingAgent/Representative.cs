@@ -1,5 +1,6 @@
 ﻿namespace Domain.ShippingAgent;
 using Shared;
+using Domain.Auth;
 
 public class Representative : Entity<CitizenId>, IAggregateRoot
 {
@@ -10,6 +11,7 @@ public class Representative : Entity<CitizenId>, IAggregateRoot
     public OrganizationId? ShippingAgentOrganizationId { get; private set; }
     public Organization ShippingAgentOrganization { get; private set; } = null!;
     public RepresentativeStatus Status { get; private set; } = RepresentativeStatus.Active;
+    public UserId? UserId { get; private set; }
     
     protected Representative() { }
 
@@ -19,9 +21,11 @@ public class Representative : Entity<CitizenId>, IAggregateRoot
         string nationality,
         Email email, 
         Phone phoneNumber,
-        OrganizationId? shippingAgentOrganizationId = null)
+        OrganizationId? shippingAgentOrganizationId = null,
+        UserId? userId = null)
     {
         Id = citizenId;
+        UserId = userId;
         Update(name, nationality, email, phoneNumber, shippingAgentOrganizationId);
     }
 
@@ -64,5 +68,15 @@ public class Representative : Entity<CitizenId>, IAggregateRoot
     {
         ShippingAgentOrganization = null!;
         ShippingAgentOrganizationId = null;
+    }
+    
+    public void LinkToUser(UserId userId)
+    {
+        UserId = userId ?? throw new ArgumentNullException(nameof(userId), "User ID is required");
+    }
+    
+    public void UnlinkFromUser()
+    {
+        UserId = null;
     }
 }

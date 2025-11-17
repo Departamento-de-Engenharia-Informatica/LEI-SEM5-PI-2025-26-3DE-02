@@ -13,9 +13,6 @@ public record CreateVesselVisitDto(
     [Required(ErrorMessage = "Estimated departure is required")]
     DateTimeOffset EstimatedDeparture,
     
-    [Required(ErrorMessage = "Shipping agent representative ID is required")]
-    int ShippingAgentRepresentativeId,
-    
     List<CreateCargoManifestDto>? CargoManifests,
     
     List<CreateCrewMemberDto>? CrewMembers)

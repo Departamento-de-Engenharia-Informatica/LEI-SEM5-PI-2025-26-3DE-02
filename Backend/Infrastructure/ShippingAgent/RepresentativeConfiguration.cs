@@ -1,4 +1,5 @@
 ﻿using Domain.ShippingAgent;
+using Domain.Auth;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -19,6 +20,12 @@ public class RepresentativeConfiguration : IEntityTypeConfiguration<Representati
         builder.Property(r => r.Name).IsRequired();
         builder.Property(r => r.Nationality).IsRequired();
         builder.Property(r => r.Status).IsRequired();
+        
+        builder.Property(r => r.UserId)
+            .HasConversion(
+                id => id != null ? id.AsGuid() : (Guid?)null,
+                value => value != null ? new UserId(value.Value) : null)
+            .IsRequired(false);
                 
         builder.Property(r => r.ShippingAgentOrganizationId)
             .HasConversion(
