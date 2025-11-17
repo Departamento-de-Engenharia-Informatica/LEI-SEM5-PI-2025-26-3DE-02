@@ -2,6 +2,10 @@
 FROM node:20-alpine AS build
 WORKDIR /app
 
+# Allow injecting the API base URL at build time (Vite reads VITE_ prefixed vars)
+ARG VITE_API_BASE_URL
+ENV VITE_API_BASE_URL=${VITE_API_BASE_URL:-http://localhost:5000/api}
+
 # Install dependencies and build
 COPY frontend/package*.json ./
 RUN npm ci --silent

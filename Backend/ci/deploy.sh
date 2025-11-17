@@ -25,7 +25,19 @@ DEPLOY_LOG="$DEPLOY_DIR/deploy-${TIMESTAMP}.log"
 echo "Deploying image: $IMAGE" | tee -a "$DEPLOY_LOG"
 
 echo "Pulling image..." | tee -a "$DEPLOY_LOG"
-# If GHCR_PAT is provided in the environment, attempt login to ghcr.io so docker pull can access private images
+echo "Pulling image (will continue if local image exists) ..." | tee -a "$DEPLOY_LOG"
+if docker pull "$IMAGE" 2>&1 | tee -a "$DEPLOY_LOG"; then
+  echo "Pulled $IMAGE from registry" | tee -a "$DEPLOY_LOG"
+else
+  echo "Warning: docker pull failed for $IMAGE" | tee -a "$DEPLOY_LOG"
+  # If a local image with the same name:tag exists, continue; otherwise abort
+  if [ -n "$(docker images -q "$IMAGE")" ]; then
+    echo "Local image for $IMAGE exists; continuing with local image" | tee -a "$DEPLOY_LOG"
+  else
+    echo "No local image found for $IMAGE; aborting deploy" | tee -a "$DEPLOY_LOG"
+    exit 1
+  fi
+fi
 if [ -n "${GHCR_PAT:-}" ]; then
   GHCR_USER=${GHCR_USER:-$USER}
   echo "Logging in to ghcr.io as $GHCR_USER" | tee -a "$DEPLOY_LOG"
