@@ -1,14 +1,19 @@
 ﻿import { z } from 'zod';
 
 export const crewMemberSchema = z.object({
-  name: z.string().min(2, 'Name must be at least 2 characters'),
-  citizenId: z.string().min(5, 'Citizen ID must be at least 5 characters'),
-  nationality: z.string().min(2, 'Nationality must be at least 2 characters'),
+  name: z.string().min(2, 'Name must be at least 2 characters').max(200, 'Name cannot exceed 200 characters'),
+  citizenID: z.string()
+    .min(1, 'Citizen ID is required')
+    .max(20, 'Citizen ID cannot exceed 20 characters')
+    .regex(/^[a-zA-Z0-9]{1,20}$/, 'Citizen ID must be alphanumeric'),
+  nationality: z.string().min(2, 'Nationality must be at least 2 characters').max(100, 'Nationality cannot exceed 100 characters'),
 });
 
 export const containerSchema = z.object({
-  containerId: z.string().min(1, 'Container ID is required'),
-  cargoDescription: z.string().min(1, 'Cargo description is required'),
+  containerID: z.string()
+    .min(1, 'Container ID is required')
+    .regex(/^[A-Z]{3}U\d{6}\d$/, 'Container ID must comply with ISO 6346 format (e.g., MSKU3881445)'),
+  cargoDescription: z.string().min(1, 'Cargo description is required').max(500, 'Cargo description cannot exceed 500 characters'),
   cargoType: z.enum(['General', 'Reefer', 'Hazmat', 'Oversized', 'Electronics', 'Other']),
   bay: z.coerce.number().int().positive('Bay must be a positive integer'),
   row: z.coerce.number().int().positive('Row must be a positive integer'),
@@ -26,7 +31,6 @@ export const vesselVisitValidationSchema = z.object({
     .regex(/^IMO\s?\d{7}$/, 'IMO number must be in format IMO followed by 7 digits'),
   estimatedArrival: z.string().min(1, 'Estimated arrival is required'),
   estimatedDeparture: z.string().min(1, 'Estimated departure is required'),
-  shippingAgentRepresentativeId: z.coerce.number().positive('Representative ID is required'),
   crewMembers: z.array(crewMemberSchema).optional(),
   cargoManifests: z.array(cargoManifestSchema).optional(),
 }).refine(

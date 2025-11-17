@@ -108,7 +108,7 @@ function ManifestSection({
             size="sm"
             onClick={() =>
               appendContainer({
-                containerId: '',
+                containerID: '',
                 cargoDescription: '',
                 cargoType: 'General',
                 bay: 1,
@@ -142,10 +142,10 @@ function ManifestSection({
               <FormInputField
                 control={form.control}
                 name={
-                  `cargoManifests.${manifestIndex}.containers.${containerIndex}.containerId` as any
+                  `cargoManifests.${manifestIndex}.containers.${containerIndex}.containerID` as any
                 }
                 label="Container ID"
-                placeholder="CONT123456"
+                placeholder="MSKU3881445"
                 disabled={isSubmitting}
                 required
               />

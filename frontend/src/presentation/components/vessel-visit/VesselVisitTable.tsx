@@ -7,12 +7,19 @@
   TableRow,
 } from '@/presentation/components/ui/table';
 import { Badge } from '@/presentation/components/ui/badge';
+import { Button } from '@/presentation/components/ui/button';
 import { VesselVisit, VesselVisitStatus } from '@/domain/vessel-visit/entities/VesselVisit';
 import { format } from 'date-fns';
+import { Users, Package, Send, CheckCircle } from 'lucide-react';
 
 interface VesselVisitTableProps {
   vesselVisits: VesselVisit[];
   onRowClick: (vesselVisit: VesselVisit) => void;
+  onManageCrew?: (vesselVisit: VesselVisit) => void;
+  onManageManifests?: (vesselVisit: VesselVisit) => void;
+  onSubmit?: (vesselVisit: VesselVisit) => void;
+  onReview?: (vesselVisit: VesselVisit) => void;
+  userRole?: string;
 }
 
 const statusColors: Record<VesselVisitStatus, string> = {
@@ -22,16 +29,24 @@ const statusColors: Record<VesselVisitStatus, string> = {
   [VesselVisitStatus.Rejected]: 'bg-red-500',
 };
 
-export function VesselVisitTable({ vesselVisits, onRowClick }: VesselVisitTableProps) {
+export function VesselVisitTable({
+  vesselVisits,
+  onRowClick,
+  onManageCrew,
+  onManageManifests,
+  onSubmit,
+  onReview,
+  userRole,
+}: VesselVisitTableProps) {
   if (vesselVisits.length === 0) {
     return (
       <div className="rounded-md border">
         <Table>
-          <VesselVisitTableHeader />
+          <VesselVisitTableHeader showActions={!!userRole} />
           <TableBody>
             <TableRow>
-              <TableCell colSpan={7} className="text-center text-muted-foreground">
-                No vessel types found
+              <TableCell colSpan={8} className="text-center text-muted-foreground">
+                No vessel visits found
               </TableCell>
             </TableRow>
           </TableBody>
@@ -43,13 +58,18 @@ export function VesselVisitTable({ vesselVisits, onRowClick }: VesselVisitTableP
   return (
     <div className="rounded-md border">
       <Table>
-        <VesselVisitTableHeader />
+        <VesselVisitTableHeader showActions={!!userRole} />
         <TableBody>
           {vesselVisits.map((vesselVisit) => (
             <VesselVisitTableRow
               key={vesselVisit.id}
               vesselVisit={vesselVisit}
               onClick={() => onRowClick(vesselVisit)}
+              onManageCrew={onManageCrew}
+              onManageManifests={onManageManifests}
+              onSubmit={onSubmit}
+              onReview={onReview}
+              userRole={userRole}
             />
           ))}
         </TableBody>
@@ -58,7 +78,7 @@ export function VesselVisitTable({ vesselVisits, onRowClick }: VesselVisitTableP
   );
 }
 
-function VesselVisitTableHeader() {
+function VesselVisitTableHeader({ showActions }: { showActions: boolean }) {
   return (
     <TableHeader>
       <TableRow>
@@ -69,6 +89,7 @@ function VesselVisitTableHeader() {
         <TableHead>Assigned Dock</TableHead>
         <TableHead>Crew Members</TableHead>
         <TableHead>Manifests</TableHead>
+        {showActions && <TableHead>Actions</TableHead>}
       </TableRow>
     </TableHeader>
   );
@@ -77,11 +98,35 @@ function VesselVisitTableHeader() {
 interface VesselVisitRowProps {
   vesselVisit: VesselVisit;
   onClick: () => void;
+  onManageCrew?: (vesselVisit: VesselVisit) => void;
+  onManageManifests?: (vesselVisit: VesselVisit) => void;
+  onSubmit?: (vesselVisit: VesselVisit) => void;
+  onReview?: (vesselVisit: VesselVisit) => void;
+  userRole?: string;
 }
-function VesselVisitTableRow({ vesselVisit, onClick }: VesselVisitRowProps) {
+
+function VesselVisitTableRow({
+  vesselVisit,
+  onClick,
+  onManageCrew,
+  onManageManifests,
+  onSubmit,
+  onReview,
+  userRole,
+}: VesselVisitRowProps) {
+  const canManage = userRole === 'ShippingAgent' || userRole === 'Administrator';
+  const canReview = userRole === 'PortAuthorityOfficer' || userRole === 'Administrator';
+  const isInProgress = vesselVisit.status === VesselVisitStatus.InProgress;
+  const isSubmitted = vesselVisit.status === VesselVisitStatus.Submitted;
+
   return (
-    <TableRow className="cursor-pointer hover:bg-muted/50" onClick={onClick}>
-      <TableCell className="font-medium">{vesselVisit.imoNumber}</TableCell>
+    <TableRow
+      className="cursor-pointer hover:bg-muted/50"
+      onClick={onClick}
+    >
+      <TableCell className="font-medium">
+        {vesselVisit.imoNumber}
+      </TableCell>
       <TableCell>{format(new Date(vesselVisit.estimatedArrival), 'MMM dd, yyyy HH:mm')}</TableCell>
       <TableCell>
         {format(new Date(vesselVisit.estimatedDeparture), 'MMM dd, yyyy HH:mm')}
@@ -92,8 +137,74 @@ function VesselVisitTableRow({ vesselVisit, onClick }: VesselVisitRowProps) {
       <TableCell>
         {vesselVisit.assignedDockId ? `Dock ${vesselVisit.assignedDockId}` : '-'}
       </TableCell>
-      <TableCell>{vesselVisit.crewMembers?.length || 0}</TableCell>
-      <TableCell>{vesselVisit.cargoManifests?.length || 0}</TableCell>
+      <TableCell>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={(e) => {
+            e.stopPropagation();
+            onManageCrew?.(vesselVisit);
+          }}
+          className="gap-1"
+        >
+          <Users className="h-3 w-3" />
+          <Badge variant="secondary" className="ml-1">
+            {vesselVisit.crewMembers?.length || 0}
+          </Badge>
+        </Button>
+      </TableCell>
+      <TableCell>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={(e) => {
+            e.stopPropagation();
+            onManageManifests?.(vesselVisit);
+          }}
+          className="gap-1"
+        >
+          <Package className="h-3 w-3" />
+          <Badge variant="secondary" className="ml-1">
+            {vesselVisit.cargoManifests?.length || 0}
+          </Badge>
+        </Button>
+      </TableCell>
+      {userRole && (
+        <TableCell>
+          <div className="flex gap-1">
+            {canManage && isInProgress && (
+              <>
+                <Button
+                  variant="default"
+                  size="sm"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSubmit?.(vesselVisit);
+                  }}
+                  title="Submit for Review"
+                >
+                  <Send className="h-4 w-4" />
+                </Button>
+              </>
+            )}
+            {canReview && isSubmitted && (
+              <Button
+                variant="default"
+                size="sm"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onReview?.(vesselVisit);
+                }}
+                title="Review Visit"
+                className="bg-purple-600 hover:bg-purple-700"
+              >
+                <CheckCircle className="h-4 w-4 mr-1" />
+                Review
+              </Button>
+            )}
+          </div>
+        </TableCell>
+      )}
     </TableRow>
   );
 }

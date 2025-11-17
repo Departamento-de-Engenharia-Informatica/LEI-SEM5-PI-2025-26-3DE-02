@@ -1,55 +1,46 @@
-﻿import { VesselVisit, VesselVisitStatus } from '../entities/VesselVisit';
+﻿import { VesselVisit, VesselVisitStatus, ManifestType, CargoType } from '../entities/VesselVisit';
+
+export interface CreateCrewMemberData {
+  name: string;
+  citizenID: string;
+  nationality: string;
+}
+
+export interface CreateContainerData {
+  containerID: string;
+  cargoDescription: string;
+  cargoType: CargoType;
+  bay: number;
+  row: number;
+  tier: number;
+}
+
+export interface CreateCargoManifestData {
+  manifestType: ManifestType;
+  containers: CreateContainerData[];
+}
 
 export interface CreateVesselVisitData {
   imoNumber: string;
   estimatedArrival: string;
   estimatedDeparture: string;
-  shippingAgentRepresentativeId: number;
-  crewMembers?: Array<{
-    name: string;
-    citizenId: string;
-    nationality: string;
-  }>;
-  cargoManifests?: Array<{
-    manifestType: string;
-    containers: Array<{
-      containerId: string;
-      containerType: string;
-      grossWeight: number;
-      tareWeight: number;
-      cargoDescription: string;
-      isHazardous: boolean;
-    }>;
-  }>;
+  crewMembers?: CreateCrewMemberData[];
+  cargoManifests?: CreateCargoManifestData[];
 }
 
 export interface UpdateVesselVisitData {
   estimatedArrival?: string;
   estimatedDeparture?: string;
-  crewMembers?: Array<{
-    name: string;
-    citizenId: string;
-    nationality: string;
-  }>;
-  cargoManifests?: Array<{
-    manifestType: string;
-    containers: Array<{
-      containerId: string;
-      containerType: string;
-      grossWeight: number;
-      tareWeight: number;
-      cargoDescription: string;
-      isHazardous: boolean;
-    }>;
-  }>;
 }
 
 export interface ApproveVesselVisitData {
   dockId: number;
+  officerId: number;
 }
 
 export interface RejectVesselVisitData {
   rejectionReason: string;
+  officerId: number;
 }
 
 export interface IVesselVisitRepository {
@@ -57,12 +48,15 @@ export interface IVesselVisitRepository {
   getById(id: number): Promise<VesselVisit>;
   getByImoNumber(imoNumber: string): Promise<VesselVisit[]>;
   getByStatus(status: VesselVisitStatus): Promise<VesselVisit[]>;
-  getByRepresentative(representativeId: number): Promise<VesselVisit[]>;
   getByTime(from: string, to: string): Promise<VesselVisit[]>;
   create(data: CreateVesselVisitData): Promise<VesselVisit>;
-  update(id: number, data: UpdateVesselVisitData, representativeId: number): Promise<VesselVisit>;
-  submit(id: number, representativeId: number): Promise<VesselVisit>;
-  approve(id: number, data: ApproveVesselVisitData, officerId: number): Promise<VesselVisit>;
-  reject(id: number, data: RejectVesselVisitData, officerId: number): Promise<VesselVisit>;
+  update(id: number, data: UpdateVesselVisitData): Promise<VesselVisit>;
+  submit(id: number): Promise<VesselVisit>;
+  approve(id: number, data: ApproveVesselVisitData): Promise<VesselVisit>;
+  reject(id: number, data: RejectVesselVisitData): Promise<VesselVisit>;
+  addCrewMembers(id: number, crewMembers: CreateCrewMemberData[]): Promise<VesselVisit>;
+  addCargoManifest(id: number, manifest: CreateCargoManifestData): Promise<VesselVisit>;
+  removeCargoManifest(id: number, manifestType: ManifestType): Promise<VesselVisit>;
+  getDecisionLog(id: number): Promise<VesselVisit['decisionLog']>;
 }
 

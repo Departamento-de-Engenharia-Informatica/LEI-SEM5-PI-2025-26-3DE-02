@@ -4,7 +4,6 @@ import { CrewMemberFields } from './CrewMemberFields';
 import { CargoManifestFields } from './CargoManifestFields';
 import { FormInputField } from '@/presentation/components/shared/FormFields';
 import { useQuery } from '@tanstack/react-query';
-import { representativeContainer } from '@/infrastructure/representative/di/representativeContainer';
 import { useMemo } from 'react';
 import { FormComboboxField } from '@/presentation/components/shared/FormComboboxField';
 import { vesselRecordContainer } from '@/infrastructure/vessel-record/di/vesselRecordContainer';
@@ -22,19 +21,9 @@ export function VesselVisitFormFields({
 }: VesselVisitFormFieldsProps) {
   return (
     <div className="space-y-6">
+      <VesselVisitVesselRecordField form={form} isSubmitting={isSubmitting} isEditing={isEditing} />
+
       <div className="grid gap-4 sm:grid-cols-2">
-        <VesselVisitVesselRecordField
-          form={form}
-          isSubmitting={isSubmitting}
-          isEditing={isEditing}
-        />
-
-        <VesselVisitRepresentativeField
-          form={form}
-          isSubmitting={isSubmitting}
-          isEditing={isEditing}
-        />
-
         <FormInputField
           control={form.control}
           name="estimatedArrival"
@@ -54,52 +43,13 @@ export function VesselVisitFormFields({
         />
       </div>
 
-      <CrewMemberFields form={form} isSubmitting={isSubmitting} />
-
-      <CargoManifestFields form={form} isSubmitting={isSubmitting} />
-    </div>
-  );
-}
-
-function VesselVisitRepresentativeField({
-  form,
-  isSubmitting,
-  isEditing,
-}: VesselVisitFormFieldsProps) {
-  const { data: representatives = [], isLoading: isLoadingRepresentatives } = useQuery({
-    queryKey: ['representatives'],
-    queryFn: () => representativeContainer.getAllRepresentativesUseCase().execute(),
-  });
-
-  const representativesOptions = useMemo(
-    () =>
-      representatives
-        .filter((rep) => rep.citizenId !== undefined)
-        .map((rep) => ({
-          value: rep.citizenId as number,
-          label: rep.name,
-          searchTerms: [String(rep.citizenId), rep.name, rep.email || ''].filter(Boolean),
-        })),
-    [representatives],
-  );
-
-  return (
-    <>
       {!isEditing && (
-        <FormComboboxField
-          control={form.control}
-          name="shippingAgentRepresentativeId"
-          label="Representative"
-          required
-          options={representativesOptions}
-          placeholder="Select a Representative"
-          searchPlaceholder="Search by name, email or citizen ID..."
-          isLoading={isLoadingRepresentatives}
-          loadingText="Loading representatives..."
-          disabled={isSubmitting}
-        />
+        <>
+          <CrewMemberFields form={form} isSubmitting={isSubmitting} />
+          <CargoManifestFields form={form} isSubmitting={isSubmitting} />
+        </>
       )}
-    </>
+    </div>
   );
 }
 
@@ -120,7 +70,9 @@ function VesselVisitVesselRecordField({
         .map((record) => ({
           value: record.imoNumber as string,
           label: record.name,
-          searchTerms: [String(record.imoNumber), record.name, record.vesselOperator || ''].filter(Boolean),
+          searchTerms: [String(record.imoNumber), record.name, record.vesselOperator || ''].filter(
+            Boolean,
+          ),
         })),
     [vesselRecords],
   );
@@ -137,7 +89,7 @@ function VesselVisitVesselRecordField({
           placeholder="Select a Vessel Record"
           searchPlaceholder="Search by IMO Number, name or operator..."
           isLoading={isLoadingVesselRecords}
-          loadingText="Loading representatives..."
+          loadingText="Loading vessel records..."
           disabled={isSubmitting}
         />
       )}

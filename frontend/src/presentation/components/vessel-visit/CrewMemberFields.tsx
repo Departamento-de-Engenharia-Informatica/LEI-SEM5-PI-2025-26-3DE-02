@@ -24,7 +24,7 @@ export function CrewMemberFields({ form, isSubmitting }: CrewMemberFieldsProps) 
           type="button"
           variant="outline"
           size="sm"
-          onClick={() => append({ name: '', citizenId: '', nationality: '' })}
+          onClick={() => append({ name: '', citizenID: '', nationality: '' })}
           disabled={isSubmitting}
         >
           <Plus className="mr-2 h-4 w-4" />
@@ -59,7 +59,7 @@ export function CrewMemberFields({ form, isSubmitting }: CrewMemberFieldsProps) 
 
             <FormInputField
               control={form.control}
-              name={`crewMembers.${index}.citizenId`}
+              name={`crewMembers.${index}.citizenID`}
               label="Citizen ID"
               placeholder="123456789"
               disabled={isSubmitting}

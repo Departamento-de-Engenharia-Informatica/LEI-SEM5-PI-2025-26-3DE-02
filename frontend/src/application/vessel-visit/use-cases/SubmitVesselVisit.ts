@@ -4,8 +4,8 @@ import { VesselVisit } from '@/domain/vessel-visit/entities/VesselVisit';
 export class SubmitVesselVisitUseCase {
   constructor(private repository: IVesselVisitRepository) {}
 
-  async execute(id: number, representativeId: number): Promise<VesselVisit> {
-    return await this.repository.submit(id, representativeId);
+  async execute(id: number): Promise<VesselVisit> {
+    return await this.repository.submit(id);
   }
 }
 

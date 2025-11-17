@@ -27,18 +27,12 @@ export function VesselVisitFormDialog({
       onOpenChange={onOpenChange}
       title={isEditing ? 'Edit Vessel Visit' : 'Create Vessel Visit'}
       description={
-        isEditing
-          ? 'Update vessel visit details'
-          : 'Enter details to register a new vessel visit'
+        isEditing ? 'Update vessel visit details' : 'Enter details to register a new vessel visit'
       }
       form={form}
       onSubmit={handleSubmit}
-      >
-            <VesselVisitFormFields
-              form={form}
-              isSubmitting={isSubmitting}
-              isEditing={isEditing}
-            />
+    >
+      <VesselVisitFormFields form={form} isSubmitting={isSubmitting} isEditing={isEditing} />
 
       <FormActions
         isSubmitting={isSubmitting}
@@ -48,4 +42,3 @@ export function VesselVisitFormDialog({
     </EntityDialog>
   );
 }
-

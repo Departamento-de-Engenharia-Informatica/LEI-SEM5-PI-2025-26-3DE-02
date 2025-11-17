@@ -4,9 +4,11 @@ import {
   CreateVesselVisitData,
   UpdateVesselVisitData,
   ApproveVesselVisitData,
-  RejectVesselVisitData
+  RejectVesselVisitData,
+  CreateCrewMemberData,
+  CreateCargoManifestData,
 } from '@/domain/vessel-visit/repositories/IVesselVisitRepository';
-import { VesselVisit, VesselVisitStatus } from '@/domain/vessel-visit/entities/VesselVisit';
+import { VesselVisit, VesselVisitStatus, ManifestType } from '@/domain/vessel-visit/entities/VesselVisit';
 
 export class VesselVisitApiRepository implements IVesselVisitRepository {
   private readonly basePath = '/vessel-visits';
@@ -35,13 +37,6 @@ export class VesselVisitApiRepository implements IVesselVisitRepository {
     return response.data;
   }
 
-  async getByRepresentative(representativeId: number): Promise<VesselVisit[]> {
-    const response = await api.get<VesselVisit[]>(this.basePath, {
-      params: { representativeId },
-    });
-    return response.data;
-  }
-
   async getByTime(from: string, to: string): Promise<VesselVisit[]> {
     const response = await api.get<VesselVisit[]>(this.basePath, {
       params: { from, to },
@@ -54,38 +49,63 @@ export class VesselVisitApiRepository implements IVesselVisitRepository {
     return response.data;
   }
 
-  async update(id: number, data: UpdateVesselVisitData, representativeId: number): Promise<VesselVisit> {
+  async update(id: number, data: UpdateVesselVisitData): Promise<VesselVisit> {
     const response = await api.patch<VesselVisit>(
       `${this.basePath}/${id}`,
-      data,
-      { params: { representativeId } }
+      data
     );
     return response.data;
   }
 
-  async submit(id: number, representativeId: number): Promise<VesselVisit> {
+  async submit(id: number): Promise<VesselVisit> {
     const response = await api.post<VesselVisit>(
-      `${this.basePath}/${id}/submit`,
-      null,
-      { params: { representativeId } }
+      `${this.basePath}/${id}/submit`
     );
     return response.data;
   }
 
-  async approve(id: number, data: ApproveVesselVisitData, officerId: number): Promise<VesselVisit> {
+  async approve(id: number, data: ApproveVesselVisitData): Promise<VesselVisit> {
     const response = await api.post<VesselVisit>(
       `${this.basePath}/${id}/approve`,
-      data,
-      { params: { officerId } }
+      data
     );
     return response.data;
   }
 
-  async reject(id: number, data: RejectVesselVisitData, officerId: number): Promise<VesselVisit> {
+  async reject(id: number, data: RejectVesselVisitData): Promise<VesselVisit> {
     const response = await api.post<VesselVisit>(
       `${this.basePath}/${id}/reject`,
-      data,
-      { params: { officerId } }
+      data
+    );
+    return response.data;
+  }
+
+  async addCrewMembers(id: number, crewMembers: CreateCrewMemberData[]): Promise<VesselVisit> {
+    const response = await api.post<VesselVisit>(
+      `${this.basePath}/${id}/crew-members`,
+      crewMembers
+    );
+    return response.data;
+  }
+
+  async addCargoManifest(id: number, manifest: CreateCargoManifestData): Promise<VesselVisit> {
+    const response = await api.post<VesselVisit>(
+      `${this.basePath}/${id}/cargo-manifests`,
+      manifest
+    );
+    return response.data;
+  }
+
+  async removeCargoManifest(id: number, manifestType: ManifestType): Promise<VesselVisit> {
+    const response = await api.delete<VesselVisit>(
+      `${this.basePath}/${id}/cargo-manifests/${manifestType}`
+    );
+    return response.data;
+  }
+
+  async getDecisionLog(id: number): Promise<VesselVisit['decisionLog']> {
+    const response = await api.get<VesselVisit['decisionLog']>(
+      `${this.basePath}/${id}/decision-log`
     );
     return response.data;
   }

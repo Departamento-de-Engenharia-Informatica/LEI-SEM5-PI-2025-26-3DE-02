@@ -26,19 +26,17 @@ export enum CargoType {
 
 export interface CrewMember {
   name: string;
-  citizenId: string;
+  citizenID: string;
   nationality: string;
 }
 
 export interface Container {
-  id: string;
   containerId: string;
   cargoDescription: string;
   cargoType: CargoType;
   bay: number;
   row: number;
   tier: number;
-  cargoManifestId: number;
 }
 
 export interface CargoManifest {
@@ -49,7 +47,6 @@ export interface CargoManifest {
 
 export interface VesselVisitDecision {
   id: number;
-  vesselVisitId: number;
   decisionType: DecisionType;
   officerId: number;
   assignedDockId?: number;

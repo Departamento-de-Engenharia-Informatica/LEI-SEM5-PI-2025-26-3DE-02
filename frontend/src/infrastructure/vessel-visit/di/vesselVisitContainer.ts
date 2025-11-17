@@ -6,6 +6,10 @@ import { UpdateVesselVisitUseCase } from '@/application/vessel-visit/use-cases/U
 import { SubmitVesselVisitUseCase } from '@/application/vessel-visit/use-cases/SubmitVesselVisit';
 import { ApproveVesselVisitUseCase } from '@/application/vessel-visit/use-cases/ApproveVesselVisit';
 import { RejectVesselVisitUseCase } from '@/application/vessel-visit/use-cases/RejectVesselVisit';
+import { AddCrewMembersUseCase } from '@/application/vessel-visit/use-cases/AddCrewMembers';
+import { AddCargoManifestUseCase } from '@/application/vessel-visit/use-cases/AddCargoManifest';
+import { RemoveCargoManifestUseCase } from '@/application/vessel-visit/use-cases/RemoveCargoManifest';
+import { GetDecisionLogUseCase } from '@/application/vessel-visit/use-cases/GetDecisionLog';
 
 class VesselVisitContainer {
   private repository = new VesselVisitApiRepository();
@@ -36,6 +40,22 @@ class VesselVisitContainer {
 
   rejectVesselVisitUseCase() {
     return new RejectVesselVisitUseCase(this.repository);
+  }
+
+  addCrewMembersUseCase() {
+    return new AddCrewMembersUseCase(this.repository);
+  }
+
+  addCargoManifestUseCase() {
+    return new AddCargoManifestUseCase(this.repository);
+  }
+
+  removeCargoManifestUseCase() {
+    return new RemoveCargoManifestUseCase(this.repository);
+  }
+
+  getDecisionLogUseCase() {
+    return new GetDecisionLogUseCase(this.repository);
   }
 }
 
