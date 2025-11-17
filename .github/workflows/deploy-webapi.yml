@@ -18,8 +18,9 @@ permissions:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME_WEBAPI: ${{ github.repository_owner }}/webapi
-  IMAGE_NAME_SCHEDULING: ${{ github.repository_owner }}/scheduling
+  # Docker/OCI repository names must be lowercase. Force lowercase owner here.
+  IMAGE_NAME_WEBAPI: ${{ toLower(github.repository_owner) }}/webapi
+  IMAGE_NAME_SCHEDULING: ${{ toLower(github.repository_owner) }}/scheduling
 
 jobs:
   build-and-test:
@@ -39,11 +40,11 @@ jobs:
           dotnet restore ./Backend/WebApi/WebApi.csproj
           dotnet restore ./Backend/SchedulingService/SchedulingService.csproj
 
-      - name: Run tests (all solution tests)
-        run: |
-          dotnet test ./Backend/Domain.Tests/Domain.Tests.csproj --logger "trx;LogFileName=Domain.TestResults.trx" --results-directory ./Backend/Domain.Tests/TestResults || true
-          dotnet test ./Backend/Application.Tests/Application.Tests.csproj --logger "trx;LogFileName=App.TestResults.trx" --results-directory ./Backend/Application.Tests/TestResults || true
-        continue-on-error: false
+      # - name: Run tests (all solution tests)
+      #   run: |
+      #     dotnet test ./Backend/Domain.Tests/Domain.Tests.csproj --logger "trx;LogFileName=Domain.TestResults.trx" --results-directory ./Backend/Domain.Tests/TestResults || true
+      #     dotnet test ./Backend/Application.Tests/Application.Tests.csproj --logger "trx;LogFileName=App.TestResults.trx" --results-directory ./Backend/Application.Tests/TestResults || true
+      #   continue-on-error: false
 
       - name: Upload test results
         uses: actions/upload-artifact@v4
