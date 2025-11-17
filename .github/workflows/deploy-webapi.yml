@@ -86,10 +86,22 @@ jobs:
             ${{ env.REGISTRY }}/${{ env.OWNER_LOWER }}/scheduling:${{ github.sha }}
             ${{ env.REGISTRY }}/${{ env.OWNER_LOWER }}/scheduling:latest
 
+      - name: Build and push Frontend image
+        uses: docker/build-push-action@v4
+        with:
+          # Use repository root so frontend/Dockerfile can reference files
+          context: .
+          file: ./frontend/Dockerfile
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.OWNER_LOWER }}/frontend:${{ github.sha }}
+            ${{ env.REGISTRY }}/${{ env.OWNER_LOWER }}/frontend:latest
+
       - name: Save image tag info
         run: |
           echo "IMAGE_WEBAPI=${{ env.REGISTRY }}/${{ env.OWNER_LOWER }}/webapi:${{ github.sha }}" > image-info.txt
           echo "IMAGE_SCHEDULING=${{ env.REGISTRY }}/${{ env.OWNER_LOWER }}/scheduling:${{ github.sha }}" >> image-info.txt
+          echo "IMAGE_FRONTEND=${{ env.REGISTRY }}/${{ env.OWNER_LOWER }}/frontend:${{ github.sha }}" >> image-info.txt
 
       - name: Upload image info
         uses: actions/upload-artifact@v4
@@ -117,8 +129,10 @@ jobs:
           cat image-info.txt
           IMAGE_WEBAPI=$(grep IMAGE_WEBAPI image-info.txt | sed 's/IMAGE_WEBAPI=//')
           IMAGE_SCHEDULING=$(grep IMAGE_SCHEDULING image-info.txt | sed 's/IMAGE_SCHEDULING=//')
+          IMAGE_FRONTEND=$(grep IMAGE_FRONTEND image-info.txt | sed 's/IMAGE_FRONTEND=//') || true
           echo "image_webapi=$IMAGE_WEBAPI" >> $GITHUB_OUTPUT
           echo "image_scheduling=$IMAGE_SCHEDULING" >> $GITHUB_OUTPUT
+          echo "image_frontend=$IMAGE_FRONTEND" >> $GITHUB_OUTPUT
 
       - name: Login to GHCR (runner)
         uses: docker/login-action@v2
@@ -134,6 +148,12 @@ jobs:
           ./Backend/ci/deploy.sh "${{ steps.img.outputs.image_webapi }}" port-webapi /opt/port-management/logs /opt/port-management/deployments 5182:80
           echo "Deploying SchedulingService: ${{ steps.img.outputs.image_scheduling }}"
           ./Backend/ci/deploy.sh "${{ steps.img.outputs.image_scheduling }}" port-scheduling /opt/port-management/scheduling-logs /opt/port-management/deployments 5183:80
+          if [ -n "${{ steps.img.outputs.image_frontend }}" ]; then
+            echo "Deploying Frontend: ${{ steps.img.outputs.image_frontend }}"
+            ./Backend/ci/deploy.sh "${{ steps.img.outputs.image_frontend }}" port-frontend /opt/port-management/frontend-logs /opt/port-management/deployments 80:80
+          else
+            echo "No frontend image specified; skipping frontend deploy"
+          fi
 
       - name: Upload deployment artifacts
         uses: actions/upload-artifact@v4

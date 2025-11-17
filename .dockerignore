@@ -1,0 +1,14 @@
+.git
+.vs
+node_modules
+**/node_modules
+bin
+obj
+frontend/dist
+frontend/.vite
+**/TestResults
+**/*.user
+**/*.log
+.env
+.env.local
+dist
