@@ -7,9 +7,9 @@ ARG VITE_API_BASE_URL
 ENV VITE_API_BASE_URL=${VITE_API_BASE_URL:-http://localhost:5000/api}
 
 # Install dependencies and build
-COPY frontend/package*.json ./
+COPY package*.json ./
 RUN npm ci --silent
-COPY frontend/ .
+COPY . .
 RUN npm run build
 
 # Production image with nginx

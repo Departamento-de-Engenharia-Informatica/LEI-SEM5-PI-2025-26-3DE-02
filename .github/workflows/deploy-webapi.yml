@@ -89,8 +89,8 @@ jobs:
       - name: Build and push Frontend image
         uses: docker/build-push-action@v4
         with:
-          # Use repository root so frontend/Dockerfile can reference files
-          context: .
+          # Build from the frontend directory to keep the context small
+          context: ./frontend
           file: ./frontend/Dockerfile
           build-args: |
             VITE_API_BASE_URL=http://10.9.10.25:5182/api
