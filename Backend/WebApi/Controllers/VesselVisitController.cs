@@ -2,6 +2,7 @@
 using Application.VesselVisit.Dtos;
 using Domain.ShippingAgent;
 using Domain.VesselVisit;
+using Domain.Auth;
 using Microsoft.AspNetCore.Mvc;
 using WebApi.Filters;
 
@@ -18,53 +19,63 @@ public class VesselVisitController : ControllerBase
         _service = service;
     }
     
+    private UserId GetUserIdFromContext()
+    {
+        var userIdString = HttpContext.Items["UserId"] as string;
+        if (string.IsNullOrEmpty(userIdString))
+            throw new UnauthorizedException("User ID not found in context");
+        
+        return new UserId(userIdString);
+    }
+    
+    private Role GetUserRoleFromContext()
+    {
+        var roleString = HttpContext.Items["Role"] as string;
+        if (string.IsNullOrEmpty(roleString) || !Enum.TryParse<Role>(roleString, out var role))
+            return Role.NoPermission;
+        
+        return role;
+    }
+    
     [HttpGet]
     public async Task<ActionResult<List<VesselVisitDto>>> GetAll(
         [FromQuery] string? imoNumber,
         [FromQuery] VesselVisitStatus? status,
-        [FromQuery] int? representativeId,
         [FromQuery] DateTime? from,
         [FromQuery] DateTime? to)
     {
+        var userId = GetUserIdFromContext();
+        var userRole = GetUserRoleFromContext();
+
         if (!string.IsNullOrWhiteSpace(imoNumber))
         {
-            var byImo = await _service.GetByImoNumber(imoNumber);
+            var byImo = await _service.GetByImoNumber(imoNumber, userId, userRole);
             return Ok(byImo);
         }
 
         if (status.HasValue)
         {
-            var byStatus = await _service.GetByStatus(status.Value);
+            var byStatus = await _service.GetByStatus(status.Value, userId, userRole);
             return Ok(byStatus);
-        }
-
-        if (representativeId.HasValue)
-        {
-            var byRepresentative = await _service.GetByRepresentative(representativeId.Value);
-            return Ok(byRepresentative);
         }
         
         if (from.HasValue && to.HasValue)
         {
-            var byTime = await _service.GetByTime(from.Value, to.Value);
+            var byTime = await _service.GetByTime(from.Value, to.Value, userId, userRole);
             return Ok(byTime);
         }
 
-        var all = await _service.GetAll();
+        var all = await _service.GetAll(userId, userRole);
         return Ok(all);
-    }
-    
-    [HttpGet("{representativeId:int}/by-organization")]
-    public async Task<ActionResult<List<VesselVisitDto>>> GetByRepresentativeOrganization(int representativeId)
-    {
-        var byOrg = await _service.GetByRepresentativeOrganization(new CitizenId(representativeId));
-        return Ok(byOrg);
     }
     
     [HttpGet("{id}")]
     public async Task<ActionResult<VesselVisitDto>> GetById(int id)
     {
-        var vesselVisit = await _service.GetById(id);
+        var userId = GetUserIdFromContext();
+        var userRole = GetUserRoleFromContext();
+        
+        var vesselVisit = await _service.GetById(id, userId, userRole);
         return Ok(vesselVisit);
     }
     
@@ -72,7 +83,8 @@ public class VesselVisitController : ControllerBase
     [AuthorizeRole("Administrator", "ShippingAgent")]
     public async Task<ActionResult<VesselVisitDto>> Create([FromBody] CreateVesselVisitDto dto)
     {
-        var vesselVisit = await _service.Create(dto, dto.ShippingAgentRepresentativeId);
+        var userId = GetUserIdFromContext();
+        var vesselVisit = await _service.Create(dto, userId);
         
         return CreatedAtAction(
             nameof(GetById),
@@ -83,19 +95,19 @@ public class VesselVisitController : ControllerBase
     
     [HttpPatch("{id}")]
     [AuthorizeRole("Administrator", "ShippingAgent")]
-    public async Task<ActionResult<VesselVisitDto>> Update(int id, [FromBody] UpdateVesselVisitDto dto, [FromQuery] int representativeId)
+    public async Task<ActionResult<VesselVisitDto>> Update(int id, [FromBody] UpdateVesselVisitDto dto)
     {
-        var updated = await _service.Update(id, dto, representativeId);
+        var userId = GetUserIdFromContext();
+        var updated = await _service.Update(id, dto, userId);
         return Ok(updated);
     }
     
     [HttpPost("{id}/submit")]
     [AuthorizeRole("Administrator", "ShippingAgent")]
-    public async Task<ActionResult<VesselVisitDto>> Submit(
-        int id,
-        [FromQuery] int representativeId)
+    public async Task<ActionResult<VesselVisitDto>> Submit(int id)
     {
-        var submitted = await _service.Submit(id, representativeId);
+        var userId = GetUserIdFromContext();
+        var submitted = await _service.Submit(id, userId);
         return Ok(submitted);
     }
 
@@ -127,9 +139,10 @@ public class VesselVisitController : ControllerBase
     [AuthorizeRole("Administrator", "ShippingAgent")]
     public async Task<ActionResult<VesselVisitDto>> AddCargoManifest(
         int id, 
-        [FromBody] CreateCargoManifestDto dto, [FromQuery] int representativeId)
+        [FromBody] CreateCargoManifestDto dto)
     {
-        var updated = await _service.AddCargoManifest(id, dto, representativeId);
+        var userId = GetUserIdFromContext();
+        var updated = await _service.AddCargoManifest(id, dto, userId);
         return Ok(updated);
     }
     
@@ -137,9 +150,10 @@ public class VesselVisitController : ControllerBase
     [AuthorizeRole("Administrator", "ShippingAgent")]
     public async Task<ActionResult<VesselVisitDto>> RemoveCargoManifest(
         int id, 
-        ManifestType type, [FromQuery] int representativeId)
+        ManifestType type)
     {
-        var updated = await _service.RemoveCargoManifest(id, type, representativeId);
+        var userId = GetUserIdFromContext();
+        var updated = await _service.RemoveCargoManifest(id, type, userId);
         return Ok(updated);
     }
     
@@ -147,9 +161,10 @@ public class VesselVisitController : ControllerBase
     [AuthorizeRole("Administrator", "ShippingAgent")]
     public async Task<ActionResult<VesselVisitDto>> AddCrewMembers(
         int id, 
-        [FromBody] List<CreateCrewMemberDto> crewMembers, [FromQuery] int representativeId)
+        [FromBody] List<CreateCrewMemberDto> crewMembers)
     {
-        var updated = await _service.AddCrewMembers(id, crewMembers, representativeId);
+        var userId = GetUserIdFromContext();
+        var updated = await _service.AddCrewMembers(id, crewMembers, userId);
         return Ok(updated);
     }
 }

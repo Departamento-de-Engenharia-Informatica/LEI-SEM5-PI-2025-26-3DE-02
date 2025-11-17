@@ -1,4 +1,5 @@
 ﻿using Domain.ShippingAgent;
+using Domain.Auth;
 using Microsoft.EntityFrameworkCore;
 using Domain.Shared;
 
@@ -21,5 +22,12 @@ public class RepresentativeRepository(ApplicationDbContext context)
             .AnyAsync(r =>
                 (r.Id != citizenId && 
                     (r.Email.Value == email.Value || r.PhoneNumber.Value == phoneNumber.Value)));
+    }
+
+    public async Task<Representative?> GetByUserIdAsync(UserId userId)
+    {
+        var query = _context.Representatives.AsQueryable();
+        query = ApplyIncludes(query);
+        return await query.FirstOrDefaultAsync(r => r.UserId == userId);
     }
 }
