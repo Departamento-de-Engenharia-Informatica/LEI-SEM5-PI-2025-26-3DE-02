@@ -44,5 +44,12 @@ echo "[$(date)] Copying frontend to backend wwwroot..." | tee -a "$LOG_DIR/build
 mkdir -p "$PUBLISH_ROOT/WebApi/wwwroot"
 cp -r dist/* "$PUBLISH_ROOT/WebApi/wwwroot/"
 
+# Also publish frontend artifacts to a dedicated publish/frontend folder
+# so deploy scripts that expect a separate frontend publish directory can find it.
+PUBLISH_FRONTEND="$PROJECT_ROOT/publish/frontend"
+rm -rf "$PUBLISH_FRONTEND"
+mkdir -p "$PUBLISH_FRONTEND"
+cp -r dist/* "$PUBLISH_FRONTEND/"
+
 echo "[$(date)] Build finished successfully!" | tee -a "$LOG_DIR/build.log"
 echo "Published to: $PUBLISH_ROOT"
