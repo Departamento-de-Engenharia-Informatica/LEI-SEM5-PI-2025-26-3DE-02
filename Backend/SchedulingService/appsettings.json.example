@@ -1,0 +1,19 @@
+{
+  "ExternalServices": {
+    "BaseUrl": "http://localhost:5000"
+  },
+  "ServiceAccount": {
+    "TokenEndpoint": "http://localhost:5000/api/auth/service-token",
+    "ClientId": "scheduling-service",
+    "ClientSecret": "<SCHEDULING_SERVICE_CLIENT_SECRET>"
+  },
+  "Prolog": {
+    "SwiPrologHome": "C:\\Program Files\\swipl",
+    "ScriptPath": "..\\PrologConnector\\src\\Interop\\scheduler.pl"
+  },
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information"
+    }
+  }
+}

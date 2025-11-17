@@ -1,3 +1,12 @@
+# Ignore production appsettings and env files
+Backend/**/appsettings*.json
+Backend/**/.env
+
+# Ignore local VS/IDE folders and build outputs
+**/bin/
+**/obj/
+.vs/
+.vscode/
 # Visual Studio / .NET
 .vs/
 bin/
