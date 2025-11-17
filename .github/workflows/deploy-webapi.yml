@@ -67,7 +67,8 @@ jobs:
       - name: Build and push WebApi image
         uses: docker/build-push-action@v4
         with:
-          context: ./Backend/WebApi
+          # Use repository root as build context so referenced projects are available
+          context: .
           file: ./Backend/WebApi/Dockerfile
           push: true
           tags: |
@@ -77,7 +78,8 @@ jobs:
       - name: Build and push SchedulingService image
         uses: docker/build-push-action@v4
         with:
-          context: ./Backend/SchedulingService
+          # Use repository root as build context so referenced projects are available
+          context: .
           file: ./Backend/SchedulingService/Dockerfile
           push: true
           tags: |
