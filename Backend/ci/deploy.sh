@@ -24,6 +24,12 @@ DEPLOY_LOG="$DEPLOY_DIR/deploy-${TIMESTAMP}.log"
 
 echo "Deploying image: $IMAGE" | tee -a "$DEPLOY_LOG"
 
+if [ -n "${GHCR_PAT:-}" ]; then
+  GHCR_USER=${GHCR_USER:-$USER}
+  echo "Logging in to ghcr.io as $GHCR_USER" | tee -a "$DEPLOY_LOG"
+  echo "$GHCR_PAT" | docker login ghcr.io -u "$GHCR_USER" --password-stdin 2>&1 | tee -a "$DEPLOY_LOG" || true
+fi
+
 echo "Pulling image..." | tee -a "$DEPLOY_LOG"
 echo "Pulling image (will continue if local image exists) ..." | tee -a "$DEPLOY_LOG"
 if docker pull "$IMAGE" 2>&1 | tee -a "$DEPLOY_LOG"; then
@@ -38,13 +44,6 @@ else
     exit 1
   fi
 fi
-if [ -n "${GHCR_PAT:-}" ]; then
-  GHCR_USER=${GHCR_USER:-$USER}
-  echo "Logging in to ghcr.io as $GHCR_USER" | tee -a "$DEPLOY_LOG"
-  echo "$GHCR_PAT" | docker login ghcr.io -u "$GHCR_USER" --password-stdin 2>&1 | tee -a "$DEPLOY_LOG" || true
-fi
-
-docker pull "$IMAGE" 2>&1 | tee -a "$DEPLOY_LOG"
 
 EXISTING=$(docker ps -q -f name="^/${CONTAINER_NAME}$" || true)
 if [ -n "$EXISTING" ]; then
