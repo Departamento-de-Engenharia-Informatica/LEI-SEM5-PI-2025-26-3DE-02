@@ -150,7 +150,7 @@ jobs:
           ./Backend/ci/deploy.sh "${{ steps.img.outputs.image_scheduling }}" port-scheduling /opt/port-management/scheduling-logs /opt/port-management/deployments 5183:80
           if [ -n "${{ steps.img.outputs.image_frontend }}" ]; then
             echo "Deploying Frontend: ${{ steps.img.outputs.image_frontend }}"
-            ./Backend/ci/deploy.sh "${{ steps.img.outputs.image_frontend }}" port-frontend /opt/port-management/frontend-logs /opt/port-management/deployments 80:80
+            ./Backend/ci/deploy.sh "${{ steps.img.outputs.image_frontend }}" port-frontend /opt/port-management/frontend-logs /opt/port-management/deployments 8080:80
           else
             echo "No frontend image specified; skipping frontend deploy"
           fi
