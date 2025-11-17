@@ -34,6 +34,25 @@ echo "[$(date)] Stopping services..." | tee -a "$LOG_FILE"
 $SUDO systemctl stop $APP_NAME_SCHEDULING || echo "[INFO] $APP_NAME_SCHEDULING service not found or already stopped" | tee -a "$LOG_FILE"
 $SUDO systemctl stop $APP_NAME_WEBAPI || echo "[INFO] $APP_NAME_WEBAPI service not found or already stopped" | tee -a "$LOG_FILE"
 
+# Safety: kill any stray processes that may still be holding the ports
+echo "[$(date)] Cleaning up stray processes (if any)" | tee -a "$LOG_FILE"
+# Find PIDs listening on port 5000 (both IPv4 and IPv6) and kill them
+PIDS_PORT5000=$(ss -ltnp 2>/dev/null | awk '/:5000[[:space:]]/ { if (match($0, /pid=([0-9]+)/, a)) print a[1] }' | sort -u | tr '\n' ' ')
+if [ -n "$PIDS_PORT5000" ]; then
+    echo "[$(date)] Found PIDs listening on :5000 -> $PIDS_PORT5000" | tee -a "$LOG_FILE"
+    $SUDO kill $PIDS_PORT5000 || true
+    sleep 1
+fi
+
+# Also kill any dotnet processes running the WebApi.dll directly (safety net)
+PIDS_WEBAPI=$(pgrep -f 'dotnet .*WebApi.dll' || true)
+if [ -n "$PIDS_WEBAPI" ]; then
+    echo "[$(date)] Found dotnet WebApi PIDs -> $PIDS_WEBAPI" | tee -a "$LOG_FILE"
+    $SUDO kill $PIDS_WEBAPI || true
+    sleep 1
+fi
+
+
 # Backup current deployment
 if [ -d "$DEPLOY_DIR" ] && [ "$(ls -A $DEPLOY_DIR)" ]; then
     BACKUP_DIR="$DEPLOY_DIR.backup.$TIMESTAMP"
