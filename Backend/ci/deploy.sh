@@ -62,6 +62,8 @@ CONFIG_PATH="/opt/port-management/config/${SERVICE}.appsettings.Production.json"
 ENV_PATH="/opt/port-management/secrets/${SERVICE}.env"
 CONFIG_MOUNT=""
 ENV_ARGS=""
+DP_PATH="/opt/port-management/dataprotection"
+DP_MOUNT=""
 
 if [ -f "$CONFIG_PATH" ]; then
   echo "Found config file for $SERVICE -> $CONFIG_PATH" | tee -a "$DEPLOY_LOG"
@@ -73,11 +75,17 @@ if [ -f "$ENV_PATH" ]; then
   ENV_ARGS="--env-file $ENV_PATH"
 fi
 
+if [ -d "$DP_PATH" ]; then
+  echo "Found DataProtection keys dir -> $DP_PATH" | tee -a "$DEPLOY_LOG"
+  DP_MOUNT="-v $DP_PATH:/root/.aspnet/DataProtection-Keys:rw"
+fi
+
 docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
   $ENV_ARGS \
   $CONFIG_MOUNT \
+  $DP_MOUNT \
   -p ${PORT_MAPPING} \
   -v "$LOG_DIR":/var/log/port-management \
   "$IMAGE" 2>&1 | tee -a "$DEPLOY_LOG"

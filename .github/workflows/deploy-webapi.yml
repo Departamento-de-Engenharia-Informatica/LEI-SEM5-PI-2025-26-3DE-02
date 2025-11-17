@@ -93,7 +93,7 @@ jobs:
           context: .
           file: ./frontend/Dockerfile
           build-args: |
-            VITE_API_BASE_URL=http://10.9.10.25:5182
+            VITE_API_BASE_URL=http://10.9.10.25:5182/api
           push: true
           tags: |
             ${{ env.REGISTRY }}/${{ env.OWNER_LOWER }}/frontend:${{ github.sha }}
@@ -141,6 +141,7 @@ jobs:
         run: |
           sudo mkdir -p /opt/port-management/config
           sudo mkdir -p /opt/port-management/secrets
+          sudo mkdir -p /opt/port-management/dataprotection
           sudo chown $USER:$USER /opt/port-management/config /opt/port-management/secrets
           sudo chmod 700 /opt/port-management
 
