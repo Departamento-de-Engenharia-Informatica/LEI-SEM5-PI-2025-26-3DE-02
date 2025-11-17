@@ -25,6 +25,13 @@ DEPLOY_LOG="$DEPLOY_DIR/deploy-${TIMESTAMP}.log"
 echo "Deploying image: $IMAGE" | tee -a "$DEPLOY_LOG"
 
 echo "Pulling image..." | tee -a "$DEPLOY_LOG"
+# If GHCR_PAT is provided in the environment, attempt login to ghcr.io so docker pull can access private images
+if [ -n "${GHCR_PAT:-}" ]; then
+  GHCR_USER=${GHCR_USER:-$USER}
+  echo "Logging in to ghcr.io as $GHCR_USER" | tee -a "$DEPLOY_LOG"
+  echo "$GHCR_PAT" | docker login ghcr.io -u "$GHCR_USER" --password-stdin 2>&1 | tee -a "$DEPLOY_LOG" || true
+fi
+
 docker pull "$IMAGE" 2>&1 | tee -a "$DEPLOY_LOG"
 
 EXISTING=$(docker ps -q -f name="^/${CONTAINER_NAME}$" || true)
