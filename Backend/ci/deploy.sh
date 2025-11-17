@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Simple deploy script for Debian VM (run on the VM or a self-hosted runner inside the private network)
+# Usage: ./deploy.sh <image> [container_name]
+# For scheduling service use container name 'port-scheduling' and port 5183
+
+IMAGE=${1:-}
+CONTAINER_NAME=${2:-port-webapi}
+LOG_DIR=${3:-/opt/port-management/logs}
+DEPLOY_DIR=${4:-/opt/port-management/deployments}
+PORT_MAPPING=${5:-5182:80}
+
+if [ -z "$IMAGE" ]; then
+  echo "Usage: $0 <image> [container_name]"
+  exit 2
+fi
+
+mkdir -p "$LOG_DIR"
+mkdir -p "$DEPLOY_DIR"
+
+TIMESTAMP=$(date -u +"%Y%m%dT%H%M%SZ")
+DEPLOY_LOG="$DEPLOY_DIR/deploy-${TIMESTAMP}.log"
+
+echo "Deploying image: $IMAGE" | tee -a "$DEPLOY_LOG"
+
+echo "Pulling image..." | tee -a "$DEPLOY_LOG"
+docker pull "$IMAGE" 2>&1 | tee -a "$DEPLOY_LOG"
+
+EXISTING=$(docker ps -q -f name="^/${CONTAINER_NAME}$" || true)
+if [ -n "$EXISTING" ]; then
+  echo "Stopping existing container $CONTAINER_NAME" | tee -a "$DEPLOY_LOG"
+  docker rm -f "$CONTAINER_NAME" 2>&1 | tee -a "$DEPLOY_LOG" || true
+fi
+
+echo "Starting container $CONTAINER_NAME" | tee -a "$DEPLOY_LOG"
+docker run -d \
+  --name "$CONTAINER_NAME" \
+  --restart unless-stopped \
+  -p ${PORT_MAPPING} \
+  -v "$LOG_DIR":/var/log/port-management \
+  "$IMAGE" 2>&1 | tee -a "$DEPLOY_LOG"
+
+echo "Saving container logs to $DEPLOY_DIR/container-${TIMESTAMP}.log" | tee -a "$DEPLOY_LOG"
+docker logs --since 1m "$CONTAINER_NAME" &> "$DEPLOY_DIR/container-${TIMESTAMP}.log" || true
+
+echo "Archiving logs" | tee -a "$DEPLOY_LOG"
+tar -czf "$DEPLOY_DIR/logs-${TIMESTAMP}.tar.gz" -C "$LOG_DIR" . || true
+
+echo "Deployment finished" | tee -a "$DEPLOY_LOG"
+echo "$DEPLOY_LOG"
