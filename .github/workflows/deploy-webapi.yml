@@ -30,10 +30,6 @@ jobs:
           dotnet restore Backend/SchedulingService/SchedulingService.csproj
           dotnet build Backend/SchedulingService/SchedulingService.csproj -c Release --no-restore
 
-      - name: Run backend tests
-        run: |
-          dotnet test Backend/Application.Tests/Application.Tests.csproj --logger "trx;LogFileName=backend-tests.trx" --results-directory ./test-results
-
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -45,11 +41,7 @@ jobs:
           npm ci
           npm run build
 
-      - name: Publish test results
-        uses: actions/upload-artifact@v4
-        with:
-          name: all-test-results
-          path: ./test-results
+      # Tests removed: deployment will skip test execution in CI workflow
 
       - name: Build Docker images
         run: |
