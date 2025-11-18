@@ -1,0 +1,75 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { DeactivateStaffMemberUseCase } from '../DeactivateStaffMember';
+import { ActivateStaffMemberUseCase } from '../ActivateStaffMember';
+import { GetAllStaffMembersUseCase } from '../GetAllStaffMembers';
+import type { IStaffMemberRepository } from '@/domain/staff-member/repositories/IStaffMemberRepository';
+import type { StaffMember } from '@/domain/staff-member/entities/StaffMember';
+
+function createRepositoryMock(): IStaffMemberRepository {
+  return {
+    findAll: vi.fn(),
+    findById: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    delete: vi.fn(),
+    deactivate: vi.fn(),
+    activate: vi.fn(),
+  };
+}
+
+describe('Staff member use cases (class-level black-box tests)', () => {
+  let repository: IStaffMemberRepository;
+
+  beforeEach(() => {
+    repository = createRepositoryMock();
+  });
+
+  it('deactivates a staff member when a valid id is provided', async () => {
+    const sut = new DeactivateStaffMemberUseCase(repository);
+    await sut.execute('abc-123');
+    expect(repository.deactivate).toHaveBeenCalledWith('abc-123');
+  });
+
+  it('throws when trying to deactivate without a valid id', async () => {
+    const sut = new DeactivateStaffMemberUseCase(repository);
+    await expect(sut.execute('')).rejects.toThrow('Valid Staff Member ID is required');
+    expect(repository.deactivate).not.toHaveBeenCalled();
+  });
+
+  it('activates a staff member with a valid id', async () => {
+    const sut = new ActivateStaffMemberUseCase(repository);
+    await sut.execute('active-1');
+    expect(repository.activate).toHaveBeenCalledWith('active-1');
+  });
+
+  it('throws when activating without a valid id', async () => {
+    const sut = new ActivateStaffMemberUseCase(repository);
+    await expect(sut.execute('   ')).rejects.toThrow('Valid Staff Member ID is required');
+    expect(repository.activate).not.toHaveBeenCalled();
+  });
+
+  it('returns every staff member provided by the repository', async () => {
+    const staffMembers: StaffMember[] = [
+      {
+        id: '1',
+        shortName: 'Alice',
+        email: 'alice@example.com',
+        phone: '+100000000',
+        qualifications: ['Operator'],
+        daysOfWeek: [1, 3, 5],
+        startHour: '08:00',
+        endHour: '16:00',
+        status: 'AVAILABLE',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+    ];
+    vi.mocked(repository.findAll).mockResolvedValue(staffMembers);
+
+    const sut = new GetAllStaffMembersUseCase(repository);
+    const result = await sut.execute();
+
+    expect(repository.findAll).toHaveBeenCalledTimes(1);
+    expect(result).toEqual(staffMembers);
+  });
+});

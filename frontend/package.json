@@ -8,7 +8,9 @@
     "preview": "vite preview",
     "start": "vite",
     "lint": "eslint src --ext ts,tsx",
-    "format": "prettier --write src"
+    "format": "prettier --write src",
+    "test": "vitest run --config vitest.config.ts",
+    "test:watch": "vitest watch --config vitest.config.ts"
   },
   "dependencies": {
     "@heroicons/react": "^2.0.18",
@@ -61,6 +63,11 @@
     "prettier": "2.8.8",
     "tailwindcss": "^3.4.18",
     "typescript": "5.2.2",
-    "vite": "^7.2.0"
+    "vite": "^7.2.0",
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/react": "^16.1.0",
+    "@testing-library/user-event": "^14.5.2",
+    "jsdom": "^25.0.1",
+    "vitest": "^2.1.3"
   }
 }
