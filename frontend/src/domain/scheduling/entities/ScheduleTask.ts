@@ -5,8 +5,10 @@ export interface ScheduleTask {
   vesselId: string;
   start: Date;
   end: Date;
+  dock: string;
   crane: string;
   staff: string[];
+  storageArea: string;
 }
 
 /**
@@ -29,6 +31,8 @@ export interface ScheduleResponse {
   status: string;
   message: string;
   result: ScheduleTask[];
+  mockData?: boolean;
+  mockSources?: string[];
 }
 
 

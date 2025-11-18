@@ -37,7 +37,9 @@ export function SchedulingResultTable({ tasks }: SchedulingResultTableProps) {
                 <TableHead>Start Time</TableHead>
                 <TableHead>End Time</TableHead>
                 <TableHead>Duration</TableHead>
+                <TableHead>Dock</TableHead>
                 <TableHead>Crane</TableHead>
+                <TableHead>Storage</TableHead>
                 <TableHead>Staff</TableHead>
               </TableRow>
             </TableHeader>
@@ -82,7 +84,13 @@ function SchedulingResultTableRow({ task }: SchedulingResultTableRowProps) {
         {calculateDuration(task.start, task.end)}
       </TableCell>
       <TableCell>
+        <Badge variant="outline">{task.dock}</Badge>
+      </TableCell>
+      <TableCell>
         <Badge variant="outline">{task.crane}</Badge>
+      </TableCell>
+      <TableCell>
+        <Badge variant="outline" className="text-xs">{task.storageArea}</Badge>
       </TableCell>
       <TableCell>
         <div className="flex flex-wrap gap-1">

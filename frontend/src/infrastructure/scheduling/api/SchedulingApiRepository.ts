@@ -1,6 +1,7 @@
 ﻿import { ISchedulingRepository } from '@/domain/scheduling/repositories/ISchedulingRepository';
 import { ScheduleRequest, ScheduleResponse } from '@/domain/scheduling/entities/ScheduleTask';
 import axios from 'axios';
+import { getTokenData } from '@/infrastructure/api';
 
 /**
  * API implementation of the scheduling repository
@@ -13,9 +14,17 @@ export class SchedulingApiRepository implements ISchedulingRepository {
     // Determine endpoint based on algorithm
     const endpoint = this.getEndpointForAlgorithm(request.algorithm || 'default');
 
+    // Try to obtain the current JWT (same helper used by other API modules)
+    const tokenData = typeof window !== 'undefined' ? getTokenData() : null;
+
+    const axiosConfig = tokenData?.accessToken
+      ? { headers: { Authorization: `Bearer ${tokenData.accessToken}` } }
+      : undefined;
+
     const response = await axios.post<ScheduleResponse>(
       `${this.baseUrl}${endpoint}`,
-      { date: request.date }
+      { date: request.date },
+      axiosConfig
     );
 
     // Convert string dates to Date objects

@@ -58,7 +58,7 @@ export function SchedulingTimeline({ tasks }: SchedulingTimelineProps) {
         {sortedTasks.map((task, index) => (
           <div key={`${task.vesselId}-${task.crane}-${index}`} className="relative">
             <div className="text-xs font-medium mb-1 text-foreground">
-              {task.vesselId} - {task.crane}
+              {task.vesselId} - Dock: {task.dock} | Crane: {task.crane}
             </div>
             <div className="relative h-10 bg-secondary rounded-lg">
               <div
@@ -67,7 +67,7 @@ export function SchedulingTimeline({ tasks }: SchedulingTimelineProps) {
                   left: `${timeToPosition(task.start, false)}%`,
                   width: `${timeToPosition(task.end, true) - timeToPosition(task.start, false)}%`,
                 }}
-                title={`${task.vesselId} on ${task.crane}\n${formatTime(task.start)} - ${formatTime(task.end)}\nDuration: ${Math.round((new Date(task.end).getTime() - new Date(task.start).getTime()) / 60000)} minutes`}
+                title={`${task.vesselId} at ${task.dock}\nCrane: ${task.crane} | Storage: ${task.storageArea}\n${formatTime(task.start)} - ${formatTime(task.end)}\nDuration: ${Math.round((new Date(task.end).getTime() - new Date(task.start).getTime()) / 60000)} minutes`}
               >
                 <div className="text-[10px] text-white font-medium truncate">
                   {formatTime(task.start)} - {formatTime(task.end)}

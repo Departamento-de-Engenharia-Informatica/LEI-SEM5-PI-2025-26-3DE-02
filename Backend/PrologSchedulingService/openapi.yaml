@@ -1,0 +1,175 @@
+openapi: 3.0.3
+info:
+  title: Planning & Scheduling Module API
+  description: |
+    RESTful API for computing optimal vessel loading/unloading schedules.
+    
+    **US 3.4.1**: Dedicated back-end module providing planning and scheduling algorithms
+    via REST API, consuming data from existing back-end services.
+    
+    **US 3.4.2**: Daily schedule generation minimizing vessel departure delays.
+    
+    This module:
+    - Does NOT persist operational data
+    - Computes and returns scheduling results upon request
+    - Consumes data from existing services (vessels, docks, cranes, staff, storage)
+    - Minimizes total delay (actual completion vs desired departure)
+    - Considers operational constraints (one vessel per dock, one crane per operation, staff availability)
+  version: 1.0.0
+  contact:
+    name: LAPR5 Team
+servers:
+  - url: http://localhost:5182
+    description: Local development server
+paths:
+  /schedule:
+    post:
+      summary: Compute daily vessel schedule
+      description: |
+        Generates an optimal daily schedule for vessel loading/unloading operations,
+        minimizing total departure delays while respecting resource constraints.
+      operationId: computeSchedule
+      tags:
+        - Scheduling
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - date
+              properties:
+                date:
+                  type: string
+                  format: date
+                  description: Target date for scheduling (YYYY-MM-DD)
+                  example: "2025-11-18"
+      responses:
+        '200':
+          description: Schedule computed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleResponse'
+        '400':
+          description: Invalid request (missing or invalid date)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /health:
+    get:
+      summary: Health check
+      description: Returns service status and version
+      operationId: healthCheck
+      tags:
+        - Health
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: "ok"
+                  service:
+                    type: string
+                    example: "Planning & Scheduling Module"
+                  version:
+                    type: string
+                    example: "1.0"
+components:
+  schemas:
+    ScheduleResponse:
+      type: object
+      required:
+        - status
+        - message
+        - result
+      properties:
+        status:
+          type: string
+          enum: [ok, error]
+          description: Operation status
+          example: "ok"
+        message:
+          type: string
+          description: Human-readable message with scheduling details
+          example: "Scheduling computed using Prolog optimal algorithm (vessels=3, totalDelay=5, docks=2, cranes=3, staff=10, storage=5)"
+        result:
+          type: array
+          description: List of scheduled operations
+          items:
+            $ref: '#/components/schemas/ScheduledOperation'
+    ScheduledOperation:
+      type: object
+      required:
+        - vesselId
+        - start
+        - end
+        - dock
+        - crane
+        - staff
+        - storageArea
+      properties:
+        vesselId:
+          type: string
+          description: Vessel identifier (IMO number or internal ID)
+          example: "IMO1234567"
+        start:
+          type: string
+          format: date-time
+          description: Operation start time (ISO 8601)
+          example: "2025-11-18T08:00:00+00:00"
+        end:
+          type: string
+          format: date-time
+          description: Operation end time (ISO 8601)
+          example: "2025-11-18T18:00:00+00:00"
+        dock:
+          type: string
+          description: Assigned dock identifier
+          example: "DOCK-1"
+        crane:
+          type: string
+          description: Assigned crane/resource code
+          example: "CR-01"
+        staff:
+          type: array
+          items:
+            type: string
+          description: List of assigned staff member IDs
+          example: ["ST-10", "ST-11"]
+        storageArea:
+          type: string
+          description: Assigned storage area identifier
+          example: "SA-1"
+    ErrorResponse:
+      type: object
+      required:
+        - status
+        - message
+      properties:
+        status:
+          type: string
+          enum: [error]
+          example: "error"
+        message:
+          type: string
+          description: Error description
+          example: "Missing 'date' field (YYYY-MM-DD)"
+tags:
+  - name: Scheduling
+    description: Vessel scheduling operations
+  - name: Health
+    description: Service health monitoring
