@@ -1,4 +1,5 @@
-﻿using Application.VesselVisit.Dtos;
+﻿﻿using System.Linq;
+using Application.VesselVisit.Dtos;
 using Domain.Common;
 using Domain.VesselVisit;
 using Domain.Vessel;
@@ -179,7 +180,7 @@ public class VesselVisitService : IVesselVisitService
         return MapToDto(vesselVisit);
     }
 
-    public async Task<VesselVisitDto> Approve(int id, ApproveVesselVisitDto dto)
+    public async Task<VesselVisitDto> Approve(int id, ApproveVesselVisitDto dto, UserId userId)
     {
         dto.Validate();
 
@@ -187,16 +188,17 @@ public class VesselVisitService : IVesselVisitService
         if (vesselVisit == null)
             throw new NotFoundHttpException($"Vessel visit with ID {id} not found.");
 
-        await ValidatePortAuthorityOfficer(dto.OfficerId);
+        // Get officer ID from the authenticated user
+        var officerId = await GetOfficerIdFromUser(userId);
 
         await ValidateDockAvailability(dto.DockId, vesselVisit.EstimatedArrival, vesselVisit.EstimatedDeparture, id);
 
-        vesselVisit.Approve(dto.OfficerId, dto.DockId);
+        vesselVisit.Approve(officerId, dto.DockId);
         await _unitOfWork.CommitAsync();
         return MapToDto(vesselVisit);
     }
 
-    public async Task<VesselVisitDto> Reject(int id, RejectVesselVisitDto dto)
+    public async Task<VesselVisitDto> Reject(int id, RejectVesselVisitDto dto, UserId userId)
     {
         dto.Validate();
 
@@ -204,9 +206,10 @@ public class VesselVisitService : IVesselVisitService
         if (vesselVisit == null)
             throw new NotFoundHttpException($"Vessel visit with ID {id} not found.");
 
-        await ValidatePortAuthorityOfficer(dto.OfficerId);
+        // Get officer ID from the authenticated user
+        var officerId = await GetOfficerIdFromUser(userId);
 
-        vesselVisit.Reject(dto.OfficerId, dto.RejectionReason);
+        vesselVisit.Reject(officerId, dto.RejectionReason);
         await _unitOfWork.CommitAsync();
         return MapToDto(vesselVisit);
     }
@@ -383,6 +386,35 @@ public class VesselVisitService : IVesselVisitService
         
         if (officer.Qualifications == null || !officer.Qualifications.Contains(PORT_AUTHORITY_OFFICER_QUALIFICATION))
             throw new BadRequestHttpException($"Staff member with ID {officerId} is not a Port Authority Officer.");
+    }
+
+    private async Task<int> GetOfficerIdFromUser(UserId userId)
+    {
+        // The StaffMemberId uses the same ID as the UserId
+        var officer = await _staffMemberRepository.FindByIdAsync(new Domain.Staff.StaffMemberId(userId.AsString()));
+        
+        if (officer == null)
+            throw new ForbiddenException("User is not associated with a staff member profile.");
+        
+        if (officer.Status == StaffStatus.INACTIVE)
+            throw new BadRequestHttpException("Your staff member profile is inactive.");
+        
+        if (officer.Qualifications == null || !officer.Qualifications.Contains(PORT_AUTHORITY_OFFICER_QUALIFICATION))
+            throw new ForbiddenException("You are not authorized to perform this action. Port Authority Officer qualification required.");
+        
+        // Parse the StaffMemberId to get the integer ID
+        // The ID format may vary, but we'll assume it can be parsed as an integer
+        var idString = officer.Id.AsString();
+        if (!int.TryParse(idString, out var officerId))
+        {
+            // If the ID is not a direct integer, we might need to extract it differently
+            // For now, we'll try to get just the numeric part
+            var numericPart = new string(idString.Where(char.IsDigit).ToArray());
+            if (!int.TryParse(numericPart, out officerId))
+                throw new BadRequestHttpException("Unable to determine officer ID from staff member profile.");
+        }
+        
+        return officerId;
     }
 
     private async Task ValidateDockAvailability(int dockId, DateTimeOffset estimatedArrival, DateTimeOffset estimatedDeparture, int currentVesselVisitId)
