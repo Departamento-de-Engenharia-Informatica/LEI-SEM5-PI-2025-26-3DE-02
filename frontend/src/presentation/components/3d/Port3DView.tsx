@@ -92,6 +92,12 @@ const Port3DView = () => {
     controls.maxDistance = 700
     controls.maxPolarAngle = Math.PI / 2.1
     controls.target.set(0, 0, 0)
+    controls.mouseButtons = {
+      LEFT: undefined,
+      MIDDLE: THREE.MOUSE.DOLLY,
+      RIGHT: THREE.MOUSE.ROTATE
+    }
+    controls.enablePan = false
 
     const ambientLight = new THREE.AmbientLight(0xffffff, 0.4)
     scene.add(ambientLight)
@@ -332,8 +338,7 @@ const Port3DView = () => {
             <div className="bg-black bg-opacity-25 p-2 rounded-lg">
               <h5 className="text-xs text-gray-200 font-medium">Controls</h5>
               <dl className="mt-2 text-xs text-gray-300 space-y-1">
-                <div className="flex justify-between"><dt>Rotate</dt><dd className="font-medium">Left click + drag</dd></div>
-                <div className="flex justify-between"><dt>Pan</dt><dd className="font-medium">Right click + drag</dd></div>
+                <div className="flex justify-between"><dt>Orbit</dt><dd className="font-medium">Right click + drag</dd></div>
                 <div className="flex justify-between"><dt>Zoom</dt><dd className="font-medium">Mouse wheel</dd></div>
                 <div className="flex justify-between"><dt>Hover</dt><dd className="font-medium">Show details</dd></div>
               </dl>
