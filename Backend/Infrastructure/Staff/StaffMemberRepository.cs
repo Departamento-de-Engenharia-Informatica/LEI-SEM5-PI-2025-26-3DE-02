@@ -63,6 +63,15 @@ public class StaffMemberRepository : BaseRepository<StaffMember, StaffMemberId>,
     }
 
     /// <summary>
+    /// Recupera um StaffMember pelo email, ou null se não existir.
+    /// </summary>
+    public async Task<StaffMember?> FindByEmailAsync(Domain.Shared.Email email)
+    {
+        var emailValue = email.Value;
+        return await DbSet.FirstOrDefaultAsync(s => s.Email != null && s.Email.Value == emailValue);
+    }
+
+    /// <summary>
     /// Verifica se existe um StaffMember com o email especificado, excluindo opcionalmente um ID.
     /// </summary>
     public async Task<bool> ExistsByEmailAsync(Domain.Shared.Email email, Domain.Staff.StaffMemberId? excludeId = null)

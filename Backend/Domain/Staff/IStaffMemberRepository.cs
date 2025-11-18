@@ -27,6 +27,11 @@ public interface IStaffMemberRepository
     Task UpdateAsync(StaffMember staffMember);
 
     /// <summary>
+    /// Recupera um StaffMember pelo email, ou null se não existir.
+    /// </summary>
+    Task<StaffMember?> FindByEmailAsync(Domain.Shared.Email email);
+
+    /// <summary>
     /// Verifica se existe um StaffMember com o email especificado, excluindo opcionalmente um ID.
     /// </summary>
     Task<bool> ExistsByEmailAsync(Domain.Shared.Email email, StaffMemberId? excludeId = null);

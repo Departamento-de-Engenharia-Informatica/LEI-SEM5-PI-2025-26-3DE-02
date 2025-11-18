@@ -18,6 +18,7 @@ public class VesselVisitService : IVesselVisitService
     private readonly IStaffMemberRepository _staffMemberRepository;
     private readonly IDocksRepository _docksRepository;
     private readonly IRepresentativeRepository _representativeRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IUnitOfWork _unitOfWork;
 
     private const string PORT_AUTHORITY_OFFICER_QUALIFICATION = "PAO";
@@ -28,6 +29,7 @@ public class VesselVisitService : IVesselVisitService
         IStaffMemberRepository staffMemberRepository,
         IDocksRepository docksRepository,
         IRepresentativeRepository representativeRepository,
+        IUserRepository userRepository,
         IUnitOfWork unitOfWork)
     {
         _vesselVisitRepository = vesselVisitRepository;
@@ -35,6 +37,7 @@ public class VesselVisitService : IVesselVisitService
         _staffMemberRepository = staffMemberRepository;
         _docksRepository = docksRepository;
         _representativeRepository = representativeRepository;
+        _userRepository = userRepository;
         _unitOfWork = unitOfWork;
     }
 
@@ -390,8 +393,13 @@ public class VesselVisitService : IVesselVisitService
 
     private async Task<int> GetOfficerIdFromUser(UserId userId)
     {
-        // The StaffMemberId uses the same ID as the UserId
-        var officer = await _staffMemberRepository.FindByIdAsync(new Domain.Staff.StaffMemberId(userId.AsString()));
+        // Get the user to retrieve their email
+        var user = await _userRepository.GetByIdAsync(userId);
+        if (user == null)
+            throw new ForbiddenException("User not found.");
+        
+        // Find the staff member by matching email
+        var officer = await _staffMemberRepository.FindByEmailAsync(new Domain.Shared.Email(user.Email));
         
         if (officer == null)
             throw new ForbiddenException("User is not associated with a staff member profile.");
