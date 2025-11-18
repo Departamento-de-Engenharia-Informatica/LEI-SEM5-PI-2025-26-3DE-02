@@ -1,48 +1,6 @@
 {
   "Urls": "http://0.0.0.0:5000",
   "ConnectionStrings": {
-    "DefaultConnection": "<CONNECTION_STRING>"
-  },
-  "AppUrls": {
-    "FrontendUrl": "http://localhost:5173",
-    "BackendUrl": "http://localhost:5000"
-  },
-  "Authentication": {
-    "Google": {
-      "ClientId": "<GOOGLE_CLIENT_ID>",
-      "ClientSecret": "<GOOGLE_CLIENT_SECRET>"
-    },
-    "Jwt": {
-      "Issuer": "port-management-api",
-      "Audience": "port-management-api",
-      "SecretKey": "<JWT_SECRET_KEY>",
-      "ExpirationMinutes": 30,
-      "RefreshTokenExpirationDays": 30
-    },
-    "ServiceAccount": {
-      "Enabled": true,
-      "ClientId": "scheduling-service",
-      "ClientSecret": "<SERVICE_ACCOUNT_CLIENT_SECRET>",
-      "UserId": "scheduling-service",
-      "Email": "scheduling@localhost",
-      "Role": "LogisticsOperator"
-    }
-  },
-  "Logging": {
-    "LogLevel": {
-      "Default": "Information",
-      "Microsoft.AspNetCore": "Warning"
-    }
-  },
-  "Swipl": {
-    "SwiPrologHome": "C:/Program Files/swipl",
-    "ScriptPath": "scheduler.pl"
-  },
-  "AllowedHosts": "*"
-}
-{
-  "Urls": "http://0.0.0.0:5000",
-  "ConnectionStrings": {
     "DefaultConnection": "Server=<DB_HOST>,<PORT>;Database=<DB_NAME>;User Id=<DB_USER>;Password=<DB_PASSWORD>;TrustServerCertificate=True;Encrypt=True;"
   },
   "AppUrls": {
