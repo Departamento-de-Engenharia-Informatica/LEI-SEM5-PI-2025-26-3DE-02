@@ -35,12 +35,10 @@ export interface UpdateVesselVisitData {
 
 export interface ApproveVesselVisitData {
   dockId: number;
-  officerId: number;
 }
 
 export interface RejectVesselVisitData {
   rejectionReason: string;
-  officerId: number;
 }
 
 export interface IVesselVisitRepository {

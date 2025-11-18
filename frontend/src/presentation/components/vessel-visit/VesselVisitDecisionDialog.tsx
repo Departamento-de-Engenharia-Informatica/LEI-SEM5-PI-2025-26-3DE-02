@@ -16,7 +16,6 @@ import { vesselVisitContainer } from '@/infrastructure/vessel-visit/di/vesselVis
 import { Label } from '@/presentation/components/ui/label';
 import { Textarea } from '@/presentation/components/ui/textarea';
 import { dockContainer } from '@/infrastructure/dock/di/dockContainer';
-import { staffMemberContainer } from '@/infrastructure/staff-member/di/staffMemberContainer';
 import { FormComboboxField } from '@/presentation/components/shared/FormComboboxField';
 import { Form } from '@/presentation/components/ui/form';
 import { useForm } from 'react-hook-form';
@@ -31,12 +30,10 @@ interface VesselVisitDecisionDialogProps {
 
 const approveSchema = z.object({
   dockId: z.number().positive('Dock is required'),
-  officerId: z.number().positive('Officer is required'),
 });
 
 const rejectSchema = z.object({
   rejectionReason: z.string().min(10, 'Rejection reason must be at least 10 characters'),
-  officerId: z.number().positive('Officer is required'),
 });
 
 type ApproveFormData = z.infer<typeof approveSchema>;
@@ -55,7 +52,6 @@ export function VesselVisitDecisionDialog({
     resolver: zodResolver(approveSchema),
     defaultValues: {
       dockId: 0,
-      officerId: 0,
     },
   });
 
@@ -63,19 +59,12 @@ export function VesselVisitDecisionDialog({
     resolver: zodResolver(rejectSchema),
     defaultValues: {
       rejectionReason: '',
-      officerId: 0,
     },
   });
 
   const { data: docks = [], isLoading: isLoadingDocks } = useQuery({
     queryKey: ['docks'],
     queryFn: () => dockContainer.getAllDocksUseCase().execute(),
-    enabled: open,
-  });
-
-  const { data: staffMembers = [], isLoading: isLoadingStaff } = useQuery({
-    queryKey: ['staffMembers'],
-    queryFn: () => staffMemberContainer.getAllStaffMembersUseCase().execute(),
     enabled: open,
   });
 
@@ -91,31 +80,16 @@ export function VesselVisitDecisionDialog({
     [docks],
   );
 
-  const officerOptions = useMemo(
-    () =>
-      staffMembers
-        .filter((staff) => staff.id !== undefined)
-        .map((staff) => ({
-          value: staff.id!,
-          label: `${staff.shortName}`,
-          searchTerms: [String(staff.id), staff.shortName, staff.email].filter(Boolean),
-        })),
-    [staffMembers],
-  );
-
   const handleApprove = async (data: ApproveFormData) => {
     setIsSubmitting(true);
     try {
       const approveUseCase = vesselVisitContainer.approveVesselVisitUseCase();
       await approveUseCase.execute(vesselVisit.id, {
-        dockId: data.dockId,
-        officerId: data.officerId,
+        dockId: data.dockId
       });
 
-      // Close dialog and reset state before invalidating queries
       handleClose();
 
-      // Invalidate queries to refresh the list
       await queryClient.invalidateQueries({ queryKey: ['vesselVisits'] });
 
       toast({
@@ -149,13 +123,10 @@ export function VesselVisitDecisionDialog({
       const rejectUseCase = vesselVisitContainer.rejectVesselVisitUseCase();
       await rejectUseCase.execute(vesselVisit.id, {
         rejectionReason: data.rejectionReason,
-        officerId: data.officerId,
       });
 
-      // Close dialog and reset state before invalidating queries
       handleClose();
 
-      // Invalidate queries to refresh the list
       await queryClient.invalidateQueries({ queryKey: ['vesselVisits'] });
 
       toast({
@@ -305,22 +276,6 @@ export function VesselVisitDecisionDialog({
                   />
                 </div>
 
-                <div className="space-y-2">
-                  <Label>Reviewing Officer</Label>
-                  <FormComboboxField
-                    control={approveForm.control}
-                    name="officerId"
-                    label=""
-                    required
-                    options={officerOptions}
-                    placeholder="Select an Officer"
-                    searchPlaceholder="Search by name or email..."
-                    isLoading={isLoadingStaff}
-                    loadingText="Loading staff members..."
-                    disabled={isSubmitting}
-                  />
-                </div>
-
                 <div className="flex gap-3">
                   <Button
                     type="button"
@@ -346,21 +301,6 @@ export function VesselVisitDecisionDialog({
           {action === 'reject' && (
             <Form {...rejectForm}>
               <form onSubmit={rejectForm.handleSubmit(handleReject)} className="space-y-4">
-                <div className="space-y-2">
-                  <Label>Reviewing Officer</Label>
-                  <FormComboboxField
-                    control={rejectForm.control}
-                    name="officerId"
-                    label=""
-                    required
-                    options={officerOptions}
-                    placeholder="Select an Officer"
-                    searchPlaceholder="Search by name or email..."
-                    isLoading={isLoadingStaff}
-                    loadingText="Loading staff members..."
-                    disabled={isSubmitting}
-                  />
-                </div>
 
                 <div className="space-y-2">
                   <Label htmlFor="rejectionReason">Rejection Reason</Label>
