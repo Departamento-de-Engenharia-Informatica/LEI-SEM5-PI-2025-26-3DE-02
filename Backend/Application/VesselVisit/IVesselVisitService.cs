@@ -1,4 +1,4 @@
-﻿using Application.VesselVisit.Dtos;
+﻿﻿using Application.VesselVisit.Dtos;
 using Domain.ShippingAgent;
 using Domain.VesselVisit;
 using Domain.Auth;
@@ -16,8 +16,8 @@ public interface IVesselVisitService
     Task<VesselVisitDto> Create(CreateVesselVisitDto dto, UserId userId);
     Task<VesselVisitDto> Update(int id, UpdateVesselVisitDto dto, UserId userId);
     Task<VesselVisitDto> Submit(int id, UserId userId);
-    Task<VesselVisitDto> Approve(int id, ApproveVesselVisitDto dto);
-    Task<VesselVisitDto> Reject(int id, RejectVesselVisitDto dto);
+    Task<VesselVisitDto> Approve(int id, ApproveVesselVisitDto dto, UserId userId);
+    Task<VesselVisitDto> Reject(int id, RejectVesselVisitDto dto, UserId userId);
     
     Task<List<VesselVisitDecisionDto>> GetDecisionLog(int vesselVisitId);
     

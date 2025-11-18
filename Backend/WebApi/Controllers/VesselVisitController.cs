@@ -1,4 +1,4 @@
-﻿using Application.VesselVisit;
+﻿﻿using Application.VesselVisit;
 using Application.VesselVisit.Dtos;
 using Domain.ShippingAgent;
 using Domain.VesselVisit;
@@ -116,7 +116,8 @@ public class VesselVisitController : ControllerBase
     [AuthorizeRole("Administrator", "PortAuthorityOfficer")]
     public async Task<ActionResult<VesselVisitDto>> Approve(int id, [FromBody] ApproveVesselVisitDto dto)
     {
-        var approved = await _service.Approve(id, dto);
+        var userId = GetUserIdFromContext();
+        var approved = await _service.Approve(id, dto, userId);
         return Ok(approved);
     }
     
@@ -124,7 +125,8 @@ public class VesselVisitController : ControllerBase
     [AuthorizeRole("Administrator", "PortAuthorityOfficer")]
     public async Task<ActionResult<VesselVisitDto>> Reject(int id, [FromBody] RejectVesselVisitDto dto)
     {
-        var rejected = await _service.Reject(id, dto);
+        var userId = GetUserIdFromContext();
+        var rejected = await _service.Reject(id, dto, userId);
         return Ok(rejected);
     }
 
