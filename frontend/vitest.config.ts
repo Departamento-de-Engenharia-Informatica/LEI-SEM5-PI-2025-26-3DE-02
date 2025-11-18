@@ -13,7 +13,8 @@ export default defineConfig({
     setupFiles: './src/test/setup.ts',
     css: true,
     coverage: {
-      reporter: ['text', 'lcov'],
+      provider: 'v8',
+      reporter: ['text', 'lcov', 'html'],
       exclude: [...(configDefaults.coverage?.exclude ?? []), 'src/test/**'],
     },
   },
