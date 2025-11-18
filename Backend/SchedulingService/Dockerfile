@@ -1,15 +1,14 @@
-FROM mcr.microsoft.com/dotnet/sdk:7.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
 WORKDIR /src
 
-# copy csproj and restore
-COPY ["SchedulingService.csproj", "./"]
-RUN dotnet restore "./SchedulingService.csproj"
-
-# copy everything else and publish
+# copy full repository and restore SchedulingService
 COPY . .
-RUN dotnet publish "SchedulingService.csproj" -c Release -o /app/publish
+RUN dotnet restore "Backend/SchedulingService/SchedulingService.csproj"
 
-FROM mcr.microsoft.com/dotnet/aspnet:7.0 AS runtime
+# publish SchedulingService
+RUN dotnet publish "Backend/SchedulingService/SchedulingService.csproj" -c Release -o /app/publish
+
+FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS runtime
 WORKDIR /app
 COPY --from=build /app/publish ./
 ENV ASPNETCORE_URLS=http://+:80

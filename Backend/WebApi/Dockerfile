@@ -1,15 +1,14 @@
-FROM mcr.microsoft.com/dotnet/sdk:7.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
 WORKDIR /src
 
-# copy csproj and restore
-COPY ["WebApi.csproj", "./"]
-RUN dotnet restore "./WebApi.csproj"
-
-# copy everything else and publish
+# copy repo (use repository root as build context) and restore WebApi
 COPY . .
-RUN dotnet publish "WebApi.csproj" -c Release -o /app/publish
+RUN dotnet restore "Backend/WebApi/WebApi.csproj"
 
-FROM mcr.microsoft.com/dotnet/aspnet:7.0 AS runtime
+# publish WebApi
+RUN dotnet publish "Backend/WebApi/WebApi.csproj" -c Release -o /app/publish
+
+FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS runtime
 WORKDIR /app
 COPY --from=build /app/publish ./
 ENV ASPNETCORE_URLS=http://+:80

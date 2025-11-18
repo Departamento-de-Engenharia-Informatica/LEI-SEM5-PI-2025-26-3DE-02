@@ -45,8 +45,10 @@ jobs:
 
       - name: Build Docker images
         run: |
-          docker build -t webapi:latest -f Backend/WebApi/Dockerfile Backend/WebApi
-          docker build -t schedulingservice:latest -f Backend/SchedulingService/Dockerfile Backend/SchedulingService
+          # build WebApi and SchedulingService using repository root as context
+          docker build -t webapi:latest -f Backend/WebApi/Dockerfile .
+          docker build -t schedulingservice:latest -f Backend/SchedulingService/Dockerfile .
+          # frontend build uses frontend folder as context
           docker build -t frontend:latest -f frontend/Dockerfile frontend
 
       - name: Save images to tar
