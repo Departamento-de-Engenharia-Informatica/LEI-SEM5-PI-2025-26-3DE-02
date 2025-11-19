@@ -34,9 +34,5 @@
       "Microsoft.AspNetCore": "Warning"
     }
   },
-  "Swipl": {
-    "SwiPrologHome": "C:/Program Files/swipl",
-    "ScriptPath": "scheduler.pl"
-  },
   "AllowedHosts": "*"
 }
