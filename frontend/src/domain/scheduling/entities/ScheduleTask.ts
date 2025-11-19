@@ -14,7 +14,7 @@ export interface ScheduleTask {
 /**
  * Scheduling algorithm types
  */
-export type SchedulingAlgorithm = 'default' | 'optimal' | 'heuristic';
+export type SchedulingAlgorithm = 'current' | 'optimal';
 
 /**
  * Represents the scheduling request

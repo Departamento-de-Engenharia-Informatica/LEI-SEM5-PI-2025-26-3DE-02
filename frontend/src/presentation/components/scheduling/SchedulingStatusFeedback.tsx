@@ -11,7 +11,7 @@ interface SchedulingStatusFeedbackProps {
   algorithm?: SchedulingAlgorithm;
 }
 
-export function SchedulingStatusFeedback({ status, message, taskCount, algorithm = 'default' }: SchedulingStatusFeedbackProps) {
+export function SchedulingStatusFeedback({ status, message, taskCount, algorithm = 'current' }: SchedulingStatusFeedbackProps) {
   const isSuccess = status.toLowerCase() === 'ok' || status.toLowerCase() === 'success';
   const isWarning = status.toLowerCase() === 'warning';
 
@@ -23,11 +23,11 @@ export function SchedulingStatusFeedback({ status, message, taskCount, algorithm
           label: 'Optimal Algorithm',
           color: 'bg-blue-100 text-blue-800 border-blue-300',
         };
-      case 'heuristic':
+      case 'current':
         return {
-          icon: Zap,
-          label: 'Heuristic Algorithm',
-          color: 'bg-purple-100 text-purple-800 border-purple-300',
+          icon: Cpu,
+          label: 'Current Schedule',
+          color: 'bg-green-100 text-green-800 border-green-300',
         };
       default:
         return {

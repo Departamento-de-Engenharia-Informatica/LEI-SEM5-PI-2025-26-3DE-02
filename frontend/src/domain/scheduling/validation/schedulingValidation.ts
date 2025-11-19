@@ -5,7 +5,7 @@
  */
 export const schedulingValidationSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format. Use YYYY-MM-DD'),
-  algorithm: z.enum(['default', 'optimal', 'heuristic']).default('default'),
+  algorithm: z.enum(['current', 'optimal']).default('current'),
 });
 
 /**
@@ -18,7 +18,7 @@ export type SchedulingValidationData = z.infer<typeof schedulingValidationSchema
  */
 export const schedulingDefaultValues: SchedulingValidationData = {
   date: new Date().toISOString().split('T')[0], // Today's date in YYYY-MM-DD format
-  algorithm: 'default',
+  algorithm: 'current',
 };
 /**
  * Represents a scheduled task for a vessel

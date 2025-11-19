@@ -12,7 +12,7 @@ export class SchedulingApiRepository implements ISchedulingRepository {
 
   async calculateDailySchedule(request: ScheduleRequest): Promise<ScheduleResponse> {
     // Determine endpoint based on algorithm
-    const endpoint = this.getEndpointForAlgorithm(request.algorithm || 'default');
+    const endpoint = this.getEndpointForAlgorithm(request.algorithm || 'current');
 
     // Try to obtain the current JWT (same helper used by other API modules)
     const tokenData = typeof window !== 'undefined' ? getTokenData() : null;
@@ -41,15 +41,7 @@ export class SchedulingApiRepository implements ISchedulingRepository {
   }
 
   private getEndpointForAlgorithm(algorithm: string): string {
-    switch (algorithm) {
-      case 'optimal':
-        return '/schedule/optimal';
-      case 'heuristic':
-        return '/schedule/heuristic';
-      case 'default':
-      default:
-        return '/schedule';
-    }
+    return algorithm === 'optimal' ? '/schedule/optimal' : '/schedule';
   }
 }
 
