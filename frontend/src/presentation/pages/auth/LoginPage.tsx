@@ -44,6 +44,7 @@ const LoginPage: React.FC = () => {
         <CardContent className="space-y-4">
           <div className="space-y-3">
             <Button
+              type="button"
               onClick={loginWithGoogle}
               disabled={isLoading}
               className="w-full h-12 text-base font-medium bg-white hover:bg-gray-50 text-gray-700 border border-gray-300 shadow-sm"
