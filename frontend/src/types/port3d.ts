@@ -13,6 +13,7 @@ export interface Dock {
   dimensions: [number, number, number] // [width, height, depth]
   color: string
   status: 'available' | 'occupied' | 'maintenance'
+  rotation?: number // optional Y rotation in radians
 }
 
 /**
@@ -60,4 +61,5 @@ export interface Model3DProps {
   dimensions: [number, number, number]
   color: string
   label?: string
+  rotation?: number
 }

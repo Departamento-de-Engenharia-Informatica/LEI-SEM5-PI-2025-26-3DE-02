@@ -25,17 +25,83 @@ const statusColors: Record<string, string> = {
 /**
  * Cria a doca como um THREE.Group independente.
  */
-const createDockModel = ({ position, dimensions, color, label, status = 'available' }: DockModelProps): DockModelInstance => {
+const createDockModel = ({ position, dimensions, color, label, status = 'available', rotation }: DockModelProps): DockModelInstance => {
   const group = new THREE.Group()
-  group.position.set(position[0], position[1], position[2])
+  // sizeMultiplier controls global scale for dock elements (set to 0.5 to make everything half-size)
+  const sizeMultiplier = 0.5
+  // Adjust group Y so the dock bottom stays at sea level after scaling
+  group.position.set(position[0], position[1] * sizeMultiplier, position[2])
+  // Apply optional Y rotation so dock can be parallel to port edges
+  if (rotation != null) {
+    group.rotation.y = rotation
+  }
 
-  const dockGeometry = new THREE.BoxGeometry(dimensions[0], dimensions[1], dimensions[2])
+  // `dimensions` are half-sizes (halfWidth, halfHeight, halfDepth) from portDataService.
+  const halfWidth = dimensions[0]
+  const halfHeight = dimensions[1]
+  const halfDepth = dimensions[2]
+  // compute full sizes then apply size multiplier
+  const fullWidth = halfWidth * 2 * sizeMultiplier
+  const fullHeight = halfHeight * 2 * sizeMultiplier
+  const fullDepth = halfDepth * 2 * sizeMultiplier
+
+  const dockGeometry = new THREE.BoxGeometry(fullWidth, fullHeight, fullDepth)
+
+  // Criar textura procedural de concreto realista com detalhes
+  const concreteCanvas = document.createElement('canvas')
+  concreteCanvas.width = 512
+  concreteCanvas.height = 512
+  const concreteCtx = concreteCanvas.getContext('2d')!
+  concreteCtx.fillStyle = '#3d3d3d'
+  concreteCtx.fillRect(0, 0, 512, 512)
+  for (let i = 0; i < 2500; i++) {
+    const x = Math.random() * 512
+    const y = Math.random() * 512
+    const brightness = Math.random() * 40 - 20
+    concreteCtx.fillStyle = `rgb(${61 + brightness}, ${61 + brightness}, ${61 + brightness})`
+    concreteCtx.fillRect(x, y, Math.random() * 2 + 1, Math.random() * 2 + 1)
+  }
+  for (let i = 0; i < 20; i++) {
+    const x = Math.random() * 512
+    const y = Math.random() * 512
+    const radius = Math.random() * 50 + 25
+    const gradient = concreteCtx.createRadialGradient(x, y, 0, x, y, radius)
+    gradient.addColorStop(0, 'rgba(45, 45, 45, 0.4)')
+    gradient.addColorStop(1, 'rgba(45, 45, 45, 0)')
+    concreteCtx.fillStyle = gradient
+    concreteCtx.fillRect(x - radius, y - radius, radius * 2, radius * 2)
+  }
+  const concreteTexture = new THREE.CanvasTexture(concreteCanvas)
+  concreteTexture.wrapS = THREE.RepeatWrapping
+  concreteTexture.wrapT = THREE.RepeatWrapping
+  concreteTexture.repeat.set(fullWidth / 8, fullDepth / 8)
+
+  const normalCanvas = document.createElement('canvas')
+  normalCanvas.width = 512
+  normalCanvas.height = 512
+  const normalCtx = normalCanvas.getContext('2d')!
+  normalCtx.fillStyle = '#8080ff'
+  normalCtx.fillRect(0, 0, 512, 512)
+  for (let i = 0; i < 1800; i++) {
+    const x = Math.random() * 512
+    const y = Math.random() * 512
+    const val = Math.random() * 50 + 105
+    normalCtx.fillStyle = `rgb(${val}, ${val}, 255)`
+    normalCtx.fillRect(x, y, 2, 2)
+  }
+  const normalMap = new THREE.CanvasTexture(normalCanvas)
+  normalMap.wrapS = THREE.RepeatWrapping
+  normalMap.wrapT = THREE.RepeatWrapping
+  normalMap.repeat.set(fullWidth / 8, fullDepth / 8)
+
   const dockMaterial = new THREE.MeshStandardMaterial({
-    color: '#3d3d3d',
-    metalness: 0.15,
-    roughness: 0.85,
-    map: undefined,
-    normalScale: new THREE.Vector2(1, 1),
+    color: '#4a4a4a',
+    metalness: 0.05,
+    roughness: 0.95,
+    map: concreteTexture,
+    normalMap: normalMap,
+    normalScale: new THREE.Vector2(0.4, 0.4),
+    envMapIntensity: 0.3,
   })
   const dockMesh = new THREE.Mesh(dockGeometry, dockMaterial)
   dockMesh.castShadow = true
@@ -51,97 +117,57 @@ const createDockModel = ({ position, dimensions, color, label, status = 'availab
     roughness: 0.6,
   })
 
-  const statusBarGeometry = new THREE.BoxGeometry(dimensions[0] * 0.9, 0.1, dimensions[2] * 0.2)
+  const statusBarGeometry = new THREE.BoxGeometry(fullWidth * 0.9, 0.1, fullDepth * 0.2)
   const statusBar = new THREE.Mesh(statusBarGeometry, statusMaterial)
-  statusBar.position.set(0, dimensions[1] / 2 + 0.05, 0)
+  statusBar.position.set(0, fullHeight / 2 + 0.05, 0)
   group.add(statusBar)
 
-  const hoverColor = new THREE.Color('#FFFF00')
+  // Bollards (cabeços de amarração) - distribuídos ao longo da doca
+  const bollardSpacing = 8
+  const numBollards = Math.max(1, Math.floor(fullWidth / bollardSpacing))
+  for (let i = 0; i < numBollards; i++) {
+    for (let side of [-1, 1]) {
+      const bollardGroup = new THREE.Group()
+      const xPos = -fullWidth / 2 + (i + 0.5) * bollardSpacing
+      const zPos = side * (fullDepth / 2 - 1.5)
+      bollardGroup.position.set(xPos, fullHeight / 2, zPos)
 
-  const bollardPositions: Array<[number, number, number]> = [
-    [dimensions[0] / 2 - 1, 0, dimensions[2] / 2 - 1],
-    [dimensions[0] / 2 - 1, 0, -dimensions[2] / 2 + 1],
-    [-dimensions[0] / 2 + 1, 0, dimensions[2] / 2 - 1],
-    [-dimensions[0] / 2 + 1, 0, -dimensions[2] / 2 + 1],
-  ]
+      const base = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.6, 0.7, 2.5, 16),
+        new THREE.MeshStandardMaterial({ color: '#1A1A1A', metalness: 0.85, roughness: 0.25, envMapIntensity: 1.2 })
+      )
+      base.position.set(0, 1.25, 0)
+      base.castShadow = true
+      bollardGroup.add(base)
 
-  bollardPositions.forEach((pos) => {
-    const holder = new THREE.Group()
-    holder.position.set(pos[0], pos[1], pos[2])
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.7, 0.18, 12, 20),
+        new THREE.MeshStandardMaterial({ color: '#2C2C2C', metalness: 0.9, roughness: 0.15, envMapIntensity: 1.5 })
+      )
+      ring.position.set(0, 2.8, 0)
+      ring.rotation.x = Math.PI / 2
+      ring.castShadow = true
+      bollardGroup.add(ring)
 
-    const base = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.4, 0.5, 2, 12),
-      new THREE.MeshStandardMaterial({ color: '#2C2C2C', metalness: 0.8, roughness: 0.3 })
-    )
-    base.position.set(0, dimensions[1] / 2 + 1, 0)
-    base.castShadow = true
-    holder.add(base)
+      const plate = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.9, 0.9, 0.3, 16),
+        new THREE.MeshStandardMaterial({ color: '#3A3A3A', metalness: 0.7, roughness: 0.4 })
+      )
+      plate.position.set(0, 0.15, 0)
+      plate.castShadow = true
+      bollardGroup.add(plate)
 
-    const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(0.6, 0.15, 8, 16),
-      new THREE.MeshStandardMaterial({ color: '#1A1A1A', metalness: 0.9, roughness: 0.2 })
-    )
-    ring.position.set(0, dimensions[1] / 2 + 2.2, 0)
-    ring.castShadow = true
-    holder.add(ring)
+      group.add(bollardGroup)
+    }
+  }
 
-    group.add(holder)
-  })
+  // Dock-mounted cranes removed per user request
+  const lampPositions = [fullWidth / 4, -fullWidth / 4]
+  const hoverColor = new THREE.Color('#FFFFFF')
 
-  const railing = new THREE.Group()
-  railing.position.set(0, dimensions[1] / 2 + 0.8, dimensions[2] / 2)
-  const railingMaterial = new THREE.MeshStandardMaterial({ color: '#FFA500', metalness: 0.7, roughness: 0.3 })
-  const horizontal = new THREE.Mesh(new THREE.BoxGeometry(dimensions[0] * 0.95, 0.1, 0.1), railingMaterial)
-  horizontal.castShadow = true
-  railing.add(horizontal)
-  ;[-dimensions[0] / 3, 0, dimensions[0] / 3].forEach((x) => {
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.8, 8), railingMaterial)
-    pole.position.set(x, -0.4, 0)
-    pole.castShadow = true
-    railing.add(pole)
-  })
-  group.add(railing)
-
-  const crane = new THREE.Group()
-  crane.position.set(-dimensions[0] / 3, dimensions[1] / 2, 0)
-  const craneBase = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.8, 1.2, 2, 8),
-    new THREE.MeshStandardMaterial({ color: '#FFD700', metalness: 0.6, roughness: 0.4 })
-  )
-  craneBase.castShadow = true
-  crane.add(craneBase)
-
-  const craneTower = new THREE.Mesh(
-    new THREE.BoxGeometry(0.6, 8, 0.6),
-    new THREE.MeshStandardMaterial({ color: '#FFD700', metalness: 0.6, roughness: 0.4 })
-  )
-  craneTower.position.set(0, 5, 0)
-  craneTower.castShadow = true
-  crane.add(craneTower)
-
-  const craneArm = new THREE.Mesh(
-    new THREE.BoxGeometry(6, 0.4, 0.4),
-    new THREE.MeshStandardMaterial({ color: '#FF8C00', metalness: 0.7, roughness: 0.3 })
-  )
-  craneArm.position.set(3, 8.5, 0)
-  craneArm.rotation.z = -Math.PI / 12
-  craneArm.castShadow = true
-  crane.add(craneArm)
-
-  const craneCable = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.05, 0.05, 7, 6),
-    new THREE.MeshStandardMaterial({ color: '#1C1C1C', metalness: 0.9, roughness: 0.1 })
-  )
-  craneCable.position.set(4, 5, 0)
-  craneCable.castShadow = true
-  crane.add(craneCable)
-
-  group.add(crane)
-
-  const lampPositions = [dimensions[0] / 4, -dimensions[0] / 4]
   lampPositions.forEach((x) => {
     const lamp = new THREE.Group()
-    lamp.position.set(x, dimensions[1] / 2, -dimensions[2] / 2 + 0.5)
+    lamp.position.set(x, fullHeight / 2, -fullDepth / 2 + 0.5)
 
     const pole = new THREE.Mesh(
       new THREE.CylinderGeometry(0.15, 0.2, 6, 8),
@@ -168,7 +194,7 @@ const createDockModel = ({ position, dimensions, color, label, status = 'availab
 
   if (label) {
     const labelSprite = createTextSprite(label, { fontSize: 64, scale: 0.012 })
-    labelSprite.position.set(0, dimensions[1] + 2, 0)
+    labelSprite.position.set(0, fullHeight + 2, 0)
     group.add(labelSprite)
   }
 
@@ -176,7 +202,7 @@ const createDockModel = ({ position, dimensions, color, label, status = 'availab
 
   if (status) {
     const indicatorGroup = new THREE.Group()
-    indicatorGroup.position.set(dimensions[0] / 2 - 1, dimensions[1] / 2 + 2, 0)
+    indicatorGroup.position.set(fullWidth / 2 - 1, fullHeight / 2 + 2, 0)
 
     const pillar = new THREE.Mesh(
       new THREE.CylinderGeometry(0.3, 0.3, 2, 8),

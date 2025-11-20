@@ -44,17 +44,19 @@
 :- use_module(library(lists)).
 :- use_module(library(assoc)).
 :- use_module(library(ordsets)).
+:- use_module(library(pcre)).
 
 % Allow all origins (development convenience; tighten for production)
 :- set_setting(http:cors, [*]).
 
-% Load the scheduler algorithm (assumes this file is available in the repo)
-% Try to consult the file from the sibling Backend/PrologSchedulingService folder; if missing, warn and continue
-:- (   Path = '../PrologSchedulingService/scheduler.pl',
-       exists_file(Path)
-    -> consult(Path)
-    ;  format(user_error, 'Warning: scheduler.pl not found at ~w~n', [Path])
-   ).
+% vessel/8: (VesselId, ArrivalH, DesiredDepartureH, UnloadContainers, LoadContainers, UnloadHours, LoadHours, AssignedDockId)
+% UnloadContainers and LoadContainers are container counts from cargo manifests
+% UnloadHours and LoadHours are computed based on crane capacity
+% AssignedDockId é a doca pré-atribuída no sistema (sempre existe)
+:- dynamic vessel/8.
+
+% Load the optimal scheduler algorithm (consult para acesso aos predicados dinâmicos)
+:- consult('optimal_scheduler.pl').
 
 % HTTP handlers
 :- http_handler(root(schedule), handle_schedule, []).
@@ -111,10 +113,10 @@ handle_schedule_impl(Request, Mode) :-
     ),
 
     % Clear any existing dynamic facts
-    retractall(vessel(_,_,_,_,_)),
+    retractall(vessel(_,_,_,_,_,_,_,_)),
     retractall(available_dock(_,_)),
-    retractall(available_crane(_,_)),
-    retractall(available_staff(_,_)),
+    retractall(available_crane(_,_,_,_)),
+    retractall(available_staff(_,_,_,_)),
     retractall(available_storage(_,_)),
     retractall(visit_record(_)),
 
@@ -164,20 +166,41 @@ handle_schedule_impl(Request, Mode) :-
     retractall(forwarded_auth(_)),
     retractall(fallback_used(_)),
     retractall(visit_record(_)),
-    retractall(vessel(_,_,_,_,_)),
+    retractall(vessel(_,_,_,_,_,_,_,_)),
     retractall(available_dock(_,_)),
-    retractall(available_crane(_,_)),
-    retractall(available_staff(_,_)),
+    retractall(available_crane(_,_,_,_)),
+    retractall(available_staff(_,_,_,_)),
     retractall(available_storage(_,_)).
 
 % Assign dock, crane, staff, and storage to each scheduled operation
 % US 3.4.2: one vessel per dock, one crane per operation, qualified staff
-triplet_to_task_with_resources(DateStr, (V, StartH, EndH), Task) :-
-    % Compute proper timestamps by adding hours (StartH/EndH) to the day's midnight
+% Recalculate actual operation time using assigned crane's capacity
+triplet_to_task_with_resources(DateStr, (V, StartH, _EndH), Task) :-
+    % Get vessel container counts
+    vessel(V, _ArrivalH, _DepartureH, UnloadContainers, LoadContainers, _, _),
+    
+    % Select available crane (one per operation)
+    (   available_crane(CraneCode, _Status, RequiredQuals, CraneCapacity)
+    ->  format(user_error, '[DEBUG] Selected crane ~w with RequiredQuals=~w, Capacity=~w containers/hour~n', [CraneCode, RequiredQuals, CraneCapacity])
+    ;   CraneCode = "CR-01", RequiredQuals = [], CraneCapacity = 30,
+        format(user_error, '[DEBUG] No crane available, using fallback CR-01~n', [])
+    ),
+    
+    % Recalculate actual operation hours based on assigned crane's capacity and container counts
+    ActualUnloadHours is max(1, ceiling(UnloadContainers / CraneCapacity)),
+    ActualLoadHours is max(1, ceiling(LoadContainers / CraneCapacity)),
+    ActualEndH is StartH + ActualUnloadHours + ActualLoadHours,
+    
+    format(user_error, '[DEBUG] Vessel ~w: UnloadContainers=~w, LoadContainers=~w, CraneCapacity=~w containers/hour~n', 
+           [V, UnloadContainers, LoadContainers, CraneCapacity]),
+    format(user_error, '[DEBUG] Vessel ~w: ActualUnloadHours=~w, ActualLoadHours=~w, StartH=~w, ActualEndH=~w~n',
+           [V, ActualUnloadHours, ActualLoadHours, StartH, ActualEndH]),
+    
+    % Compute proper timestamps using recalculated end time
     format(atom(MidnightIso), "~wT00:00:00Z", [DateStr]),
     parse_time(MidnightIso, MidnightStamp),
     StartStamp is MidnightStamp + (StartH * 3600),
-    EndStamp is MidnightStamp + (EndH * 3600),
+    EndStamp is MidnightStamp + (ActualEndH * 3600),
     % Format as ISO 8601 UTC timestamps
     format_time(atom(Start), '%FT%T%:z', StartStamp),
     format_time(atom(End), '%FT%T%:z', EndStamp),
@@ -188,22 +211,25 @@ triplet_to_task_with_resources(DateStr, (V, StartH, EndH), Task) :-
     ;   DockId = "DOCK-01"  % fallback
     ),
     
-    % Select available crane (one per operation)
-    (   available_crane(CraneCode, _Status)
-    ->  true
-    ;   CraneCode = "CR-01"  % fallback
-    ),
+    % Parse date to get day of week for staff availability check
+    format(atom(MidnightIsoCheck), "~wT00:00:00Z", [DateStr]),
+    parse_time(MidnightIsoCheck, StampCheck),
+    format_time(atom(DayName), '%A', StampCheck),
+    format(user_error, '[DEBUG] Operation day: ~w, window: ~w-~w~n', [DayName, StartH, EndH]),
     
-    % Select qualified staff for this operation
-    (   findall(StaffId, available_staff(StaffId, _), StaffList),
-        StaffList \= []
-    ->  (   length(StaffList, Len),
+    % Select qualified staff for this operation (must have crane qualifications and be available during operation window)
+    (   find_qualified_staff(RequiredQuals, DayName, StartH, EndH, QualifiedStaff),
+        QualifiedStaff \= []
+    ->  (   format(user_error, '[DEBUG] Found ~w qualified staff: ~w~n', [QualifiedStaff, QualifiedStaff]),
+            length(QualifiedStaff, Len),
             (   Len >= 2
-            ->  StaffList = [S1, S2|_], AssignedStaff = [S1, S2]
-            ;   AssignedStaff = StaffList
-            )
+            ->  QualifiedStaff = [S1, S2|_], AssignedStaff = [S1, S2]
+            ;   AssignedStaff = QualifiedStaff
+            ),
+            format(user_error, '[DEBUG] Assigned staff: ~w~n', [AssignedStaff])
         )
-    ;   AssignedStaff = ["ST-10"]  % fallback
+    ;   AssignedStaff = ["ST-10"],
+        format(user_error, '[DEBUG] No qualified staff found, using fallback ST-10~n', [])
     ),
     
     % Select storage area (return human-readable location instead of raw id)
@@ -221,6 +247,61 @@ triplet_to_task_with_resources(DateStr, (V, StartH, EndH), Task) :-
         staff: AssignedStaff,
         storageArea: StorageLabel
     }.
+
+% Find staff qualified for the crane and available during the operation window
+find_qualified_staff(RequiredQuals, DayName, StartH, EndH, QualifiedStaff) :-
+    format(user_error, '[DEBUG] Looking for staff with quals=~w, day=~w, hours=~w-~w~n', [RequiredQuals, DayName, StartH, EndH]),
+    findall(StaffId, (
+        available_staff(StaffId, _Status, StaffQuals, OpHours),
+        format(user_error, '[DEBUG] Checking staff ~w: quals=~w, opHours=~w~n', [StaffId, StaffQuals, OpHours]),
+        % Check if staff has all required qualifications for the crane
+        (   RequiredQuals = []
+        ->  format(user_error, '[DEBUG] Staff ~w: no quals required (PASS)~n', [StaffId]),
+            true  % No qualifications required
+        ;   (   has_all_qualifications(StaffQuals, RequiredQuals)
+            ->  format(user_error, '[DEBUG] Staff ~w: has all required quals (PASS)~n', [StaffId])
+            ;   format(user_error, '[DEBUG] Staff ~w: missing required quals (FAIL)~n', [StaffId]),
+                fail
+            )
+        ),
+        % Check if operation window overlaps with staff operational hours
+        (   staff_available_in_window(OpHours, DayName, StartH, EndH)
+        ->  format(user_error, '[DEBUG] Staff ~w: available in time window (PASS)~n', [StaffId])
+        ;   format(user_error, '[DEBUG] Staff ~w: not available in time window (FAIL)~n', [StaffId]),
+            fail
+        )
+    ), QualifiedStaff),
+    format(user_error, '[DEBUG] Final qualified staff list: ~w~n', [QualifiedStaff]).
+
+% Check if staff has all required qualifications
+has_all_qualifications(StaffQuals, RequiredQuals) :-
+    forall(member(Req, RequiredQuals), member(Req, StaffQuals)).
+
+% Check if staff is available during the operation window
+staff_available_in_window(OpHours, DayName, StartH, EndH) :-
+    get_dict(days, OpHours, Days),
+    get_dict(startHour, OpHours, StaffStartH),
+    get_dict(endHour, OpHours, StaffEndH),
+    % Staff must work on this day
+    member(DayName, Days),
+    % Normalize operation hours to 24-hour format (handle multi-day operations)
+    % If operation spans multiple days, we need to check if staff hours overlap with any part
+    NormStartH is StartH mod 24,
+    NormEndH is EndH mod 24,
+    % Check if operation window overlaps with staff hours
+    % Case 1: Operation within same day (not wrapping around midnight)
+    (   NormEndH > NormStartH,
+        NormStartH >= StaffStartH,
+        NormEndH =< StaffEndH
+    ;   % Case 2: Operation wraps around midnight (e.g., 22:00 to 02:00)
+        NormEndH =< NormStartH,
+        (   (NormStartH >= StaffStartH, StaffEndH >= 23.9)  % Staff works late into the night
+        ;   (NormEndH =< StaffEndH, StaffStartH =< 0.1)      % Staff works early in the morning
+        )
+    ;   % Case 3: Staff works all day (covers any operation)
+        StaffStartH =< 0.1,
+        StaffEndH >= 23.9
+    ).
 
 collect_blockers(VesselCount, DockCount, CraneCount, StaffCount, StorageCount, Blockers) :-
     findall(Reason, (
@@ -243,7 +324,7 @@ partition_current_results([error(Reason)|Rest], Tasks, [Reason|Issues]) :-
 
 visit_to_current_result(DateStr, Visit, ok(Task)) :-
     visit_identifier(Visit, VesselId),
-    (   vessel(VesselId, ArrivalH, DepartureH, _, _)
+    (   vessel(VesselId, ArrivalH, DepartureH, _, _, _, _, _)
     ->  true
     ;   ArrivalH = _, DepartureH = _
     ),
@@ -272,7 +353,7 @@ visit_to_current_result(DateStr, Visit, ok(Task)) :-
     }.
 visit_to_current_result(DateStr, Visit, error(Reason)) :-
     visit_identifier(Visit, VesselId),
-    (   vessel(VesselId, ArrivalH, DepartureH, _, _)
+    (   vessel(VesselId, ArrivalH, DepartureH, _, _, _, _, _)
     ->  true
     ;   ArrivalH = _, DepartureH = _
     ),
@@ -441,28 +522,52 @@ build_optimal_response(DateStr, VesselCount, _DockCount, _CraneCount, _StaffCoun
     (   VesselCount =:= 0
     ->  empty_schedule_message(Blockers, [], Message),
         Tasks = []
-    ;   format(user_error, '[INFO] Running optimal scheduling algorithm...~n', []),
-        (   find_optimal_schedule(SeqTriplets, MinDelay)
-        ->  true
-        ;   SeqTriplets = [], MinDelay = 0,
-            format(user_error, '[WARN] No optimal schedule found~n', [])
-        ),
+    ;   format(user_error, '[INFO] Running optimal scheduling algorithm (minimal window search)...~n', []),
+        % Obter dia da semana para verificação de disponibilidade de staff
+        parse_time(DateStr, Stamp),
+        format_time(atom(DayName), '%A', Stamp),
+        
+        % Coletar todos os vessels
+        findall(vessel(V, Arr, Dep, UC, LC, UH, LH, Dock), vessel(V, Arr, Dep, UC, LC, UH, LH, Dock), Vessels),
+        
+        % Executar o novo scheduler que encontra a menor janela possível
+        schedule_all_vessels(Vessels, DayName, Results),
+        
+        % Converter resultados para formato de Tasks
         findall(Task, (
-            member(Triplet, SeqTriplets),
-            triplet_to_task_with_resources(DateStr, Triplet, Task)
+            member(Result, Results),
+            result_to_task(DateStr, Result, Task)
         ), Tasks),
+        
+        % Coletar mensagens de erro
+        findall(Msg, (
+            member(message(Reason, VId), Results),
+            format(atom(Msg), '~w: ~w', [VId, Reason])
+        ), ErrorMessages),
+        
         (   Tasks = []
-        ->  append_message_notes('Algoritmo não encontrou uma sequência viável com os dados fornecidos.', Blockers, [], Message)
+        ->  (   ErrorMessages \= []
+            ->  join_reasons(ErrorMessages, ErrorText),
+                format(atom(Message), 'Não foi possível agendar vessels: ~w', [ErrorText])
+            ;   Message = 'Algoritmo não encontrou uma sequência viável com os dados fornecidos.'
+            ),
+            append_message_notes(Message, Blockers, [], FinalMessage)
         ;   length(Tasks, TaskCount),
-            format(atom(Base), 'Plano otimizado com ~w operações (atraso total=~w).',
-                   [TaskCount, MinDelay]),
+            (   ErrorMessages \= []
+            ->  length(ErrorMessages, ErrorCount),
+                format(atom(Base), 'Plano otimizado com ~w operações (~w vessels não agendados).',
+                       [TaskCount, ErrorCount])
+            ;   format(atom(Base), 'Plano otimizado com ~w operações (menor janela possível para cada vessel).',
+                       [TaskCount])
+            ),
             describe_optimal_changes(CurrentTasks, Tasks, ChangeSummary),
-            append_message_notes(Base, Blockers, [], WarnedBase),
+            append_message_notes(Base, Blockers, ErrorMessages, WarnedBase),
             (   ChangeSummary = ''
-            ->  format(atom(Message), '~w', [WarnedBase])
-            ;   format(atom(Message), '~w Alterações: ~w.', [WarnedBase, ChangeSummary])
+            ->  format(atom(FinalMessage), '~w', [WarnedBase])
+            ;   format(atom(FinalMessage), '~w Alterações: ~w.', [WarnedBase, ChangeSummary])
             )
-        )
+        ),
+        Message = FinalMessage
     ),
     Reply = _{status: "ok", message: Message, result: Tasks}.
 
@@ -560,6 +665,34 @@ metric_phrase(Field, Label, Metrics, Text) :-
     format(atom(Text), '~w ~w', [Value, Label]).
 metric_phrase(_, _, _, '').
 
+% Converter resultado do scheduler (alloc ou message) em Task
+result_to_task(DateStr, alloc(VesselId, DockId, CraneId, StaffId, StartH, EndH), Task) :-
+    % Converter horas em timestamps ISO 8601
+    format(atom(MidnightIso), "~wT00:00:00Z", [DateStr]),
+    parse_time(MidnightIso, MidnightStamp),
+    StartStamp is MidnightStamp + (StartH * 3600),
+    EndStamp is MidnightStamp + (EndH * 3600),
+    format_time(atom(Start), '%FT%T%:z', StartStamp),
+    format_time(atom(End), '%FT%T%:z', EndStamp),
+    
+    % Selecionar storage area
+    (   available_storage(_StorageId, Location)
+    ->  StorageLabel = Location
+    ;   StorageLabel = "General Storage"
+    ),
+    
+    Task = _{
+        vesselId: VesselId,
+        start: Start,
+        end: End,
+        dock: DockId,
+        crane: CraneId,
+        staff: [StaffId],
+        storageArea: StorageLabel
+    }.
+% message(...) não gera Task, é apenas ignorado aqui
+result_to_task(_DateStr, message(_Reason, _VesselId), _Task) :- fail.
+
 % helper to build message string (simple wrapper)
 format_time_string(Format, Args, S) :-
     format(atom(S), Format, Args).
@@ -579,6 +712,10 @@ webapi_base_url('http://localhost:5000').
 :- dynamic available_storage/2.
 % Dynamic cache for raw vessel visits fetched for the current request
 :- dynamic visit_record/1.
+% Store staff with qualifications and operational hours: available_staff(Id, Status, Qualifications, OperationalHours)
+:- dynamic available_staff/4.
+% Store crane with required qualifications and capacity: available_crane(Code, Status, RequiredQualifications, ContainersPerHour)
+:- dynamic available_crane/4.
 
 % Read bearer token from forwarded header (set per-request) or environment variable
 % and produce an http client option to include Authorization header when present.
@@ -665,7 +802,7 @@ fetch_and_assert_vessels(DateStr, Count) :-
             (visit_to_vessel_fact(Visit, DateStr, Fact) -> assertz(Fact) ; true)
         ))
     ),
-    findall(_, vessel(_,_,_,_,_), AllVessels),
+    findall(_, vessel(_,_,_,_,_,_,_,_), AllVessels),
     length(AllVessels, Count).
 
 fallback_visit_samples(DateStr, Samples) :-
@@ -677,11 +814,23 @@ fallback_visit_samples(DateStr, Samples) :-
      hours_to_iso_string(DateStr, 30, Dep3),
      Samples = [
           _{ id: 101, status: 'Approved', imoNumber: 'va', estimatedArrival: Arr1, estimatedDeparture: Dep1,
-              dock: 'DOCK-1', crane: 'CR-101', staffAssignments: ['ST-10','ST-11'], storageArea: 'North Storage' },
+              dock: 'DOCK-1', crane: 'CR-101', staffAssignments: ['ST-10','ST-11'], storageArea: 'North Storage',
+              cargoManifests: [
+                  _{manifestType: 0, containers: [_{id:1},_{id:2},_{id:3},_{id:4},_{id:5},_{id:6},_{id:7},_{id:8},_{id:9},_{id:10}]},
+                  _{manifestType: 1, containers: [_{id:11},_{id:12},_{id:13},_{id:14},_{id:15}]}
+              ]},
           _{ id: 102, status: 'Approved', imoNumber: 'vb', estimatedArrival: Arr2, estimatedDeparture: Dep2,
-              dock: 'DOCK-2', crane: 'CR-102', staffAssignments: ['ST-12','ST-13'], storageArea: 'Central Storage' },
+              dock: 'DOCK-2', crane: 'CR-102', staffAssignments: ['ST-12','ST-13'], storageArea: 'Central Storage',
+              cargoManifests: [
+                  _{manifestType: 0, containers: [_{id:1},_{id:2},_{id:3},_{id:4},_{id:5},_{id:6},_{id:7},_{id:8},_{id:9},_{id:10},_{id:11},_{id:12},_{id:13},_{id:14},_{id:15}]},
+                  _{manifestType: 1, containers: [_{id:16},_{id:17},_{id:18},_{id:19},_{id:20},_{id:21},_{id:22},_{id:23},_{id:24},_{id:25}]}
+              ]},
           _{ id: 103, status: 'Approved', imoNumber: 'vc', estimatedArrival: Arr3, estimatedDeparture: Dep3,
-              dock: 'DOCK-3', crane: 'CR-103', staffAssignments: ['ST-14','ST-15'], storageArea: 'South Storage' }
+              dock: 'DOCK-3', crane: 'CR-103', staffAssignments: ['ST-14','ST-15'], storageArea: 'South Storage',
+              cargoManifests: [
+                  _{manifestType: 0, containers: [_{id:1},_{id:2},_{id:3},_{id:4},_{id:5}]},
+                  _{manifestType: 1, containers: [_{id:6},_{id:7},_{id:8},_{id:9},_{id:10},_{id:11},_{id:12},_{id:13},_{id:14},_{id:15},_{id:16},_{id:17},_{id:18},_{id:19},_{id:20}]}
+              ]}
      ].
 
 approved_visit(Visit) :-
@@ -732,6 +881,7 @@ fetch_and_assert_cranes(_DateStr, Count) :-
     format(atom(URL), '~w/api/resources', [Base]),
     (   catch(
             ( http_get_with_auth(URL, JSON, Code),
+              format(user_error, '[DEBUG] Cranes API returned status ~w, JSON: ~w~n', [Code, JSON]),
               Code >= 200, Code < 300,
               is_list(JSON),
               JSON \= []
@@ -742,20 +892,46 @@ fetch_and_assert_cranes(_DateStr, Count) :-
     ->  forall(member(Crane, JSON), (
             ( get_dict(code, Crane, CCode) ; get_dict('Code', Crane, CCode) ; CCode = "" ),
             ( get_dict(status, Crane, CStatus) ; get_dict('Status', Crane, CStatus) ; CStatus = "" ),
+            % Try multiple field name variants for qualifications
+            ( get_dict(requiredQualificationCodes, Crane, RQuals)
+            ; get_dict('RequiredQualificationCodes', Crane, RQuals)
+            ; get_dict(qualificationCodes, Crane, RQuals)
+            ; get_dict('QualificationCodes', Crane, RQuals)
+            ; get_dict(qualifications, Crane, RQuals)
+            ; get_dict('Qualifications', Crane, RQuals)
+            ; get_dict(requiredQualifications, Crane, RQuals)
+            ; get_dict('RequiredQualifications', Crane, RQuals)
+            ; get_dict(required_qualifications, Crane, RQuals)
+            ; RQuals = []
+            ),
+            % Extract operational capacity (format: "N containers/hour")
+            ( get_dict(operationalCapacity, Crane, OpCapStr)
+            ; get_dict('OperationalCapacity', Crane, OpCapStr)
+            ; get_dict(operational_capacity, Crane, OpCapStr)
+            ; OpCapStr = ""
+            ),
+            parse_containers_per_hour(OpCapStr, ContainersPerHour),
+            format(user_error, '[DEBUG] Processing crane ~w: status=~w, rawQuals=~w, capacity=~w containers/hour~n', [CCode, CStatus, RQuals, ContainersPerHour]),
             (   CCode \= "",
-                (CStatus = "Available" ; CStatus = "available" ; CStatus = "Active" ; CStatus = "active")
-            ->  assertz(available_crane(CCode, CStatus))
-            ;   true
+                (CStatus = "Available" ; CStatus = "available" ; CStatus = "Active" ; CStatus = "active"),
+                ContainersPerHour > 0
+            ->  (   is_list(RQuals)
+                ->  RequiredQuals = RQuals
+                ;   RequiredQuals = []
+                ),
+                format(user_error, '[DEBUG] Storing crane ~w with RequiredQuals=~w, Capacity=~w~n', [CCode, RequiredQuals, ContainersPerHour]),
+                assertz(available_crane(CCode, CStatus, RequiredQuals, ContainersPerHour))
+            ;   format(user_error, '[DEBUG] Skipping crane ~w: status=~w, capacity=~w~n', [CCode, CStatus, ContainersPerHour])
             )
         ))
-    ;   % Fallback: use sample cranes
+    ;   % Fallback: use sample cranes with default capacity of 30 containers/hour
         format(user_error, '[INFO] Using fallback crane data~n', []),
         assertz(fallback_used(cranes)),
-        assertz(available_crane("CR-101", "Available")),
-        assertz(available_crane("CR-102", "Available")),
-        assertz(available_crane("CR-103", "Available"))
+        assertz(available_crane("CR-101", "Available", ["CRANE_OPERATOR"], 30)),
+        assertz(available_crane("CR-102", "Available", ["CRANE_OPERATOR"], 30)),
+        assertz(available_crane("CR-103", "Available", ["CRANE_OPERATOR"], 30))
     ),
-    findall(_, available_crane(_,_), AllCranes),
+    findall(_, available_crane(_,_,_,_), AllCranes),
     length(AllCranes, Count).
 
 % Fetch staff availability for the specified date and assert available_staff/2 facts
@@ -774,26 +950,117 @@ fetch_and_assert_staff(DateStr, Count) :-
         % Parse date to determine day of week
         parse_time(DateStr, Stamp),
         format_time(atom(DayName), '%A', Stamp)
-    ->  forall(member(Staff, JSON), (
-            ( get_dict(id, Staff, SId) ; get_dict('Id', Staff, SId) ; SId = "" ),
-            ( get_dict(status, Staff, SStatus) ; get_dict('Status', Staff, SStatus) ; SStatus = "" ),
-            ( get_dict(daysOfWeek, Staff, Days) ; get_dict('DaysOfWeek', Staff, Days) ; Days = [] ),
-            (   SId \= "",
-                (SStatus = "Active" ; SStatus = "active"),
-                (is_list(Days) -> member(DayName, Days) ; true)
-            ->  assertz(available_staff(SId, SStatus))
-            ;   true
-            )
-        ))
+    ->  (   format(user_error, '[DEBUG] Staff API returned ~w records~n', [JSON]),
+            forall(member(Staff, JSON), (
+                ( get_dict(id, Staff, SId) ; get_dict('Id', Staff, SId) ; SId = "" ),
+                ( get_dict(status, Staff, SStatus) ; get_dict('Status', Staff, SStatus) ; SStatus = "" ),
+                ( get_dict(qualifications, Staff, Quals) ; get_dict('Qualifications', Staff, Quals) ; Quals = [] ),
+                format(user_error, '[DEBUG] Processing staff ~w: status=~w, quals=~w, rawStaff=~w~n', [SId, SStatus, Quals, Staff]),
+                (   SId \= "",
+                    (   normalize_any_value(SStatus, StatusNorm),
+                        atom(StatusNorm) -> StatusAtom = StatusNorm ; atom_string(StatusAtom, StatusNorm),
+                        downcase_atom(StatusAtom, StatusLower),
+                        (StatusLower = active ; StatusLower = available)
+                    )
+                ->  (   is_list(Quals)
+                    ->  StaffQuals = Quals
+                    ;   StaffQuals = []
+                    ),
+                    extract_operational_hours(Staff, DayName, OpHours),
+                    format(user_error, '[DEBUG] Storing staff ~w with OpHours=~w~n', [SId, OpHours]),
+                    % Store all active staff - filtering by day/hours happens later during scheduling
+                    assertz(available_staff(SId, SStatus, StaffQuals, OpHours))
+                ;   format(user_error, '[DEBUG] Skipping staff ~w: status=~w~n', [SId, SStatus])
+                )
+            ))
+        )
     ;   % Fallback: use sample staff
         format(user_error, '[INFO] Using fallback staff data~n', []),
         assertz(fallback_used(staff)),
-        assertz(available_staff("STAFF-001", "Active")),
-        assertz(available_staff("STAFF-002", "Active")),
-        assertz(available_staff("STAFF-003", "Active"))
+        assertz(available_staff("STAFF-001", "Active", ["CRANE_OPERATOR"], _{days:["Monday","Tuesday","Wednesday","Thursday","Friday"],startHour:0,endHour:24})),
+        assertz(available_staff("STAFF-002", "Active", ["CRANE_OPERATOR"], _{days:["Monday","Tuesday","Wednesday","Thursday","Friday"],startHour:0,endHour:24})),
+        assertz(available_staff("STAFF-003", "Active", ["CRANE_OPERATOR"], _{days:["Monday","Tuesday","Wednesday","Thursday","Friday"],startHour:0,endHour:24}))
     ),
-    findall(_, available_staff(_,_), AllStaff),
+    findall(_, available_staff(_,_,_,_), AllStaff),
     length(AllStaff, Count).
+
+% Extract operational hours from staff operational window dict
+% Retorna lista de windows: [window(Day, StartH, EndH), ...]
+extract_operational_hours(OpWindow, _DefaultDay, Windows) :-
+    is_dict(OpWindow),
+    !,
+    ( get_dict(daysOfWeek, OpWindow, DaysRaw) ; get_dict('DaysOfWeek', OpWindow, DaysRaw) ; DaysRaw = [] ),
+    ( get_dict(startHour, OpWindow, StartRaw) ; get_dict('StartHour', OpWindow, StartRaw) ; StartRaw = "00:00:00" ),
+    ( get_dict(endHour, OpWindow, EndRaw) ; get_dict('EndHour', OpWindow, EndRaw) ; EndRaw = "23:59:59" ),
+    format(user_error, '[DEBUG] Extracting OpHours: DaysRaw=~w, StartRaw=~w, EndRaw=~w~n', [DaysRaw, StartRaw, EndRaw]),
+    % Convert day enums to string names if needed
+    (   is_list(DaysRaw)
+    ->  maplist(day_to_string, DaysRaw, Days),
+        format(user_error, '[DEBUG] Converted days: ~w~n', [Days])
+    ;   Days = [],
+        format(user_error, '[DEBUG] DaysRaw not a list, using empty~n', [])
+    ),
+    % Parse time strings to hours (format: "HH:MM:SS" or TimeSpan)
+    parse_timespan_to_hours(StartRaw, StartH),
+    parse_timespan_to_hours(EndRaw, EndH),
+    % Criar lista de windows, uma por dia
+    findall(window(Day, StartH, EndH), member(Day, Days), Windows).
+extract_operational_hours(_, DefaultDay, Windows) :-
+    % Fallback: available all day on the default day
+    Windows = [window(DefaultDay, 0, 24)].
+
+% Convert day of week enum/number to string name
+day_to_string(Day, DayStr) :-
+    (   atom(Day)
+    ->  DayStr = Day
+    ;   string(Day)
+    ->  atom_string(DayStr, Day)
+    ;   integer(Day)
+    ->  day_number_to_name(Day, DayStr)
+    ;   DayStr = Day
+    ).
+
+% Map C# DayOfWeek enum values (0=Sunday) to names
+day_number_to_name(0, 'Sunday').
+day_number_to_name(1, 'Monday').
+day_number_to_name(2, 'Tuesday').
+day_number_to_name(3, 'Wednesday').
+day_number_to_name(4, 'Thursday').
+day_number_to_name(5, 'Friday').
+day_number_to_name(6, 'Saturday').
+
+% Parse TimeSpan string ("HH:MM:SS") to hours as float
+parse_timespan_to_hours(TimeStr, Hours) :-
+    (   atom(TimeStr)
+    ->  atom_string(TimeStr, TimeString)
+    ;   TimeString = TimeStr
+    ),
+    split_string(TimeString, ":", "", Parts),
+    (   Parts = [HStr, MStr, SStr]
+    ->  number_string(H, HStr),
+        number_string(M, MStr),
+        number_string(S, SStr),
+        Hours is H + (M / 60.0) + (S / 3600.0)
+    ;   Parts = [HStr, MStr]
+    ->  number_string(H, HStr),
+        number_string(M, MStr),
+        Hours is H + (M / 60.0)
+    ;   Hours = 0
+    ).
+
+% Parse operational capacity string ("N containers/hour") to extract numeric value
+parse_containers_per_hour(CapStr, Capacity) :-
+    (   atom(CapStr)
+    ->  atom_string(CapStr, CapString)
+    ;   CapString = CapStr
+    ),
+    (   CapString \= "",
+        % Match pattern like "30 containers/hour" or "30 container/hour"
+        re_matchsub("^\\s*(\\d+)\\s*containers?/hour", CapString, Sub, [caseless(true)])
+    ->  get_dict(1, Sub, NumStr),
+        number_string(Capacity, NumStr)
+    ;   Capacity = 30  % Default capacity if parsing fails
+    ).
 
 % Fetch storage areas and assert available_storage/2 facts (id, location)
 fetch_and_assert_storage(Count) :-
@@ -837,9 +1104,21 @@ visit_identifier(VisitDict, IdAtom) :-
     ),
     ( Imo \= "" -> IdAtom = Imo ; format(atom(IdAtom), 'vessel-~w', [IdVal]) ).
 
-visit_to_vessel_fact(VisitDict, DateStr, vessel(IdAtom, ArrivalH, DepartureH, Unload, Load)) :-
+visit_to_vessel_fact(VisitDict, DateStr, vessel(IdAtom, ArrivalH, DepartureH, UnloadContainers, LoadContainers, UnloadHours, LoadHours, AssignedDockId)) :-
     % extract fields with tolerant key names (try several common variants)
     visit_identifier(VisitDict, IdAtom),
+    
+    % Extrair doca pré-atribuída (sempre existe para vessel visits aprovados)
+    ( get_dict(assignedDockId, VisitDict, DockId)
+    ; get_dict('AssignedDockId', VisitDict, DockId)
+    ; get_dict(assigned_dock_id, VisitDict, DockId)
+    ; DockId = 0
+    ),
+    (   DockId > 0
+    ->  format(atom(AssignedDockId), 'DOCK-~w', [DockId])
+    ;   AssignedDockId = "DOCK-1"  % Fallback
+    ),
+    format(user_error, '[DEBUG] Vessel ~w assigned to dock ~w~n', [IdAtom, AssignedDockId]),
     ( get_dict(estimatedArrival, VisitDict, EA)
     ; get_dict('EstimatedArrival', VisitDict, EA)
     ; get_dict(estimated_arrival, VisitDict, EA)
@@ -867,9 +1146,21 @@ visit_to_vessel_fact(VisitDict, DateStr, vessel(IdAtom, ArrivalH, DepartureH, Un
     ArrivalH is round(ArrivalHFloat),
     DepartureH is round(DepartureHFloat),
 
-    TotalWindow is max(4, DepartureH - ArrivalH),
-    Unload is max(2, round(TotalWindow * 0.5)),
-    Load is max(1, TotalWindow - Unload).
+    % Extract cargo manifests and compute container counts
+    ( get_dict(cargoManifests, VisitDict, Manifests)
+    ; get_dict('CargoManifests', VisitDict, Manifests)
+    ; get_dict(cargo_manifests, VisitDict, Manifests)
+    ; Manifests = []
+    ),
+    compute_container_counts(Manifests, UnloadContainers, LoadContainers),
+    
+    % Compute operation hours based on default crane capacity (will be recalculated by scheduler with actual crane)
+    DefaultCapacity = 30,
+    UnloadHours is max(1, ceiling(UnloadContainers / DefaultCapacity)),
+    LoadHours is max(1, ceiling(LoadContainers / DefaultCapacity)),
+    
+    format(user_error, '[DEBUG] Vessel ~w: UnloadContainers=~w, LoadContainers=~w, UnloadHours=~w, LoadHours=~w~n',
+           [IdAtom, UnloadContainers, LoadContainers, UnloadHours, LoadHours]).
 
 parse_datetime_to_stamp(Value, Stamp) :-
     % Value might be an atom/date-string or a dict value; convert to atom
@@ -878,6 +1169,42 @@ parse_datetime_to_stamp(Value, Stamp) :-
     ( catch(parse_time(Atom, Stamp), _, fail) -> true
     ; ( atom_concat(Atom, 'Z', AtomZ), catch(parse_time(AtomZ, Stamp), _, fail) )
     ).
+
+% Compute container counts from cargo manifests (separate Unload and Load)
+compute_container_counts(Manifests, UnloadContainers, LoadContainers) :-
+    (   is_list(Manifests)
+    ->  compute_containers_from_manifests(Manifests, 0, 0, UnloadContainers, LoadContainers)
+    ;   UnloadContainers = 0, LoadContainers = 0
+    ).
+
+compute_containers_from_manifests([], UnloadAcc, LoadAcc, UnloadAcc, LoadAcc).
+compute_containers_from_manifests([Manifest|Rest], UnloadAcc, LoadAcc, UnloadTotal, LoadTotal) :-
+    % Extract manifest type (Unload=0, Load=1 in C# enum)
+    ( get_dict(manifestType, Manifest, Type)
+    ; get_dict('ManifestType', Manifest, Type)
+    ; get_dict(manifest_type, Manifest, Type)
+    ; Type = 0  % Default to Unload
+    ),
+    % Extract containers list
+    ( get_dict(containers, Manifest, Containers)
+    ; get_dict('Containers', Manifest, Containers)
+    ; Containers = []
+    ),
+    (   is_list(Containers)
+    ->  length(Containers, Count)
+    ;   Count = 0
+    ),
+    % Add to appropriate accumulator based on type
+    (   (Type = 0 ; Type = 'Unload' ; Type = unload)
+    ->  UnloadNext is UnloadAcc + Count,
+        LoadNext = LoadAcc
+    ;   (Type = 1 ; Type = 'Load' ; Type = load)
+    ->  LoadNext is LoadAcc + Count,
+        UnloadNext = UnloadAcc
+    ;   UnloadNext = UnloadAcc,
+        LoadNext = LoadAcc
+    ),
+    compute_containers_from_manifests(Rest, UnloadNext, LoadNext, UnloadTotal, LoadTotal).
 
 % ---------------------- end Web API integration ----------------------
 

@@ -31,7 +31,9 @@ const createVesselModel = ({ position, dimensions, color, label, type = 'cargo',
   const group = new THREE.Group()
   group.position.set(position[0], position[1], position[2])
 
-  const hullColor = new THREE.Color(vesselColors[type] ?? color)
+  const fallbackColor = '#4169E1'
+  const hullColorInput = vesselColors[type] ?? color ?? fallbackColor
+  const hullColor = new THREE.Color(hullColorInput as any)
   const hoverColor = new THREE.Color('#FFFF00')
   const hullMaterials: THREE.MeshStandardMaterial[] = []
 
@@ -41,23 +43,35 @@ const createVesselModel = ({ position, dimensions, color, label, type = 'cargo',
     return material
   }
 
-  const hull = new THREE.Mesh(new THREE.BoxGeometry(dimensions[0], dimensions[1] * 0.6, dimensions[2]), createHullMaterial())
-  hull.position.set(0, -dimensions[1] * 0.2, 0)
+  // Casco principal mais realista com forma de navio
+  const hullGeometry = new THREE.BoxGeometry(dimensions[0], dimensions[1] * 0.5, dimensions[2])
+  const hull = new THREE.Mesh(hullGeometry, createHullMaterial())
+  hull.position.set(0, dimensions[1] * 0.1, 0)
   hull.castShadow = true
   hull.receiveShadow = true
   group.add(hull)
 
+  // Casco inferior (linha d'água) - vermelho escuro
+  const waterlineGeometry = new THREE.BoxGeometry(dimensions[0] * 0.98, dimensions[1] * 0.25, dimensions[2] * 0.98)
   const lowerHull = new THREE.Mesh(
-    new THREE.BoxGeometry(dimensions[0] * 1.01, dimensions[1] * 0.15, dimensions[2] * 1.01),
+    waterlineGeometry,
     new THREE.MeshStandardMaterial({
-      color: '#5C0000',
-      metalness: 0.25,
-      roughness: 0.7,
+      color: '#8B0000',
+      metalness: 0.4,
+      roughness: 0.6,
     })
   )
-  lowerHull.position.set(0, -dimensions[1] * 0.45, 0)
+  lowerHull.position.set(0, -dimensions[1] * 0.15, 0)
   lowerHull.castShadow = true
   group.add(lowerHull)
+  
+  // Faixas laterais (plating lines)
+  for (let i = 0; i < 3; i++) {
+    const lineGeometry = new THREE.BoxGeometry(dimensions[0] * 0.99, 0.05, dimensions[2] * 0.99)
+    const line = new THREE.Mesh(lineGeometry, new THREE.MeshStandardMaterial({ color: '#2C2C2C', metalness: 0.8, roughness: 0.3 }))
+    line.position.set(0, dimensions[1] * 0.1 + (i - 1) * dimensions[1] * 0.15, 0)
+    group.add(line)
+  }
 
   const prow = new THREE.Mesh(new THREE.ConeGeometry(dimensions[1] * 0.35, 3, 6), createHullMaterial())
   prow.position.set(dimensions[0] / 2 + 1.5, -dimensions[1] * 0.2, 0)
@@ -80,43 +94,104 @@ const createVesselModel = ({ position, dimensions, color, label, type = 'cargo',
   group.add(deck)
 
   const superStructure = new THREE.Group()
-  superStructure.position.set(-dimensions[0] / 3, dimensions[1] * 0.2, 0)
+  superStructure.position.set(-dimensions[0] * 0.35, dimensions[1] * 0.35, 0)
 
-  const level1 = new THREE.Mesh(new THREE.BoxGeometry(dimensions[0] / 3.5, 3, dimensions[2] * 0.7), new THREE.MeshStandardMaterial({
-    color: '#E0E0E0',
-    metalness: 0.2,
-    roughness: 0.65,
-  }))
-  level1.position.set(0, 1.5, 0)
+  // Nível 1 - Accommodation deck
+  const level1Height = dimensions[1] * 0.8
+  const level1 = new THREE.Mesh(
+    new THREE.BoxGeometry(dimensions[0] * 0.25, level1Height, dimensions[2] * 0.65),
+    new THREE.MeshStandardMaterial({
+      color: '#FFFFFF',
+      metalness: 0.3,
+      roughness: 0.5,
+    })
+  )
+  level1.position.set(0, level1Height / 2, 0)
   level1.castShadow = true
   superStructure.add(level1)
 
-  const level2 = new THREE.Mesh(new THREE.BoxGeometry(dimensions[0] / 4, 2, dimensions[2] * 0.6), new THREE.MeshStandardMaterial({
-    color: '#D5D5D5',
-    metalness: 0.25,
-    roughness: 0.6,
-  }))
-  level2.position.set(0, 3.5, 0)
+  // Nível 2 - Officer deck
+  const level2Height = dimensions[1] * 0.6
+  const level2 = new THREE.Mesh(
+    new THREE.BoxGeometry(dimensions[0] * 0.22, level2Height, dimensions[2] * 0.6),
+    new THREE.MeshStandardMaterial({
+      color: '#F5F5F5',
+      metalness: 0.35,
+      roughness: 0.45,
+    })
+  )
+  level2.position.set(0, level1Height + level2Height / 2, 0)
   level2.castShadow = true
   superStructure.add(level2)
 
-  const bridge = new THREE.Mesh(new THREE.BoxGeometry(dimensions[0] / 4.5, 1, dimensions[2] * 0.65), new THREE.MeshStandardMaterial({
-    color: '#F0F0F0',
-    metalness: 0.3,
-    roughness: 0.5,
-  }))
-  bridge.position.set(0, 5, 0)
+  // Bridge (ponte de comando) - estrutura mais alta e destacada
+  const bridgeHeight = dimensions[1] * 0.5
+  const bridge = new THREE.Mesh(
+    new THREE.BoxGeometry(dimensions[0] * 0.2, bridgeHeight, dimensions[2] * 0.58),
+    new THREE.MeshStandardMaterial({
+      color: '#FFFFFF',
+      metalness: 0.4,
+      roughness: 0.4,
+    })
+  )
+  bridge.position.set(0, level1Height + level2Height + bridgeHeight / 2, 0)
   bridge.castShadow = true
   superStructure.add(bridge)
+  
+  // Navigation deck (topo da ponte)
+  const navDeck = new THREE.Mesh(
+    new THREE.BoxGeometry(dimensions[0] * 0.18, dimensions[1] * 0.3, dimensions[2] * 0.55),
+    new THREE.MeshStandardMaterial({ color: '#E8E8E8', metalness: 0.45, roughness: 0.35 })
+  )
+  navDeck.position.set(0, level1Height + level2Height + bridgeHeight + dimensions[1] * 0.15, 0)
+  navDeck.castShadow = true
+  superStructure.add(navDeck)
 
-  ;[-1, -0.3, 0.3, 1].forEach((z, idx) => {
-    const windowMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.08, 0.6, 0.4),
-      new THREE.MeshStandardMaterial({ color: '#4A90E2', transparent: true, opacity: 0.5, metalness: 0.9, roughness: 0.1 })
-    )
-    windowMesh.position.set(dimensions[0] / 8 + 0.05, 5, z * (dimensions[2] * 0.15))
-    superStructure.add(windowMesh)
+  // Janelas do bridge (3 fileiras × 6 colunas)
+  const windowMaterial = new THREE.MeshStandardMaterial({
+    color: '#1E3A5F',
+    transparent: true,
+    opacity: 0.7,
+    metalness: 0.95,
+    roughness: 0.05,
+    emissive: '#0A1F3D',
+    emissiveIntensity: 0.2
   })
+  
+  const windowWidth = dimensions[0] * 0.015
+  const windowHeight = dimensions[1] * 0.12
+  const windowDepth = dimensions[2] * 0.03
+  
+  // Janelas frontais do bridge
+  for (let row = 0; row < 3; row++) {
+    for (let col = 0; col < 6; col++) {
+      const window = new THREE.Mesh(
+        new THREE.BoxGeometry(windowWidth, windowHeight, windowDepth),
+        windowMaterial
+      )
+      const xPos = dimensions[0] * 0.11
+      const yPos = dimensions[1] * 0.35 + dimensions[1] * 1.5 + row * dimensions[1] * 0.22
+      const zPos = (col - 2.5) * dimensions[2] * 0.09
+      window.position.set(xPos, yPos, zPos)
+      superStructure.add(window)
+    }
+  }
+  
+  // Janelas laterais nos decks inferiores
+  for (let side of [-1, 1]) {
+    for (let i = 0; i < 8; i++) {
+      const sideWindow = new THREE.Mesh(
+        new THREE.BoxGeometry(windowDepth, windowHeight * 0.8, windowWidth),
+        windowMaterial
+      )
+      sideWindow.position.set(
+        0,
+        dimensions[1] * 0.5 + i * dimensions[1] * 0.15,
+        side * dimensions[2] * 0.33
+      )
+      superStructure.add(sideWindow)
+    }
+  }
 
   group.add(superStructure)
 

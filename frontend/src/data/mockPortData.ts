@@ -21,7 +21,8 @@ export const mockPortData: PortData = {
       id: 'dock-1',
       name: 'Dock Alpha',
       position: [-50, 0.5, -40],
-      dimensions: [30, 1, 15],
+      // dimensions halved
+      dimensions: [15, 0.5, 7.5],
       color: '#8B7355',
       status: 'occupied'
     },
@@ -29,7 +30,7 @@ export const mockPortData: PortData = {
       id: 'dock-2',
       name: 'Dock Beta',
       position: [-50, 0.5, -10],
-      dimensions: [30, 1, 15],
+      dimensions: [15, 0.5, 7.5],
       color: '#8B7355',
       status: 'available'
     },
@@ -37,7 +38,7 @@ export const mockPortData: PortData = {
       id: 'dock-3',
       name: 'Dock Gamma',
       position: [-50, 0.5, 20],
-      dimensions: [30, 1, 15],
+      dimensions: [15, 0.5, 7.5],
       color: '#8B7355',
       status: 'occupied'
     },
@@ -45,7 +46,7 @@ export const mockPortData: PortData = {
       id: 'dock-4',
       name: 'Dock Delta',
       position: [20, 0.5, -40],
-      dimensions: [30, 1, 15],
+      dimensions: [15, 0.5, 7.5],
       color: '#8B7355',
       status: 'maintenance'
     }
