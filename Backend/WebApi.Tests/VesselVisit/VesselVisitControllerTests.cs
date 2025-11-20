@@ -1,7 +1,8 @@
 using Application.VesselVisit;
 using Application.VesselVisit.Dtos;
-using Domain.ShippingAgent;
+using Domain.Auth;
 using Domain.VesselVisit;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
 using WebApi.Controllers;
@@ -12,11 +13,24 @@ public class VesselVisitControllerTests
 {
     private readonly Mock<IVesselVisitService> _mockService;
     private readonly VesselVisitController _controller;
+    private readonly UserId _testUserId;
+    private readonly Role _testUserRole;
 
     public VesselVisitControllerTests()
     {
         _mockService = new Mock<IVesselVisitService>();
         _controller = new VesselVisitController(_mockService.Object);
+        _testUserId = new UserId(Guid.NewGuid());
+        _testUserRole = Role.Administrator;
+        
+        // Setup HttpContext with UserId and Role
+        var httpContext = new DefaultHttpContext();
+        httpContext.Items["UserId"] = _testUserId.AsString();
+        httpContext.Items["Role"] = _testUserRole.ToString();
+        _controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = httpContext
+        };
     }
 
     #region GetAll Tests
@@ -30,17 +44,17 @@ public class VesselVisitControllerTests
             CreateVesselVisitDto(1, "IMO 9074729", VesselVisitStatus.Approved),
             CreateVesselVisitDto(2, "IMO 9123456", VesselVisitStatus.Submitted)
         };
-        _mockService.Setup(s => s.GetAll())
+        _mockService.Setup(s => s.GetAll(It.IsAny<UserId>(), It.IsAny<Role>()))
             .ReturnsAsync(expectedVisits);
 
         // Act
-        var result = await _controller.GetAll(null, null, null, null, null);
+        var result = await _controller.GetAll(null, null, null, null);
 
         // Assert
         var okResult = Assert.IsType<OkObjectResult>(result.Result);
         var actualVisits = Assert.IsType<List<VesselVisitDto>>(okResult.Value);
         Assert.Equal(2, actualVisits.Count);
-        _mockService.Verify(s => s.GetAll(), Times.Once);
+        _mockService.Verify(s => s.GetAll(It.IsAny<UserId>(), It.IsAny<Role>()), Times.Once);
     }
 
     [Fact]
@@ -52,19 +66,19 @@ public class VesselVisitControllerTests
         {
             CreateVesselVisitDto(1, imoNumber, VesselVisitStatus.Approved)
         };
-        _mockService.Setup(s => s.GetByImoNumber(imoNumber))
+        _mockService.Setup(s => s.GetByImoNumber(imoNumber, It.IsAny<UserId>(), It.IsAny<Role>()))
             .ReturnsAsync(expectedVisits);
 
         // Act
-        var result = await _controller.GetAll(imoNumber, null, null, null, null);
+        var result = await _controller.GetAll(imoNumber, null, null, null);
 
         // Assert
         var okResult = Assert.IsType<OkObjectResult>(result.Result);
         var actualVisits = Assert.IsType<List<VesselVisitDto>>(okResult.Value);
         Assert.Single(actualVisits);
         Assert.Equal(imoNumber, actualVisits[0].ImoNumber);
-        _mockService.Verify(s => s.GetByImoNumber(imoNumber), Times.Once);
-        _mockService.Verify(s => s.GetAll(), Times.Never);
+        _mockService.Verify(s => s.GetByImoNumber(imoNumber, It.IsAny<UserId>(), It.IsAny<Role>()), Times.Once);
+        _mockService.Verify(s => s.GetAll(It.IsAny<UserId>(), It.IsAny<Role>()), Times.Never);
     }
 
     [Fact]
@@ -77,40 +91,18 @@ public class VesselVisitControllerTests
             CreateVesselVisitDto(1, "IMO 9074729", status),
             CreateVesselVisitDto(2, "IMO 9123456", status)
         };
-        _mockService.Setup(s => s.GetByStatus(status))
+        _mockService.Setup(s => s.GetByStatus(status, It.IsAny<UserId>(), It.IsAny<Role>()))
             .ReturnsAsync(expectedVisits);
 
         // Act
-        var result = await _controller.GetAll(null, status, null, null, null);
+        var result = await _controller.GetAll(null, status, null, null);
 
         // Assert
         var okResult = Assert.IsType<OkObjectResult>(result.Result);
         var actualVisits = Assert.IsType<List<VesselVisitDto>>(okResult.Value);
         Assert.Equal(2, actualVisits.Count);
         Assert.All(actualVisits, v => Assert.Equal(status, v.Status));
-        _mockService.Verify(s => s.GetByStatus(status), Times.Once);
-    }
-
-    [Fact]
-    public async Task GetAll_WithRepresentativeId_ReturnsOkWithFilteredVesselVisits()
-    {
-        // Arrange
-        var representativeId = 123;
-        var expectedVisits = new List<VesselVisitDto>
-        {
-            CreateVesselVisitDto(1, "IMO 9074729", VesselVisitStatus.InProgress, representativeId)
-        };
-        _mockService.Setup(s => s.GetByRepresentative(representativeId))
-            .ReturnsAsync(expectedVisits);
-
-        // Act
-        var result = await _controller.GetAll(null, null, representativeId, null, null);
-
-        // Assert
-        var okResult = Assert.IsType<OkObjectResult>(result.Result);
-        var actualVisits = Assert.IsType<List<VesselVisitDto>>(okResult.Value);
-        Assert.Single(actualVisits);
-        _mockService.Verify(s => s.GetByRepresentative(representativeId), Times.Once);
+        _mockService.Verify(s => s.GetByStatus(status, It.IsAny<UserId>(), It.IsAny<Role>()), Times.Once);
     }
 
     [Fact]
@@ -124,17 +116,17 @@ public class VesselVisitControllerTests
             CreateVesselVisitDto(1, "IMO 9074729", VesselVisitStatus.Approved),
             CreateVesselVisitDto(2, "IMO 9123456", VesselVisitStatus.Submitted)
         };
-        _mockService.Setup(s => s.GetByTime(from, to))
+        _mockService.Setup(s => s.GetByTime(from, to, It.IsAny<UserId>(), It.IsAny<Role>()))
             .ReturnsAsync(expectedVisits);
 
         // Act
-        var result = await _controller.GetAll(null, null, null, from, to);
+        var result = await _controller.GetAll(null, null, from, to);
 
         // Assert
         var okResult = Assert.IsType<OkObjectResult>(result.Result);
         var actualVisits = Assert.IsType<List<VesselVisitDto>>(okResult.Value);
         Assert.Equal(2, actualVisits.Count);
-        _mockService.Verify(s => s.GetByTime(from, to), Times.Once);
+        _mockService.Verify(s => s.GetByTime(from, to, It.IsAny<UserId>(), It.IsAny<Role>()), Times.Once);
     }
 
     [Fact]
@@ -145,72 +137,27 @@ public class VesselVisitControllerTests
         {
             CreateVesselVisitDto(1, "IMO 9074729", VesselVisitStatus.Approved)
         };
-        _mockService.Setup(s => s.GetAll())
+        _mockService.Setup(s => s.GetAll(It.IsAny<UserId>(), It.IsAny<Role>()))
             .ReturnsAsync(expectedVisits);
 
         // Act
-        var result = await _controller.GetAll("", null, null, null, null);
+        var result = await _controller.GetAll("", null, null, null);
 
         // Assert
         var okResult = Assert.IsType<OkObjectResult>(result.Result);
-        _mockService.Verify(s => s.GetAll(), Times.Once);
-        _mockService.Verify(s => s.GetByImoNumber(It.IsAny<string>()), Times.Never);
+        _mockService.Verify(s => s.GetAll(It.IsAny<UserId>(), It.IsAny<Role>()), Times.Once);
+        _mockService.Verify(s => s.GetByImoNumber(It.IsAny<string>(), It.IsAny<UserId>(), It.IsAny<Role>()), Times.Never);
     }
 
     [Fact]
     public async Task GetAll_WhenServiceReturnsEmptyList_ReturnsOkWithEmptyList()
     {
         // Arrange
-        _mockService.Setup(s => s.GetAll())
+        _mockService.Setup(s => s.GetAll(It.IsAny<UserId>(), It.IsAny<Role>()))
             .ReturnsAsync(new List<VesselVisitDto>());
 
         // Act
-        var result = await _controller.GetAll(null, null, null, null, null);
-
-        // Assert
-        var okResult = Assert.IsType<OkObjectResult>(result.Result);
-        var actualVisits = Assert.IsType<List<VesselVisitDto>>(okResult.Value);
-        Assert.Empty(actualVisits);
-    }
-
-    #endregion
-
-    #region GetByRepresentativeOrganization Tests
-
-    [Fact]
-    public async Task GetByRepresentativeOrganization_ReturnsOkWithVesselVisits()
-    {
-        // Arrange
-        var representativeId = 123456789; // Valid Portuguese NIF
-        var expectedVisits = new List<VesselVisitDto>
-        {
-            CreateVesselVisitDto(1, "IMO 9074729", VesselVisitStatus.Approved, representativeId),
-            CreateVesselVisitDto(2, "IMO 9123456", VesselVisitStatus.InProgress, representativeId)
-        };
-        _mockService.Setup(s => s.GetByRepresentativeOrganization(It.IsAny<CitizenId>()))
-            .ReturnsAsync(expectedVisits);
-
-        // Act
-        var result = await _controller.GetByRepresentativeOrganization(representativeId);
-
-        // Assert
-        var okResult = Assert.IsType<OkObjectResult>(result.Result);
-        var actualVisits = Assert.IsType<List<VesselVisitDto>>(okResult.Value);
-        Assert.Equal(2, actualVisits.Count);
-        _mockService.Verify(s => s.GetByRepresentativeOrganization(
-            It.Is<CitizenId>(id => id.AsInt() == representativeId)), Times.Once);
-    }
-
-    [Fact]
-    public async Task GetByRepresentativeOrganization_WhenNoVisits_ReturnsOkWithEmptyList()
-    {
-        // Arrange
-        var representativeId = 123456789; // Valid Portuguese NIF
-        _mockService.Setup(s => s.GetByRepresentativeOrganization(It.IsAny<CitizenId>()))
-            .ReturnsAsync(new List<VesselVisitDto>());
-
-        // Act
-        var result = await _controller.GetByRepresentativeOrganization(representativeId);
+        var result = await _controller.GetAll(null, null, null, null);
 
         // Assert
         var okResult = Assert.IsType<OkObjectResult>(result.Result);
@@ -228,7 +175,7 @@ public class VesselVisitControllerTests
         // Arrange
         var vesselVisitId = 1;
         var expectedVisit = CreateVesselVisitDto(vesselVisitId, "IMO 9074729", VesselVisitStatus.Approved);
-        _mockService.Setup(s => s.GetById(vesselVisitId))
+        _mockService.Setup(s => s.GetById(vesselVisitId, It.IsAny<UserId>(), It.IsAny<Role>()))
             .ReturnsAsync(expectedVisit);
 
         // Act
@@ -239,7 +186,7 @@ public class VesselVisitControllerTests
         var actualVisit = Assert.IsType<VesselVisitDto>(okResult.Value);
         Assert.Equal(vesselVisitId, actualVisit.Id);
         Assert.Equal("IMO 9074729", actualVisit.ImoNumber);
-        _mockService.Verify(s => s.GetById(vesselVisitId), Times.Once);
+        _mockService.Verify(s => s.GetById(vesselVisitId, It.IsAny<UserId>(), It.IsAny<Role>()), Times.Once);
     }
 
     #endregion
@@ -254,11 +201,10 @@ public class VesselVisitControllerTests
             "IMO 9074729",
             DateTimeOffset.UtcNow.AddDays(1),
             DateTimeOffset.UtcNow.AddDays(2),
-            123,
             null,
             null);
         var createdVisit = CreateVesselVisitDto(1, "IMO 9074729", VesselVisitStatus.InProgress, 123);
-        _mockService.Setup(s => s.Create(createDto, 123))
+        _mockService.Setup(s => s.Create(createDto, It.IsAny<UserId>()))
             .ReturnsAsync(createdVisit);
 
         // Act
@@ -271,7 +217,7 @@ public class VesselVisitControllerTests
         Assert.Equal(1, createdResult.RouteValues["id"]);
         var returnedVisit = Assert.IsType<VesselVisitDto>(createdResult.Value);
         Assert.Equal("IMO 9074729", returnedVisit.ImoNumber);
-        _mockService.Verify(s => s.Create(createDto, 123), Times.Once);
+        _mockService.Verify(s => s.Create(createDto, It.IsAny<UserId>()), Times.Once);
     }
 
     [Fact]
@@ -290,11 +236,10 @@ public class VesselVisitControllerTests
             "IMO 9074729",
             DateTimeOffset.UtcNow.AddDays(1),
             DateTimeOffset.UtcNow.AddDays(2),
-            123,
             manifests,
             null);
         var createdVisit = CreateVesselVisitDto(1, "IMO 9074729", VesselVisitStatus.InProgress, 123);
-        _mockService.Setup(s => s.Create(createDto, 123))
+        _mockService.Setup(s => s.Create(createDto, It.IsAny<UserId>()))
             .ReturnsAsync(createdVisit);
 
         // Act
@@ -302,7 +247,7 @@ public class VesselVisitControllerTests
 
         // Assert
         var createdResult = Assert.IsType<CreatedAtActionResult>(result.Result);
-        _mockService.Verify(s => s.Create(createDto, 123), Times.Once);
+        _mockService.Verify(s => s.Create(createDto, It.IsAny<UserId>()), Times.Once);
     }
 
     [Fact]
@@ -317,11 +262,10 @@ public class VesselVisitControllerTests
             "IMO 9074729",
             DateTimeOffset.UtcNow.AddDays(1),
             DateTimeOffset.UtcNow.AddDays(2),
-            123,
             null,
             crewMembers);
         var createdVisit = CreateVesselVisitDto(1, "IMO 9074729", VesselVisitStatus.InProgress, 123);
-        _mockService.Setup(s => s.Create(createDto, 123))
+        _mockService.Setup(s => s.Create(createDto, It.IsAny<UserId>()))
             .ReturnsAsync(createdVisit);
 
         // Act
@@ -329,7 +273,7 @@ public class VesselVisitControllerTests
 
         // Assert
         var createdResult = Assert.IsType<CreatedAtActionResult>(result.Result);
-        _mockService.Verify(s => s.Create(createDto, 123), Times.Once);
+        _mockService.Verify(s => s.Create(createDto, It.IsAny<UserId>()), Times.Once);
     }
 
     #endregion
@@ -341,22 +285,21 @@ public class VesselVisitControllerTests
     {
         // Arrange
         var vesselVisitId = 1;
-        var representativeId = 123;
         var updateDto = new UpdateVesselVisitDto(
             DateTimeOffset.UtcNow.AddDays(2),
             DateTimeOffset.UtcNow.AddDays(3));
-        var updatedVisit = CreateVesselVisitDto(vesselVisitId, "IMO 9074729", VesselVisitStatus.InProgress, representativeId);
-        _mockService.Setup(s => s.Update(vesselVisitId, updateDto, representativeId))
+        var updatedVisit = CreateVesselVisitDto(vesselVisitId, "IMO 9074729", VesselVisitStatus.InProgress, 123);
+        _mockService.Setup(s => s.Update(vesselVisitId, updateDto, It.IsAny<UserId>()))
             .ReturnsAsync(updatedVisit);
 
         // Act
-        var result = await _controller.Update(vesselVisitId, updateDto, representativeId);
+        var result = await _controller.Update(vesselVisitId, updateDto);
 
         // Assert
         var okResult = Assert.IsType<OkObjectResult>(result.Result);
         var returnedVisit = Assert.IsType<VesselVisitDto>(okResult.Value);
         Assert.Equal(vesselVisitId, returnedVisit.Id);
-        _mockService.Verify(s => s.Update(vesselVisitId, updateDto, representativeId), Times.Once);
+        _mockService.Verify(s => s.Update(vesselVisitId, updateDto, It.IsAny<UserId>()), Times.Once);
     }
 
     #endregion
@@ -368,20 +311,19 @@ public class VesselVisitControllerTests
     {
         // Arrange
         var vesselVisitId = 1;
-        var representativeId = 123;
-        var submittedVisit = CreateVesselVisitDto(vesselVisitId, "IMO 9074729", VesselVisitStatus.Submitted, representativeId);
-        _mockService.Setup(s => s.Submit(vesselVisitId, representativeId))
+        var submittedVisit = CreateVesselVisitDto(vesselVisitId, "IMO 9074729", VesselVisitStatus.Submitted, 123);
+        _mockService.Setup(s => s.Submit(vesselVisitId, It.IsAny<UserId>()))
             .ReturnsAsync(submittedVisit);
 
         // Act
-        var result = await _controller.Submit(vesselVisitId, representativeId);
+        var result = await _controller.Submit(vesselVisitId);
 
         // Assert
         var okResult = Assert.IsType<OkObjectResult>(result.Result);
         var returnedVisit = Assert.IsType<VesselVisitDto>(okResult.Value);
         Assert.Equal(vesselVisitId, returnedVisit.Id);
         Assert.Equal(VesselVisitStatus.Submitted, returnedVisit.Status);
-        _mockService.Verify(s => s.Submit(vesselVisitId, representativeId), Times.Once);
+        _mockService.Verify(s => s.Submit(vesselVisitId, It.IsAny<UserId>()), Times.Once);
     }
 
     #endregion
@@ -393,9 +335,9 @@ public class VesselVisitControllerTests
     {
         // Arrange
         var vesselVisitId = 1;
-        var approveDto = new ApproveVesselVisitDto { OfficerId = 456, DockId = 10 };
+        var approveDto = new ApproveVesselVisitDto { DockId = 10 };
         var approvedVisit = CreateVesselVisitDto(vesselVisitId, "IMO 9074729", VesselVisitStatus.Approved, 123, 10);
-        _mockService.Setup(s => s.Approve(vesselVisitId, approveDto))
+        _mockService.Setup(s => s.Approve(vesselVisitId, approveDto, It.IsAny<UserId>()))
             .ReturnsAsync(approvedVisit);
 
         // Act
@@ -407,7 +349,7 @@ public class VesselVisitControllerTests
         Assert.Equal(vesselVisitId, returnedVisit.Id);
         Assert.Equal(VesselVisitStatus.Approved, returnedVisit.Status);
         Assert.Equal(10, returnedVisit.AssignedDockId);
-        _mockService.Verify(s => s.Approve(vesselVisitId, approveDto), Times.Once);
+        _mockService.Verify(s => s.Approve(vesselVisitId, approveDto, It.IsAny<UserId>()), Times.Once);
     }
 
     #endregion
@@ -421,7 +363,6 @@ public class VesselVisitControllerTests
         var vesselVisitId = 1;
         var rejectDto = new RejectVesselVisitDto 
         { 
-            OfficerId = 456, 
             RejectionReason = "Incomplete documentation provided" 
         };
         var rejectedVisit = CreateVesselVisitDto(
@@ -431,7 +372,7 @@ public class VesselVisitControllerTests
             123, 
             null, 
             "Incomplete documentation provided");
-        _mockService.Setup(s => s.Reject(vesselVisitId, rejectDto))
+        _mockService.Setup(s => s.Reject(vesselVisitId, rejectDto, It.IsAny<UserId>()))
             .ReturnsAsync(rejectedVisit);
 
         // Act
@@ -443,7 +384,7 @@ public class VesselVisitControllerTests
         Assert.Equal(vesselVisitId, returnedVisit.Id);
         Assert.Equal(VesselVisitStatus.Rejected, returnedVisit.Status);
         Assert.Equal("Incomplete documentation provided", returnedVisit.RejectionReason);
-        _mockService.Verify(s => s.Reject(vesselVisitId, rejectDto), Times.Once);
+        _mockService.Verify(s => s.Reject(vesselVisitId, rejectDto, It.IsAny<UserId>()), Times.Once);
     }
 
     #endregion
@@ -499,24 +440,23 @@ public class VesselVisitControllerTests
     {
         // Arrange
         var vesselVisitId = 1;
-        var representativeId = 123;
         var containers = new List<CreateContainerDto>
         {
             new CreateContainerDto("MSKU3881445", "Refrigerated fruit", CargoType.Reefer, 5, 8, 3)
         };
         var manifestDto = new CreateCargoManifestDto(ManifestType.Loading, containers);
-        var updatedVisit = CreateVesselVisitDto(vesselVisitId, "IMO 9074729", VesselVisitStatus.InProgress, representativeId);
-        _mockService.Setup(s => s.AddCargoManifest(vesselVisitId, manifestDto, representativeId))
+        var updatedVisit = CreateVesselVisitDto(vesselVisitId, "IMO 9074729", VesselVisitStatus.InProgress, 123);
+        _mockService.Setup(s => s.AddCargoManifest(vesselVisitId, manifestDto, It.IsAny<UserId>()))
             .ReturnsAsync(updatedVisit);
 
         // Act
-        var result = await _controller.AddCargoManifest(vesselVisitId, manifestDto, representativeId);
+        var result = await _controller.AddCargoManifest(vesselVisitId, manifestDto);
 
         // Assert
         var okResult = Assert.IsType<OkObjectResult>(result.Result);
         var returnedVisit = Assert.IsType<VesselVisitDto>(okResult.Value);
         Assert.Equal(vesselVisitId, returnedVisit.Id);
-        _mockService.Verify(s => s.AddCargoManifest(vesselVisitId, manifestDto, representativeId), Times.Once);
+        _mockService.Verify(s => s.AddCargoManifest(vesselVisitId, manifestDto, It.IsAny<UserId>()), Times.Once);
     }
 
     [Fact]
@@ -524,22 +464,21 @@ public class VesselVisitControllerTests
     {
         // Arrange
         var vesselVisitId = 1;
-        var representativeId = 123;
         var containers = new List<CreateContainerDto>
         {
             new CreateContainerDto("CMAU1234567", "Electronics", CargoType.Electronics, 6, 12, 2)
         };
         var manifestDto = new CreateCargoManifestDto(ManifestType.Unloading, containers);
-        var updatedVisit = CreateVesselVisitDto(vesselVisitId, "IMO 9074729", VesselVisitStatus.InProgress, representativeId);
-        _mockService.Setup(s => s.AddCargoManifest(vesselVisitId, manifestDto, representativeId))
+        var updatedVisit = CreateVesselVisitDto(vesselVisitId, "IMO 9074729", VesselVisitStatus.InProgress, 123);
+        _mockService.Setup(s => s.AddCargoManifest(vesselVisitId, manifestDto, It.IsAny<UserId>()))
             .ReturnsAsync(updatedVisit);
 
         // Act
-        var result = await _controller.AddCargoManifest(vesselVisitId, manifestDto, representativeId);
+        var result = await _controller.AddCargoManifest(vesselVisitId, manifestDto);
 
         // Assert
         var okResult = Assert.IsType<OkObjectResult>(result.Result);
-        _mockService.Verify(s => s.AddCargoManifest(vesselVisitId, manifestDto, representativeId), Times.Once);
+        _mockService.Verify(s => s.AddCargoManifest(vesselVisitId, manifestDto, It.IsAny<UserId>()), Times.Once);
     }
 
     #endregion
@@ -551,20 +490,19 @@ public class VesselVisitControllerTests
     {
         // Arrange
         var vesselVisitId = 1;
-        var representativeId = 123;
         var manifestType = ManifestType.Loading;
-        var updatedVisit = CreateVesselVisitDto(vesselVisitId, "IMO 9074729", VesselVisitStatus.InProgress, representativeId);
-        _mockService.Setup(s => s.RemoveCargoManifest(vesselVisitId, manifestType, representativeId))
+        var updatedVisit = CreateVesselVisitDto(vesselVisitId, "IMO 9074729", VesselVisitStatus.InProgress, 123);
+        _mockService.Setup(s => s.RemoveCargoManifest(vesselVisitId, manifestType, It.IsAny<UserId>()))
             .ReturnsAsync(updatedVisit);
 
         // Act
-        var result = await _controller.RemoveCargoManifest(vesselVisitId, manifestType, representativeId);
+        var result = await _controller.RemoveCargoManifest(vesselVisitId, manifestType);
 
         // Assert
         var okResult = Assert.IsType<OkObjectResult>(result.Result);
         var returnedVisit = Assert.IsType<VesselVisitDto>(okResult.Value);
         Assert.Equal(vesselVisitId, returnedVisit.Id);
-        _mockService.Verify(s => s.RemoveCargoManifest(vesselVisitId, manifestType, representativeId), Times.Once);
+        _mockService.Verify(s => s.RemoveCargoManifest(vesselVisitId, manifestType, It.IsAny<UserId>()), Times.Once);
     }
 
     [Fact]
@@ -572,18 +510,17 @@ public class VesselVisitControllerTests
     {
         // Arrange
         var vesselVisitId = 1;
-        var representativeId = 123;
         var manifestType = ManifestType.Unloading;
-        var updatedVisit = CreateVesselVisitDto(vesselVisitId, "IMO 9074729", VesselVisitStatus.InProgress, representativeId);
-        _mockService.Setup(s => s.RemoveCargoManifest(vesselVisitId, manifestType, representativeId))
+        var updatedVisit = CreateVesselVisitDto(vesselVisitId, "IMO 9074729", VesselVisitStatus.InProgress, 123);
+        _mockService.Setup(s => s.RemoveCargoManifest(vesselVisitId, manifestType, It.IsAny<UserId>()))
             .ReturnsAsync(updatedVisit);
 
         // Act
-        var result = await _controller.RemoveCargoManifest(vesselVisitId, manifestType, representativeId);
+        var result = await _controller.RemoveCargoManifest(vesselVisitId, manifestType);
 
         // Assert
         var okResult = Assert.IsType<OkObjectResult>(result.Result);
-        _mockService.Verify(s => s.RemoveCargoManifest(vesselVisitId, manifestType, representativeId), Times.Once);
+        _mockService.Verify(s => s.RemoveCargoManifest(vesselVisitId, manifestType, It.IsAny<UserId>()), Times.Once);
     }
 
     #endregion
@@ -595,24 +532,23 @@ public class VesselVisitControllerTests
     {
         // Arrange
         var vesselVisitId = 1;
-        var representativeId = 123;
         var crewMembers = new List<CreateCrewMemberDto>
         {
             new CreateCrewMemberDto("John Smith", "PT123456", "PT"),
             new CreateCrewMemberDto("Maria Garcia", "ES789012", "ES")
         };
-        var updatedVisit = CreateVesselVisitDto(vesselVisitId, "IMO 9074729", VesselVisitStatus.InProgress, representativeId);
-        _mockService.Setup(s => s.AddCrewMembers(vesselVisitId, crewMembers, representativeId))
+        var updatedVisit = CreateVesselVisitDto(vesselVisitId, "IMO 9074729", VesselVisitStatus.InProgress, 123);
+        _mockService.Setup(s => s.AddCrewMembers(vesselVisitId, crewMembers, It.IsAny<UserId>()))
             .ReturnsAsync(updatedVisit);
 
         // Act
-        var result = await _controller.AddCrewMembers(vesselVisitId, crewMembers, representativeId);
+        var result = await _controller.AddCrewMembers(vesselVisitId, crewMembers);
 
         // Assert
         var okResult = Assert.IsType<OkObjectResult>(result.Result);
         var returnedVisit = Assert.IsType<VesselVisitDto>(okResult.Value);
         Assert.Equal(vesselVisitId, returnedVisit.Id);
-        _mockService.Verify(s => s.AddCrewMembers(vesselVisitId, crewMembers, representativeId), Times.Once);
+        _mockService.Verify(s => s.AddCrewMembers(vesselVisitId, crewMembers, It.IsAny<UserId>()), Times.Once);
     }
 
     [Fact]
@@ -620,21 +556,20 @@ public class VesselVisitControllerTests
     {
         // Arrange
         var vesselVisitId = 1;
-        var representativeId = 123;
         var crewMembers = new List<CreateCrewMemberDto>
         {
             new CreateCrewMemberDto("John Smith", "PT123456", "PT")
         };
-        var updatedVisit = CreateVesselVisitDto(vesselVisitId, "IMO 9074729", VesselVisitStatus.InProgress, representativeId);
-        _mockService.Setup(s => s.AddCrewMembers(vesselVisitId, crewMembers, representativeId))
+        var updatedVisit = CreateVesselVisitDto(vesselVisitId, "IMO 9074729", VesselVisitStatus.InProgress, 123);
+        _mockService.Setup(s => s.AddCrewMembers(vesselVisitId, crewMembers, It.IsAny<UserId>()))
             .ReturnsAsync(updatedVisit);
 
         // Act
-        var result = await _controller.AddCrewMembers(vesselVisitId, crewMembers, representativeId);
+        var result = await _controller.AddCrewMembers(vesselVisitId, crewMembers);
 
         // Assert
         var okResult = Assert.IsType<OkObjectResult>(result.Result);
-        _mockService.Verify(s => s.AddCrewMembers(vesselVisitId, crewMembers, representativeId), Times.Once);
+        _mockService.Verify(s => s.AddCrewMembers(vesselVisitId, crewMembers, It.IsAny<UserId>()), Times.Once);
     }
 
     [Fact]
@@ -642,18 +577,17 @@ public class VesselVisitControllerTests
     {
         // Arrange
         var vesselVisitId = 1;
-        var representativeId = 123;
         var crewMembers = new List<CreateCrewMemberDto>();
-        var updatedVisit = CreateVesselVisitDto(vesselVisitId, "IMO 9074729", VesselVisitStatus.InProgress, representativeId);
-        _mockService.Setup(s => s.AddCrewMembers(vesselVisitId, crewMembers, representativeId))
+        var updatedVisit = CreateVesselVisitDto(vesselVisitId, "IMO 9074729", VesselVisitStatus.InProgress, 123);
+        _mockService.Setup(s => s.AddCrewMembers(vesselVisitId, crewMembers, It.IsAny<UserId>()))
             .ReturnsAsync(updatedVisit);
 
         // Act
-        var result = await _controller.AddCrewMembers(vesselVisitId, crewMembers, representativeId);
+        var result = await _controller.AddCrewMembers(vesselVisitId, crewMembers);
 
         // Assert
         var okResult = Assert.IsType<OkObjectResult>(result.Result);
-        _mockService.Verify(s => s.AddCrewMembers(vesselVisitId, crewMembers, representativeId), Times.Once);
+        _mockService.Verify(s => s.AddCrewMembers(vesselVisitId, crewMembers, It.IsAny<UserId>()), Times.Once);
     }
 
     #endregion

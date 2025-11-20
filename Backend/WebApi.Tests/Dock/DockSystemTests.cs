@@ -2,8 +2,9 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Application.Auth;
 using Application.Dock.Dtos;
-using Domain.Dock;
+using Domain.Auth;
 using Domain.Vessel;
 using Infrastructure;
 using Microsoft.AspNetCore.Hosting;
@@ -12,7 +13,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
-using Xunit;
+using Moq;
 
 namespace WebApi.Tests.Dock;
 
@@ -458,12 +459,37 @@ public class DockSystemTestsFixture : WebApplicationFactory<Program>, IAsyncLife
             {
                 options.UseInMemoryDatabase(TestDbName, DatabaseRoot);
             });
+            
+            // Remove existing ITokenService registration
+            var tokenServiceDescriptor = services.FirstOrDefault(d => d.ServiceType == typeof(ITokenService));
+            if (tokenServiceDescriptor != null)
+            {
+                services.Remove(tokenServiceDescriptor);
+            }
+            
+            // Mock ITokenService to bypass authentication
+            var mockTokenService = new Mock<ITokenService>();
+            mockTokenService
+                .Setup(x => x.ValidateTokenAsync(It.IsAny<string>()))
+                .ReturnsAsync(new TokenValidationResult
+                {
+                    IsValid = true,
+                    UserId = Guid.NewGuid().ToString(),
+                    Email = "test@example.com",
+                    Role = Role.Administrator
+                });
+            
+            services.AddSingleton(mockTokenService.Object);
         });
     }
 
     public async Task InitializeAsync()
     {
         Client = CreateClient();
+        
+        // Add Authorization header to bypass authentication middleware
+        Client.DefaultRequestHeaders.Add("Authorization", "Bearer test-token");
+        
         _scope = Services.CreateScope();
 
         var context = _scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();

@@ -1,13 +1,15 @@
 using System.Net;
 using System.Net.Http.Json;
+using Application.Auth;
 using Application.Staff.Dtos;
+using Domain.Auth;
 using Domain.Staff;
 using Infrastructure;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Xunit;
+using Moq;
 
 namespace WebApi.Tests.Staff;
 
@@ -24,6 +26,7 @@ public class QualificationSystemTests : IClassFixture<QualificationSystemTestsFi
     {
         _fixture = fixture;
         _client = fixture.CreateClient();
+        _client.DefaultRequestHeaders.Add("Authorization", "Bearer test-token");
     }
 
     [Fact]
@@ -244,6 +247,27 @@ public class QualificationSystemTestsFixture : WebApplicationFactory<Program>, I
             }
 
             services.AddDbContext<ApplicationDbContext>(options => { options.UseInMemoryDatabase("QualificationSystemTestsDb"); });
+            
+            // Remove existing ITokenService registration
+            var tokenServiceDescriptor = services.FirstOrDefault(d => d.ServiceType == typeof(ITokenService));
+            if (tokenServiceDescriptor != null)
+            {
+                services.Remove(tokenServiceDescriptor);
+            }
+            
+            // Mock ITokenService to bypass authentication
+            var mockTokenService = new Mock<ITokenService>();
+            mockTokenService
+                .Setup(x => x.ValidateTokenAsync(It.IsAny<string>()))
+                .ReturnsAsync(new TokenValidationResult
+                {
+                    IsValid = true,
+                    UserId = Guid.NewGuid().ToString(),
+                    Email = "test@example.com",
+                    Role = Role.Administrator
+                });
+            
+            services.AddSingleton(mockTokenService.Object);
         });
     }
 

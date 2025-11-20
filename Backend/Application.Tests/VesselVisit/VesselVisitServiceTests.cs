@@ -1,5 +1,6 @@
 using Application.VesselVisit;
 using Application.VesselVisit.Dtos;
+using Domain.Auth;
 using Domain.Common;
 using Domain.Dock;
 using Domain.ShippingAgent;
@@ -19,8 +20,11 @@ public class VesselVisitServiceTests
     private readonly Mock<IStaffMemberRepository> _staffMemberRepositoryMock;
     private readonly Mock<IDocksRepository> _docksRepositoryMock;
     private readonly Mock<IRepresentativeRepository> _representativeRepositoryMock;
+    private readonly Mock<IUserRepository> _userRepositoryMock;
     private readonly Mock<IUnitOfWork> _unitOfWorkMock;
     private readonly VesselVisitService _service;
+    private readonly UserId _testUserId;
+    private readonly Role _testUserRole;
 
     public VesselVisitServiceTests()
     {
@@ -29,7 +33,26 @@ public class VesselVisitServiceTests
         _staffMemberRepositoryMock = new Mock<IStaffMemberRepository>();
         _docksRepositoryMock = new Mock<IDocksRepository>();
         _representativeRepositoryMock = new Mock<IRepresentativeRepository>();
+        _userRepositoryMock = new Mock<IUserRepository>();
         _unitOfWorkMock = new Mock<IUnitOfWork>();
+        _testUserId = new UserId(Guid.NewGuid());
+        _testUserRole = Role.Administrator;
+
+        // Set up default user mock to return a user with ShippingAgent role
+        var testUser = new User(_testUserId, "test@example.com", "Test User", Role.ShippingAgent);
+        _userRepositoryMock
+            .Setup(x => x.GetByIdAsync(_testUserId))
+            .ReturnsAsync(testUser);
+
+        // Set up default representative mock for the test user (linked by UserId)
+        var testRepresentative = CreateValidRepresentative();
+        _representativeRepositoryMock
+            .Setup(x => x.GetByUserIdAsync(_testUserId))
+            .ReturnsAsync(testRepresentative);
+        
+        _representativeRepositoryMock
+            .Setup(x => x.GetByIdAsync(It.IsAny<CitizenId>()))
+            .ReturnsAsync(testRepresentative);
 
         _service = new VesselVisitService(
             _vesselVisitRepositoryMock.Object,
@@ -37,6 +60,7 @@ public class VesselVisitServiceTests
             _staffMemberRepositoryMock.Object,
             _docksRepositoryMock.Object,
             _representativeRepositoryMock.Object,
+            _userRepositoryMock.Object,
             _unitOfWorkMock.Object);
     }
 
@@ -57,7 +81,7 @@ public class VesselVisitServiceTests
             .ReturnsAsync(vesselVisits);
 
         // Act
-        var result = await _service.GetAll();
+        var result = await _service.GetAll(_testUserId, _testUserRole);
 
         // Assert
         Assert.Equal(2, result.Count);
@@ -73,7 +97,7 @@ public class VesselVisitServiceTests
             .ReturnsAsync(new List<Domain.VesselVisit.VesselVisit>());
 
         // Act
-        var result = await _service.GetAll();
+        var result = await _service.GetAll(_testUserId, _testUserRole);
 
         // Assert
         Assert.Empty(result);
@@ -93,7 +117,7 @@ public class VesselVisitServiceTests
             .ReturnsAsync(vesselVisit);
 
         // Act
-        var result = await _service.GetById(1);
+        var result = await _service.GetById(1, _testUserId, _testUserRole);
 
         // Assert
         Assert.NotNull(result);
@@ -109,7 +133,7 @@ public class VesselVisitServiceTests
             .ReturnsAsync((Domain.VesselVisit.VesselVisit?)null);
 
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<NotFoundHttpException>(() => _service.GetById(999));
+        var exception = await Assert.ThrowsAsync<NotFoundHttpException>(() => _service.GetById(999, _testUserId, _testUserRole));
         Assert.Contains("Vessel visit with ID 999 not found", exception.Message);
     }
 
@@ -133,7 +157,7 @@ public class VesselVisitServiceTests
             .ReturnsAsync(vesselVisits);
 
         // Act
-        var result = await _service.GetByImoNumber(imoNumber);
+        var result = await _service.GetByImoNumber(imoNumber, _testUserId, _testUserRole);
 
         // Assert
         Assert.Equal(2, result.Count);
@@ -159,36 +183,11 @@ public class VesselVisitServiceTests
             .ReturnsAsync(vesselVisits);
 
         // Act
-        var result = await _service.GetByStatus(VesselVisitStatus.Submitted);
+        var result = await _service.GetByStatus(VesselVisitStatus.Submitted, _testUserId, _testUserRole);
 
         // Assert
         Assert.Single(result);
         Assert.All(result, vv => Assert.Equal(VesselVisitStatus.Submitted, vv.Status));
-    }
-
-    #endregion
-
-    #region GetByRepresentative Tests
-
-    [Fact]
-    public async Task GetByRepresentative_ShouldReturnVesselVisitsForRepresentative()
-    {
-        // Arrange
-        var representativeId = 123;
-        var vesselVisits = new List<Domain.VesselVisit.VesselVisit>
-        {
-            CreateValidVesselVisit(1)
-        };
-
-        _vesselVisitRepositoryMock
-            .Setup(x => x.GetByRepresentativeAsync(representativeId))
-            .ReturnsAsync(vesselVisits);
-
-        // Act
-        var result = await _service.GetByRepresentative(representativeId);
-
-        // Assert
-        Assert.Single(result);
     }
 
     #endregion
@@ -211,7 +210,7 @@ public class VesselVisitServiceTests
             .ReturnsAsync(vesselVisits);
 
         // Act
-        var result = await _service.GetByTime(from, to);
+        var result = await _service.GetByTime(from, to, _testUserId, _testUserRole);
 
         // Assert
         Assert.Single(result);
@@ -243,7 +242,7 @@ public class VesselVisitServiceTests
             .ReturnsAsync(vesselVisit);
 
         // Act
-        var result = await _service.Create(dto, 123);
+        var result = await _service.Create(dto, _testUserId);
 
         // Assert
         Assert.NotNull(result);
@@ -259,12 +258,11 @@ public class VesselVisitServiceTests
             "IMO 9074729",
             DateTimeOffset.UtcNow.AddDays(2),
             DateTimeOffset.UtcNow.AddDays(1), // Departure before arrival
-            123,
             null,
             null);
 
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<ArgumentException>(() => _service.Create(dto, 123));
+        var exception = await Assert.ThrowsAsync<ArgumentException>(() => _service.Create(dto, _testUserId));
         Assert.Contains("Estimated departure must be after estimated arrival", exception.Message);
     }
 
@@ -275,13 +273,12 @@ public class VesselVisitServiceTests
         var dto = CreateValidCreateDto();
 
         _representativeRepositoryMock
-            .Setup(x => x.GetByIdAsync(It.IsAny<CitizenId>()))
+            .Setup(x => x.GetByUserIdAsync(_testUserId))
             .ReturnsAsync((Representative?)null);
 
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<NotFoundHttpException>(() => _service.Create(dto, 123));
-        Assert.Contains("Shipping agent representative", exception.Message);
-        Assert.Contains("not found", exception.Message);
+        var exception = await Assert.ThrowsAsync<BadRequestHttpException>(() => _service.Create(dto, _testUserId));
+        Assert.Contains("User is not associated with a representative profile", exception.Message);
     }
 
     [Fact]
@@ -293,12 +290,12 @@ public class VesselVisitServiceTests
         representative.Deactivate();
 
         _representativeRepositoryMock
-            .Setup(x => x.GetByIdAsync(It.IsAny<CitizenId>()))
+            .Setup(x => x.GetByUserIdAsync(_testUserId))
             .ReturnsAsync(representative);
 
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<BadRequestHttpException>(() => _service.Create(dto, 123));
-        Assert.Contains("is inactive", exception.Message);
+        var exception = await Assert.ThrowsAsync<BadRequestHttpException>(() => _service.Create(dto, _testUserId));
+        Assert.Contains("inactive", exception.Message);
     }
 
     [Fact]
@@ -317,7 +314,7 @@ public class VesselVisitServiceTests
             .ReturnsAsync((VesselRecord?)null);
 
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<NotFoundHttpException>(() => _service.Create(dto, 123));
+        var exception = await Assert.ThrowsAsync<NotFoundHttpException>(() => _service.Create(dto, _testUserId));
         Assert.Contains("Vessel with IMO", exception.Message);
         Assert.Contains("not found", exception.Message);
     }
@@ -338,7 +335,6 @@ public class VesselVisitServiceTests
             "IMO 9074729",
             DateTimeOffset.UtcNow.AddDays(1),
             DateTimeOffset.UtcNow.AddDays(2),
-            123456789,  // Valid Portuguese NIF
             manifests,
             null);
 
@@ -359,7 +355,7 @@ public class VesselVisitServiceTests
             .ReturnsAsync(vesselVisit);
 
         // Act
-        var result = await _service.Create(dto, 123);
+        var result = await _service.Create(dto, _testUserId);
 
         // Assert
         Assert.NotNull(result);
@@ -378,7 +374,6 @@ public class VesselVisitServiceTests
             "IMO 9074729",
             DateTimeOffset.UtcNow.AddDays(1),
             DateTimeOffset.UtcNow.AddDays(2),
-            123456789,  // Valid Portuguese NIF
             null,
             crewMembers);
 
@@ -399,7 +394,7 @@ public class VesselVisitServiceTests
             .ReturnsAsync(vesselVisit);
 
         // Act
-        var result = await _service.Create(dto, 123);
+        var result = await _service.Create(dto, _testUserId);
 
         // Assert
         Assert.NotNull(result);
@@ -417,13 +412,23 @@ public class VesselVisitServiceTests
         var dto = new UpdateVesselVisitDto(
             DateTimeOffset.UtcNow.AddDays(3),
             DateTimeOffset.UtcNow.AddDays(4));
+        
+        var representative = CreateValidRepresentative();
 
         _vesselVisitRepositoryMock
             .Setup(x => x.GetByIdAsync(It.IsAny<VesselVisitId>()))
             .ReturnsAsync(vesselVisit);
 
+        _representativeRepositoryMock
+            .Setup(x => x.GetByUserIdAsync(_testUserId))
+            .ReturnsAsync(representative);
+        
+        _representativeRepositoryMock
+            .Setup(x => x.GetByIdAsync(It.IsAny<CitizenId>()))
+            .ReturnsAsync(representative);
+
         // Act
-        var result = await _service.Update(1, dto, 123456789);
+        var result = await _service.Update(1, dto, _testUserId);
 
         // Assert
         Assert.NotNull(result);
@@ -443,7 +448,7 @@ public class VesselVisitServiceTests
             .ReturnsAsync((Domain.VesselVisit.VesselVisit?)null);
 
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<NotFoundHttpException>(() => _service.Update(999, dto, 123456789));
+        var exception = await Assert.ThrowsAsync<NotFoundHttpException>(() => _service.Update(999, dto, _testUserId));
         Assert.Contains("Vessel visit with ID 999 not found", exception.Message);
     }
 
@@ -456,7 +461,7 @@ public class VesselVisitServiceTests
             DateTimeOffset.UtcNow.AddDays(1)); // Departure before arrival
 
         // Act & Assert
-        await Assert.ThrowsAsync<ArgumentException>(() => _service.Update(1, dto, 123456789));
+        await Assert.ThrowsAsync<ArgumentException>(() => _service.Update(1, dto, _testUserId));
     }
 
     #endregion
@@ -468,13 +473,22 @@ public class VesselVisitServiceTests
     {
         // Arrange
         var vesselVisit = CreateValidVesselVisit(1);
+        var representative = CreateValidRepresentative();
 
         _vesselVisitRepositoryMock
             .Setup(x => x.GetByIdAsync(It.IsAny<VesselVisitId>()))
             .ReturnsAsync(vesselVisit);
 
+        _representativeRepositoryMock
+            .Setup(x => x.GetByUserIdAsync(_testUserId))
+            .ReturnsAsync(representative);
+        
+        _representativeRepositoryMock
+            .Setup(x => x.GetByIdAsync(It.IsAny<CitizenId>()))
+            .ReturnsAsync(representative);
+
         // Act
-        var result = await _service.Submit(1, 123456789);
+        var result = await _service.Submit(1, _testUserId);
 
         // Assert
         Assert.NotNull(result);
@@ -491,7 +505,7 @@ public class VesselVisitServiceTests
             .ReturnsAsync((Domain.VesselVisit.VesselVisit?)null);
 
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<NotFoundHttpException>(() => _service.Submit(999, 123456789));
+        var exception = await Assert.ThrowsAsync<NotFoundHttpException>(() => _service.Submit(999, _testUserId));
         Assert.Contains("Vessel visit with ID 999 not found", exception.Message);
     }
 
@@ -507,13 +521,23 @@ public class VesselVisitServiceTests
             CargoType.Hazmat,
             5, 8, 3));
         vesselVisit.AddCargoManifest(manifest);
+        
+        var representative = CreateValidRepresentative();
 
         _vesselVisitRepositoryMock
             .Setup(x => x.GetByIdAsync(It.IsAny<VesselVisitId>()))
             .ReturnsAsync(vesselVisit);
 
+        _representativeRepositoryMock
+            .Setup(x => x.GetByUserIdAsync(_testUserId))
+            .ReturnsAsync(representative);
+        
+        _representativeRepositoryMock
+            .Setup(x => x.GetByIdAsync(It.IsAny<CitizenId>()))
+            .ReturnsAsync(representative);
+
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.Submit(1, 123456789));
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.Submit(1, _testUserId));
         Assert.Contains("Crew information is required", exception.Message);
     }
 
@@ -527,16 +551,22 @@ public class VesselVisitServiceTests
         // Arrange
         var vesselVisit = CreateValidVesselVisit(1);
         vesselVisit.Submit();
-        var dto = new ApproveVesselVisitDto { OfficerId = 1, DockId = 1 };
+        var dto = new ApproveVesselVisitDto { DockId = 1 };
         var officer = CreateValidOfficer();
         var dock = CreateValidDock();
+        
+        // Set up user as PortAuthorityOfficer
+        var testUser = new User(_testUserId, "officer@port.com", "Test Officer", Role.PortAuthorityOfficer);
+        _userRepositoryMock
+            .Setup(x => x.GetByIdAsync(_testUserId))
+            .ReturnsAsync(testUser);
 
         _vesselVisitRepositoryMock
             .Setup(x => x.GetByIdAsync(It.IsAny<VesselVisitId>()))
             .ReturnsAsync(vesselVisit);
 
         _staffMemberRepositoryMock
-            .Setup(x => x.FindByIdAsync(It.IsAny<StaffMemberId>()))
+            .Setup(x => x.FindByEmailAsync(It.IsAny<Email>()))
             .ReturnsAsync(officer);
 
         _docksRepositoryMock
@@ -548,7 +578,7 @@ public class VesselVisitServiceTests
             .ReturnsAsync(new List<Domain.VesselVisit.VesselVisit>());
 
         // Act
-        var result = await _service.Approve(1, dto);
+        var result = await _service.Approve(1, dto, _testUserId);
 
         // Assert
         Assert.NotNull(result);
@@ -560,35 +590,25 @@ public class VesselVisitServiceTests
     public async Task Approve_WithNonExistingVesselVisit_ShouldThrowNotFoundException()
     {
         // Arrange
-        var dto = new ApproveVesselVisitDto { OfficerId = 1, DockId = 1 };
+        var dto = new ApproveVesselVisitDto { DockId = 1 };
 
         _vesselVisitRepositoryMock
             .Setup(x => x.GetByIdAsync(It.IsAny<VesselVisitId>()))
             .ReturnsAsync((Domain.VesselVisit.VesselVisit?)null);
 
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<NotFoundHttpException>(() => _service.Approve(999, dto));
+        var exception = await Assert.ThrowsAsync<NotFoundHttpException>(() => _service.Approve(999, dto, _testUserId));
         Assert.Contains("Vessel visit with ID 999 not found", exception.Message);
-    }
-
-    [Fact]
-    public async Task Approve_WithInvalidOfficerId_ShouldThrowArgumentException()
-    {
-        // Arrange
-        var dto = new ApproveVesselVisitDto { OfficerId = 0, DockId = 1 };
-
-        // Act & Assert
-        await Assert.ThrowsAsync<ArgumentException>(() => _service.Approve(1, dto));
     }
 
     [Fact]
     public async Task Approve_WithInvalidDockId_ShouldThrowArgumentException()
     {
         // Arrange
-        var dto = new ApproveVesselVisitDto { OfficerId = 1, DockId = 0 };
+        var dto = new ApproveVesselVisitDto { DockId = 0 };
 
         // Act & Assert
-        await Assert.ThrowsAsync<ArgumentException>(() => _service.Approve(1, dto));
+        await Assert.ThrowsAsync<ArgumentException>(() => _service.Approve(1, dto, _testUserId));
     }
 
     [Fact]
@@ -597,19 +617,25 @@ public class VesselVisitServiceTests
         // Arrange
         var vesselVisit = CreateValidVesselVisit(1);
         vesselVisit.Submit();
-        var dto = new ApproveVesselVisitDto { OfficerId = 1, DockId = 1 };
+        var dto = new ApproveVesselVisitDto { DockId = 1 };
+        
+        // Set up user as PortAuthorityOfficer
+        var testUser = new User(_testUserId, "officer@port.com", "Test Officer", Role.PortAuthorityOfficer);
+        _userRepositoryMock
+            .Setup(x => x.GetByIdAsync(_testUserId))
+            .ReturnsAsync(testUser);
 
         _vesselVisitRepositoryMock
             .Setup(x => x.GetByIdAsync(It.IsAny<VesselVisitId>()))
             .ReturnsAsync(vesselVisit);
 
         _staffMemberRepositoryMock
-            .Setup(x => x.FindByIdAsync(It.IsAny<StaffMemberId>()))
+            .Setup(x => x.FindByEmailAsync(It.IsAny<Email>()))
             .ReturnsAsync((StaffMember?)null);
 
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<NotFoundHttpException>(() => _service.Approve(1, dto));
-        Assert.Contains("Staff member with ID 1 not found", exception.Message);
+        var exception = await Assert.ThrowsAsync<ForbiddenException>(() => _service.Approve(1, dto, _testUserId));
+        Assert.Contains("User is not associated with a staff member profile", exception.Message);
     }
 
     [Fact]
@@ -618,21 +644,27 @@ public class VesselVisitServiceTests
         // Arrange
         var vesselVisit = CreateValidVesselVisit(1);
         vesselVisit.Submit();
-        var dto = new ApproveVesselVisitDto { OfficerId = 1, DockId = 1 };
+        var dto = new ApproveVesselVisitDto { DockId = 1 };
         var officer = CreateValidOfficer();
         officer.Deactivate();
+        
+        // Set up user as PortAuthorityOfficer
+        var testUser = new User(_testUserId, "officer@port.com", "Test Officer", Role.PortAuthorityOfficer);
+        _userRepositoryMock
+            .Setup(x => x.GetByIdAsync(_testUserId))
+            .ReturnsAsync(testUser);
 
         _vesselVisitRepositoryMock
             .Setup(x => x.GetByIdAsync(It.IsAny<VesselVisitId>()))
             .ReturnsAsync(vesselVisit);
 
         _staffMemberRepositoryMock
-            .Setup(x => x.FindByIdAsync(It.IsAny<StaffMemberId>()))
+            .Setup(x => x.FindByEmailAsync(It.IsAny<Email>()))
             .ReturnsAsync(officer);
 
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<BadRequestHttpException>(() => _service.Approve(1, dto));
-        Assert.Contains("is inactive", exception.Message);
+        var exception = await Assert.ThrowsAsync<BadRequestHttpException>(() => _service.Approve(1, dto, _testUserId));
+        Assert.Contains("inactive", exception.Message);
     }
 
     [Fact]
@@ -641,20 +673,26 @@ public class VesselVisitServiceTests
         // Arrange
         var vesselVisit = CreateValidVesselVisit(1);
         vesselVisit.Submit();
-        var dto = new ApproveVesselVisitDto { OfficerId = 1, DockId = 1 };
+        var dto = new ApproveVesselVisitDto { DockId = 1 };
         var officer = CreateStaffMemberWithoutPAOQualification();
+        
+        // Set up user as PortAuthorityOfficer (role doesn't prevent access, qualifications do)
+        var testUser = new User(_testUserId, "staff@port.com", "Test Staff", Role.PortAuthorityOfficer);
+        _userRepositoryMock
+            .Setup(x => x.GetByIdAsync(_testUserId))
+            .ReturnsAsync(testUser);
 
         _vesselVisitRepositoryMock
             .Setup(x => x.GetByIdAsync(It.IsAny<VesselVisitId>()))
             .ReturnsAsync(vesselVisit);
 
         _staffMemberRepositoryMock
-            .Setup(x => x.FindByIdAsync(It.IsAny<StaffMemberId>()))
+            .Setup(x => x.FindByEmailAsync(It.IsAny<Email>()))
             .ReturnsAsync(officer);
 
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<BadRequestHttpException>(() => _service.Approve(1, dto));
-        Assert.Contains("not a Port Authority Officer", exception.Message);
+        var exception = await Assert.ThrowsAsync<ForbiddenException>(() => _service.Approve(1, dto, _testUserId));
+        Assert.Contains("not authorized", exception.Message);
     }
 
     [Fact]
@@ -663,15 +701,21 @@ public class VesselVisitServiceTests
         // Arrange
         var vesselVisit = CreateValidVesselVisit(1);
         vesselVisit.Submit();
-        var dto = new ApproveVesselVisitDto { OfficerId = 1, DockId = 999 };
+        var dto = new ApproveVesselVisitDto { DockId = 999 };
         var officer = CreateValidOfficer();
+        
+        // Set up user as PortAuthorityOfficer
+        var testUser = new User(_testUserId, "officer@port.com", "Test Officer", Role.PortAuthorityOfficer);
+        _userRepositoryMock
+            .Setup(x => x.GetByIdAsync(_testUserId))
+            .ReturnsAsync(testUser);
 
         _vesselVisitRepositoryMock
             .Setup(x => x.GetByIdAsync(It.IsAny<VesselVisitId>()))
             .ReturnsAsync(vesselVisit);
 
         _staffMemberRepositoryMock
-            .Setup(x => x.FindByIdAsync(It.IsAny<StaffMemberId>()))
+            .Setup(x => x.FindByEmailAsync(It.IsAny<Email>()))
             .ReturnsAsync(officer);
 
         _docksRepositoryMock
@@ -679,7 +723,7 @@ public class VesselVisitServiceTests
             .ReturnsAsync((DockEntity?)null);
 
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<NotFoundHttpException>(() => _service.Approve(1, dto));
+        var exception = await Assert.ThrowsAsync<NotFoundHttpException>(() => _service.Approve(1, dto, _testUserId));
         Assert.Contains("Dock with ID 999 not found", exception.Message);
     }
 
@@ -694,16 +738,22 @@ public class VesselVisitServiceTests
         vesselVisit2.Submit();
         vesselVisit2.Approve(1, 1);
 
-        var dto = new ApproveVesselVisitDto { OfficerId = 1, DockId = 1 };
+        var dto = new ApproveVesselVisitDto { DockId = 1 };
         var officer = CreateValidOfficer();
         var dock = CreateValidDock();
+        
+        // Set up user as PortAuthorityOfficer
+        var testUser = new User(_testUserId, "officer@port.com", "Test Officer", Role.PortAuthorityOfficer);
+        _userRepositoryMock
+            .Setup(x => x.GetByIdAsync(_testUserId))
+            .ReturnsAsync(testUser);
 
         _vesselVisitRepositoryMock
             .Setup(x => x.GetByIdAsync(It.IsAny<VesselVisitId>()))
             .ReturnsAsync(vesselVisit1);
 
         _staffMemberRepositoryMock
-            .Setup(x => x.FindByIdAsync(It.IsAny<StaffMemberId>()))
+            .Setup(x => x.FindByEmailAsync(It.IsAny<Email>()))
             .ReturnsAsync(officer);
 
         _docksRepositoryMock
@@ -715,7 +765,7 @@ public class VesselVisitServiceTests
             .ReturnsAsync(new List<Domain.VesselVisit.VesselVisit> { vesselVisit2 });
 
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<ConflictHttpException>(() => _service.Approve(1, dto));
+        var exception = await Assert.ThrowsAsync<ConflictHttpException>(() => _service.Approve(1, dto, _testUserId));
         Assert.Contains("Dock 1 is not available", exception.Message);
     }
 
@@ -731,21 +781,26 @@ public class VesselVisitServiceTests
         vesselVisit.Submit();
         var dto = new RejectVesselVisitDto 
         { 
-            OfficerId = 1, 
             RejectionReason = "Incomplete documentation provided by the agent" 
         };
         var officer = CreateValidOfficer();
+        
+        // Set up user as PortAuthorityOfficer
+        var testUser = new User(_testUserId, "officer@port.com", "Test Officer", Role.PortAuthorityOfficer);
+        _userRepositoryMock
+            .Setup(x => x.GetByIdAsync(_testUserId))
+            .ReturnsAsync(testUser);
 
         _vesselVisitRepositoryMock
             .Setup(x => x.GetByIdAsync(It.IsAny<VesselVisitId>()))
             .ReturnsAsync(vesselVisit);
 
         _staffMemberRepositoryMock
-            .Setup(x => x.FindByIdAsync(It.IsAny<StaffMemberId>()))
+            .Setup(x => x.FindByEmailAsync(It.IsAny<Email>()))
             .ReturnsAsync(officer);
 
         // Act
-        var result = await _service.Reject(1, dto);
+        var result = await _service.Reject(1, dto, _testUserId);
 
         // Assert
         Assert.NotNull(result);
@@ -760,7 +815,6 @@ public class VesselVisitServiceTests
         // Arrange
         var dto = new RejectVesselVisitDto 
         { 
-            OfficerId = 1, 
             RejectionReason = "Incomplete documentation" 
         };
 
@@ -769,22 +823,8 @@ public class VesselVisitServiceTests
             .ReturnsAsync((Domain.VesselVisit.VesselVisit?)null);
 
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<NotFoundHttpException>(() => _service.Reject(999, dto));
+        var exception = await Assert.ThrowsAsync<NotFoundHttpException>(() => _service.Reject(999, dto, _testUserId));
         Assert.Contains("Vessel visit with ID 999 not found", exception.Message);
-    }
-
-    [Fact]
-    public async Task Reject_WithInvalidOfficerId_ShouldThrowArgumentException()
-    {
-        // Arrange
-        var dto = new RejectVesselVisitDto 
-        { 
-            OfficerId = 0, 
-            RejectionReason = "Incomplete documentation" 
-        };
-
-        // Act & Assert
-        await Assert.ThrowsAsync<ArgumentException>(() => _service.Reject(1, dto));
     }
 
     [Fact]
@@ -793,12 +833,11 @@ public class VesselVisitServiceTests
         // Arrange
         var dto = new RejectVesselVisitDto 
         { 
-            OfficerId = 1, 
             RejectionReason = null! 
         };
 
         // Act & Assert
-        await Assert.ThrowsAsync<ArgumentException>(() => _service.Reject(1, dto));
+        await Assert.ThrowsAsync<ArgumentException>(() => _service.Reject(1, dto, _testUserId));
     }
 
     [Fact]
@@ -807,37 +846,36 @@ public class VesselVisitServiceTests
         // Arrange
         var dto = new RejectVesselVisitDto 
         { 
-            OfficerId = 1, 
             RejectionReason = "Short" 
         };
 
         // Act & Assert
-        await Assert.ThrowsAsync<ArgumentException>(() => _service.Reject(1, dto));
+        await Assert.ThrowsAsync<ArgumentException>(() => _service.Reject(1, dto, _testUserId));
     }
 
     [Fact]
-    public async Task Reject_WithNonExistingOfficer_ShouldThrowNotFoundException()
+    public async Task Reject_WithNonExistingOfficer_ShouldThrowForbiddenException()
     {
         // Arrange
         var vesselVisit = CreateValidVesselVisit(1);
         vesselVisit.Submit();
         var dto = new RejectVesselVisitDto 
         { 
-            OfficerId = 1, 
             RejectionReason = "Incomplete documentation provided" 
         };
+
+        // Set up user repository to return null (user not found)
+        _userRepositoryMock
+            .Setup(x => x.GetByIdAsync(_testUserId))
+            .ReturnsAsync((User?)null);
 
         _vesselVisitRepositoryMock
             .Setup(x => x.GetByIdAsync(It.IsAny<VesselVisitId>()))
             .ReturnsAsync(vesselVisit);
 
-        _staffMemberRepositoryMock
-            .Setup(x => x.FindByIdAsync(It.IsAny<StaffMemberId>()))
-            .ReturnsAsync((StaffMember?)null);
-
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<NotFoundHttpException>(() => _service.Reject(1, dto));
-        Assert.Contains("Staff member with ID 1 not found", exception.Message);
+        var exception = await Assert.ThrowsAsync<ForbiddenException>(() => _service.Reject(1, dto, _testUserId));
+        Assert.Contains("User not found", exception.Message);
     }
 
     #endregion
@@ -892,13 +930,23 @@ public class VesselVisitServiceTests
             {
                 new CreateContainerDto("MSKU3881445", "Electronics", CargoType.Electronics, 5, 8, 3)
             });
+        
+        var representative = CreateValidRepresentative();
 
         _vesselVisitRepositoryMock
             .Setup(x => x.GetByIdAsync(It.IsAny<VesselVisitId>()))
             .ReturnsAsync(vesselVisit);
 
+        _representativeRepositoryMock
+            .Setup(x => x.GetByUserIdAsync(_testUserId))
+            .ReturnsAsync(representative);
+        
+        _representativeRepositoryMock
+            .Setup(x => x.GetByIdAsync(It.IsAny<CitizenId>()))
+            .ReturnsAsync(representative);
+
         // Act
-        var result = await _service.AddCargoManifest(1, dto, 123456789);
+        var result = await _service.AddCargoManifest(1, dto, _testUserId);
 
         // Assert
         Assert.NotNull(result);
@@ -921,7 +969,7 @@ public class VesselVisitServiceTests
             .ReturnsAsync((Domain.VesselVisit.VesselVisit?)null);
 
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<NotFoundHttpException>(() => _service.AddCargoManifest(999, dto, 123456789));
+        var exception = await Assert.ThrowsAsync<NotFoundHttpException>(() => _service.AddCargoManifest(999, dto, _testUserId));
         Assert.Contains("Vessel visit with ID 999 not found", exception.Message);
     }
 
@@ -937,13 +985,23 @@ public class VesselVisitServiceTests
         var manifest = new CargoManifest(ManifestType.Loading);
         manifest.AddContainer(new Container(new ContainerID("ABC123"), "Electronics", CargoType.Electronics, 5, 8, 3));
         vesselVisit.AddCargoManifest(manifest);
+        
+        var representative = CreateValidRepresentative();
 
         _vesselVisitRepositoryMock
             .Setup(x => x.GetByIdAsync(It.IsAny<VesselVisitId>()))
             .ReturnsAsync(vesselVisit);
 
+        _representativeRepositoryMock
+            .Setup(x => x.GetByUserIdAsync(_testUserId))
+            .ReturnsAsync(representative);
+        
+        _representativeRepositoryMock
+            .Setup(x => x.GetByIdAsync(It.IsAny<CitizenId>()))
+            .ReturnsAsync(representative);
+
         // Act
-        var result = await _service.RemoveCargoManifest(1, ManifestType.Loading, 123456789);
+        var result = await _service.RemoveCargoManifest(1, ManifestType.Loading, _testUserId);
 
         // Assert
         Assert.NotNull(result);
@@ -960,7 +1018,7 @@ public class VesselVisitServiceTests
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<NotFoundHttpException>(() => 
-            _service.RemoveCargoManifest(999, ManifestType.Loading, 123456789));
+            _service.RemoveCargoManifest(999, ManifestType.Loading, _testUserId));
         Assert.Contains("Vessel visit with ID 999 not found", exception.Message);
     }
 
@@ -978,13 +1036,23 @@ public class VesselVisitServiceTests
             new CreateCrewMemberDto("John Smith", "PT123456", "PT"),
             new CreateCrewMemberDto("Jane Doe", "ES789012", "ES")
         };
+        
+        var representative = CreateValidRepresentative();
 
         _vesselVisitRepositoryMock
             .Setup(x => x.GetByIdAsync(It.IsAny<VesselVisitId>()))
             .ReturnsAsync(vesselVisit);
 
+        _representativeRepositoryMock
+            .Setup(x => x.GetByUserIdAsync(_testUserId))
+            .ReturnsAsync(representative);
+        
+        _representativeRepositoryMock
+            .Setup(x => x.GetByIdAsync(It.IsAny<CitizenId>()))
+            .ReturnsAsync(representative);
+
         // Act
-        var result = await _service.AddCrewMembers(1, crewMembers, 123456789);
+        var result = await _service.AddCrewMembers(1, crewMembers, _testUserId);
 
         // Assert
         Assert.NotNull(result);
@@ -1005,7 +1073,7 @@ public class VesselVisitServiceTests
             .ReturnsAsync((Domain.VesselVisit.VesselVisit?)null);
 
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<NotFoundHttpException>(() => _service.AddCrewMembers(999, crewMembers, 123456789));
+        var exception = await Assert.ThrowsAsync<NotFoundHttpException>(() => _service.AddCrewMembers(999, crewMembers, _testUserId));
         Assert.Contains("Vessel visit with ID 999 not found", exception.Message);
     }
 
@@ -1019,7 +1087,7 @@ public class VesselVisitServiceTests
             imoNumber ?? "IMO 9074729",
             DateTimeOffset.UtcNow.AddDays(1),
             DateTimeOffset.UtcNow.AddDays(2),
-            123456789);  // Valid Portuguese NIF
+            123456789); // CreatedBy matches the representative's CitizenId
 
         // Use reflection to set the Id
         var idProperty = typeof(Domain.VesselVisit.VesselVisit).GetProperty("Id");
@@ -1034,7 +1102,6 @@ public class VesselVisitServiceTests
             "IMO 9074729",
             DateTimeOffset.UtcNow.AddDays(1),
             DateTimeOffset.UtcNow.AddDays(2),
-            123456789,  // Valid Portuguese NIF
             null,
             null);
     }
@@ -1047,7 +1114,9 @@ public class VesselVisitServiceTests
             "John Smith",
             "PT",
             new Email("john@example.com"),
-            new Phone("+351912345678"));
+            new Phone("+351912345678"),
+            new OrganizationId("ORG001"), // Add organization ID
+            _testUserId); // Link to the test user
     }
 
     private VesselRecord CreateValidVessel()

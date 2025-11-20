@@ -15,7 +15,6 @@ public class DtoValidationTests
             "IMO 9074729",
             DateTimeOffset.UtcNow.AddDays(1),
             DateTimeOffset.UtcNow.AddDays(2),
-            123,
             null,
             null);
 
@@ -32,7 +31,6 @@ public class DtoValidationTests
             "IMO 9074729",
             DateTimeOffset.UtcNow.AddDays(2),
             DateTimeOffset.UtcNow.AddDays(1),
-            123,
             null,
             null);
 
@@ -50,7 +48,6 @@ public class DtoValidationTests
             "IMO 9074729",
             arrival,
             arrival,
-            123,
             null,
             null);
 
@@ -77,7 +74,6 @@ public class DtoValidationTests
             "IMO 9074729",
             DateTimeOffset.UtcNow.AddDays(1),
             DateTimeOffset.UtcNow.AddDays(2),
-            123,
             manifests,
             null);
 
@@ -101,7 +97,6 @@ public class DtoValidationTests
             "IMO 9074729",
             DateTimeOffset.UtcNow.AddDays(1),
             DateTimeOffset.UtcNow.AddDays(2),
-            123,
             null,
             crewMembers);
 
@@ -161,7 +156,7 @@ public class DtoValidationTests
     public void ApproveVesselVisitDto_Validate_WithValidData_ShouldNotThrow()
     {
         // Arrange
-        var dto = new ApproveVesselVisitDto { OfficerId = 1, DockId = 1 };
+        var dto = new ApproveVesselVisitDto { DockId = 1 };
 
         // Act & Assert
         var exception = Record.Exception(() => dto.Validate());
@@ -169,32 +164,10 @@ public class DtoValidationTests
     }
 
     [Fact]
-    public void ApproveVesselVisitDto_Validate_WithZeroOfficerId_ShouldThrowArgumentException()
-    {
-        // Arrange
-        var dto = new ApproveVesselVisitDto { OfficerId = 0, DockId = 1 };
-
-        // Act & Assert
-        var exception = Assert.Throws<ArgumentException>(() => dto.Validate());
-        Assert.Contains("Officer ID is required and must be greater than 0", exception.Message);
-    }
-
-    [Fact]
-    public void ApproveVesselVisitDto_Validate_WithNegativeOfficerId_ShouldThrowArgumentException()
-    {
-        // Arrange
-        var dto = new ApproveVesselVisitDto { OfficerId = -1, DockId = 1 };
-
-        // Act & Assert
-        var exception = Assert.Throws<ArgumentException>(() => dto.Validate());
-        Assert.Contains("Officer ID is required and must be greater than 0", exception.Message);
-    }
-
-    [Fact]
     public void ApproveVesselVisitDto_Validate_WithZeroDockId_ShouldThrowArgumentException()
     {
         // Arrange
-        var dto = new ApproveVesselVisitDto { OfficerId = 1, DockId = 0 };
+        var dto = new ApproveVesselVisitDto { DockId = 0 };
 
         // Act & Assert
         var exception = Assert.Throws<ArgumentException>(() => dto.Validate());
@@ -205,7 +178,7 @@ public class DtoValidationTests
     public void ApproveVesselVisitDto_Validate_WithNegativeDockId_ShouldThrowArgumentException()
     {
         // Arrange
-        var dto = new ApproveVesselVisitDto { OfficerId = 1, DockId = -1 };
+        var dto = new ApproveVesselVisitDto { DockId = -1 };
 
         // Act & Assert
         var exception = Assert.Throws<ArgumentException>(() => dto.Validate());
@@ -222,7 +195,6 @@ public class DtoValidationTests
         // Arrange
         var dto = new RejectVesselVisitDto 
         { 
-            OfficerId = 1, 
             RejectionReason = "Incomplete documentation provided by the agent" 
         };
 
@@ -232,42 +204,11 @@ public class DtoValidationTests
     }
 
     [Fact]
-    public void RejectVesselVisitDto_Validate_WithZeroOfficerId_ShouldThrowArgumentException()
-    {
-        // Arrange
-        var dto = new RejectVesselVisitDto 
-        { 
-            OfficerId = 0, 
-            RejectionReason = "Incomplete documentation" 
-        };
-
-        // Act & Assert
-        var exception = Assert.Throws<ArgumentException>(() => dto.Validate());
-        Assert.Contains("Officer ID is required and must be greater than 0", exception.Message);
-    }
-
-    [Fact]
-    public void RejectVesselVisitDto_Validate_WithNegativeOfficerId_ShouldThrowArgumentException()
-    {
-        // Arrange
-        var dto = new RejectVesselVisitDto 
-        { 
-            OfficerId = -1, 
-            RejectionReason = "Incomplete documentation" 
-        };
-
-        // Act & Assert
-        var exception = Assert.Throws<ArgumentException>(() => dto.Validate());
-        Assert.Contains("Officer ID is required and must be greater than 0", exception.Message);
-    }
-
-    [Fact]
     public void RejectVesselVisitDto_Validate_WithNullRejectionReason_ShouldThrowArgumentException()
     {
         // Arrange
         var dto = new RejectVesselVisitDto 
         { 
-            OfficerId = 1, 
             RejectionReason = null! 
         };
 
@@ -282,7 +223,6 @@ public class DtoValidationTests
         // Arrange
         var dto = new RejectVesselVisitDto 
         { 
-            OfficerId = 1, 
             RejectionReason = "" 
         };
 
@@ -297,7 +237,6 @@ public class DtoValidationTests
         // Arrange
         var dto = new RejectVesselVisitDto 
         { 
-            OfficerId = 1, 
             RejectionReason = "   " 
         };
 
@@ -312,7 +251,6 @@ public class DtoValidationTests
         // Arrange
         var dto = new RejectVesselVisitDto 
         { 
-            OfficerId = 1, 
             RejectionReason = "Short" 
         };
 
@@ -327,7 +265,6 @@ public class DtoValidationTests
         // Arrange
         var dto = new RejectVesselVisitDto 
         { 
-            OfficerId = 1, 
             RejectionReason = "1234567890" // Exactly 10 characters
         };
 
@@ -342,7 +279,6 @@ public class DtoValidationTests
         // Arrange
         var dto = new RejectVesselVisitDto 
         { 
-            OfficerId = 1, 
             RejectionReason = "This is a very detailed rejection reason that provides comprehensive information about why the vessel visit notification was rejected by the Port Authority Officer" 
         };
 
