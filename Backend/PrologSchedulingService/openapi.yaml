@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Planning & Scheduling Module API
   description: |
-    RESTful API for computing optimal vessel loading/unloading schedules.
+    RESTful API for computing heuristic vessel loading/unloading schedules.
     
     **US 3.4.1**: Dedicated back-end module providing planning and scheduling algorithms
     via REST API, consuming data from existing back-end services.
@@ -65,15 +65,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-  /schedule/optimal:
+  /schedule/heuristic:
     post:
-      summary: Compute optimal daily schedule
+      summary: Compute heuristic daily schedule
       description: |
-        Generates an optimal schedule for vessel loading/unloading operations, minimizing total
+        Generates a heuristic schedule for vessel loading/unloading operations, minimizing total
         departure delays while respecting resource constraints. The response message highlights the
         modifications applied relative to the current plan (e.g., adjusted times, dock or resource
         reassignments, added/removed operations).
-      operationId: computeOptimalSchedule
+      operationId: computeHeuristicSchedule
       tags:
         - Scheduling
       requestBody:
@@ -92,7 +92,7 @@ paths:
                   example: "2025-11-18"
       responses:
         '200':
-          description: Optimal schedule computed successfully
+          description: Heuristic schedule computed successfully
           content:
             application/json:
               schema:
@@ -150,7 +150,7 @@ components:
         message:
           type: string
           description: Human-readable message with scheduling details
-          example: "Scheduling computed using Prolog optimal algorithm (vessels=3, totalDelay=5, docks=2, cranes=3, staff=10, storage=5)"
+          example: "Scheduling computed using Prolog heuristic algorithm (vessels=3, totalDelay=5, docks=2, cranes=3, staff=10, storage=5)"
         result:
           type: array
           description: List of scheduled operations

@@ -18,7 +18,7 @@ export function SchedulingHeader({ onCalculate, isLoading }: SchedulingHeaderPro
           <div>
             <CardTitle className="text-2xl font-bold">Daily Scheduling</CardTitle>
             <CardDescription className="text-base">
-              Calculate and view the optimal daily schedule for vessel operations
+              Calculate and view the daily schedule for vessel operations
             </CardDescription>
           </div>
         </div>

@@ -21,6 +21,12 @@ export function SchedulingStatusFeedback({ status, message, taskCount, algorithm
         return {
           icon: Target,
           label: 'Optimal Algorithm',
+          color: 'bg-purple-100 text-purple-800 border-purple-300',
+        };
+      case 'heuristic':
+        return {
+          icon: Target,
+          label: 'Heuristic Algorithm',
           color: 'bg-blue-100 text-blue-800 border-blue-300',
         };
       case 'current':

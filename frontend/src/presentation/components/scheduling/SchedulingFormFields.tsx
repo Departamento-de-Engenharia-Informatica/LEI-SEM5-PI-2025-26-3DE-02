@@ -9,8 +9,8 @@ interface SchedulingFormFieldsProps {
 
 export function SchedulingFormFields({ form, isSubmitting }: SchedulingFormFieldsProps) {
   const algorithmOptions = [
-    { value: 'current', label: 'Current - Show plan from approved vessel visits' },
-    { value: 'optimal', label: 'Optimal - Finds the best possible schedule' },
+    { value: 'heuristic', label: 'Heuristic - Finds a good schedule efficiently' },
+    { value: 'optimal', label: 'Optimal - Finds the best possible schedule (slower)' },
   ];
 
   return (
