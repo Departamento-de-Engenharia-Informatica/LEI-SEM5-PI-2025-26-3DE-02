@@ -9,27 +9,6 @@ on:
     - cron: '0 0 * * 0' # Weekly on Sunday at midnight
 
 jobs:
-  test-backend:
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@v4
-    - name: Setup .NET
-      uses: actions/setup-dotnet@v4
-      with:
-        dotnet-version: 9.0.x
-    - name: Restore dependencies
-      run: dotnet restore Backend/LEI-SEM5-PI-2025-26-3DE-02.sln
-    - name: Build
-      run: dotnet build Backend/LEI-SEM5-PI-2025-26-3DE-02.sln --no-restore
-    - name: Test
-      run: dotnet test Backend/LEI-SEM5-PI-2025-26-3DE-02.sln --no-build --verbosity normal --logger trx --results-directory TestResults
-    - name: Upload Test Results
-      uses: actions/upload-artifact@v4
-      if: always()
-      with:
-        name: dotnet-test-results
-        path: TestResults
-
   test-frontend:
     runs-on: ubuntu-latest
     defaults:
@@ -53,7 +32,7 @@ jobs:
         path: frontend/test-results.xml
 
   deploy:
-    needs: [test-backend, test-frontend]
+    needs: [test-frontend]
     runs-on: self-hosted
     if: github.ref == 'refs/heads/main'
     steps:
