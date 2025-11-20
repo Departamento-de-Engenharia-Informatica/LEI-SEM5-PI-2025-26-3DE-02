@@ -561,11 +561,26 @@ build_optimal_response(DateStr, VesselCount, _DockCount, _CraneCount, _StaffCoun
             ),
             append_message_notes(Message, Blockers, [], FinalMessage)
         ;   length(Tasks, TaskCount),
+            
+            % Calcular atrasos (vessels que começaram depois do ETD desejado)
+            findall(DelayInfo, (
+                member(Result, Results),
+                Result = alloc(VId, _, _, _, _, StartH, _),
+                vessel(VId, _, ETD, _, _, _, _, _),
+                StartH > ETD,
+                Delay is StartH - ETD,
+                DelayInfo = VId-Delay
+            ), DelayedVessels),
+            length(DelayedVessels, DelayCount),
+            
             (   ErrorMessages \= []
             ->  length(ErrorMessages, ErrorCount),
                 format(atom(Base), 'Optimized plan with ~w operations (~w vessels not scheduled).',
                        [TaskCount, ErrorCount])
-            ;   format(atom(Base), 'Optimized plan with ~w operations (minimal window for each vessel).',
+            ;   DelayCount > 0
+            ->  format(atom(Base), 'Optimized plan with ~w operations (~w vessels scheduled with delays after desired departure).',
+                       [TaskCount, DelayCount])
+            ;   format(atom(Base), 'Optimized plan with ~w operations (minimal window for each vessel, all on time).',
                        [TaskCount])
             ),
             describe_optimal_changes(CurrentTasks, Tasks, ChangeSummary),
@@ -674,7 +689,7 @@ metric_phrase(Field, Label, Metrics, Text) :-
 metric_phrase(_, _, _, '').
 
 % Converter resultado do scheduler (alloc ou message) em Task
-result_to_task(DateStr, alloc(VesselId, DockId, CraneId, StaffId, StartH, EndH), Task) :-
+result_to_task(DateStr, alloc(VesselId, DockId, CraneId, StaffId, StorageId, StartH, EndH), Task) :-
     % Converter horas em timestamps ISO 8601
     format(atom(MidnightIso), "~wT00:00:00Z", [DateStr]),
     parse_time(MidnightIso, MidnightStamp),
@@ -683,10 +698,16 @@ result_to_task(DateStr, alloc(VesselId, DockId, CraneId, StaffId, StartH, EndH),
     format_time(atom(Start), '%FT%T%:z', StartStamp),
     format_time(atom(End), '%FT%T%:z', EndStamp),
     
-    % Selecionar storage area
-    (   available_storage(_StorageId, Location)
-    ->  StorageLabel = Location
-    ;   StorageLabel = "General Storage"
+    % Usar storage area alocada, com fallback para lookup
+    (   StorageId \= 'STORAGE-DEFAULT'
+    ->  (   available_storage(StorageId, Location)
+        ->  StorageLabel = Location
+        ;   atom_string(StorageId, StorageLabel)
+        )
+    ;   (   available_storage(_AnyStorage, Location)
+        ->  StorageLabel = Location
+        ;   StorageLabel = "General Storage"
+        )
     ),
     
     Task = _{

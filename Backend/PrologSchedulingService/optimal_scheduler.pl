@@ -47,6 +47,14 @@ check_staff_available(StaffId, Start, End, Allocations) :-
         time_overlap(Start, End, AllocStart, AllocEnd)
     ).
 
+% Verifica se uma storage area está disponível no intervalo [Start, End]
+check_storage_available(StorageId, Start, End, Allocations) :-
+    format(user_error, '[DEBUG] Checking storage ~w availability [~w-~w], Allocations=~w~n', [StorageId, Start, End, Allocations]),
+    \+ (
+        member(alloc(storage, StorageId, AllocStart, AllocEnd), Allocations),
+        time_overlap(Start, End, AllocStart, AllocEnd)
+    ).
+
 % Verifica se staff tem TODAS as qualificações necessárias
 staff_has_qualifications(StaffQuals, RequiredQuals) :-
     forall(member(Req, RequiredQuals), member(Req, StaffQuals)).
@@ -120,8 +128,15 @@ find_minimal_window(VesselId, ETA, ETD, Day, AssignedDockId, Allocations, Start,
     check_staff_available(StaffId, Start, End, Allocations),
     format(user_error, '[DEBUG] Staff ~w is available (not conflicting)!~n', [StaffId]),
     
-    format(user_error, '[DEBUG] ✓ SUCCESS! Found allocation: Dock=~w, Crane=~w, Staff=~w, Window=[~w-~w] (~w hours)~n',
-           [AssignedDockId, CraneId, StaffId, Start, End, ActualDuration]),
+    % Encontrar storage area disponível
+    format(user_error, '[DEBUG] Looking for available storage area...~n', []),
+    available_storage(StorageId, Location),
+    format(user_error, '[DEBUG] Checking storage ~w (~w)~n', [StorageId, Location]),
+    check_storage_available(StorageId, Start, End, Allocations),
+    format(user_error, '[DEBUG] Storage ~w is available!~n', [StorageId]),
+    
+    format(user_error, '[DEBUG] ✓ SUCCESS! Found allocation: Dock=~w, Crane=~w, Staff=~w, Storage=~w, Window=[~w-~w] (~w hours)~n',
+           [AssignedDockId, CraneId, StaffId, StorageId, Start, End, ActualDuration]),
     
     % Se encontrou, retorna
     !.
@@ -160,11 +175,18 @@ schedule_vessel(VesselId, ETA, ETD, Day, AssignedDockId, Allocations, Result, Ne
     (   find_minimal_window(VesselId, ETA, ETD, Day, AssignedDockId, Allocations, Start, End, MinDuration)
     ->  % Sucesso: encontrou recursos
         find_compatible_resources(Start, End, Day, AssignedDockId, Allocations, CraneId, StaffId),
-        Result = alloc(VesselId, AssignedDockId, CraneId, StaffId, Start, End),
+        % Encontrar storage area para alocação
+        (   available_storage(StorageId, _Location),
+            check_storage_available(StorageId, Start, End, Allocations)
+        ->  true
+        ;   StorageId = 'STORAGE-DEFAULT'
+        ),
+        Result = alloc(VesselId, AssignedDockId, CraneId, StaffId, StorageId, Start, End),
         NewAllocations = [
             alloc(dock, AssignedDockId, Start, End),
             alloc(crane, CraneId, Start, End),
-            alloc(staff, StaffId, Start, End)
+            alloc(staff, StaffId, Start, End),
+            alloc(storage, StorageId, Start, End)
             | Allocations
         ]
     ;   % Falha: não encontrou recursos compatíveis
