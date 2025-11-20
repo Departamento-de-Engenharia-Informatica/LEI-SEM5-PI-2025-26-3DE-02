@@ -41,8 +41,9 @@ check_crane_available(CraneId, Start, End, Allocations) :-
 
 % Verifica se um staff member está disponível no intervalo [Start, End]
 check_staff_available(StaffId, Start, End, Allocations) :-
+    format(user_error, '[DEBUG] Checking staff ~w availability [~w-~w], Allocations=~w~n', [StaffId, Start, End, Allocations]),
     \+ (
-        member(alloc(_, _, _, StaffId, AllocStart, AllocEnd), Allocations),
+        member(alloc(staff, StaffId, AllocStart, AllocEnd), Allocations),
         time_overlap(Start, End, AllocStart, AllocEnd)
     ).
 
@@ -57,42 +58,72 @@ staff_within_availability_window(Start, End, Day, StaffWindows) :-
     % Normalizar Start e End para horas do dia (modulo 24)
     StartMod is Start mod 24,
     EndMod is End mod 24,
-    % Verificar se o intervalo está contido na janela
-    (   EndMod > StartMod
-    ->  % Operação não cruza meia-noite
-        StartMod >= WinStart,
-        EndMod =< WinEnd
-    ;   % Operação cruza meia-noite OU staff trabalha o dia todo
-        (   WinStart =< 0.1, WinEnd >= 23.9  % Staff trabalha 24h
-        ->  true
-        ;   % Verificar se pelo menos parte do intervalo está coberta
-            (StartMod >= WinStart, WinStart >= WinEnd)
-        ;   (EndMod =< WinEnd, WinEnd =< WinStart)
-        )
-    ).
+    % Pequena tolerância de 5 minutos (0.0833 horas) para lidar com arredondamentos
+    Tolerance = 0.1,
+    % Verificar se o intervalo está contido na janela (com tolerância)
+    StartMod >= WinStart - Tolerance,
+    EndMod =< WinEnd + Tolerance.
 
 % =============================================================================
 % 2. BUSCA DA MENOR JANELA POSSÍVEL
 % =============================================================================
 
 % Tenta encontrar a menor janela (Start, End) dentro de [ETA, ETD] que satisfaça todas as restrições
-% Estratégia: incrementar duração de 1 em 1 hora, começando por 1 hora
+% Calcula duração baseada nos containers do vessel e capacidade do crane
 % AssignedDockId é a doca já atribuída ao vessel (não precisa procurar)
-find_minimal_window(_VesselId, ETA, ETD, Day, AssignedDockId, Allocations, Start, End, MinDuration) :-
-    % Definir duração mínima possível (1 hora)
-    MinDuration = 1,
-    % Tentar diferentes durações incrementalmente
-    between(MinDuration, 24, Duration),  % Máximo de 24 horas de operação
-    % Para cada duração, tentar diferentes horários de início
-    MaxStart is ETD - Duration,
-    between(ETA, MaxStart, Start),
-    End is Start + Duration,
+find_minimal_window(VesselId, ETA, ETD, Day, AssignedDockId, Allocations, Start, End, ActualDuration) :-
+    % Obter dados do vessel (containers)
+    vessel(VesselId, _, _, UnloadContainers, LoadContainers, _, _, AssignedDockId),
+    TotalContainers is UnloadContainers + LoadContainers,
+    
+    % ESTRATÉGIA PARA PARALELISMO:
+    % Tentar primeiro o ETA (horário mais cedo) com diferentes cranes/staff
+    % Isso força vessels simultâneos a usar recursos diferentes
+    MaxStart is ETD - 1,  % Assume 1 hora mínima para calcular range
+    (   MaxStart >= ETA
+    ->  between(ETA, MaxStart, Start)
+    ;   Start = ETA
+    ),
+    
+    % Calcular duração real baseada na capacidade do crane
+    available_crane(CraneId, _, RequiredQuals, Capacity),
+    (   TotalContainers > 0, Capacity > 0
+    ->  ActualDuration is max(1, ceiling(TotalContainers / Capacity))
+    ;   ActualDuration = 1  % Mínimo de 1 hora se não há containers
+    ),
+    
+    End is Start + ActualDuration,
     End =< ETD,
-    % Verificar se existe crane e staff disponíveis para este intervalo
-    % A doca já está atribuída, apenas verifica se não há conflito
+    
+    format(user_error, '[DEBUG] Vessel ~w: ~w containers, trying crane ~w (capacity ~w/h) for window [~w-~w] (~w hours)~n',
+           [VesselId, TotalContainers, CraneId, Capacity, Start, End, ActualDuration]),
+    
+    % Verificar disponibilidade de recursos
     check_dock_available(AssignedDockId, Start, End, Allocations),
-    find_compatible_resources(Start, End, Day, AssignedDockId, Allocations, _Crane, _Staff),
-    % Se encontrou, retorna (primeira solução = menor duração)
+    check_crane_available(CraneId, Start, End, Allocations),
+    
+    format(user_error, '[DEBUG] Looking for staff with qualifications ~w for window [~w-~w] on day ~w~n',
+           [RequiredQuals, Start, End, Day]),
+    
+    % Encontrar staff com qualificações do crane e disponível no horário
+    available_staff(StaffId, StaffName, StaffQuals, StaffWindows),
+    format(user_error, '[DEBUG] Checking staff ~w (~w) with quals ~w~n', [StaffId, StaffName, StaffQuals]),
+    
+    staff_has_qualifications(StaffQuals, RequiredQuals),
+    format(user_error, '[DEBUG] Staff ~w HAS required qualifications!~n', [StaffId]),
+    
+    format(user_error, '[DEBUG] Checking if staff ~w is within availability window for day ~w, windows: ~w~n',
+           [StaffId, Day, StaffWindows]),
+    staff_within_availability_window(Start, End, Day, StaffWindows),
+    format(user_error, '[DEBUG] Staff ~w IS within availability window!~n', [StaffId]),
+    
+    check_staff_available(StaffId, Start, End, Allocations),
+    format(user_error, '[DEBUG] Staff ~w is available (not conflicting)!~n', [StaffId]),
+    
+    format(user_error, '[DEBUG] ✓ SUCCESS! Found allocation: Dock=~w, Crane=~w, Staff=~w, Window=[~w-~w] (~w hours)~n',
+           [AssignedDockId, CraneId, StaffId, Start, End, ActualDuration]),
+    
+    % Se encontrou, retorna
     !.
 
 % Encontra crane e staff compatíveis para o intervalo (doca já definida)

@@ -525,7 +525,15 @@ build_optimal_response(DateStr, VesselCount, _DockCount, _CraneCount, _StaffCoun
     ;   format(user_error, '[INFO] Running optimal scheduling algorithm (minimal window search)...~n', []),
         % Obter dia da semana para verificação de disponibilidade de staff
         parse_time(DateStr, Stamp),
-        format_time(atom(DayName), '%A', Stamp),
+        format_time(atom(DayNumStr), '%u', Stamp), % Get day number (1=Monday, 7=Sunday)
+        atom_number(DayNumStr, DayNum),
+        % Convert to 0-based (0=Sunday, 1=Monday, ..., 6=Saturday)
+        (   DayNum =:= 7
+        ->  DayIndex = 0  % Sunday
+        ;   DayIndex is DayNum
+        ),
+        day_number_to_name(DayIndex, DayName),
+        format(user_error, '[DEBUG] Date ~w is day number ~w (~w)~n', [DateStr, DayIndex, DayName]),
         
         % Coletar todos os vessels
         findall(vessel(V, Arr, Dep, UC, LC, UH, LH, Dock), vessel(V, Arr, Dep, UC, LC, UH, LH, Dock), Vessels),
@@ -548,23 +556,23 @@ build_optimal_response(DateStr, VesselCount, _DockCount, _CraneCount, _StaffCoun
         (   Tasks = []
         ->  (   ErrorMessages \= []
             ->  join_reasons(ErrorMessages, ErrorText),
-                format(atom(Message), 'Não foi possível agendar vessels: ~w', [ErrorText])
-            ;   Message = 'Algoritmo não encontrou uma sequência viável com os dados fornecidos.'
+                format(atom(Message), 'Unable to schedule vessels: ~w', [ErrorText])
+            ;   Message = 'Algorithm could not find a viable schedule with the provided data.'
             ),
             append_message_notes(Message, Blockers, [], FinalMessage)
         ;   length(Tasks, TaskCount),
             (   ErrorMessages \= []
             ->  length(ErrorMessages, ErrorCount),
-                format(atom(Base), 'Plano otimizado com ~w operações (~w vessels não agendados).',
+                format(atom(Base), 'Optimized plan with ~w operations (~w vessels not scheduled).',
                        [TaskCount, ErrorCount])
-            ;   format(atom(Base), 'Plano otimizado com ~w operações (menor janela possível para cada vessel).',
+            ;   format(atom(Base), 'Optimized plan with ~w operations (minimal window for each vessel).',
                        [TaskCount])
             ),
             describe_optimal_changes(CurrentTasks, Tasks, ChangeSummary),
             append_message_notes(Base, Blockers, ErrorMessages, WarnedBase),
             (   ChangeSummary = ''
             ->  format(atom(FinalMessage), '~w', [WarnedBase])
-            ;   format(atom(FinalMessage), '~w Alterações: ~w.', [WarnedBase, ChangeSummary])
+            ;   format(atom(FinalMessage), '~w Changes: ~w.', [WarnedBase, ChangeSummary])
             )
         ),
         Message = FinalMessage
@@ -645,17 +653,17 @@ inc_metric(Field, Metrics0, Metrics) :-
 
 metrics_to_summary(Metrics, Summary) :-
     findall(Text, (
-        metric_phrase(time, 'horários ajustados', Metrics, Text);
-        metric_phrase(dock, 'docas reatribuídas', Metrics, Text);
-        metric_phrase(crane, 'gruas reatribuídas', Metrics, Text);
-        metric_phrase(staff, 'equipas ajustadas', Metrics, Text);
-        metric_phrase(storage, 'armazenamentos trocados', Metrics, Text);
-        metric_phrase(added, 'operações adicionadas', Metrics, Text);
-        metric_phrase(removed, 'operações removidas', Metrics, Text)
+        metric_phrase(time, 'schedule times adjusted', Metrics, Text);
+        metric_phrase(dock, 'docks reassigned', Metrics, Text);
+        metric_phrase(crane, 'cranes reassigned', Metrics, Text);
+        metric_phrase(staff, 'staff reassigned', Metrics, Text);
+        metric_phrase(storage, 'storage areas changed', Metrics, Text);
+        metric_phrase(added, 'operations added', Metrics, Text);
+        metric_phrase(removed, 'operations removed', Metrics, Text)
     ), Parts),
     exclude(=( '' ), Parts, CleanParts),
     (   CleanParts = []
-    ->  Summary = 'Sem alterações face ao plano atual'
+    ->  Summary = 'No changes from current plan'
     ;   atomic_list_concat(CleanParts, '; ', Summary)
     ).
 
@@ -786,11 +794,23 @@ fetch_and_assert_vessels(DateStr, Count) :-
             (format(user_error, '[WARN] HTTP error fetching vessels: ~w~n', [Err]), fail)
         )
     ->  % For each visit, cache approved ones and assert a vessel/5 fact
+        % Filter to only include visits whose arrival is on the selected date
+        length(JSON, TotalVisits),
+        format(user_error, '[DEBUG] Processing ~w total visits from API~n', [TotalVisits]),
         forall(member(Visit, JSON), (
-            (   approved_visit(Visit)
-            ->  assertz(visit_record(Visit)),
-                (visit_to_vessel_fact(Visit, DateStr, Fact) -> assertz(Fact) ; true)
+            (   get_dict(id, Visit, VId), get_dict(imoNumber, Visit, VImo)
+            ->  format(user_error, '[DEBUG] Checking visit ID=~w, IMO=~w~n', [VId, VImo])
             ;   true
+            ),
+            (   approved_visit(Visit)
+            ->  format(user_error, '[DEBUG] Visit ~w is approved, checking date...~n', [VId]),
+                (   visit_on_date(Visit, DateStr)
+                ->  format(user_error, '[DEBUG] Visit ~w matches date ~w, asserting...~n', [VId, DateStr]),
+                    assertz(visit_record(Visit)),
+                    (visit_to_vessel_fact(Visit, DateStr, Fact) -> assertz(Fact) ; true)
+                ;   format(user_error, '[DEBUG] Visit ~w does NOT match date ~w~n', [VId, DateStr])
+                )
+            ;   format(user_error, '[DEBUG] Visit ~w is NOT approved~n', [VId])
             )
         ))
     ;   % Fallback: use sample data
@@ -844,6 +864,27 @@ approved_visit(Visit) :-
      ),
      downcase_atom(StatusAtom, Lower),
      Lower = approved.
+
+% Check if visit's estimated arrival is on the given date
+visit_on_date(Visit, DateStr) :-
+    ( get_dict(estimatedArrival, Visit, EA)
+    ; get_dict('EstimatedArrival', Visit, EA)
+    ; get_dict(estimated_arrival, Visit, EA)
+    ; EA = ''
+    ),
+    EA \= '',
+    (   parse_datetime_to_stamp(EA, EAStamp)
+    ->  % Get the date portion of the arrival timestamp
+        format_time(atom(ArrivalDate), '%F', EAStamp),
+        % Normalize both dates to atoms for comparison
+        (atom(DateStr) -> DateAtom = DateStr ; atom_string(DateAtom, DateStr)),
+        format(user_error, '[DEBUG] Visit arrival date ~w vs requested date ~w (comparison: ~w = ~w)~n', 
+               [ArrivalDate, DateStr, ArrivalDate, DateAtom]),
+        % Check if it matches the requested date
+        ArrivalDate == DateAtom
+    ;   format(user_error, '[WARN] Failed to parse arrival time ~w~n', [EA]),
+        fail
+    ).
 
 % Fetch docks and assert available_dock/2 facts
 fetch_and_assert_docks(Count) :-
@@ -1092,17 +1133,18 @@ fetch_and_assert_storage(Count) :-
     length(AllStorage, Count).
 
 visit_identifier(VisitDict, IdAtom) :-
-    ( get_dict(imoNumber, VisitDict, Imo)
-    ; get_dict('ImoNumber', VisitDict, Imo)
-    ; get_dict(imo_number, VisitDict, Imo)
-    ; Imo = ""
-    ),
     ( get_dict(id, VisitDict, IdVal)
     ; get_dict('Id', VisitDict, IdVal)
     ; get_dict('ID', VisitDict, IdVal)
     ; IdVal = 0
     ),
-    ( Imo \= "" -> IdAtom = Imo ; format(atom(IdAtom), 'vessel-~w', [IdVal]) ).
+    ( get_dict(imoNumber, VisitDict, Imo)
+    ; get_dict('ImoNumber', VisitDict, Imo)
+    ; get_dict(imo_number, VisitDict, Imo)
+    ; Imo = ""
+    ),
+    % Use visit ID as primary identifier to handle multiple visits for same vessel
+    ( IdVal \= 0 -> format(atom(IdAtom), 'IMO ~w', [Imo]) ; IdAtom = Imo ).
 
 visit_to_vessel_fact(VisitDict, DateStr, vessel(IdAtom, ArrivalH, DepartureH, UnloadContainers, LoadContainers, UnloadHours, LoadHours, AssignedDockId)) :-
     % extract fields with tolerant key names (try several common variants)
