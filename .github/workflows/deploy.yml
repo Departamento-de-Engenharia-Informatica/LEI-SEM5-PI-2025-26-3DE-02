@@ -63,6 +63,16 @@ jobs:
         TUNNEL_TOKEN=${{ secrets.CLOUDFLARE_TOKEN }}
         EOF
 
+        echo "Writing cloudflared credentials"
+        mkdir -p cloudflared
+        cat > cloudflared/credentials.json <<'CREDS'
+        {
+          "AccountTag": "8d2ef42631b97f85fe452f6dd5aef2e5",
+          "TunnelSecret": "ZWIyMDQ1ZmMtZDcyMS00YzlkLThkN2YtMzUwN2FiNmUyMWEx",
+          "TunnelID": "96ea6992-c5e3-4e0c-9cc4-1c93b4416b39"
+        }
+        CREDS
+
         docker compose down
         docker compose --env-file .env up -d --build
 

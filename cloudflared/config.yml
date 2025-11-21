@@ -1,3 +1,6 @@
+tunnel: 96ea6992-c5e3-4e0c-9cc4-1c93b4416b39
+credentials-file: /etc/cloudflared/credentials.json
+
 ingress:
   # Frontend (acessível via www)
   - hostname: www.freeportmalta.xyz
