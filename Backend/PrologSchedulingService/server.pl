@@ -381,7 +381,7 @@ webapi_base_url('http://localhost:5000').
 get_auth_header_option(Opt) :-
     (   forwarded_auth(Bearer), Bearer \= ''
     ->  Opt = [request_header('Authorization'=Bearer)]
-    ;   getenv('PROLOG_WEB
+    ;   getenv('PROLOG_WEB_API_TOKEN', Token)
     ->  format(atom(Bearer2), 'Bearer ~w', [Token]),
         Opt = [request_header('Authorization'=Bearer2)]
     ;   Opt = []
