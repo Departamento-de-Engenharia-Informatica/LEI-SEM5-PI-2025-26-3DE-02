@@ -62,11 +62,16 @@ jobs:
         ASPNETCORE_URLS=http://0.0.0.0:8080
         EOF
 
+        echo "Writing cloudflared credentials"
+        mkdir -p cloudflared
+        echo '${{ secrets.CLOUDFLARE_CREDENTIALS }}' > cloudflared/credentials.json
+
         docker compose down
         docker compose --env-file .env up -d --build
 
-        echo "Cleaning up .env"
+        echo "Cleaning up secrets"
         rm -f .env
+        rm -f cloudflared/credentials.json
     - name: Verify Deployment
       run: |
         docker compose ps
