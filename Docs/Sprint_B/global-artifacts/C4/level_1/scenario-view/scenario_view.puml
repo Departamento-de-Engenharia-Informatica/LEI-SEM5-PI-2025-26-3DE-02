@@ -1,0 +1,117 @@
+﻿@startuml
+
+'skinparam monochrome true
+skinparam packageStyle rectangle
+'skinparam shadowing false
+
+skinparam rectangle {
+    BorderColor black
+}
+
+left to right direction
+
+rectangle {
+    actor "System Administrator" as SA
+}
+
+rectangle {
+    actor "System User (Non-Authenticated)" as NASU
+}
+
+rectangle {
+    actor "Port Authority Officer" as PAO
+}
+
+rectangle {
+    actor "Shipping Agent Representative" as SAR
+}
+
+rectangle {
+    actor "Logistics Operator" as LO
+}
+
+rectangle "Vessel Management" {
+    usecase "Create and update vessel types" as UC1
+        PAO --> UC1
+    usecase "Register and update vessel records" as UC2
+        PAO --> UC2
+}
+
+rectangle "Port Structure and Facilities" {
+    usecase "Register and update docks" as UC3
+        PAO --> UC3
+    usecase "Register and update storage areas" as UC4
+        PAO --> UC4
+}
+
+rectangle "Shipping Agent Organization Management" {
+    usecase "Register new shipping agent organizations" as UC5
+        PAO --> UC5
+    usecase "Register and manage representatives" as UC6
+        PAO --> UC6
+}
+
+rectangle "Vessel Visit Notification" {
+    usecase "Review and approve or reject Vessel Visit Notifications" as UC7
+        PAO --> UC7
+    usecase "Create/submit Vessel Visit Notification" as UC8
+        SAR --> UC8
+    usecase "Change/complete Vessel Visit Notification" as UC9
+        SAR --> UC9
+    usecase "View status of Vessel Visit Notifications" as UC10
+        SAR --> UC10
+}
+
+rectangle "Logistic Resources" {
+    usecase "Register and manage operating staff" as UC11
+        LO --> UC11
+    usecase "Register and manage physical resources" as UC12
+        LO --> UC12
+    usecase "Register and manage staff qualifications" as UC13
+        LO --> UC13
+}
+
+rectangle "Authentication and Authorization" {
+    usecase "Authenticate" as UC14
+        NASU --> UC14
+    usecase "Assign (or update) internal role(s)" as UC15
+        SA --> UC15
+}
+
+rectangle "3D Visualization" {
+    usecase "See vessels and major resources" as UC16
+        LO --> UC16
+        PAO --> UC16
+}
+
+rectangle "Scheduling and Planning" {
+    usecase "Generate daily schedule for vessels operations" as UC17
+        LO --> UC17
+    usecase "Analyze complexity of scheduling algorithm" as UC18
+        LO --> UC18
+    usecase "Alternative scheduling algorithm" as UC19
+        LO --> UC19
+    usecase "Scheduling module to support multiple cranes" as UC20
+        LO --> UC20
+}
+
+rectangle "Systems Administration and Business Continuity" {
+    usecase "Systematic and automated deployment process" as UC21
+        SA --> UC21
+    usecase "Restrict access to solution" as UC22
+        SA --> UC22
+    usecase "Configure list of allowed client endpoints" as UC23
+        SA --> UC23
+    usecase "Define folder accessible to registered users" as UC24
+        SA --> UC24
+    usecase "Control and monitor logins" as UC25
+        SA --> UC25
+    usecase "Identify and quantify risks associated" as UC26
+        SA --> UC26
+    usecase "Define Minimum Business Continuity Objective" as UC27
+        SA --> UC27
+    usecase "Propose backup strategy" as UC28
+        SA --> UC28
+}
+
+@enduml
