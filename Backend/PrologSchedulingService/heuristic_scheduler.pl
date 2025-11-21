@@ -108,8 +108,8 @@ schedule_vessel(VesselId, ETA, ETD, Day, AssignedDockId, Allocations, Result, Ne
     ;   % Falha: não encontrou recursos compatíveis
         (   \+ check_dock_available(AssignedDockId, ETA, ETD, Allocations)
         ->  Result = message("Assigned dock not available in vessel time window", VesselId)
-        ;   \+ (available_crane(_, _, RequiredQuals, _), 
-                available_staff(_, _, StaffQuals, _), 
+        ;   \+ (available_crane(_, _, RequiredQuals, _),
+                available_staff(_, _, StaffQuals, _),
                 staff_has_qualifications(StaffQuals, RequiredQuals))
         ->  Result = message("No staff with required crane qualifications for vessel", VesselId)
         ;   \+ (available_staff(_StId, _, StaffQuals, StaffWindows),

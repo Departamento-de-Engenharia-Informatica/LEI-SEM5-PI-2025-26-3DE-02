@@ -5,6 +5,7 @@ import { VesselRecordValidationData } from '@/modules/vessel-record';
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { vesselTypeContainer } from '@/modules/vessel-type';
+import { useTranslation } from 'react-i18next';
 
 interface VesselRecordFormFieldsProps {
   form: UseFormReturn<VesselRecordValidationData>;
@@ -24,13 +25,14 @@ export function VesselRecordFormFields({ form, isSubmitting, isEditing }: Vessel
 }
 
 function VesselRecordBasicFields({ form, isSubmitting, isEditing }: VesselRecordFormFieldsProps) {
+  const { t } = useTranslation();
   return (
     <div className="grid grid-cols-2 gap-4">
       {!isEditing && (
         <FormInputField
           control={form.control}
           name="imoNumber"
-          label="IMO Number (6 digits)"
+          label={t('vesselRecord.fields.imo')}
           type="text"
           required
           disabled={isSubmitting}
@@ -41,7 +43,7 @@ function VesselRecordBasicFields({ form, isSubmitting, isEditing }: VesselRecord
       <FormInputField
         control={form.control}
         name="name"
-        label="Name"
+        label={t('vesselRecord.fields.name')}
         required
         disabled={isSubmitting}
         className={!isEditing ? 'col-span-1' : 'col-span-2'}
@@ -51,12 +53,13 @@ function VesselRecordBasicFields({ form, isSubmitting, isEditing }: VesselRecord
 }
 
 function VesselRecordOwnershipFields({ form, isSubmitting }: Omit<VesselRecordFormFieldsProps, 'isEditing'>) {
+  const { t } = useTranslation();
   return (
     <div className="grid grid-cols-2 gap-4">
       <FormInputField
         control={form.control}
         name="vesselOwner"
-        label="Vessel Owner"
+        label={t('vesselRecord.fields.owner')}
         required
         disabled={isSubmitting}
       />
@@ -64,7 +67,7 @@ function VesselRecordOwnershipFields({ form, isSubmitting }: Omit<VesselRecordFo
       <FormInputField
         control={form.control}
         name="vesselOperator"
-        label="Vessel Operator"
+        label={t('vesselRecord.fields.operator')}
         required
         disabled={isSubmitting}
       />
@@ -73,13 +76,14 @@ function VesselRecordOwnershipFields({ form, isSubmitting }: Omit<VesselRecordFo
 }
 
 function VesselRecordDimensionsFields({ form, isSubmitting }: Omit<VesselRecordFormFieldsProps, 'isEditing'>) {
+  const { t } = useTranslation();
   return (
-    <FormFieldSet legend="Dimensions" className="bg-gray-50">
+    <FormFieldSet legend={t('vesselRecord.legends.dimensions') || 'Dimensions'} className="bg-gray-50">
       <div className="grid grid-cols-3 gap-4">
         <FormInputField
           control={form.control}
           name="length"
-          label="Length (m)"
+          label={t('vesselRecord.fields.length')}
           type="number"
           step="0.01"
           required
@@ -88,7 +92,7 @@ function VesselRecordDimensionsFields({ form, isSubmitting }: Omit<VesselRecordF
         <FormInputField
           control={form.control}
           name="beam"
-          label="Beam (m)"
+          label={t('vesselRecord.fields.beam')}
           type="number"
           step="0.01"
           required
@@ -97,7 +101,7 @@ function VesselRecordDimensionsFields({ form, isSubmitting }: Omit<VesselRecordF
         <FormInputField
           control={form.control}
           name="draft"
-          label="Draft (m)"
+          label={t('vesselRecord.fields.draft')}
           type="number"
           step="0.01"
           required
@@ -109,6 +113,7 @@ function VesselRecordDimensionsFields({ form, isSubmitting }: Omit<VesselRecordF
 }
 
 function VesselRecordTypeField({ form, isSubmitting }: Omit<VesselRecordFormFieldsProps, 'isEditing'>) {
+  const { t } = useTranslation();
   const { data: vesselTypes = [], isLoading: isLoadingTypes } = useQuery({
     queryKey: ['vesselTypes'],
     queryFn: () => vesselTypeContainer.getAllVesselTypesUseCase().execute(),
@@ -130,15 +135,14 @@ function VesselRecordTypeField({ form, isSubmitting }: Omit<VesselRecordFormFiel
     <FormComboboxField
       control={form.control}
       name="vesselTypeId"
-      label="Vessel Type"
+      label={t('vesselRecord.fields.type')}
       required
       options={vesselTypeOptions}
-      placeholder="Select a Vessel Type"
-      searchPlaceholder="Search by Id, name or description..."
+      placeholder={t('vesselRecord.selectTypePlaceholder')}
+      searchPlaceholder={t('vesselRecord.searchTypePlaceholder')}
       isLoading={isLoadingTypes}
-      loadingText="Loading types..."
+      loadingText={t('vesselRecord.loadingTypes')}
       disabled={isSubmitting}
     />
   );
 }
-

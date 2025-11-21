@@ -1,6 +1,7 @@
 ﻿import { UseFormReturn } from 'react-hook-form';
 import { FormInputField, FormFieldSet } from '@/presentation/components/shared/FormFields';
 import { VesselTypeValidationData } from 'modules/vessel-type';
+import { useTranslation } from 'react-i18next';
 
 interface VesselTypeFormFieldsProps {
   form: UseFormReturn<VesselTypeValidationData>;
@@ -18,12 +19,13 @@ export function VesselTypeFormFields({ form, isSubmitting }: VesselTypeFormField
 }
 
 function VesselTypeBasicFields({ form, isSubmitting }: VesselTypeFormFieldsProps) {
+  const { t } = useTranslation();
   return (
     <>
       <FormInputField
         control={form.control}
         name="name"
-        label="Name"
+        label={t('vesselType.fields.name')}
         required
         disabled={isSubmitting}
       />
@@ -31,7 +33,7 @@ function VesselTypeBasicFields({ form, isSubmitting }: VesselTypeFormFieldsProps
       <FormInputField
         control={form.control}
         name="description"
-        label="Description"
+        label={t('vesselType.fields.description')}
         required
         rows={2}
         disabled={isSubmitting}
@@ -41,13 +43,14 @@ function VesselTypeBasicFields({ form, isSubmitting }: VesselTypeFormFieldsProps
 }
 
 function VesselTypeDimensionsFields({ form, isSubmitting }: VesselTypeFormFieldsProps) {
+  const { t } = useTranslation();
   return (
-    <FormFieldSet legend="Dimensions" className="bg-gray-50">
+    <FormFieldSet legend={t('vesselType.legends.dimensions')} className="bg-gray-50">
       <div className="grid grid-cols-3 gap-4">
         <FormInputField
           control={form.control}
           name="length"
-          label="Length (m)"
+          label={t('vesselType.fields.length')}
           type="number"
           required
           disabled={isSubmitting}
@@ -55,7 +58,7 @@ function VesselTypeDimensionsFields({ form, isSubmitting }: VesselTypeFormFields
         <FormInputField
           control={form.control}
           name="beam"
-          label="Beam (m)"
+          label={t('vesselType.fields.beam')}
           type="number"
           required
           disabled={isSubmitting}
@@ -63,7 +66,7 @@ function VesselTypeDimensionsFields({ form, isSubmitting }: VesselTypeFormFields
         <FormInputField
           control={form.control}
           name="draft"
-          label="Draft (m)"
+          label={t('vesselType.fields.draft')}
           type="number"
           required
           disabled={isSubmitting}
@@ -74,13 +77,14 @@ function VesselTypeDimensionsFields({ form, isSubmitting }: VesselTypeFormFields
 }
 
 function VesselTypeCargoConfigFields({ form, isSubmitting }: VesselTypeFormFieldsProps) {
+  const { t } = useTranslation();
   return (
-    <FormFieldSet legend="Cargo Configuration" className="bg-gray-50">
+    <FormFieldSet legend={t('vesselType.legends.cargoConfiguration')} className="bg-gray-50">
       <div className="grid grid-cols-4 gap-4">
         <FormInputField
           control={form.control}
           name="maxNumberOfRows"
-          label="Number of Rows"
+          label={t('vesselType.fields.rows')}
           type="number"
           required
           disabled={isSubmitting}
@@ -88,7 +92,7 @@ function VesselTypeCargoConfigFields({ form, isSubmitting }: VesselTypeFormField
         <FormInputField
           control={form.control}
           name="maxNumberOfBays"
-          label="Number of Bays"
+          label={t('vesselType.fields.bays')}
           type="number"
           required
           disabled={isSubmitting}
@@ -96,7 +100,7 @@ function VesselTypeCargoConfigFields({ form, isSubmitting }: VesselTypeFormField
         <FormInputField
           control={form.control}
           name="maxNumberOfTiers"
-          label="Number of Tiers"
+          label={t('vesselType.fields.tiers')}
           type="number"
           required
           disabled={isSubmitting}
@@ -104,7 +108,7 @@ function VesselTypeCargoConfigFields({ form, isSubmitting }: VesselTypeFormField
         <FormInputField
           control={form.control}
           name="capacity"
-          label="Capacity (TEU)"
+          label={t('vesselType.fields.capacity')}
           type="number"
           required
           disabled={isSubmitting}
@@ -113,4 +117,3 @@ function VesselTypeCargoConfigFields({ form, isSubmitting }: VesselTypeFormField
     </FormFieldSet>
   );
 }
-

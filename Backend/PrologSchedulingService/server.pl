@@ -201,25 +201,25 @@ build_heuristic_response(DateStr, VesselCount, _DockCount, _CraneCount, _StaffCo
         ;   DayIndex is DayNum
         ),
         day_number_to_name(DayIndex, DayName),
-        
+
         % Coletar todos os vessels
         findall(vessel(V, Arr, Dep, UC, LC, UH, LH, Dock), vessel(V, Arr, Dep, UC, LC, UH, LH, Dock), Vessels),
-        
+
         % Executar o novo scheduler que encontra a menor janela possível
         schedule_all_vessels(Vessels, DayName, Results),
-        
+
         % Converter resultados para formato de Tasks
         findall(Task, (
             member(Result, Results),
             result_to_task(DateStr, Result, Task)
         ), Tasks),
-        
+
         % Coletar mensagens de erro
         findall(Msg, (
             member(message(Reason, VId), Results),
             format(atom(Msg), '~w: ~w', [VId, Reason])
         ), ErrorMessages),
-        
+
         (   Tasks = []
         ->  (   ErrorMessages \= []
             ->  join_reasons(ErrorMessages, ErrorText),
@@ -228,7 +228,7 @@ build_heuristic_response(DateStr, VesselCount, _DockCount, _CraneCount, _StaffCo
             ),
             append_message_notes(Message, Blockers, [], FinalMessage)
         ;   length(Tasks, TaskCount),
-            
+
             % Calcular atrasos (vessels que começaram depois do ETD desejado)
             findall(DelayInfo, (
                 member(Result, Results),
@@ -239,7 +239,7 @@ build_heuristic_response(DateStr, VesselCount, _DockCount, _CraneCount, _StaffCo
                 DelayInfo = VId-Delay
             ), DelayedVessels),
             length(DelayedVessels, DelayCount),
-            
+
             (   ErrorMessages \= []
             ->  length(ErrorMessages, ErrorCount),
                 format(atom(Base), 'Heuristic plan with ~w operations (~w vessels not scheduled).',
@@ -272,7 +272,7 @@ build_optimal_response(DateStr, VesselCount, _DockCount, _CraneCount, _StaffCoun
         ;   DayIndex is DayNum
         ),
         day_number_to_name(DayIndex, DayName),
-        
+
         % Executar o scheduler optimal
         (   find_optimal_schedule(DayName, OptimalAllocations, MinDelay)
         ->  format(user_error, '[INFO] Optimal schedule found with total delay: ~w~n', [MinDelay]),
@@ -281,7 +281,7 @@ build_optimal_response(DateStr, VesselCount, _DockCount, _CraneCount, _StaffCoun
                 member(Result, OptimalAllocations),
                 result_to_task(DateStr, Result, Task)
             ), Tasks),
-            
+
             length(Tasks, TaskCount),
             format(atom(BaseMessage), 'Optimal plan generated with ~w operations. Total Delay: ~w hours.', [TaskCount, MinDelay]),
             append_message_notes(BaseMessage, Blockers, [], Message)
@@ -327,7 +327,7 @@ result_to_task(DateStr, alloc(VesselId, DockId, CraneId, StaffId, StorageId, Sta
     EndStamp is MidnightStamp + (EndH * 3600),
     format_time(atom(Start), '%FT%T%:z', StartStamp),
     format_time(atom(End), '%FT%T%:z', EndStamp),
-    
+
     % Usar storage area alocada, com fallback para lookup
     (   StorageId \= 'STORAGE-DEFAULT'
     ->  (   available_storage(StorageId, Location)
@@ -339,7 +339,7 @@ result_to_task(DateStr, alloc(VesselId, DockId, CraneId, StaffId, StorageId, Sta
         ;   StorageLabel = "General Storage"
         )
     ),
-    
+
     Task = _{
         vesselId: VesselId,
         start: Start,
@@ -381,7 +381,7 @@ webapi_base_url('http://localhost:5000').
 get_auth_header_option(Opt) :-
     (   forwarded_auth(Bearer), Bearer \= ''
     ->  Opt = [request_header('Authorization'=Bearer)]
-    ;   getenv('PROLOG_WEB
+    ;   getenv('PROLOG_WEBAPI_TOKEN', Token), Token = ''
     ->  format(atom(Bearer2), 'Bearer ~w', [Token]),
         Opt = [request_header('Authorization'=Bearer2)]
     ;   Opt = []
@@ -790,7 +790,7 @@ visit_identifier(VisitDict, IdAtom) :-
 visit_to_vessel_fact(VisitDict, DateStr, vessel(IdAtom, ArrivalH, DepartureH, UnloadContainers, LoadContainers, UnloadHours, LoadHours, AssignedDockId)) :-
     % extract fields with tolerant key names (try várias variantes comuns)
     visit_identifier(VisitDict, IdAtom),
-    
+
     % Extrair doca pré-atribuída (sempre existe para vessel visits aprovados)
     ( get_dict(assignedDockId, VisitDict, DockId)
     ; get_dict('AssignedDockId', VisitDict, DockId)
@@ -835,7 +835,7 @@ visit_to_vessel_fact(VisitDict, DateStr, vessel(IdAtom, ArrivalH, DepartureH, Un
     ; Manifests = []
     ),
     compute_container_counts(Manifests, UnloadContainers, LoadContainers),
-    
+
     % Compute operation hours based on default crane capacity (will be recalculated by scheduler with actual crane)
     DefaultCapacity = 30,
     UnloadHours is max(1, ceiling(UnloadContainers / DefaultCapacity)),
