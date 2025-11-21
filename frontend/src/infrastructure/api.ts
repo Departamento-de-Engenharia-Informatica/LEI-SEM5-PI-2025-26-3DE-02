@@ -1,7 +1,8 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios'
 import { AuthResponse, RefreshTokenRequest, TokenData } from '@/domain/auth/entities/User'
+import { getApiBaseUrl } from '@/config/environment'
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api'
+const API_BASE = getApiBaseUrl()
 
 const STORAGE_TOKEN_KEY = 'auth_tokens'
 const STORAGE_USER_KEY = 'auth_user'

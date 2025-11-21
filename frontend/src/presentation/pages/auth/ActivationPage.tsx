@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/presentation/hooks/auth/useAuth';
 import { LoadingSpinner } from '@/presentation/components/ui/loading-spinner';
 import api from '@/infrastructure/api';
+import { getApiBaseUrl } from '@/config/environment';
 
 const ActivationPage: React.FC = () => {
   const navigate = useNavigate();
@@ -34,7 +35,7 @@ const ActivationPage: React.FC = () => {
 
         // Redirect to Google login with state containing the activation token
         // The token will be used after Google authentication to complete activation
-        const authUrl = `${import.meta.env.VITE_API_BASE_URL}/auth/login/google?state=${encodeURIComponent(
+        const authUrl = `${getApiBaseUrl()}/auth/login/google?state=${encodeURIComponent(
           JSON.stringify({ activationToken: token, userId, email })
         )}`;
 
