@@ -53,13 +53,11 @@ jobs:
         Authentication__Google__ClientSecret=${{ secrets.GOOGLE_CLIENT_SECRET }}
         Authentication__Jwt__SecretKey=${{ secrets.JWT_SECRET }}
         Authentication__ServiceAccount__ClientSecret=${{ secrets.SERVICE_ACCOUNT_CLIENT_SECRET }}
-        PUBLIC_ORIGIN=https://api.freeportmalta.xyz
-        PUBLIC_ORIGIN_PROLOG=https://scheduling.freeportmalta.xyz
-        VITE_API_BASE_URL=https://api.freeportmalta.xyz
-        VITE_PROLOG_API_URL=https://scheduling.freeportmalta.xyz
-        AppUrls__FrontendUrl=https://www.freeportmalta.xyz
-        AppUrls__BackendUrl=https://api.freeportmalta.xyz
-        ASPNETCORE_URLS=http://0.0.0.0:8080
+        PUBLIC_ORIGIN=${{ secrets.PUBLIC_ORIGIN }}
+        PUBLIC_ORIGIN_PROLOG=${{ secrets.PUBLIC_ORIGIN_PROLOG }}
+        VITE_API_BASE_URL=${{ secrets.PUBLIC_ORIGIN }}
+        VITE_PROLOG_API_URL=${{ secrets.PUBLIC_ORIGIN_PROLOG }}
+        ASPNETCORE_URLS=${{ secrets.ASPNETCORE_URLS }}
         EOF
 
         docker compose down
