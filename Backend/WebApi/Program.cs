@@ -71,7 +71,8 @@ var builder = WebApplication.CreateBuilder(args);
         {
             policy.WithOrigins(appUrlSettings.FrontendUrl)
                 .AllowAnyHeader()
-                .AllowAnyMethod();
+                .AllowAnyMethod()
+                .AllowCredentials();
         });
     });
     
@@ -200,6 +201,8 @@ var app = builder.Build();
     app.UseStaticFiles();
     
     app.UseCors("AllowFrontend");
+    
+    app.UseRouting();
     
     app.UseAuthentication();
     app.UseMiddleware<AuthenticationMiddleware>();

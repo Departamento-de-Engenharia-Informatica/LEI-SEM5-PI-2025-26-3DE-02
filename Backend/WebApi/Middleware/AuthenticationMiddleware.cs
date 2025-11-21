@@ -7,6 +7,13 @@ public class AuthenticationMiddleware(RequestDelegate next, ILogger<Authenticati
 {
     public async Task InvokeAsync(HttpContext context, ITokenService tokenService)
     {
+        // Skip authentication for CORS preflight requests
+        if (context.Request.Method == "OPTIONS")
+        {
+            await next(context);
+            return;
+        }
+
         var endpoint = context.GetEndpoint();
         var skipAuth = endpoint?.Metadata.GetMetadata<SkipAuthenticationAttribute>() != null;
 
