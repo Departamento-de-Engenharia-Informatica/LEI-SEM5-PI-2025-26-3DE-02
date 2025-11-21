@@ -172,7 +172,7 @@ function VesselVisitTableRow({
       {userRole && (
         <TableCell>
           <div className="flex gap-1">
-            {canManage && isInProgress && (
+            {canManage && (isInProgress) && (
               <>
                 <Button
                   variant="default"

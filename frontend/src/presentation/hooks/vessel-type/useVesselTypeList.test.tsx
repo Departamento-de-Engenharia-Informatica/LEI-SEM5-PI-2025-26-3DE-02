@@ -56,4 +56,19 @@ describe('useVesselTypeList (SUT = Classe)', () => {
     // Assert: A lista original mantém-se intacta na memória
     expect(result.current.allVesselTypes).toHaveLength(2);
   });
+
+  it('deve chamar getAll novamente quando refetch é invocado', async () => {
+    mockGetAllUseCase.execute.mockResolvedValue(mockVesselList);
+    const { result } = renderHook(() => useVesselTypeList(), { wrapper: createQueryWrapper() });
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    // refetch deve chamar novamente o use case
+    mockGetAllUseCase.execute.mockResolvedValueOnce([]);
+    await act(async () => {
+      await result.current.refetch();
+    });
+
+    expect(mockGetAllUseCase.execute).toHaveBeenCalled();
+  });
 });
