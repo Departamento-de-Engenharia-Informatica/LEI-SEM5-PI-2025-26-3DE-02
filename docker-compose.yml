@@ -26,6 +26,11 @@ services:
       - Authentication__ServiceAccount__Email=${Authentication__ServiceAccount__Email:-scheduling@localhost}
       - Authentication__ServiceAccount__Role=${Authentication__ServiceAccount__Role:-LogisticsOperator}
       - PUBLIC_ORIGIN=${PUBLIC_ORIGIN:-http://10.9.10.25:5000}
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
     restart: always
 
   backend-prolog:
@@ -34,6 +39,11 @@ services:
       - "5182:5182"
     environment:
       - PUBLIC_ORIGIN=${PUBLIC_ORIGIN_PROLOG:-http://10.9.10.25:5182}
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
     restart: always
 
   frontend:
@@ -46,6 +56,11 @@ services:
       - "80:80"
     depends_on:
       - backend-dotnet
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
     restart: always
 
   cloudflared:
@@ -56,4 +71,9 @@ services:
       - backend-dotnet
       - backend-prolog
       - frontend
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "5m"
+        max-file: "2"
     restart: always
