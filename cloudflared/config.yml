@@ -1,0 +1,22 @@
+tunnel: 96ea6992-c5e3-4e0c-9cc4-1c93b4416b39
+credentials-file: /etc/cloudflared/credentials.json
+
+ingress:
+  # Frontend (acessível via www)
+  - hostname: www.freeportmalta.xyz
+    service: http://frontend:80
+  
+  # Frontend (fallback para raiz, caso o DNS permita no futuro)
+  - hostname: freeportmalta.xyz
+    service: http://frontend:80
+
+  # Backend API
+  - hostname: api.freeportmalta.xyz
+    service: http://backend-dotnet:8080
+
+  # Prolog Scheduling Service
+  - hostname: scheduling.freeportmalta.xyz
+    service: http://backend-prolog:5182
+
+  # Catch-all para 404
+  - service: http_status:404

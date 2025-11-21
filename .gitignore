@@ -81,3 +81,9 @@ __pycache__/
 # Ignore backend WebApi local appsettings
 Backend/WebApi/appsettings.json
 Backend/SchedulingService/appsettings.json
+
+# Cloudflare Tunnel credentials (sensitive)
+cloudflared/credentials.json
+cloudflared/*.json
+!cloudflared/config.yml
+
