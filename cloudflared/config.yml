@@ -4,19 +4,19 @@ credentials-file: /etc/cloudflared/credentials.json
 ingress:
   # Frontend (acessível via www)
   - hostname: www.freeportmalta.xyz
-    service: http://frontend:80
+    service: http://localhost:80
   
-  # Frontend (fallback para raiz, caso o DNS permita no futuro)
+  # Frontend (fallback para raiz)
   - hostname: freeportmalta.xyz
-    service: http://frontend:80
+    service: http://localhost:80
 
-  # Backend API
+  # Backend API (.NET - porta 5000 no host)
   - hostname: api.freeportmalta.xyz
-    service: http://backend-dotnet:8080
+    service: http://localhost:5000
 
-  # Prolog Scheduling Service
+  # Prolog Scheduling Service (porta 5182 no host)
   - hostname: scheduling.freeportmalta.xyz
-    service: http://backend-prolog:5182
+    service: http://localhost:5182
 
   # Catch-all para 404
   - service: http_status:404

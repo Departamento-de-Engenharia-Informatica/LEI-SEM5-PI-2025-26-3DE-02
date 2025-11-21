@@ -60,18 +60,8 @@ jobs:
         AppUrls__FrontendUrl=https://www.freeportmalta.xyz
         AppUrls__BackendUrl=https://api.freeportmalta.xyz
         ASPNETCORE_URLS=http://0.0.0.0:8080
-        TUNNEL_TOKEN=${{ secrets.CLOUDFLARE_TOKEN }}
+        TUNNEL_TOKEN=eyJhIjoiOGQyZWY0MjYzMWI5N2Y4NWZlNDUyZjZkZDVhZWYyZTUiLCJ0IjoiOTZlYTY5OTItYzVlMy00ZTBjLTljYzQtMWM5M2I0NDE2YjM5IiwicyI6IlpXSXlNRFExWm1NdFpEY3lNUzAwWXpsa0xUaGtOall0TXpVd04yRmlObVV5TVdFeCJ9
         EOF
-
-        echo "Writing cloudflared credentials"
-        mkdir -p cloudflared
-        cat > cloudflared/credentials.json <<'CREDS'
-        {
-          "AccountTag": "8d2ef42631b97f85fe452f6dd5aef2e5",
-          "TunnelSecret": "ZWIyMDQ1ZmMtZDcyMS00YzlkLThkN2YtMzUwN2FiNmUyMWEx",
-          "TunnelID": "96ea6992-c5e3-4e0c-9cc4-1c93b4416b39"
-        }
-        CREDS
 
         docker compose down
         docker compose --env-file .env up -d --build
@@ -89,4 +79,3 @@ jobs:
 
         echo "=== Cleaning up secrets ==="
         rm -f .env
-        rm -f cloudflared/credentials.json
