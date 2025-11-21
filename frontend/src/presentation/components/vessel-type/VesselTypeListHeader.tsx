@@ -1,5 +1,6 @@
 ﻿import { Layers } from 'lucide-react';
 import { EntityListHeader } from '@/presentation/components/shared/EntityListHeader';
+import { useTranslation } from 'react-i18next';
 
 interface VesselTypeListHeaderProps {
   searchQuery: string;
@@ -12,15 +13,16 @@ export function VesselTypeListHeader({
   onSearchChange,
   onAdd,
 }: VesselTypeListHeaderProps) {
+  const { t } = useTranslation();
   return (
     <EntityListHeader
-      title="Vessel Type Management"
-      description="Monitor and manage all vessel type operations"
+      title={t('vesselType.title')}
+      description={t('vesselType.description')}
       searchQuery={searchQuery}
       onSearchChange={onSearchChange}
       onAdd={onAdd}
-      addButtonText="Register Vessel Type"
-      searchPlaceholder="Search by name or description..."
+      addButtonText={t('vesselType.add')}
+      searchPlaceholder={t('vesselType.searchPlaceholder')}
       icon={Layers}
     />
   );
@@ -28,5 +30,3 @@ export function VesselTypeListHeader({
 
 // Ensure this file is treated as a module
 export {};
-
-

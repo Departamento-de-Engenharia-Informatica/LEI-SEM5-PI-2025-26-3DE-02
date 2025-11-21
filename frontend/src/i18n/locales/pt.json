@@ -46,5 +46,104 @@
     "select_label": "Selecionar idioma",
     "en": "Inglês",
     "pt": "Português"
+  },
+  "common": {
+    "saveChanges": "Guardar alterações",
+    "cancel": "Cancelar",
+    "create": "Criar",
+    "na": "N/D"
+  },
+  "vesselRecord": {
+    "title": "Gestão de Registos de Embarcações",
+    "description": "Monitorizar e gerir todas as operações de registos de embarcações",
+    "add": "Registar Embarcação",
+    "searchPlaceholder": "Pesquisar por número IMO, nome ou operador...",
+    "noRecords": "Nenhum registo de embarcação encontrado",
+    "editTitle": "Editar Registo de Embarcação",
+    "createTitle": "Criar Registo de Embarcação",
+    "editDescription": "Atualizar detalhes do registo de embarcação",
+    "createDescription": "Introduza os detalhes para registar um novo registo de embarcação",
+    "selectTypePlaceholder": "Selecione um Tipo de Embarcação",
+    "searchTypePlaceholder": "Pesquisar por Id, nome ou descrição...",
+    "loadingTypes": "A carregar tipos...",
+    "fields": {
+      "imo": "Número IMO (6 dígitos)",
+      "name": "Nome",
+      "owner": "Proprietário da Embarcação",
+      "operator": "Operador da Embarcação",
+      "length": "Comprimento (m)",
+      "beam": "Boca (m)",
+      "draft": "Calado (m)",
+      "type": "Tipo de Embarcação"
+    },
+    "table": {
+      "imo": "Número IMO",
+      "name": "Nome",
+      "owner": "Proprietário",
+      "operator": "Operador",
+      "length": "Comprimento (m)",
+      "beam": "Boca (m)",
+      "draft": "Calado (m)",
+      "type": "Tipo"
+    },
+    "placeholders": {
+      "imo": "ex. 123456",
+      "name": "Insira o nome da embarcação",
+      "owner": "Insira o proprietário",
+      "operator": "Insira o operador",
+      "length": "Comprimento em metros",
+      "beam": "Boca em metros",
+      "draft": "Calado em metros"
+    },
+    "legends": {
+      "dimensions": "Dimensões"
+    }
+  },
+  "vesselType": {
+    "title": "Gestão de Tipos de Embarcações",
+    "description": "Monitorizar e gerir todas as operações de tipos de embarcações",
+    "add": "Registar Tipo de Embarcação",
+    "searchPlaceholder": "Pesquisar por nome ou descrição...",
+    "create": "Criar Tipo",
+    "createTitle": "Criar Tipo de Embarcações",
+    "editTitle": "Editar Tipo de Embarcações",
+    "createDescription": "Introduza detalhes para registar um novo tipo de embarcação",
+    "editDescription": "Atualizar detalhes do tipo de embarcação",
+    "fields": {
+      "name": "Nome",
+      "description": "Descrição",
+      "length": "Comprimento (m)",
+      "beam": "Boca (m)",
+      "draft": "Calado (m)",
+      "rows": "Número de Fileiras",
+      "bays": "Número de Baias",
+      "tiers": "Número de Camadas",
+      "capacity": "Capacidade (TEU)"
+    },
+    "noRecords": "Nenhum tipo de embarcação encontrado",
+    "table": {
+      "name": "Nome",
+      "description": "Descrição",
+      "capacity": "Capacidade (TEU)",
+      "length": "Comprimento (m)",
+      "beam": "Boca (m)",
+      "draft": "Calado (m)",
+      "configuration": "Configuração"
+    },
+    "placeholders": {
+      "name": "Insira o nome do tipo",
+      "description": "Insira uma breve descrição",
+      "length": "Comprimento em metros",
+      "beam": "Boca em metros",
+      "draft": "Calado em metros",
+      "rows": "ex. 10",
+      "bays": "ex. 20",
+      "tiers": "ex. 5",
+      "capacity": "Capacidade em TEU"
+    },
+    "legends": {
+      "dimensions": "Dimensões",
+      "cargoConfiguration": "Configuração de Carga"
+    }
   }
 }

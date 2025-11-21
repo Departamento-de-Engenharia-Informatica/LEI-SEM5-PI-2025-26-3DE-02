@@ -1,5 +1,6 @@
 ﻿import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/presentation/components/ui/table';
 import { VesselRecord } from '@/modules/vessel-record';
+import { useTranslation } from 'react-i18next';
 
 interface VesselRecordTableProps {
   vesselRecords: VesselRecord[];
@@ -7,6 +8,7 @@ interface VesselRecordTableProps {
 }
 
 export function VesselRecordTable({ vesselRecords, onRowClick }: VesselRecordTableProps) {
+  const { t } = useTranslation();
   if (vesselRecords.length === 0) {
     return (
       <div className="rounded-md border">
@@ -15,7 +17,7 @@ export function VesselRecordTable({ vesselRecords, onRowClick }: VesselRecordTab
           <TableBody>
             <TableRow>
               <TableCell colSpan={8} className="text-center text-muted-foreground">
-                No vessel records found
+                {t('vesselRecord.noRecords')}
               </TableCell>
             </TableRow>
           </TableBody>
@@ -43,17 +45,18 @@ export function VesselRecordTable({ vesselRecords, onRowClick }: VesselRecordTab
 }
 
 function VesselRecordTableHeader() {
+  const { t } = useTranslation();
   return (
     <TableHeader>
       <TableRow>
-        <TableHead>IMO Number</TableHead>
-        <TableHead>Name</TableHead>
-        <TableHead>Vessel Owner</TableHead>
-        <TableHead>Vessel Operator</TableHead>
-        <TableHead>Length (m)</TableHead>
-        <TableHead>Beam (m)</TableHead>
-        <TableHead>Draft (m)</TableHead>
-        <TableHead>Vessel Type</TableHead>
+        <TableHead>{t('vesselRecord.table.imo')}</TableHead>
+        <TableHead>{t('vesselRecord.table.name')}</TableHead>
+        <TableHead>{t('vesselRecord.table.owner')}</TableHead>
+        <TableHead>{t('vesselRecord.table.operator')}</TableHead>
+        <TableHead>{t('vesselRecord.table.length')}</TableHead>
+        <TableHead>{t('vesselRecord.table.beam')}</TableHead>
+        <TableHead>{t('vesselRecord.table.draft')}</TableHead>
+        <TableHead>{t('vesselRecord.table.type')}</TableHead>
       </TableRow>
     </TableHeader>
   );
@@ -83,4 +86,3 @@ function VesselRecordTableRow({ vesselRecord, onClick }: VesselRecordTableRowPro
     </TableRow>
   );
 }
-

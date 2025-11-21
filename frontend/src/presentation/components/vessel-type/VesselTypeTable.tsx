@@ -1,5 +1,6 @@
 ﻿import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/presentation/components/ui/table';
 import { VesselType } from 'modules/vessel-type';
+import { useTranslation } from 'react-i18next';
 
 interface VesselTypeTableProps {
   vesselTypes: VesselType[];
@@ -7,6 +8,7 @@ interface VesselTypeTableProps {
 }
 
 export function VesselTypeTable({ vesselTypes, onRowClick }: VesselTypeTableProps) {
+  const { t } = useTranslation();
   if (vesselTypes.length === 0) {
     return (
       <div className="rounded-md border">
@@ -15,7 +17,7 @@ export function VesselTypeTable({ vesselTypes, onRowClick }: VesselTypeTableProp
           <TableBody>
             <TableRow>
               <TableCell colSpan={7} className="text-center text-muted-foreground">
-                No vessel types found
+                {t('vesselType.noRecords', 'No vessel types found')}
               </TableCell>
             </TableRow>
           </TableBody>
@@ -43,16 +45,17 @@ export function VesselTypeTable({ vesselTypes, onRowClick }: VesselTypeTableProp
 }
 
 function VesselTypeTableHeader() {
+  const { t } = useTranslation();
   return (
     <TableHeader>
       <TableRow>
-        <TableHead>Name</TableHead>
-        <TableHead>Description</TableHead>
-        <TableHead>Capacity (TEU)</TableHead>
-        <TableHead>Length (m)</TableHead>
-        <TableHead>Beam (m)</TableHead>
-        <TableHead>Draft (m)</TableHead>
-        <TableHead>Configuration</TableHead>
+        <TableHead>{t('vesselType.table.name')}</TableHead>
+        <TableHead>{t('vesselType.table.description')}</TableHead>
+        <TableHead>{t('vesselType.table.capacity')}</TableHead>
+        <TableHead>{t('vesselType.table.length')}</TableHead>
+        <TableHead>{t('vesselType.table.beam')}</TableHead>
+        <TableHead>{t('vesselType.table.draft')}</TableHead>
+        <TableHead>{t('vesselType.table.configuration')}</TableHead>
       </TableRow>
     </TableHeader>
   );
@@ -64,6 +67,7 @@ interface VesselTypeTableRowProps {
 }
 
 function VesselTypeTableRow({ vesselType, onClick }: VesselTypeTableRowProps) {
+  const { t } = useTranslation();
   const configuration = `${vesselType.maxNumberOfBays}×${vesselType.maxNumberOfRows}×${vesselType.maxNumberOfTiers}`;
 
   return (
@@ -77,8 +81,9 @@ function VesselTypeTableRow({ vesselType, onClick }: VesselTypeTableRowProps) {
       <TableCell>{vesselType.length}</TableCell>
       <TableCell>{vesselType.beam}</TableCell>
       <TableCell>{vesselType.draft}</TableCell>
-      <TableCell className="text-muted-foreground">{configuration}</TableCell>
+      <TableCell className="text-muted-foreground">
+        {configuration || t('common.na')}
+      </TableCell>
     </TableRow>
   );
 }
-

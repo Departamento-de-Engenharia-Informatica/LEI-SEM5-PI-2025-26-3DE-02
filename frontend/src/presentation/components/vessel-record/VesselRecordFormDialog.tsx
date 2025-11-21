@@ -2,6 +2,7 @@
 import { useVesselRecordForm, VesselRecord } from '@/modules/vessel-record';
 import { FormActions } from '@/presentation/components/shared/FormActions';
 import { VesselRecordFormFields } from '@/presentation/components/vessel-record/VesselRecordFormFields';
+import { useTranslation } from 'react-i18next';
 
 interface VesselRecordFormDialogProps {
   open: boolean;
@@ -14,6 +15,7 @@ export function VesselRecordFormDialog({
   onOpenChange,
   vesselRecord,
 }: VesselRecordFormDialogProps) {
+  const { t } = useTranslation();
   const { form, handleSubmit, isSubmitting, isEditing } = useVesselRecordForm({
     vesselRecord,
     onSuccess: () => onOpenChange(false),
@@ -24,9 +26,11 @@ export function VesselRecordFormDialog({
     <EntityDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={isEditing ? 'Edit Vessel Record' : 'Create Vessel Record'}
+      title={isEditing ? t('vesselRecord.editTitle') : t('vesselRecord.createTitle')}
       description={
-        isEditing ? 'Update vessel record details' : 'Enter details to register a new vessel record'
+        isEditing
+          ? t('vesselRecord.editDescription')
+          : t('vesselRecord.createDescription')
       }
       form={form}
       onSubmit={handleSubmit}
@@ -36,7 +40,7 @@ export function VesselRecordFormDialog({
       <FormActions
         isSubmitting={isSubmitting}
         onCancel={() => onOpenChange(false)}
-        submitText={isEditing ? 'Save Changes' : 'Register Vessel'}
+        submitText={isEditing ? t('common.saveChanges') : t('vesselRecord.add')}
       />
     </EntityDialog>
   );

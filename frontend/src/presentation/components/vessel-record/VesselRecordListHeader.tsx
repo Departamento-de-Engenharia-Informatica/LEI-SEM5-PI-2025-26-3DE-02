@@ -1,5 +1,6 @@
 ﻿import { Ship } from 'lucide-react';
 import { EntityListHeader } from '@/presentation/components/shared/EntityListHeader';
+import { useTranslation } from 'react-i18next';
 
 interface VesselRecordListHeaderProps {
   searchQuery: string;
@@ -12,17 +13,17 @@ export function VesselRecordListHeader({
   onSearchChange,
   onAdd,
 }: VesselRecordListHeaderProps) {
+  const { t } = useTranslation();
   return (
     <EntityListHeader
-      title="Vessel Record Management"
-      description="Monitor and manage all vessel records operations"
+      title={t('vesselRecord.title')}
+      description={t('vesselRecord.description')}
       searchQuery={searchQuery}
       onSearchChange={onSearchChange}
       onAdd={onAdd}
-      addButtonText="Register Vessel"
-      searchPlaceholder="Search by IMO number, name, or operator..."
+      addButtonText={t('vesselRecord.add')}
+      searchPlaceholder={t('vesselRecord.searchPlaceholder')}
       icon={Ship}
     />
   );
 }
-

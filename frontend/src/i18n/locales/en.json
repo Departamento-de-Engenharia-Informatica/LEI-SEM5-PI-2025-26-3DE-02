@@ -45,5 +45,101 @@
     "select_label": "Select language",
     "en": "English",
     "pt": "Português"
+  },
+  "common": {
+    "saveChanges": "Save Changes",
+    "cancel": "Cancel",
+    "create": "Create",
+    "na": "N/A"
+  },
+  "vesselRecord": {
+    "title": "Vessel Record Management",
+    "description": "Monitor and manage all vessel records operations",
+    "add": "Register Vessel",
+    "searchPlaceholder": "Search by IMO number, name, or operator...",
+    "placeholders": {
+      "imo": "e.g. 123456",
+      "name": "Enter vessel name",
+      "owner": "Enter vessel owner",
+      "operator": "Enter vessel operator",
+      "length": "Length in meters",
+      "beam": "Beam in meters",
+      "draft": "Draft in meters"
+    },
+    "noRecords": "No vessel records found",
+    "editTitle": "Edit Vessel Record",
+    "createTitle": "Create Vessel Record",
+    "editDescription": "Update vessel record details",
+    "createDescription": "Enter details to register a new vessel record",
+    "selectTypePlaceholder": "Select a Vessel Type",
+    "searchTypePlaceholder": "Search by Id, name or description...",
+    "loadingTypes": "Loading types...",
+    "fields": {
+      "imo": "IMO Number (6 digits)",
+      "name": "Name",
+      "owner": "Vessel Owner",
+      "operator": "Vessel Operator",
+      "length": "Length (m)",
+      "beam": "Beam (m)",
+      "draft": "Draft (m)",
+      "type": "Vessel Type"
+    },
+    "table": {
+      "imo": "IMO Number",
+      "name": "Name",
+      "owner": "Vessel Owner",
+      "operator": "Vessel Operator",
+      "length": "Length (m)",
+      "beam": "Beam (m)",
+      "draft": "Draft (m)",
+      "type": "Vessel Type"
+    }
+  },
+  "vesselType": {
+    "title": "Vessel Type Management",
+    "description": "Monitor and manage all vessel type operations",
+    "add": "Register Vessel Type",
+    "searchPlaceholder": "Search by name or description...",
+    "create": "Create Type",
+    "createTitle": "Create Vessel Type",
+    "editTitle": "Edit Vessel Type",
+    "createDescription": "Enter details to register a new vessel type",
+    "editDescription": "Update vessel type details",
+    "fields": {
+      "name": "Name",
+      "description": "Description",
+      "length": "Length (m)",
+      "beam": "Beam (m)",
+      "draft": "Draft (m)",
+      "rows": "Number of Rows",
+      "bays": "Number of Bays",
+      "tiers": "Number of Tiers",
+      "capacity": "Capacity (TEU)"
+    },
+    "placeholders": {
+      "name": "Enter type name",
+      "description": "Enter a short description",
+      "length": "Length in meters",
+      "beam": "Beam in meters",
+      "draft": "Draft in meters",
+      "rows": "e.g. 10",
+      "bays": "e.g. 20",
+      "tiers": "e.g. 5",
+      "capacity": "Capacity in TEU"
+    },
+    "noRecords": "No vessel types found",
+    "table": {
+      "name": "Name",
+      "description": "Description",
+      "capacity": "Capacity (TEU)",
+      "length": "Length (m)",
+      "beam": "Beam (m)",
+      "draft": "Draft (m)",
+      "configuration": "Configuration"
+    },
+    "legends": {
+      "dimensions": "Dimensions",
+      "cargoConfiguration": "Cargo Configuration"
+    }
   }
 }

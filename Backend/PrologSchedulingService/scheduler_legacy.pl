@@ -38,20 +38,20 @@ find_optimal_schedule(Day, _OptimalAllocations, _MinDelay) :-
     % Initialize best solution with a very high delay
     retractall(shortest_delay(_,_)),
     asserta(shortest_delay([], 1000000)),
-    
+
     % Get all vessels
-    findall(vessel(Id, Arr, Dep, UC, LC, UH, LH, Dock), 
-            vessel(Id, Arr, Dep, UC, LC, UH, LH, Dock), 
+    findall(vessel(Id, Arr, Dep, UC, LC, UH, LH, Dock),
+            vessel(Id, Arr, Dep, UC, LC, UH, LH, Dock),
             Vessels),
-            
+
     % Try all permutations
     permutation(Vessels, SeqVessels),
-    
+
     schedule_sequence(SeqVessels, Day, [], 0, Allocations, TotalDelay),
-    
+
     % Update best solution
     update_best_solution(Allocations, TotalDelay),
-    
+
     fail.
 
 find_optimal_schedule(_, OptimalAllocations, MinDelay) :-
@@ -71,24 +71,24 @@ schedule_sequence([Vessel|Rest], Day, Alloc, Delay, FinalAlloc, FinalDelay) :-
     % Pruning: if current delay already exceeds best found, stop
     shortest_delay(_, BestDelay),
     Delay < BestDelay,
-    
+
     % Find best slot for this vessel
     find_best_slot_for_vessel(Vessel, Day, Alloc, SlotAlloc, SlotDelay),
-    
+
     NewDelay is Delay + SlotDelay,
     append(SlotAlloc, Alloc, NewAlloc),
-    
+
     schedule_sequence(Rest, Day, NewAlloc, NewDelay, FinalAlloc, FinalDelay).
 
 % Find the earliest valid slot for a vessel
 find_best_slot_for_vessel(vessel(VesselId, ETA, DesiredDeparture, UnloadContainers, LoadContainers, _, _, AssignedDockId), Day, Allocations, SlotAlloc, Delay) :-
     TotalContainers is UnloadContainers + LoadContainers,
-    
+
     % Search for start time from ETA upwards
     % We limit the search horizon to avoid infinite loops (e.g., ETA + 48 hours)
     MaxStart is ETA + 48,
     between(ETA, MaxStart, Start),
-    
+
     % Try to find resources for this Start time
     % We need to determine Duration based on a chosen Crane
     available_crane(CraneId, _, RequiredQuals, Capacity),
@@ -96,33 +96,33 @@ find_best_slot_for_vessel(vessel(VesselId, ETA, DesiredDeparture, UnloadContaine
     ->  Duration is max(1, ceiling(TotalContainers / Capacity))
     ;   Duration = 1
     ),
-    
+
     End is Start + Duration,
-    
+
     % Check resources
     check_dock_available(AssignedDockId, Start, End, Allocations),
     check_crane_available(CraneId, Start, End, Allocations),
-    
+
     % Find qualified staff
     available_staff(StaffId, _, StaffQuals, StaffWindows),
     staff_has_qualifications(StaffQuals, RequiredQuals),
     staff_within_availability_window(Start, End, Day, StaffWindows),
     check_staff_available(StaffId, Start, End, Allocations),
-    
+
     % Find storage
     (   available_storage(StorageId, _),
         check_storage_available(StorageId, Start, End, Allocations)
     ->  true
     ;   StorageId = 'STORAGE-DEFAULT'
     ),
-    
+
     % If we got here, we found a valid slot!
     % Calculate delay
     (   End > DesiredDeparture
     ->  Delay is End - DesiredDeparture
     ;   Delay = 0
     ),
-    
+
     % Create allocation entries
     SlotAlloc = [
         alloc(VesselId, AssignedDockId, CraneId, StaffId, StorageId, Start, End),
