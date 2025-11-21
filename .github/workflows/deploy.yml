@@ -46,8 +46,25 @@ jobs:
     - uses: actions/checkout@v4
     - name: Build and Deploy with Docker Compose
       run: |
+        echo "Writing .env from repository secrets"
+        cat > .env <<EOF
+        ConnectionStrings__DefaultConnection=${{ secrets.DB_CONN }}
+        Authentication__Google__ClientId=${{ secrets.GOOGLE_CLIENT_ID }}
+        Authentication__Google__ClientSecret=${{ secrets.GOOGLE_CLIENT_SECRET }}
+        Authentication__Jwt__SecretKey=${{ secrets.JWT_SECRET }}
+        Authentication__ServiceAccount__ClientSecret=${{ secrets.SERVICE_ACCOUNT_CLIENT_SECRET }}
+        PUBLIC_ORIGIN=${{ secrets.PUBLIC_ORIGIN }}
+        PUBLIC_ORIGIN_PROLOG=${{ secrets.PUBLIC_ORIGIN_PROLOG }}
+        VITE_API_BASE_URL=${{ secrets.PUBLIC_ORIGIN }}
+        VITE_PROLOG_API_URL=${{ secrets.PUBLIC_ORIGIN_PROLOG }}
+        ASPNETCORE_URLS=${{ secrets.ASPNETCORE_URLS }}
+        EOF
+
         docker compose down
-        docker compose up -d --build
+        docker compose --env-file .env up -d --build
+
+        echo "Cleaning up .env"
+        rm -f .env
     - name: Verify Deployment
       run: |
         docker compose ps
