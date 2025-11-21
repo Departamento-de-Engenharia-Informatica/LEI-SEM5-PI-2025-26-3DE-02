@@ -9,9 +9,9 @@ services:
       - ASPNETCORE_ENVIRONMENT=Production
       - ASPNETCORE_URLS=${ASPNETCORE_URLS:-http://0.0.0.0:8080}
       - Urls=${Urls:-http://0.0.0.0:8080}
-      - ConnectionStrings__DefaultConnection=${ConnectionStrings__DefaultConnection}
-      - AppUrls__FrontendUrl=${AppUrls__FrontendUrl:-http://localhost:5173}
-      - AppUrls__BackendUrl=${AppUrls__BackendUrl:-http://localhost:5000}
+      - ConnectionStrings__DefaultConnection=${ConnectionStrings__DefaultConnection:-Server=vsgate-s1.dei.isep.ipp.pt,10318;Database=VesselTypeDb;User Id=sa;Password=xtbCdDwHaQ==Xm0a5;TrustServerCertificate=True;Encrypt=True;}
+      - AppUrls__FrontendUrl=${AppUrls__FrontendUrl:-https://www.freeportmalta.xyz}
+      - AppUrls__BackendUrl=${AppUrls__BackendUrl:-https://api.freeportmalta.xyz}
       - Authentication__Google__ClientId=${Authentication__Google__ClientId}
       - Authentication__Google__ClientSecret=${Authentication__Google__ClientSecret}
       - Authentication__Jwt__Issuer=${Authentication__Jwt__Issuer:-port-management-api}
