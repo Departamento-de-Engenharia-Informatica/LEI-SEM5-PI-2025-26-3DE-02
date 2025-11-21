@@ -9,9 +9,9 @@ services:
       - ASPNETCORE_ENVIRONMENT=Production
       - ASPNETCORE_URLS=${ASPNETCORE_URLS:-http://0.0.0.0:8080}
       - Urls=${Urls:-http://0.0.0.0:8080}
-      - ConnectionStrings__DefaultConnection=${ConnectionStrings__DefaultConnection:-Server=vsgate-s1.dei.isep.ipp.pt,10318;Database=VesselTypeDb;User Id=sa;Password=xtbCdDwHaQ==Xm0a5;TrustServerCertificate=True;Encrypt=True;}
-      - AppUrls__FrontendUrl=${AppUrls__FrontendUrl:-https://www.freeportmalta.xyz}
-      - AppUrls__BackendUrl=${AppUrls__BackendUrl:-https://api.freeportmalta.xyz}
+      - ConnectionStrings__DefaultConnection=${ConnectionStrings__DefaultConnection}
+      - AppUrls__FrontendUrl=${AppUrls__FrontendUrl:-http://localhost:5173}
+      - AppUrls__BackendUrl=${AppUrls__BackendUrl:-http://localhost:5000}
       - Authentication__Google__ClientId=${Authentication__Google__ClientId}
       - Authentication__Google__ClientSecret=${Authentication__Google__ClientSecret}
       - Authentication__Jwt__Issuer=${Authentication__Jwt__Issuer:-port-management-api}
@@ -26,11 +26,6 @@ services:
       - Authentication__ServiceAccount__Email=${Authentication__ServiceAccount__Email:-scheduling@localhost}
       - Authentication__ServiceAccount__Role=${Authentication__ServiceAccount__Role:-LogisticsOperator}
       - PUBLIC_ORIGIN=${PUBLIC_ORIGIN:-http://10.9.10.25:5000}
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
     restart: always
 
   backend-prolog:
@@ -39,41 +34,17 @@ services:
       - "5182:5182"
     environment:
       - PUBLIC_ORIGIN=${PUBLIC_ORIGIN_PROLOG:-http://10.9.10.25:5182}
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
     restart: always
 
   frontend:
-    build: 
-      context: ./frontend
-      args:
-        - VITE_API_BASE_URL=${VITE_API_BASE_URL:-https://api.freeportmalta.xyz/}
-        - VITE_PROLOG_API_URL=${VITE_PROLOG_API_URL:-https://scheduling.freeportmalta.xyz}
+    build: ./frontend
     ports:
       - "80:80"
+    environment:
+      - REACT_APP_API_BASE_URL=${REACT_APP_API_BASE_URL:-http://10.9.10.25:5000}
+      - REACT_APP_PROLOG_API_URL=${REACT_APP_PROLOG_API_URL:-http://10.9.10.25:5182}
+      - VITE_API_BASE_URL=${VITE_API_BASE_URL:-http://10.9.10.25:5000}
+      - VITE_PROLOG_API_URL=${VITE_PROLOG_API_URL:-http://10.9.10.25:5182}
     depends_on:
       - backend-dotnet
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
-    restart: always
-
-  cloudflared:
-    image: cloudflare/cloudflared:latest
-    command: tunnel --no-autoupdate run --token ${TUNNEL_TOKEN}
-    network_mode: host
-    depends_on:
-      - backend-dotnet
-      - backend-prolog
-      - frontend
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "5m"
-        max-file: "2"
     restart: always
