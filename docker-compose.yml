@@ -7,20 +7,58 @@ services:
       - "5000:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
-      # Configure database connection here if needed
-      # - ConnectionStrings__DefaultConnection=...
+      - ASPNETCORE_URLS=${ASPNETCORE_URLS:-http://0.0.0.0:8080}
+      - Urls=${Urls:-http://0.0.0.0:8080}
+      - ConnectionStrings__DefaultConnection=${ConnectionStrings__DefaultConnection}
+      - AppUrls__FrontendUrl=${AppUrls__FrontendUrl:-http://localhost:5173}
+      - AppUrls__BackendUrl=${AppUrls__BackendUrl:-http://localhost:5000}
+      - Authentication__Google__ClientId=${Authentication__Google__ClientId}
+      - Authentication__Google__ClientSecret=${Authentication__Google__ClientSecret}
+      - Authentication__Jwt__Issuer=${Authentication__Jwt__Issuer:-port-management-api}
+      - Authentication__Jwt__Audience=${Authentication__Jwt__Audience:-port-management-api}
+      - Authentication__Jwt__SecretKey=${Authentication__Jwt__SecretKey}
+      - Authentication__Jwt__ExpirationMinutes=${Authentication__Jwt__ExpirationMinutes:-30}
+      - Authentication__Jwt__RefreshTokenExpirationDays=${Authentication__Jwt__RefreshTokenExpirationDays:-30}
+      - Authentication__ServiceAccount__Enabled=${Authentication__ServiceAccount__Enabled:-true}
+      - Authentication__ServiceAccount__ClientId=${Authentication__ServiceAccount__ClientId:-scheduling-service}
+      - Authentication__ServiceAccount__ClientSecret=${Authentication__ServiceAccount__ClientSecret}
+      - Authentication__ServiceAccount__UserId=${Authentication__ServiceAccount__UserId:-scheduling-service}
+      - Authentication__ServiceAccount__Email=${Authentication__ServiceAccount__Email:-scheduling@localhost}
+      - Authentication__ServiceAccount__Role=${Authentication__ServiceAccount__Role:-LogisticsOperator}
+      - PUBLIC_ORIGIN=${PUBLIC_ORIGIN:-http://10.9.10.25:5000}
     restart: always
 
   backend-prolog:
     build: ./Backend/PrologSchedulingService
     ports:
       - "5182:5182"
+    environment:
+      - PUBLIC_ORIGIN=${PUBLIC_ORIGIN_PROLOG:-http://10.9.10.25:5182}
     restart: always
 
   frontend:
     build: ./frontend
     ports:
       - "80:80"
+    environment:
+      - REACT_APP_API_BASE_URL=${REACT_APP_API_BASE_URL:-http://10.9.10.25:5000}
+      - REACT_APP_PROLOG_API_URL=${REACT_APP_PROLOG_API_URL:-http://10.9.10.25:5182}
+      - VITE_API_BASE_URL=${VITE_API_BASE_URL:-http://10.9.10.25:5000}
+      - VITE_PROLOG_API_URL=${VITE_PROLOG_API_URL:-http://10.9.10.25:5182}
     depends_on:
       - backend-dotnet
     restart: always
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    command: tunnel --config /etc/cloudflared/config.yml run
+    volumes:
+      - ./cloudflared/config.yml:/etc/cloudflared/config.yml:ro
+      - ./cloudflared/credentials.json:/etc/cloudflared/credentials.json:ro
+    depends_on:
+      - backend-dotnet
+      - backend-prolog
+      - frontend
+    restart: always
+    networks:
+      - default

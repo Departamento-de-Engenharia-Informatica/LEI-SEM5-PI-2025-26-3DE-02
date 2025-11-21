@@ -46,8 +46,40 @@ jobs:
     - uses: actions/checkout@v4
     - name: Build and Deploy with Docker Compose
       run: |
+        echo "Writing .env from repository secrets"
+        cat > .env <<EOF
+        ConnectionStrings__DefaultConnection=${{ secrets.DB_CONN }}
+        Authentication__Google__ClientId=${{ secrets.GOOGLE_CLIENT_ID }}
+        Authentication__Google__ClientSecret=${{ secrets.GOOGLE_CLIENT_SECRET }}
+        Authentication__Jwt__SecretKey=${{ secrets.JWT_SECRET }}
+        Authentication__ServiceAccount__ClientSecret=${{ secrets.SERVICE_ACCOUNT_CLIENT_SECRET }}
+        PUBLIC_ORIGIN=https://api.freeportmalta.xyz
+        PUBLIC_ORIGIN_PROLOG=https://scheduling.freeportmalta.xyz
+        VITE_API_BASE_URL=https://api.freeportmalta.xyz
+        VITE_PROLOG_API_URL=https://scheduling.freeportmalta.xyz
+        AppUrls__FrontendUrl=https://www.freeportmalta.xyz
+        AppUrls__BackendUrl=https://api.freeportmalta.xyz
+        ASPNETCORE_URLS=http://0.0.0.0:8080
+        EOF
+
+        echo "Writing cloudflared credentials"
+        mkdir -p cloudflared
+        echo '${{ secrets.CLOUDFLARE_CREDENTIALS }}' > cloudflared/credentials.json
+
         docker compose down
-        docker compose up -d --build
-    - name: Verify Deployment
+        docker compose --env-file .env up -d --build
+
+    - name: Verify Deployment and Debug
       run: |
-        docker compose ps
+        echo "=== Container Status ==="
+        docker compose --env-file .env ps
+
+        echo "=== Prolog Service Logs ==="
+        docker compose logs backend-prolog --tail=50
+
+        echo "=== Cloudflared Logs ==="
+        docker compose logs cloudflared --tail=50
+
+        echo "=== Cleaning up secrets ==="
+        rm -f .env
+        rm -f cloudflared/credentials.json

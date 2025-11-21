@@ -715,7 +715,9 @@ day_number_to_name(6, 'Saturday').
 parse_timespan_to_hours(TimeStr, Hours) :-
     (   atom(TimeStr)
     ->  atom_string(TimeStr, TimeString)
-    ;   TimeString = TimeStr
+    ;   string(TimeStr)
+    ->  TimeString = TimeStr
+    ;   term_string(TimeStr, TimeString)
     ),
     split_string(TimeString, ":", "", Parts),
     (   Parts = [HStr, MStr, SStr]
