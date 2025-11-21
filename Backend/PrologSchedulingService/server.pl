@@ -66,7 +66,8 @@
 :- http_handler(root(health), handle_health, [method(get)]).
 
 server(Port) :-
-    http_server(http_dispatch, [port(Port)]).
+    http_server(http_dispatch, [port(Port)]),
+    thread_get_message(_).
 
 handle_schedule_heuristic(Request) :-
     memberchk(method(options), Request),

@@ -60,18 +60,8 @@ jobs:
         AppUrls__FrontendUrl=https://www.freeportmalta.xyz
         AppUrls__BackendUrl=https://api.freeportmalta.xyz
         ASPNETCORE_URLS=http://0.0.0.0:8080
+        TUNNEL_TOKEN=${{ secrets.CLOUDFLARE_TOKEN }}
         EOF
-
-        echo "Writing cloudflared credentials"
-        mkdir -p cloudflared
-        echo '${{ secrets.CLOUDFLARE_CREDENTIALS }}' > cloudflared/credentials.json
-
-        if [ ! -s cloudflared/credentials.json ]; then
-          echo "Error: CLOUDFLARE_CREDENTIALS secret is empty or not set."
-          # Create a dummy file to prevent docker compose from failing on volume mount, 
-          # but the service will still fail to start properly, which is expected.
-          echo "{}" > cloudflared/credentials.json
-        fi
 
         docker compose down
         docker compose --env-file .env up -d --build
