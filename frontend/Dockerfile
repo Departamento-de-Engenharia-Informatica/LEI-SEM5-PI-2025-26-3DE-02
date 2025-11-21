@@ -10,7 +10,7 @@ ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 ENV VITE_PROLOG_API_URL=$VITE_PROLOG_API_URL
 
 COPY package*.json ./
-RUN npm ci --only=production --ignore-scripts && npm cache clean --force
+RUN npm ci --ignore-scripts && npm cache clean --force
 COPY . .
 RUN npm run build
 
