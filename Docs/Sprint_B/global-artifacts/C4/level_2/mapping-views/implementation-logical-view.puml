@@ -1,4 +1,4 @@
-﻿@startuml
+﻿@startuml level_2_implementation_logical_mapping
 
 skinparam component {
   BackgroundColor #7ACFF5
@@ -9,17 +9,17 @@ skinparam folder {
   BorderColor black
 }
 
-component "<<component>>\n<<C4 System>>\nPort management system" as PortManagement {
-component "<<component>>\n<<C4 Container>>\nPresentation (UI)" as Frontend
-component "<<component>>\n<<C4 Container>>\nData Management Backend" as Backend
-component "<<component>>\n<<C4 Container>>\nScheduling and Planning Backend" as SchedulingAndPlanning
-component "<<component>>\n<<C4 Container>>\nDatabase" as Database
+component "<<component>>\n<<C4 System>>\nPort Management System" as PortManagement {
+component "<<component>>\n<<C4 Container>>\nFrontend" as Frontend
+component "<<component>>\n<<C4 Container>>\nBackend\n(WebApi)" as Backend
+component "<<component>>\n<<C4 Container>>\nScheduling Service\n(Prolog)" as SchedulingService
+component "<<component>>\n<<C4 Container>>\nDatabase\n(SQL Server)" as Database
 }
 
 () "UI System Administrator" as UISystemAdministrator #7ACFF5
 UISystemAdministrator -- Frontend
 
-() "UI System User (Non-Authenticated)" as UINonAuthenticatedSystemUser #7ACFF5
+() "UI (Non-Authenticated) System User" as UINonAuthenticatedSystemUser #7ACFF5
 UINonAuthenticatedSystemUser -- Frontend
 
 () "UI Logistics Operator" as UILogisticsOperator #7ACFF5
@@ -31,29 +31,29 @@ UIPortAuthorityOfficer -- Frontend
 () "UI Shipping Agent Representative" as UIShippingAgentRepresentative #7ACFF5
 UIShippingAgentRepresentative -- Frontend
 
-Frontend -(0- Backend : Data Management API
-Frontend -(0- SchedulingAndPlanning : Scheduling API
-SchedulingAndPlanning -(0- Backend : Data Management API
-Backend -(0- Database : Database API
+Frontend -(0- Backend : Backend RESTful API
+Frontend -(0- SchedulingService : Scheduling Service API
+SchedulingService -(0- Backend : Backend RESTful API
+Backend -(0- Database : SQL Server Protocol
 
 interface "IAM Provider" as IAM
-PortManagement -(0- IAM : provides authentication
+PortManagement -(0- IAM : OAuth 2.0 / OIDC
 
-folder "Port management system" {
-folder "UI" as Frontend1
-folder "Data Management Backend" as DataManagementBackend1
-folder "Scheduling and Planning Backend" as SchedulingAndPlanningBackend1
+folder "Port Management System" {
+folder "Frontend" as Frontend1
+folder "Backend" as Backend1
+folder "Scheduling Service" as SchedulingService1
 folder "Database" as Database1
 }
 
-Frontend1 .> DataManagementBackend1
-Frontend1 ..> SchedulingAndPlanningBackend1
-SchedulingAndPlanningBackend1 .> DataManagementBackend1
-DataManagementBackend1 ..> Database1
+Frontend1 .> Backend1
+Frontend1 ..> SchedulingService1
+SchedulingService1 .> Backend1
+Backend1 ..> Database1
 
 Frontend1 ....> Frontend : <<manifest>>
-DataManagementBackend1 ....> Backend : <<manifest>>
-SchedulingAndPlanningBackend1 ....> SchedulingAndPlanning : <<manifest>>
+Backend1 ....> Backend : <<manifest>>
+SchedulingService1 ....> SchedulingService : <<manifest>>
 Database1 ....> Database : <<manifest>>
 
 @enduml

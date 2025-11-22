@@ -1,4 +1,5 @@
-﻿@startuml
+﻿@startuml frontend_logical_view
+
 skinparam component {
   BackgroundColor #00c8ffff
   BorderColor black
@@ -18,7 +19,7 @@ component "<<component>>\n<<C4 Container>>\nFrontend" as Frontend #00c8ffff {
         component "<<component>>\nBusiness Logic\n(Services)" as Service #00c8ffff
     }
     folder "Enterprise Business Rules" #ffc70fff {
-        component "<<component>>\nDomain Models\n(TypeScript Types)" as Model #00c8ffff
+        component "<<component>>\nDomain Models" as Model #00c8ffff
     }
 }
 
@@ -37,8 +38,8 @@ UIPortAuthorityOfficer -- View
 () "UI Shipping Agent Representative" as UIShippingAgentRepresentative #00c8ffff
 UIShippingAgentRepresentative -- View
 
-interface "Backend API\n(WebApi)" as BackendAPI
-BackendAPI -0)- HTTPDriver : provides RESTful API
+interface "Backend RESTful API" as BackendAPI
+BackendAPI -0)- HTTPDriver : HTTP/JSON
 
 View -(0- Controller : React Hooks API
 HTTPDriver -(0- Dto : DTO API

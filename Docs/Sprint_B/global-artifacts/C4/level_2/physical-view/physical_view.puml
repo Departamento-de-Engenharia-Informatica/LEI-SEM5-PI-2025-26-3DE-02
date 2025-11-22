@@ -1,4 +1,4 @@
-﻿@startuml
+﻿@startuml level_2_physical_view
 skinparam node {
   BackgroundColor #7ACFF5
   BorderColor black
@@ -9,26 +9,25 @@ skinparam component {
   BorderColor black
 }
 
-node "localhost:5000" as localhost {
-    component "<<component>>\nBrowser" {
-    }
+node "Client" as localhost {
+    component "<<component>>\nBrowser"
 }
 
-node "UI server" as Frontend {
-  component "<<component>>\nUI"
+node "Frontend Server" as Frontend {
+  component "<<component>>\nFrontend"
 }
 
-node "Backend server" as Backend {
-    component "<<component>>\nData Management Backend"
-    component "<<component>>\nScheduling and Planning Backend"
+node "Backend Server" as Backend {
+    component "<<component>>\nBackend (WebApi)"
+    component "<<component>>\nScheduling Service (Prolog)"
 }
 
-node "Database server" as database {
+node "Database Server" as database {
   component "<<component>>\nMicrosoft SQL Server"
 }
 
-localhost -- Frontend : http/s
-Frontend -- Backend : http/s
-Backend -- database : http/s
+localhost -- Frontend : HTTPS
+Frontend -- Backend : HTTPS
+Backend -- database : SQL Server Protocol
 
 @enduml

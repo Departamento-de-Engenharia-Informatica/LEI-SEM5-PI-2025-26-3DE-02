@@ -1,11 +1,11 @@
-@startuml
+@startuml level_1_logical_view
 
 skinparam component {
   BackgroundColor #7ACFF5
   BorderColor black
 }
 
-component "<<component>>\n<<C4 System>>\nPort management system" as PortManagement
+component "<<component>>\n<<C4 System>>\nPort Management System" as PortManagement
 
 () "UI System Administrator" as UISystemAdministrator #00c8ffff
 UISystemAdministrator -- PortManagement
@@ -13,7 +13,7 @@ UISystemAdministrator -- PortManagement
 () "UI Logistics Operator" as UILogisticsOperator #00c8ffff
 UILogisticsOperator -- PortManagement
 
-() "UI System User (Non-Authenticated) " as UINonAuthenticatedSystemUser #00c8ffff
+() "UI (Non-Authenticated) System User" as UINonAuthenticatedSystemUser #00c8ffff
 UINonAuthenticatedSystemUser -- PortManagement
 
 () "UI Shipping Agent Representative" as UIShippingAgentRepresentative #00c8ffff

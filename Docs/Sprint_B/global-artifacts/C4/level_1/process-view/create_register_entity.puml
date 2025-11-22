@@ -1,9 +1,9 @@
-﻿@startuml
+﻿@startuml level_1_create_register_entity
 skinparam style strictuml
 skinparam sequenceMessageAlign center
 
 actor "User" as User 
-participant "Port Operations System" as System #7ACFF5
+participant "Port Management System" as System #7ACFF5
 
 activate User #7ACFF5
     User -> System : 1: Submits new <Entity> data

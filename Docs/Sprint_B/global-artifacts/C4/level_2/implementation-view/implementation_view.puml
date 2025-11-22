@@ -1,15 +1,15 @@
-﻿@startuml
+﻿@startuml level_2_implementation_view
 
-folder "Port management system" #7ACFF5 {
-folder UI #7ACFF5
-folder SchedulingAndPlanningBackend #7ACFF5
-folder DataManagementBackend #7ACFF5
+folder "Port Management System" #7ACFF5 {
+folder Frontend #7ACFF5
+folder "Scheduling Service" as SchedulingService #7ACFF5
+folder Backend #7ACFF5
 folder Database #7ACFF5
 }
 
-DataManagementBackend ..> Database
-UI ..> SchedulingAndPlanningBackend
-UI ..> DataManagementBackend
-SchedulingAndPlanningBackend .> DataManagementBackend
+Backend ..> Database
+Frontend ..> SchedulingService
+Frontend ..> Backend
+SchedulingService .> Backend
 
 @enduml

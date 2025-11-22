@@ -1,4 +1,4 @@
-﻿@startuml
+﻿@startuml level_1_scenario_view
 
 'skinparam monochrome true
 skinparam packageStyle rectangle
