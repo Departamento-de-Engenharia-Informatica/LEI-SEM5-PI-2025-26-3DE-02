@@ -3,6 +3,10 @@
  */
 
 import * as THREE from 'three'
+// Asphalt texture maps (will be bundled by Vite)
+import AsphaltColorMap from './asphalt/Asphalt031_1K-JPG_Color.jpg'
+import AsphaltRoughnessMap from './asphalt/Asphalt031_1K-JPG_Roughness.jpg'
+import AsphaltNormalMap from './asphalt/Asphalt031_1K-JPG_NormalGL.jpg'
 
 export type RectFootprint = { cx: number; cz: number; halfWidth: number; halfDepth: number }
 export type PortInfrastructureInstance = {
@@ -89,7 +93,32 @@ const createPortInfrastructureModel = (): PortInfrastructureInstance => {
   // Create additional perpendicular roads across the platform
   // We'll generate a central main lane plus several perpendicular crossing lanes
   const roads: RectFootprint[] = []
-  const roadMat = new THREE.MeshStandardMaterial({ color: '#2b2b2b', metalness: 0.05, roughness: 0.9 })
+
+  // Load asphalt textures once
+  const asphaltLoader = new THREE.TextureLoader()
+  const baseAsphaltColor = asphaltLoader.load(AsphaltColorMap, () => console.log('[PortInfra] Asphalt color loaded'))
+  const baseAsphaltRoughness = asphaltLoader.load(AsphaltRoughnessMap)
+  const baseAsphaltNormal = asphaltLoader.load(AsphaltNormalMap)
+  baseAsphaltColor.wrapS = baseAsphaltColor.wrapT = THREE.RepeatWrapping
+  baseAsphaltRoughness.wrapS = baseAsphaltRoughness.wrapT = THREE.RepeatWrapping
+  baseAsphaltNormal.wrapS = baseAsphaltNormal.wrapT = THREE.RepeatWrapping
+  baseAsphaltColor.colorSpace = THREE.SRGBColorSpace
+
+  const makeAsphaltMaterial = (width: number, depth: number) => {
+    // Clone textures to allow independent repeat scaling per road
+    const colorMap = baseAsphaltColor.clone(); colorMap.repeat.set(Math.max(1, width / 80), Math.max(1, depth / 20)); colorMap.needsUpdate = true
+    const roughnessMap = baseAsphaltRoughness.clone(); roughnessMap.repeat.copy(colorMap.repeat); roughnessMap.needsUpdate = true
+    const normalMap = baseAsphaltNormal.clone(); normalMap.repeat.copy(colorMap.repeat); normalMap.needsUpdate = true
+    return new THREE.MeshStandardMaterial({
+      color: '#ffffff', // let texture define color
+      map: colorMap,
+      roughnessMap,
+      normalMap,
+      metalness: 0.05,
+      roughness: 0.95,
+    })
+  }
+
   const mainRoadWidth = platformSize * 0.08
   const perpRoadWidth = platformSize * 0.06
 
@@ -98,8 +127,10 @@ const createPortInfrastructureModel = (): PortInfrastructureInstance => {
   const innerSize = Math.max(10, platformSize - (curbThickness + innerMargin) * 2)
 
   // central longitudinal road (asphalt strip inside platform bounds)
-  const mainRoad = new THREE.Mesh(new THREE.BoxGeometry(innerSize, 0.04, mainRoadWidth), roadMat)
+  const mainRoadMat = makeAsphaltMaterial(innerSize, mainRoadWidth)
+  const mainRoad = new THREE.Mesh(new THREE.BoxGeometry(innerSize, 0.04, mainRoadWidth), mainRoadMat)
   mainRoad.position.set(0, platformHeight + 0.03, 0)
+  mainRoad.receiveShadow = true
   group.add(mainRoad)
   roads.push({ cx: 0, cz: 0, halfWidth: innerSize / 2, halfDepth: mainRoadWidth / 2 })
 
@@ -107,15 +138,14 @@ const createPortInfrastructureModel = (): PortInfrastructureInstance => {
   const perpCount = 3
   for (let i = 0; i < perpCount; i++) {
     const offset = -platformHalf + (i + 1) * (platformSize / (perpCount + 1))
-    // clamp offset so the road stays inside with some margin
     const maxOffset = (innerSize / 2) - 4
     const clampedOffset = Math.max(-maxOffset, Math.min(maxOffset, offset))
-    const perp = new THREE.Mesh(new THREE.BoxGeometry(innerSize, 0.04, perpRoadWidth), roadMat)
-    // rotate so this road runs perpendicular (along Z)
+    const perpMat = makeAsphaltMaterial(innerSize, perpRoadWidth)
+    const perp = new THREE.Mesh(new THREE.BoxGeometry(innerSize, 0.04, perpRoadWidth), perpMat)
     perp.rotation.y = Math.PI / 2
     perp.position.set(clampedOffset, platformHeight + 0.03, 0)
+    perp.receiveShadow = true
     group.add(perp)
-    // since rotated, halfWidth is perpRoadWidth/2 and halfDepth is innerSize/2
     roads.push({ cx: clampedOffset, cz: 0, halfWidth: perpRoadWidth / 2, halfDepth: innerSize / 2 })
   }
 

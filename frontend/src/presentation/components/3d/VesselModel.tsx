@@ -6,10 +6,20 @@
 import * as THREE from 'three'
 import { Model3DProps } from '@/types/port3d'
 import { createTextSprite } from './utils/textSprite'
+import { Material3DConfig } from '@/types/visualization'
+// Import red paint texture assets (will later be relocated to public/textures/vessels)
+import RedColorMap from './red_paint_directory/PaintedMetal004_1K-JPG_Color.jpg'
+import RedRoughnessMap from './red_paint_directory/PaintedMetal004_1K-JPG_Roughness.jpg'
+import RedMetalnessMap from './red_paint_directory/PaintedMetal004_1K-JPG_Metalness.jpg'
+import RedNormalMap from './red_paint_directory/PaintedMetal004_1K-JPG_NormalGL.jpg'
+// Displacement & opacity maps exist but are not used for this standard material currently
+// import RedDisplacementMap from './red_paint_directory/PaintedMetal004_1K-JPG_Displacement.jpg'
+// import RedOpacityMap from './red_paint_directory/PaintedMetal004_1K-JPG_Opacity.jpg'
 
 interface VesselModelProps extends Model3DProps {
   type?: 'cargo' | 'container' | 'tanker' | 'passenger'
   isDockedAt?: string
+  elementMaterial?: Material3DConfig // optional backend-provided material config
 }
 
 export interface VesselModelInstance {
@@ -25,9 +35,63 @@ const vesselColors: Record<string, string> = {
   passenger: '#FFD700',
 }
 
+// Palette for container stacks (restored)
 const containerPalette = ['#E53935', '#1E88E5', '#43A047', '#FB8C00', '#8E24AA']
 
-const createVesselModel = ({ position, dimensions, color, label, type = 'cargo', isDockedAt }: VesselModelProps): VesselModelInstance => {
+// Cache for texture sets keyed by colorMap path
+const textureCache: Record<string, {
+  color?: THREE.Texture
+  roughness?: THREE.Texture
+  metalness?: THREE.Texture
+  normal?: THREE.Texture
+}> = {}
+
+const textureLoader = new THREE.TextureLoader()
+
+const loadMaterialTextures = (material?: Material3DConfig) => {
+  // Always use local red paint textures for now (until assets are moved to public/textures/vessels)
+  // Backend config will be used once textures are properly served from public folder
+  const colorMapPath = 'local:redpaint'
+  
+  if (textureCache[colorMapPath]) return textureCache[colorMapPath]
+
+  console.log('[VesselModel] Loading local red paint textures (bundled assets)')
+  
+  // Load bundled texture assets via import
+  const colorTex = textureLoader.load(RedColorMap, 
+    () => console.log('[VesselModel] Color map loaded successfully'),
+    undefined,
+    (err) => console.error('[VesselModel] Failed to load color map:', err)
+  )
+  const roughnessTex = textureLoader.load(RedRoughnessMap,
+    () => console.log('[VesselModel] Roughness map loaded successfully'),
+    undefined,
+    (err) => console.error('[VesselModel] Failed to load roughness map:', err)
+  )
+  const metalnessTex = textureLoader.load(RedMetalnessMap,
+    () => console.log('[VesselModel] Metalness map loaded successfully'),
+    undefined,
+    (err) => console.error('[VesselModel] Failed to load metalness map:', err)
+  )
+  const normalTex = textureLoader.load(RedNormalMap,
+    () => console.log('[VesselModel] Normal map loaded successfully'),
+    undefined,
+    (err) => console.error('[VesselModel] Failed to load normal map:', err)
+  )
+
+  // Apply color space & wrapping
+  colorTex.colorSpace = THREE.SRGBColorSpace
+  colorTex.wrapS = colorTex.wrapT = THREE.RepeatWrapping
+  
+  ;[roughnessTex, metalnessTex, normalTex].forEach(t => {
+    t.wrapS = t.wrapT = THREE.RepeatWrapping
+  })
+
+  textureCache[colorMapPath] = { color: colorTex, roughness: roughnessTex, metalness: metalnessTex, normal: normalTex }
+  return textureCache[colorMapPath]
+}
+
+const createVesselModel = ({ position, dimensions, color, label, type = 'cargo', isDockedAt, elementMaterial }: VesselModelProps): VesselModelInstance => {
   const group = new THREE.Group()
   group.position.set(position[0], position[1], position[2])
 
@@ -37,9 +101,31 @@ const createVesselModel = ({ position, dimensions, color, label, type = 'cargo',
   const hoverColor = new THREE.Color('#FFFF00')
   const hullMaterials: THREE.MeshStandardMaterial[] = []
 
+  // Load texture set (red paint or backend provided)
+  const texSet = loadMaterialTextures(elementMaterial)
+
+  const baseRoughness = elementMaterial?.roughness ?? 0.5
+  const baseMetalness = elementMaterial?.metalness ?? 0.3
+
   const createHullMaterial = () => {
-    const material = new THREE.MeshStandardMaterial({ color: hullColor, metalness: 0.6, roughness: 0.4 })
+    // Use white/light gray as base color so texture shows through properly
+    // The texture's own colors will define the final appearance
+    const material = new THREE.MeshStandardMaterial({
+      color: '#ffffff', // White base lets texture colors show through
+      metalness: baseMetalness,
+      roughness: baseRoughness,
+      map: texSet.color,
+      roughnessMap: texSet.roughness,
+      metalnessMap: texSet.metalness,
+      normalMap: texSet.normal,
+    })
     hullMaterials.push(material)
+    console.log('[VesselModel] Created hull material with textures:', {
+      hasColorMap: !!texSet.color,
+      hasRoughnessMap: !!texSet.roughness,
+      hasMetalnessMap: !!texSet.metalness,
+      hasNormalMap: !!texSet.normal,
+    })
     return material
   }
 
@@ -51,14 +137,18 @@ const createVesselModel = ({ position, dimensions, color, label, type = 'cargo',
   hull.receiveShadow = true
   group.add(hull)
 
-  // Casco inferior (linha d'água) - vermelho escuro
+  // Lower hull (waterline) uses same texture set
   const waterlineGeometry = new THREE.BoxGeometry(dimensions[0] * 0.98, dimensions[1] * 0.25, dimensions[2] * 0.98)
   const lowerHull = new THREE.Mesh(
     waterlineGeometry,
     new THREE.MeshStandardMaterial({
-      color: '#8B0000',
-      metalness: 0.4,
-      roughness: 0.6,
+      color: '#ffffff', // White base to show texture colors properly
+      metalness: baseMetalness * 0.8,
+      roughness: Math.min(1, baseRoughness + 0.1),
+      map: texSet.color,
+      roughnessMap: texSet.roughness,
+      metalnessMap: texSet.metalness,
+      normalMap: texSet.normal,
     })
   )
   lowerHull.position.set(0, -dimensions[1] * 0.15, 0)
@@ -79,6 +169,7 @@ const createVesselModel = ({ position, dimensions, color, label, type = 'cargo',
   prow.castShadow = true
   group.add(prow)
 
+  // Replace bulbusBow definition later in file with textured material
   const bulbusBow = new THREE.Mesh(new THREE.SphereGeometry(0.8, 12, 12), new THREE.MeshStandardMaterial({ color: '#8B0000', metalness: 0.4, roughness: 0.6 }))
   bulbusBow.position.set(dimensions[0] / 2 + 2.5, -dimensions[1] * 0.5, 0)
   bulbusBow.castShadow = true
@@ -197,13 +288,7 @@ const createVesselModel = ({ position, dimensions, color, label, type = 'cargo',
 
   const funnelGroup = new THREE.Group()
   funnelGroup.position.set(-dimensions[0] / 3, dimensions[1] * 0.2 + 5.5, dimensions[2] * 0.2)
-  const funnelBase = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.2, 3, 12), new THREE.MeshStandardMaterial({
-    color: '#E53935',
-    metalness: 0.7,
-    roughness: 0.35,
-  }))
-  funnelBase.castShadow = true
-  funnelGroup.add(funnelBase)
+  // Replace funnelBase definition later in file with textured material
   const funnelTop = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1, 0.4, 12), new THREE.MeshStandardMaterial({
     color: '#1A1A1A',
     metalness: 0.9,
@@ -351,9 +436,18 @@ const createVesselModel = ({ position, dimensions, color, label, type = 'cargo',
 
   const baseY = position[1]
 
-  const setHover = (isHovered: boolean) => {
-    hullMaterials.forEach((material) => material.color.set(isHovered ? hoverColor : hullColor))
-    statusSprite.visible = isHovered
+  // Hover interaction modifies emissive instead of raw color when textures present
+  const onHover = (hovered: boolean) => {
+    hullMaterials.forEach(mat => {
+      if (hovered) {
+        mat.emissive = hoverColor.clone()
+        mat.emissiveIntensity = 0.3
+      } else {
+        mat.emissive.set('#000000')
+        mat.emissiveIntensity = 0
+      }
+      mat.needsUpdate = true
+    })
   }
 
   const update = (elapsed: number) => {
@@ -368,7 +462,7 @@ const createVesselModel = ({ position, dimensions, color, label, type = 'cargo',
 
   return {
     object: group,
-    onHover: setHover,
+    onHover,
     update,
   }
 }

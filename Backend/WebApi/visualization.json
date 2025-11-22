@@ -6,11 +6,11 @@
     "vessels": {
       "Description": "Cargo vessels and ships",
       "Material": {
-        "ColorMap": "/textures/vessels/vessel_color.jpg",
-        "NormalMap": "/textures/vessels/vessel_normal.jpg",
-        "RoughnessMap": "/textures/vessels/vessel_roughness.jpg",
-        "MetalnessMap": "/textures/vessels/vessel_metalness.jpg",
-        "Roughness": 0.3,
+        "ColorMap": "/textures/vessels/PaintedMetal004_1K-JPG_Color.jpg",
+        "NormalMap": "/textures/vessels/PaintedMetal004_1K-JPG_NormalGL.jpg",
+        "RoughnessMap": "/textures/vessels/PaintedMetal004_1K-JPG_Roughness.jpg",
+        "MetalnessMap": "/textures/vessels/PaintedMetal004_1K-JPG_Metalness.jpg",
+        "Roughness": 0.35,
         "Metalness": 0.7,
         "BaseColor": "#34495e"
       }
@@ -91,4 +91,3 @@
     }
   }
 }
-
