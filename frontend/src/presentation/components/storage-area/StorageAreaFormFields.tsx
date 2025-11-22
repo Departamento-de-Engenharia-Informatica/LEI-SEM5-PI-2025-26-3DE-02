@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { dockContainer } from '@/infrastructure/dock/di/dockContainer';
 import { Dock } from '@/domain/dock/entities/Dock';
 import { Popover, PopoverContent, PopoverTrigger } from '@/presentation/components/ui/popover';
+import { useTranslation } from 'react-i18next';
 import {
   Command,
   CommandEmpty,
@@ -36,40 +37,42 @@ export function StorageAreaFormFields({ form, isSubmitting }: StorageAreaFormFie
 }
 
 function StorageAreaBasicFields({ form, isSubmitting }: StorageAreaFormFieldsProps) {
+  const { t } = useTranslation();
   return (
-    <FormFieldSet legend="Basic Information">
+    <FormFieldSet legend={t('storageArea.form.sections.basicInfo')}>
       <FormSelectField
         control={form.control}
         name="type"
-        label="Storage Area Type"
+        label={t('storageArea.form.fields.type')}
         required
         disabled={isSubmitting}
         options={[
-          { value: 'Yard', label: 'Yard' },
-          { value: 'Warehouse', label: 'Warehouse' },
+          { value: 'Yard', label: t('storageArea.form.typeOptions.yard') },
+          { value: 'Warehouse', label: t('storageArea.form.typeOptions.warehouse') },
         ]}
       />
 
       <FormInputField
         control={form.control}
         name="location"
-        label="Location"
+        label={t('storageArea.form.fields.location')}
         required
         disabled={isSubmitting}
-        placeholder="Enter storage area location"
+        placeholder={t('storageArea.form.placeholders.location')}
       />
     </FormFieldSet>
   );
 }
 
 function StorageAreaCapacityFields({ form, isSubmitting }: StorageAreaFormFieldsProps) {
+  const { t } = useTranslation();
   return (
-    <FormFieldSet legend="Capacity">
+    <FormFieldSet legend={t('storageArea.form.sections.capacity')}>
       <div className="grid grid-cols-2 gap-4">
         <FormInputField
           control={form.control}
           name="maxCapacityTEU"
-          label="Max Capacity (TEU)"
+          label={t('storageArea.form.fields.maxCapacity')}
           type="number"
           step="1"
           required
@@ -78,7 +81,7 @@ function StorageAreaCapacityFields({ form, isSubmitting }: StorageAreaFormFields
         <FormInputField
           control={form.control}
           name="currentOccupancyTEU"
-          label="Current Occupancy (TEU)"
+          label={t('storageArea.form.fields.currentOccupancy')}
           type="number"
           step="1"
           required
@@ -90,6 +93,7 @@ function StorageAreaCapacityFields({ form, isSubmitting }: StorageAreaFormFields
 }
 
 function StorageAreaDockAssociationFields({ form, isSubmitting }: StorageAreaFormFieldsProps) {
+  const { t } = useTranslation();
   const [allDocks, setAllDocks] = useState<Dock[]>([]);
   const [isLoadingDocks, setIsLoadingDocks] = useState(false);
 
@@ -151,7 +155,7 @@ function StorageAreaDockAssociationFields({ form, isSubmitting }: StorageAreaFor
   };
 
   return (
-    <FormFieldSet legend="Dock Association">
+    <FormFieldSet legend={t('storageArea.form.sections.dockAssociation')}>
       <FormField
         control={form.control}
         name="associatedDocks"
@@ -161,8 +165,8 @@ function StorageAreaDockAssociationFields({ form, isSubmitting }: StorageAreaFor
             <FormSwitchField
               control={form.control}
               name="servesAllDocks"
-              label="Serves All Docks"
-              description="If enabled, this storage area can serve all docks in the port"
+              label={t('storageArea.form.fields.servesAllDocks')}
+              description={t('storageArea.form.descriptions.servesAllDocks')}
               disabled={isSubmitting}
             />
 
@@ -177,19 +181,19 @@ function StorageAreaDockAssociationFields({ form, isSubmitting }: StorageAreaFor
                         disabled={isLoadingDocks || availableDocks.length === 0 || isSubmitting}
                       >
                         {isLoadingDocks
-                          ? "Loading docks..."
+                          ? t('storageArea.form.loadingDocks')
                           : availableDocks.length === 0
-                            ? "All docks selected"
-                            : "Select associated docks"}
+                            ? t('storageArea.form.allDocksSelected')
+                            : t('storageArea.form.selectDocks')}
                         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                       </Button>
                     </PopoverTrigger>
 
                     <PopoverContent className="w-[400px] p-0 bg-white">
                       <Command>
-                        <CommandInput placeholder="Search docks..." />
+                        <CommandInput placeholder={t('storageArea.form.searchDocksPlaceholder')} />
                         <CommandList>
-                          <CommandEmpty>No docks found.</CommandEmpty>
+                          <CommandEmpty>{t('storageArea.form.noDocksFound')}</CommandEmpty>
                           <CommandGroup>
                             {availableDocks.map((dock) => (
                               <CommandItem
@@ -209,7 +213,7 @@ function StorageAreaDockAssociationFields({ form, isSubmitting }: StorageAreaFor
 
                 {selectedDockIds.length > 0 && (
                   <div className="space-y-2">
-                    <Label>Associated Docks & Distances</Label>
+                    <Label>{t('storageArea.form.fields.associatedDocksDistances')}</Label>
 
                     {selectedDockIds.map((id) => {
                       const dock = allDocks.find((d) => d.id === id);
@@ -222,7 +226,7 @@ function StorageAreaDockAssociationFields({ form, isSubmitting }: StorageAreaFor
 
                           <div className="flex-1 flex items-center gap-2">
                             <Label htmlFor={`distance-${id}`} className="text-xs whitespace-nowrap">
-                              Distance (m):
+                              {t('storageArea.form.fields.distance')}:
                             </Label>
                             <Input
                               id={`distance-${id}`}

@@ -2,6 +2,7 @@
 import { useQualificationForm, Qualification } from '@/modules/qualification';
 import { FormActions } from '@/presentation/components/shared/FormActions';
 import { QualificationFormFields } from '@/presentation/components/qualification/QualificationFormFields';
+import { useTranslation } from 'react-i18next';
 
 interface QualificationFormDialogProps {
   open: boolean;
@@ -14,6 +15,7 @@ export function QualificationFormDialog({
   onOpenChange,
   qualification,
 }: QualificationFormDialogProps) {
+  const { t } = useTranslation();
   const { form, handleSubmit, isSubmitting, isEditing } = useQualificationForm({
     qualification,
     onSuccess: () => onOpenChange(false),
@@ -24,9 +26,9 @@ export function QualificationFormDialog({
     <EntityDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={isEditing ? 'Edit Qualification' : 'Create Qualification'}
+      title={isEditing ? t('qualification.form.editTitle') : t('qualification.form.createTitle')}
       description={
-        isEditing ? 'Update qualification details' : 'Enter details to register a new qualification'
+        isEditing ? t('qualification.form.editDescription') : t('qualification.form.createDescription')
       }
       form={form}
       onSubmit={handleSubmit}
@@ -36,7 +38,7 @@ export function QualificationFormDialog({
       <FormActions
         isSubmitting={isSubmitting}
         onCancel={() => onOpenChange(false)}
-        submitText={isEditing ? 'Save Changes' : 'Register Qualification'}
+        submitText={isEditing ? t('common.saveChanges') : t('qualification.add')}
       />
     </EntityDialog>
   );

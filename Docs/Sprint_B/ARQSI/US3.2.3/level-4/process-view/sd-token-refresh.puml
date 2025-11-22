@@ -1,0 +1,86 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 4 - Process View (Sequence Diagram): Maintain Authenticated Session (US3.2.3)
+
+participant "HttpInterceptor" as Interceptor
+participant "LocalStorageService" as Storage
+participant "JwtHelper" as JwtHelper
+participant "HttpClient" as HttpClient
+participant "AuthService" as AuthService
+participant "TokenValidator" as Validator
+
+-> Interceptor : intercept(request)
+activate Interceptor
+
+Interceptor -> Storage : getItem('access_token')
+activate Storage
+Storage --> Interceptor : accessToken (expired)
+deactivate Storage
+
+Interceptor -> JwtHelper : isTokenExpired(accessToken)
+activate JwtHelper
+JwtHelper -> JwtHelper : Decode JWT\nCheck exp claim\nCompare with current time
+JwtHelper --> Interceptor : true (expired)
+deactivate JwtHelper
+
+alt Token is Expired
+    Interceptor -> Storage : getItem('refresh_token')
+    activate Storage
+    Storage --> Interceptor : refreshToken
+    deactivate Storage
+    
+    Interceptor -> HttpClient : POST /api/auth/refresh\n{ refreshToken }
+    activate HttpClient
+    HttpClient -> AuthService : refreshTokens(refreshToken)
+    activate AuthService
+    
+    AuthService -> Validator : validateRefreshToken(refreshToken)
+    activate Validator
+    Validator -> Validator : Verify signature\nCheck expiration\nValidate claims
+    alt Refresh Token Invalid
+        Validator --> AuthService : Invalid
+        AuthService --> HttpClient : 401 Unauthorized
+        HttpClient --> Interceptor : 401 Unauthorized
+        Interceptor -> Storage : removeItem('access_token')\nremoveItem('refresh_token')
+        activate Storage
+        deactivate Storage
+        Interceptor --> : Redirect to login
+    else Refresh Token Valid
+        Validator --> AuthService : Valid
+        deactivate Validator
+        
+        AuthService -> AuthService : generateAccessToken()\nCreate new JWT with user claims\nSet expiration time\nSign with secret key
+        AuthService --> HttpClient : { accessToken, expiresIn }
+        deactivate AuthService
+        
+        HttpClient --> Interceptor : 200 OK\n{ accessToken, expiresIn }
+        deactivate HttpClient
+        
+        Interceptor -> Storage : setItem('access_token', newAccessToken)
+        activate Storage
+        deactivate Storage
+        
+        Interceptor -> Interceptor : Clone original request\nSet Authorization header:\n'Bearer ' + newAccessToken
+        
+        Interceptor -> HttpClient : Forward request with new token
+        activate HttpClient
+        HttpClient --> Interceptor : 200 OK (resource data)
+        deactivate HttpClient
+        
+        <- Interceptor : Return response
+    end
+else Token is Valid
+    Interceptor -> Interceptor : Clone request\nSet Authorization header:\n'Bearer ' + accessToken
+    Interceptor -> HttpClient : Forward request
+    activate HttpClient
+    HttpClient --> Interceptor : Response
+    deactivate HttpClient
+    <- Interceptor : Return response
+end
+
+deactivate Interceptor
+
+@enduml

@@ -7,6 +7,7 @@ on:
     branches: [ main ]
   schedule:
     - cron: '0 0 * * 0' # Weekly on Sunday at midnight
+  workflow_dispatch:
 
 jobs:
   build-backend:
@@ -40,13 +41,15 @@ jobs:
 
   deploy:
     needs: [build-backend, build-frontend]
-    runs-on: self-hosted
+    runs-on: [self-hosted, linux, deploy]
     if: github.ref == 'refs/heads/main'
     steps:
     - uses: actions/checkout@v4
     - name: Build and Deploy with Docker Compose
       run: |
-        echo "Writing .env from repository secrets"
+        echo "Starting deployment..." > deployment.log
+        
+        echo "Writing .env from repository secrets" >> deployment.log
         cat > .env <<EOF
         ConnectionStrings__DefaultConnection=${{ secrets.DB_CONN }}
         Authentication__Google__ClientId=${{ secrets.GOOGLE_CLIENT_ID }}
@@ -60,11 +63,23 @@ jobs:
         ASPNETCORE_URLS=${{ secrets.ASPNETCORE_URLS }}
         EOF
 
-        docker compose down
-        docker compose --env-file .env up -d --build
+        echo "Tearing down existing services..." >> deployment.log
+        docker compose down >> deployment.log 2>&1
+        
+        echo "Building and starting services..." >> deployment.log
+        docker compose --env-file .env up -d --build >> deployment.log 2>&1
 
-        echo "Cleaning up .env"
+        echo "Cleaning up .env" >> deployment.log
         rm -f .env
+        
+        echo "Deployment finished." >> deployment.log
     - name: Verify Deployment
       run: |
-        docker compose ps
+        docker compose ps >> deployment.log
+        cat deployment.log
+    - name: Upload Deployment Logs
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: deployment-logs
+        path: deployment.log

@@ -1,6 +1,7 @@
 ﻿import { UseFormReturn } from 'react-hook-form';
 import { FormInputField } from '@/presentation/components/shared/FormFields';
 import { QualificationValidationData } from '@/modules/qualification';
+import { useTranslation } from 'react-i18next';
 
 interface QualificationFormFieldsProps {
   form: UseFormReturn<QualificationValidationData>;
@@ -9,12 +10,13 @@ interface QualificationFormFieldsProps {
 }
 
 export function QualificationFormFields({ form, isSubmitting, isEditing }: QualificationFormFieldsProps) {
+  const { t } = useTranslation();
   return (
     <>
       <FormInputField
         control={form.control}
         name="code"
-        label="Code"
+        label={t('qualification.form.fields.code')}
         required
         disabled={isSubmitting || isEditing}
       />
@@ -22,7 +24,7 @@ export function QualificationFormFields({ form, isSubmitting, isEditing }: Quali
       <FormInputField
         control={form.control}
         name="name"
-        label="Name"
+        label={t('qualification.form.fields.name')}
         required
         disabled={isSubmitting}
       />

@@ -12,6 +12,7 @@ import { VesselVisitDecisionDialog } from '@/presentation/components/vessel-visi
 import { useAuth } from '@/contexts/AuthContext';
 import { vesselVisitContainer } from '@/infrastructure/vessel-visit/di/vesselVisitContainer';
 import { toast } from '@/presentation/hooks/use-toast';
+import { displayImo } from '@/presentation/utils/format';
 import { useQueryClient } from '@tanstack/react-query';
 
 export function VesselVisitsPage() {
@@ -68,7 +69,7 @@ export function VesselVisitsPage() {
 
       toast({
         title: '✅ Vessel visit submitted',
-        description: `Vessel visit ${vesselVisit.imoNumber} has been submitted for review.`,
+        description: `Vessel visit ${displayImo(vesselVisit.imoNumber)} has been submitted for review.`,
         variant: 'default',
         duration: 2500,
         className: 'bg-green-50 border-green-200',

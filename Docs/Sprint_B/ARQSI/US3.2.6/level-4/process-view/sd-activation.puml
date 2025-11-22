@@ -1,0 +1,89 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 4 - Process View (Sequence Diagram): Complete Activation via IAM (US3.2.6)
+
+participant "AuthenticationService" as AuthService
+participant "ActivationTokenRepository" as TokenRepo
+participant "ActivationToken (Entity)" as TokenEntity
+participant "UserRepository" as UserRepo
+participant "User (Entity)" as UserEntity
+
+-> AuthService : CompleteActivationAsync(request)
+activate AuthService
+
+AuthService -> AuthService : Validate request:\n- token not null\n- email not null\n- externalId not null
+
+AuthService -> TokenRepo : GetByTokenAsync(request.Token)
+activate TokenRepo
+TokenRepo --> AuthService : ActivationToken
+deactivate TokenRepo
+
+alt Token not found
+    AuthService --> : throw NotFoundHttpException("Invalid activation token")
+end
+
+AuthService -> TokenEntity : IsExpired()
+activate TokenEntity
+TokenEntity -> TokenEntity : return DateTime.UtcNow > ExpiresAt
+TokenEntity --> AuthService : bool
+deactivate TokenEntity
+
+alt Token expired
+    AuthService --> : throw BadRequestHttpException("Activation token has expired")
+end
+
+AuthService -> TokenEntity : IsUsed
+activate TokenEntity
+TokenEntity --> AuthService : bool
+deactivate TokenEntity
+
+alt Token already used
+    AuthService --> : throw BadRequestHttpException("Activation token has already been used")
+end
+
+AuthService -> UserRepo : GetByIdAsync(activationToken.UserId)
+activate UserRepo
+UserRepo --> AuthService : User
+deactivate UserRepo
+
+alt User not found
+    AuthService --> : throw NotFoundHttpException("User not found")
+end
+
+AuthService -> AuthService : Compare emails:\nrequest.Email == user.Email
+
+alt Email mismatch
+    AuthService --> : throw ForbiddenHttpException(\n  "Authenticated user does not match\n  the user associated with this activation link"\n)
+end
+
+AuthService -> UserEntity : Reactivate()
+activate UserEntity
+UserEntity -> UserEntity : IsActive = true\nUpdatedAt = DateTime.UtcNow
+UserEntity --> AuthService : void
+deactivate UserEntity
+
+AuthService -> UserRepo : UpdateAsync(user)
+activate UserRepo
+UserRepo --> AuthService : User (updated)
+deactivate UserRepo
+
+AuthService -> TokenEntity : MarkAsUsed()
+activate TokenEntity
+TokenEntity -> TokenEntity : IsUsed = true\nUsedAt = DateTime.UtcNow
+TokenEntity --> AuthService : void
+deactivate TokenEntity
+
+AuthService -> TokenRepo : UpdateAsync(activationToken)
+activate TokenRepo
+TokenRepo --> AuthService : ActivationToken (updated)
+deactivate TokenRepo
+
+AuthService -> AuthService : GenerateAuthResponse:\n- Create access token (JWT)\n- Create refresh token\n- Set expiration times
+
+<- AuthService : ActivationCompleteResponseDto {\n  userId, email,\n  message: "Account activated successfully",\n  accessToken, refreshToken,\n  user: { id, email, name, role, isActive: true }\n}
+deactivate AuthService
+
+@enduml

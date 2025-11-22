@@ -1,0 +1,105 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 3 - Process View: Assign User Role (US3.2.5)
+
+actor "Administrator" as Admin
+participant ":UserController" as Controller
+participant ":AuthenticationService" as AuthService
+participant ":UserRepository" as UserRepo
+participant ":EmailService" as EmailSvc
+
+activate Admin
+Admin -> Controller : requests to manage user roles
+
+    activate Controller
+    Controller --> Admin : select operation (register or update)
+
+alt Register New User
+    Admin -> Controller : provides user details (email, name, role)
+
+    Controller -> AuthService : CreateUserAsync(userDto)
+
+        activate AuthService
+        ref over AuthService : \t\tlevel 4
+        AuthService -> UserRepo : validate(email uniqueness)
+            
+            activate UserRepo
+            ref over UserRepo : \t\tlevel 4
+            UserRepo --> AuthService : validated
+            deactivate UserRepo
+
+        ref over AuthService : \t\tlevel 4
+        AuthService -> UserRepo : AddAsync(user)
+            
+            activate UserRepo
+            ref over UserRepo : \t\tlevel 4
+            UserRepo --> AuthService : user (isActive: false)
+            deactivate UserRepo
+
+        ref over AuthService : \t\tlevel 4
+        AuthService -> AuthService : CreateActivationTokenAsync(userId)
+        
+        AuthService -> EmailSvc : SendActivationEmailAsync(email, link)
+            
+            activate EmailSvc
+            ref over EmailSvc : \t\tlevel 4
+            EmailSvc --> AuthService : emailSent
+            deactivate EmailSvc
+
+        AuthService --> Controller : userDto
+        deactivate AuthService
+
+    Controller --> Admin : displays registration success\n(activation email sent)
+
+else Update Existing User Role
+    Admin -> Controller : provides filter criteria
+
+    Controller -> AuthService : GetAllUsersAsync()
+
+        activate AuthService
+        ref over AuthService : \t\tlevel 4
+        AuthService -> UserRepo : GetAllAsync()
+            
+            activate UserRepo
+            ref over UserRepo : \t\tlevel 4
+            UserRepo --> AuthService : List<User>
+            deactivate UserRepo
+
+        AuthService --> Controller : List<userDto>
+        deactivate AuthService
+
+    Controller --> Admin : displays matching users
+
+    Admin -> Controller : selects user and provides new role
+
+    Controller -> AuthService : UpdateUserRoleAsync(userId, roleDto)
+
+        activate AuthService
+        ref over AuthService : \t\tlevel 4
+        AuthService -> UserRepo : GetByIdAsync(userId)
+            
+            activate UserRepo
+            ref over UserRepo : \t\tlevel 4
+            UserRepo --> AuthService : user
+            deactivate UserRepo
+
+        ref over AuthService : \t\tlevel 4
+        AuthService -> UserRepo : UpdateAsync(user)
+            
+            activate UserRepo
+            ref over UserRepo : \t\tlevel 4
+            UserRepo --> AuthService : updated user
+            deactivate UserRepo
+
+        AuthService --> Controller : updated userDto
+        deactivate AuthService
+
+    Controller --> Admin : displays update confirmation
+    deactivate Controller
+end
+
+deactivate Admin
+@enduml

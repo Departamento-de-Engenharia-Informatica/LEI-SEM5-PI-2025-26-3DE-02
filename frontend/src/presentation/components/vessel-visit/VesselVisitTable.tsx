@@ -11,6 +11,10 @@ import { Button } from '@/presentation/components/ui/button';
 import { VesselVisit, VesselVisitStatus } from '@/domain/vessel-visit/entities/VesselVisit';
 import { format } from 'date-fns';
 import { Users, Package, Send, CheckCircle } from 'lucide-react';
+import { displayImo } from '@/presentation/utils/format';
+import { useQuery } from '@tanstack/react-query';
+import { dockContainer } from '@/infrastructure/dock/di/dockContainer';
+import { useMemo } from 'react';
 
 interface VesselVisitTableProps {
   vesselVisits: VesselVisit[];
@@ -38,6 +42,7 @@ export function VesselVisitTable({
   onReview,
   userRole,
 }: VesselVisitTableProps) {
+  const dockMap = useDockMap();
   if (vesselVisits.length === 0) {
     return (
       <div className="rounded-md border">
@@ -70,12 +75,29 @@ export function VesselVisitTable({
               onSubmit={onSubmit}
               onReview={onReview}
               userRole={userRole}
+              dockMap={dockMap}
             />
           ))}
         </TableBody>
       </Table>
     </div>
   );
+}
+
+// Hook inside the component to fetch docks and build a map id->name
+function useDockMap() {
+  const { data: docks = [] } = useQuery({
+    queryKey: ['docks'],
+    queryFn: () => dockContainer.getAllDocksUseCase().execute(),
+  });
+
+  return useMemo(() => {
+    const map: Record<number, string> = {};
+    docks.forEach((d: any) => {
+      if (d?.id !== undefined) map[d.id] = d.name || `Dock ${d.id}`;
+    });
+    return map;
+  }, [docks]);
 }
 
 function VesselVisitTableHeader({ showActions }: { showActions: boolean }) {
@@ -103,6 +125,7 @@ interface VesselVisitRowProps {
   onSubmit?: (vesselVisit: VesselVisit) => void;
   onReview?: (vesselVisit: VesselVisit) => void;
   userRole?: string;
+  dockMap?: Record<number, string>;
 }
 
 function VesselVisitTableRow({
@@ -113,6 +136,7 @@ function VesselVisitTableRow({
   onSubmit,
   onReview,
   userRole,
+  dockMap,
 }: VesselVisitRowProps) {
   const canManage = userRole === 'ShippingAgent' || userRole === 'Administrator';
   const canReview = userRole === 'PortAuthorityOfficer' || userRole === 'Administrator';
@@ -125,7 +149,7 @@ function VesselVisitTableRow({
       onClick={onClick}
     >
       <TableCell className="font-medium">
-        {vesselVisit.imoNumber}
+        {displayImo(vesselVisit.imoNumber)}
       </TableCell>
       <TableCell>{format(new Date(vesselVisit.estimatedArrival), 'MMM dd, yyyy HH:mm')}</TableCell>
       <TableCell>
@@ -135,7 +159,7 @@ function VesselVisitTableRow({
         <Badge className={statusColors[vesselVisit.status]}>{vesselVisit.status}</Badge>
       </TableCell>
       <TableCell>
-        {vesselVisit.assignedDockId ? `Dock ${vesselVisit.assignedDockId}` : '-'}
+        {vesselVisit.assignedDockId ? (dockMap?.[vesselVisit.assignedDockId] || `Dock ${vesselVisit.assignedDockId}`) : '-'}
       </TableCell>
       <TableCell>
         <Button

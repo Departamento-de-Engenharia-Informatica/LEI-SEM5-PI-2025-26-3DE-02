@@ -104,18 +104,6 @@ const menu: MenuItem[] = [
     roles: ['Administrator'],
   },
   {
-    to: '/staff',
-    labelKey: 'menu.staff',
-    icon: <Users className="w-5 h-5" />,
-    roles: ['Administrator']
-  },
-  {
-    to: '/storage',
-    labelKey: 'menu.storage',
-    icon: <Boxes className="w-5 h-5" />,
-    roles: ['Administrator', 'LogisticsOperator'],
-  },
-  {
     to: '/port3d',
     labelKey: 'menu.port3d',
     icon: <Map className="w-5 h-5" />,

@@ -3,6 +3,7 @@ import { StorageArea } from '@/domain/storage-area/entities/StorageArea';
 import { useQuery } from '@tanstack/react-query';
 import { dockContainer } from '@/infrastructure/dock/di/dockContainer';
 import { Badge } from '@/presentation/components/ui/badge';
+import { useTranslation } from 'react-i18next';
 
 interface StorageAreaTableProps {
   storageAreas: StorageArea[];
@@ -10,13 +11,14 @@ interface StorageAreaTableProps {
 }
 
 export function StorageAreaTable({ storageAreas, onRowClick }: StorageAreaTableProps) {
+  const { t } = useTranslation();
   const { data: docks = [] } = useQuery({
     queryKey: ['docks'],
     queryFn: () => dockContainer.getAllDocksUseCase().execute(),
   });
 
   const getDockNames = (dockIds: number[] | undefined): string => {
-    if (!dockIds || dockIds.length === 0) return 'N/A';
+    if (!dockIds || dockIds.length === 0) return t('common.na');
     return dockIds
       .map((id) => {
         const dock = docks.find((d) => d.id === id);
@@ -33,7 +35,7 @@ export function StorageAreaTable({ storageAreas, onRowClick }: StorageAreaTableP
           <TableBody>
             <TableRow>
               <TableCell colSpan={7} className="text-center text-muted-foreground">
-                No storage areas found
+                {t('storageArea.noRecords')}
               </TableCell>
             </TableRow>
           </TableBody>
@@ -62,16 +64,17 @@ export function StorageAreaTable({ storageAreas, onRowClick }: StorageAreaTableP
 }
 
 function StorageAreaTableHeader() {
+  const { t } = useTranslation();
   return (
     <TableHeader>
       <TableRow>
-        <TableHead>Type</TableHead>
-        <TableHead>Location</TableHead>
-        <TableHead>Max Capacity (TEU)</TableHead>
-        <TableHead>Current Occupancy (TEU)</TableHead>
-        <TableHead>Occupancy Rate</TableHead>
-        <TableHead>Serves All Docks</TableHead>
-        <TableHead>Associated Docks</TableHead>
+        <TableHead>{t('storageArea.table.type')}</TableHead>
+        <TableHead>{t('storageArea.table.location')}</TableHead>
+        <TableHead>{t('storageArea.table.maxCapacity')}</TableHead>
+        <TableHead>{t('storageArea.table.currentOccupancy')}</TableHead>
+        <TableHead>{t('storageArea.table.occupancyRate')}</TableHead>
+        <TableHead>{t('storageArea.table.servesAllDocks')}</TableHead>
+        <TableHead>{t('storageArea.table.associatedDocks')}</TableHead>
       </TableRow>
     </TableHeader>
   );
@@ -84,6 +87,7 @@ interface StorageAreaTableRowProps {
 }
 
 function StorageAreaTableRow({ storageArea, getDockNames, onClick }: StorageAreaTableRowProps) {
+  const { t } = useTranslation();
   const occupancyRate = storageArea.maxCapacityTEU > 0
     ? ((storageArea.currentOccupancyTEU / storageArea.maxCapacityTEU) * 100).toFixed(1)
     : '0.0';
@@ -112,12 +116,12 @@ function StorageAreaTableRow({ storageArea, getDockNames, onClick }: StorageArea
       </TableCell>
       <TableCell>
         <Badge variant={storageArea.servesAllDocks ? 'default' : 'outline'}>
-          {storageArea.servesAllDocks ? 'Yes' : 'No'}
+          {storageArea.servesAllDocks ? t('common.yes') : t('common.no')}
         </Badge>
       </TableCell>
       <TableCell>
         <div className="text-xs text-muted-foreground">
-          {storageArea.servesAllDocks ? 'All Docks' : getDockNames(storageArea.associatedDocks)}
+          {storageArea.servesAllDocks ? t('storageArea.table.allDocks') : getDockNames(storageArea.associatedDocks)}
         </div>
       </TableCell>
     </TableRow>

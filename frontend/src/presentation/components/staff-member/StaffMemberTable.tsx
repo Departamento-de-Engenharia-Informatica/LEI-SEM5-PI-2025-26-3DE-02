@@ -2,6 +2,7 @@
 import { StaffMember } from '@/modules/staff-member';
 import { Button } from '@/presentation/components/ui/button';
 import { Badge } from '@/presentation/components/ui/badge';
+import { useTranslation } from 'react-i18next';
 
 interface StaffMemberTableProps {
   staffMembers: StaffMember[];
@@ -10,19 +11,17 @@ interface StaffMemberTableProps {
   isToggling: boolean;
 }
 
-// Map day numbers to names
-const dayNumberToName: Record<number, string> = {
-  0: 'Sunday',
-  1: 'Monday',
-  2: 'Tuesday',
-  3: 'Wednesday',
-  4: 'Thursday',
-  5: 'Friday',
-  6: 'Saturday',
-};
-
-function formatDaysOfWeek(days: number[]): string {
-  if (!days || days.length === 0) return 'N/A';
+function formatDaysOfWeek(days: number[], t: any): string {
+  if (!days || days.length === 0) return t('common.na');
+  const dayNumberToName: Record<number, string> = {
+    0: t('staffMember.days.sunday'),
+    1: t('staffMember.days.monday'),
+    2: t('staffMember.days.tuesday'),
+    3: t('staffMember.days.wednesday'),
+    4: t('staffMember.days.thursday'),
+    5: t('staffMember.days.friday'),
+    6: t('staffMember.days.saturday'),
+  };
   return days.map(d => dayNumberToName[d] || d).join(' • ');
 }
 
@@ -32,6 +31,7 @@ export function StaffMemberTable({
   onToggleStatus,
   isToggling
 }: StaffMemberTableProps) {
+  const { t } = useTranslation();
   if (staffMembers.length === 0) {
     return (
       <div className="rounded-md border">
@@ -40,7 +40,7 @@ export function StaffMemberTable({
           <TableBody>
             <TableRow>
               <TableCell colSpan={9} className="text-center text-muted-foreground">
-                No staff members found
+                {t('staffMember.noRecords')}
               </TableCell>
             </TableRow>
           </TableBody>
@@ -70,18 +70,19 @@ export function StaffMemberTable({
 }
 
 function StaffMemberTableHeader() {
+  const { t } = useTranslation();
   return (
     <TableHeader>
       <TableRow>
-        <TableHead>ID</TableHead>
-        <TableHead>Short Name</TableHead>
-        <TableHead>Email</TableHead>
-        <TableHead>Phone</TableHead>
-        <TableHead>Qualifications</TableHead>
-        <TableHead>Days of Week</TableHead>
-        <TableHead>Working Hours</TableHead>
-        <TableHead>Status</TableHead>
-        <TableHead>Actions</TableHead>
+        <TableHead>{t('staffMember.table.id')}</TableHead>
+        <TableHead>{t('staffMember.table.shortName')}</TableHead>
+        <TableHead>{t('staffMember.table.email')}</TableHead>
+        <TableHead>{t('staffMember.table.phone')}</TableHead>
+        <TableHead>{t('staffMember.table.qualifications')}</TableHead>
+        <TableHead>{t('staffMember.table.daysOfWeek')}</TableHead>
+        <TableHead>{t('staffMember.table.workingHours')}</TableHead>
+        <TableHead>{t('staffMember.table.status')}</TableHead>
+        <TableHead>{t('staffMember.table.actions')}</TableHead>
       </TableRow>
     </TableHeader>
   );
@@ -100,6 +101,7 @@ function StaffMemberTableRow({
   onToggleStatus,
   isToggling
 }: StaffMemberTableRowProps) {
+  const { t } = useTranslation();
   return (
     <TableRow
       className="cursor-pointer hover:bg-muted/50"
@@ -113,12 +115,12 @@ function StaffMemberTableRow({
         <div className="text-xs text-muted-foreground">
           {staffMember.qualifications && staffMember.qualifications.length > 0
             ? staffMember.qualifications.join(' • ')
-            : 'N/A'}
+            : t('common.na')}
         </div>
       </TableCell>
       <TableCell>
         <div className="text-xs text-muted-foreground">
-          {formatDaysOfWeek(staffMember.daysOfWeek)}
+          {formatDaysOfWeek(staffMember.daysOfWeek, t)}
         </div>
       </TableCell>
       <TableCell>
@@ -136,10 +138,10 @@ function StaffMemberTableRow({
                 : 'bg-red-100 text-red-800 border-red-500'
             }
           >
-            {staffMember.status}
+            {staffMember.status === 'AVAILABLE' ? t('staffMember.status.available') : t('staffMember.status.unavailable')}
           </Badge>
         ) : (
-          <Badge variant="secondary">N/A</Badge>
+          <Badge variant="secondary">{t('common.na')}</Badge>
         )}
       </TableCell>
       <TableCell>
@@ -153,7 +155,7 @@ function StaffMemberTableRow({
             onToggleStatus(staffMember);
           }}
         >
-          {staffMember.status === 'AVAILABLE' ? 'Deactivate' : 'Activate'}
+          {staffMember.status === 'AVAILABLE' ? t('staffMember.actions.deactivate') : t('staffMember.actions.activate')}
         </Button>
       </TableCell>
     </TableRow>

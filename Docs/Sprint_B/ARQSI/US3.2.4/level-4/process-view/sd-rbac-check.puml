@@ -1,0 +1,70 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 4 - Process View (Sequence Diagram): Role-Based Access Control (US3.2.4)
+
+participant "AuthorizationMiddleware" as Middleware
+participant "JwtHelper" as JwtHelper
+participant "PolicyService" as PolicyService
+participant "RoleRepository" as RoleRepo
+participant "PermissionRepository" as PermRepo
+participant "AuditService" as AuditService
+participant "Logger" as Logger
+
+-> Middleware : authorize(request, context)
+activate Middleware
+
+Middleware -> Middleware : Extract Authorization header\nGet Bearer token
+
+Middleware -> JwtHelper : decodeToken(token)
+activate JwtHelper
+JwtHelper -> JwtHelper : Verify signature\nValidate expiration
+JwtHelper --> Middleware : { userId: 'user123',\nroles: ['PortAuthorityOfficer'],\nemail: 'user@example.com' }
+deactivate JwtHelper
+
+Middleware -> Middleware : Extract request metadata:\n- HTTP Method: DELETE\n- Resource: /api/vessel-type/:id\n- Action: 'Delete'\n- Resource Type: 'VesselType'
+
+Middleware -> PolicyService : checkAuthorization(userId, action, resourceType)
+activate PolicyService
+
+PolicyService -> RoleRepo : getRolesByUserId(userId)
+activate RoleRepo
+RoleRepo --> PolicyService : ['PortAuthorityOfficer']
+deactivate RoleRepo
+
+PolicyService -> PermRepo : getPermissionsByRole('PortAuthorityOfficer')
+activate PermRepo
+PermRepo --> PolicyService : [\n  { resource: 'VesselType', actions: ['Read', 'Create', 'Update'] },\n  { resource: 'Dock', actions: ['Read'] }\n]
+deactivate PermRepo
+
+PolicyService -> PolicyService : Check if 'Delete' action on 'VesselType'\nis in user's permissions
+
+alt User has required permission
+    PolicyService --> Middleware : { authorized: true }
+    deactivate PolicyService
+    <- Middleware : next() // Proceed to controller
+    
+else User lacks required permission (RBAC)
+    PolicyService --> Middleware : { authorized: false,\nreason: 'Insufficient role permissions' }
+    deactivate PolicyService
+    
+    Middleware -> AuditService : logUnauthorizedAttempt(auditData)
+    activate AuditService
+    AuditService -> AuditService : Create audit record:\n{\n  userId: 'user123',\n  action: 'Delete',\n  resource: 'VesselType',\n  resourceId: '123',\n  timestamp: '2025-11-22T17:25:00Z',\n  result: 'Denied',\n  reason: 'Insufficient role permissions'\n}
+    
+    AuditService -> Logger : writeLog(auditRecord)
+    activate Logger
+    Logger -> Logger : Persist to audit log file/database
+    deactivate Logger
+    deactivate AuditService
+    
+    Middleware -> Middleware : Create error response:\n{\n  statusCode: 403,\n  message: 'Access Denied',\n  error: 'Forbidden'\n}
+    
+    <- Middleware : throw ForbiddenException(403)
+end
+
+deactivate Middleware
+
+@enduml

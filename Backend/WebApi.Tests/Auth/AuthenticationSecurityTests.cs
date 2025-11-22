@@ -12,13 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace WebApi.Tests.Auth;
 
-/// <summary>
-/// Testes de segurança e edge cases para autenticação
-/// User Story 3.2.1: Authentication & Authorization using external IAM provider
-/// 
-/// Security and edge case tests for authentication functionality
-/// Ensures the system handles malicious or edge case scenarios correctly
-/// </summary>
+
 [Collection("Sequential")]
 public class AuthenticationSecurityTests : IClassFixture<AuthenticationSecurityTestsFixture>
 {
@@ -33,10 +27,7 @@ public class AuthenticationSecurityTests : IClassFixture<AuthenticationSecurityT
 
     #region Security Tests
 
-    /// <summary>
-    /// Testa que tokens manipulados são rejeitados
-    /// Critério de Aceitação: Segurança - validação de integridade de tokens
-    /// </summary>
+
     [Fact]
     public async Task RefreshToken_WithManipulatedToken_ReturnsUnauthorized()
     {
@@ -51,10 +42,7 @@ public class AuthenticationSecurityTests : IClassFixture<AuthenticationSecurityT
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
-    /// <summary>
-    /// Testa que o mesmo refresh token não pode ser usado duas vezes
-    /// Critério de Aceitação: Segurança - tokens de uso único
-    /// </summary>
+
     [Fact]
     public async Task RefreshToken_UsedTwice_SecondAttemptFails()
     {
@@ -65,10 +53,7 @@ public class AuthenticationSecurityTests : IClassFixture<AuthenticationSecurityT
         Assert.Equal(HttpStatusCode.Unauthorized, second.StatusCode);
     }
 
-    /// <summary>
-    /// Testa proteção contra SQL injection em email
-    /// Critério de Aceitação: Segurança - proteção contra injeção
-    /// </summary>
+
     [Fact]
     public async Task Authentication_WithSQLInjectionAttempt_HandledSafely()
     {
@@ -87,10 +72,6 @@ public class AuthenticationSecurityTests : IClassFixture<AuthenticationSecurityT
         Assert.True(usersExist, "Users table should not be affected by SQL injection");
     }
 
-    /// <summary>
-    /// Testa que tokens excessivamente longos são rejeitados
-    /// Critério de Aceitação: Segurança - proteção contra ataques de buffer
-    /// </summary>
     [Fact]
     public async Task RefreshToken_WithExcessivelyLongToken_ReturnsUnauthorized()
     {
@@ -105,10 +86,7 @@ public class AuthenticationSecurityTests : IClassFixture<AuthenticationSecurityT
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
-    /// <summary>
-    /// Testa que caracteres especiais em tokens são tratados corretamente
-    /// Critério de Aceitação: Segurança - tratamento de input malicioso
-    /// </summary>
+
     [Theory]
     [InlineData("<script>alert('xss')</script>")]
     [InlineData("../../../etc/passwd")]
@@ -126,10 +104,6 @@ public class AuthenticationSecurityTests : IClassFixture<AuthenticationSecurityT
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
-    /// <summary>
-    /// Testa rate limiting básico - múltiplas tentativas de refresh
-    /// Critério de Aceitação: Segurança - proteção contra brute force
-    /// </summary>
     [Fact]
     public async Task RefreshToken_MultipleFailedAttempts_AllRejected()
     {
@@ -151,10 +125,7 @@ public class AuthenticationSecurityTests : IClassFixture<AuthenticationSecurityT
         Assert.All(responses, statusCode => Assert.Equal(HttpStatusCode.Unauthorized, statusCode));
     }
 
-    /// <summary>
-    /// Testa que tokens de outros utilizadores não podem ser usados
-    /// Critério de Aceitação: Segurança - isolamento entre utilizadores
-    /// </summary>
+
     [Fact]
     public async Task GetCurrentUser_WithAnotherUsersToken_ReturnsCorrectUser()
     {
@@ -184,10 +155,7 @@ public class AuthenticationSecurityTests : IClassFixture<AuthenticationSecurityT
         Assert.NotEqual(u1.Id, u2.Id);
     }
 
-    /// <summary>
-    /// Testa que utilizadores inativos não podem aceder ao sistema
-    /// Critério de Aceitação: Apenas utilizadores ativos podem autenticar
-    /// </summary>
+
     [Fact]
     public async Task GetCurrentUser_InactiveUser_ReturnsForbidden()
     {
@@ -202,10 +170,7 @@ public class AuthenticationSecurityTests : IClassFixture<AuthenticationSecurityT
         Assert.Equal(HttpStatusCode.Forbidden, me.StatusCode);
     }
 
-    /// <summary>
-    /// Testa que tokens sem role NoPermission são tratados corretamente
-    /// Critério de Aceitação: Novos utilizadores têm permissões restritas
-    /// </summary>
+
     [Fact]
     public async Task GetCurrentUser_WithNoPermissionRole_ReturnsForbidden()
     {
@@ -221,10 +186,6 @@ public class AuthenticationSecurityTests : IClassFixture<AuthenticationSecurityT
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
-    /// <summary>
-    /// Testa logout com token inválido
-    /// Critério de Aceitação: Logout deve ser robusto
-    /// </summary>
     [Fact]
     public async Task Logout_WithInvalidToken_ReturnsOk()
     {
@@ -240,10 +201,7 @@ public class AuthenticationSecurityTests : IClassFixture<AuthenticationSecurityT
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
-    /// <summary>
-    /// Testa que o endpoint de login com Google é público e acessível sem autorização
-    /// Critério de Aceitação: Login Google deve ser um endpoint público
-    /// </summary>
+
     [Fact]
     public async Task LoginGoogle_PublicEndpoint_AccessibleWithoutAuthorization()
     {
@@ -255,10 +213,7 @@ public class AuthenticationSecurityTests : IClassFixture<AuthenticationSecurityT
             $"Expected non-401 for public login endpoint, got {response.StatusCode}");
     }
 
-    /// <summary>
-    /// Testa que headers HTTP malformados são tratados
-    /// Critério de Aceitação: Robustez contra inputs malformados
-    /// </summary>
+  
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
@@ -283,9 +238,6 @@ public class AuthenticationSecurityTests : IClassFixture<AuthenticationSecurityT
     #endregion
 }
 
-/// <summary>
-/// Fixture para testes de segurança
-/// </summary>
 public class AuthenticationSecurityTestsFixture : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public HttpClient Client { get; private set; } = null!;

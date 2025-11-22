@@ -1,0 +1,98 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 3 - Process View: Complete Activation via IAM (US3.2.6)
+
+actor "New User" as User
+participant ":ActivationPage" as Page
+participant ":AuthController" as Controller
+participant ":AuthenticationService" as AuthService
+participant ":ActivationTokenRepository" as TokenRepo
+participant ":UserRepository" as UserRepo
+participant "IAM Provider" as IAM
+
+activate User
+User -> Page : Navigate with token\n(/activate?token=xyz)
+    activate Page
+    Page -> Controller : GET /api/auth/activation/validate?token=xyz
+        activate Controller
+        Controller -> AuthService : ValidateActivationTokenAsync(token)
+        activate AuthService
+        
+        AuthService -> TokenRepo : GetByTokenAsync(token)
+        activate TokenRepo
+        ref over TokenRepo : \t\tlevel 4
+        TokenRepo --> AuthService : ActivationToken
+        deactivate TokenRepo
+        
+        alt Token valid and not expired
+            AuthService -> UserRepo : GetByIdAsync(token.userId)
+            activate UserRepo
+            UserRepo --> AuthService : User { email }
+            deactivate UserRepo
+            
+            AuthService --> Controller : { userId, email }
+            deactivate AuthService
+            Controller --> Page : 200 OK
+            deactivate Controller
+            
+            Page -> IAM : Redirect to Google OAuth\n(state: { activationToken: xyz })
+            activate IAM
+            IAM -> User : Show login page
+            User -> IAM : Authenticate
+            IAM --> Page : Redirect with auth code
+            deactivate IAM
+            
+            Page -> Controller : POST /api/auth/activation/complete\n{ token, email, externalId }
+                activate Controller
+                Controller -> AuthService : CompleteActivationAsync(request)
+                activate AuthService
+                ref over AuthService : \t\tlevel 4
+                
+                AuthService -> TokenRepo : GetByTokenAsync(token)
+                activate TokenRepo
+                TokenRepo --> AuthService : ActivationToken
+                deactivate TokenRepo
+                
+                AuthService -> UserRepo : GetByIdAsync(token.userId)
+                activate UserRepo
+                UserRepo --> AuthService : User
+                deactivate UserRepo
+                
+                alt Email matches
+                    AuthService -> UserRepo : UpdateAsync(user)\n[user.Reactivate()]
+                    activate UserRepo
+                    ref over UserRepo : \t\tlevel 4
+                    deactivate UserRepo
+                    
+                    AuthService -> TokenRepo : UpdateAsync(token)\n[token.MarkAsUsed()]
+                    activate TokenRepo
+                    deactivate TokenRepo
+                    
+                    AuthService --> Controller : { accessToken, refreshToken, user }
+                    deactivate AuthService
+                    Controller --> Page : 200 OK
+                    deactivate Controller
+                    
+                    Page --> User : Redirect to dashboard
+                    
+                else Email mismatch
+                    AuthService --> Controller : Throw ForbiddenException
+                    deactivate AuthService
+                    Controller --> Page : 403 Forbidden
+                    deactivate Controller
+                    Page --> User : Show error
+                end
+                
+        else Token expired or invalid
+            AuthService --> Controller : Throw BadRequestException
+            deactivate AuthService
+            Controller --> Page : 400 Bad Request
+            deactivate Controller
+            Page --> User : Show error message
+        end
+    deactivate Page
+deactivate User
+@enduml
