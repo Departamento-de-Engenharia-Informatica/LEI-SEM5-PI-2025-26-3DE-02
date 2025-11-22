@@ -4,6 +4,7 @@ using Application.Staff;
 using Application.StorageArea;
 using Application.Vessel;
 using Application.VesselVisit;
+using Application.Visualization;
 using Domain.Dock;
 using Domain.ShippingAgent;
 using Domain.Auth;
@@ -39,6 +40,9 @@ using Microsoft.IdentityModel.Tokens;
 using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Add visualization.json as additional configuration source
+builder.Configuration.AddJsonFile("visualization.json", optional: true, reloadOnChange: true);
 {
     builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
     builder.Services.AddProblemDetails();
@@ -171,6 +175,8 @@ var builder = WebApplication.CreateBuilder(args);
 
     builder.Services.AddScoped<IVesselVisitRepository, VesselVisitRepository>();
     builder.Services.AddScoped<IVesselVisitService, VesselVisitService>();
+    
+    builder.Services.AddScoped<Application.Visualization.IVisualizationService, Application.Visualization.VisualizationService>();
 
 }
 
@@ -196,7 +202,12 @@ var app = builder.Build();
     app.MapScalarApiReference();
 
     app.UseExceptionHandler();
-    app.UseHttpsRedirection();
+    
+    // Only use HTTPS redirection in production
+    if (app.Environment.IsProduction())
+    {
+        app.UseHttpsRedirection();
+    }
     
     app.UseStaticFiles();
     

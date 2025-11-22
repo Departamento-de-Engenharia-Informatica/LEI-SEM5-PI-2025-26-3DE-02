@@ -1,0 +1,94 @@
+﻿{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "_comment": "EXAMPLE FILE: Copy this to visualization.json and customize for your environment. This file defines textures, materials, and geometry for all 3D elements displayed in the frontend.",
+  "TextureBasePath": "/textures",
+  "Elements": {
+    "vessels": {
+      "Description": "Cargo vessels and ships",
+      "Material": {
+        "ColorMap": "/textures/vessels/vessel_color.jpg",
+        "NormalMap": "/textures/vessels/vessel_normal.jpg",
+        "RoughnessMap": "/textures/vessels/vessel_roughness.jpg",
+        "MetalnessMap": "/textures/vessels/vessel_metalness.jpg",
+        "Roughness": 0.3,
+        "Metalness": 0.7,
+        "BaseColor": "#34495e"
+      }
+    },
+    "docks": {
+      "Description": "Port docks and berths",
+      "Material": {
+        "ColorMap": "/textures/docks/dock_color.jpg",
+        "NormalMap": "/textures/docks/dock_normal.jpg",
+        "RoughnessMap": "/textures/docks/dock_roughness.jpg",
+        "Roughness": 0.8,
+        "Metalness": 0.1,
+        "BaseColor": "#7f8c8d"
+      }
+    },
+    "storage-areas": {
+      "Description": "Storage areas and yards",
+      "Material": {
+        "ColorMap": "/textures/storage/storage_color.jpg",
+        "BumpMap": "/textures/storage/storage_bump.jpg",
+        "RoughnessMap": "/textures/storage/storage_roughness.jpg",
+        "Roughness": 0.7,
+        "Metalness": 0.0,
+        "BaseColor": "#95a5a6"
+      }
+    },
+    "cranes": {
+      "Description": "Port cranes and lifting equipment",
+      "Material": {
+        "ColorMap": "/textures/cranes/crane_color.jpg",
+        "NormalMap": "/textures/cranes/crane_normal.jpg",
+        "RoughnessMap": "/textures/cranes/crane_roughness.jpg",
+        "MetalnessMap": "/textures/cranes/crane_metalness.jpg",
+        "Roughness": 0.4,
+        "Metalness": 0.6,
+        "BaseColor": "#e74c3c"
+      }
+    },
+    "containers": {
+      "Description": "Shipping containers",
+      "Material": {
+        "ColorMap": "/textures/containers/container_color.jpg",
+        "NormalMap": "/textures/containers/container_normal.jpg",
+        "RoughnessMap": "/textures/containers/container_roughness.jpg",
+        "Roughness": 0.5,
+        "Metalness": 0.4,
+        "BaseColor": "#3498db"
+      }
+    },
+    "ground": {
+      "Description": "Ground and pavement",
+      "Material": {
+        "ColorMap": "/textures/ground/ground_color.jpg",
+        "BumpMap": "/textures/ground/ground_bump.jpg",
+        "RoughnessMap": "/textures/ground/ground_roughness.jpg",
+        "Roughness": 0.9,
+        "Metalness": 0.0,
+        "BaseColor": "#2c3e50"
+      }
+    },
+    "water": {
+      "Description": "Water surface using Three.js Water shader",
+      "Material": {
+        "ColorMap": "threejs:water",
+        "NormalMap": "threejs:water",
+        "Roughness": 0.0,
+        "Metalness": 0.0,
+        "BaseColor": "#006994"
+      },
+      "Geometry": {
+        "PositionX": 0,
+        "PositionY": -0.5,
+        "PositionZ": 0,
+        "Width": 10000,
+        "Height": 10000,
+        "RotationX": 0
+      }
+    }
+  }
+}
+
