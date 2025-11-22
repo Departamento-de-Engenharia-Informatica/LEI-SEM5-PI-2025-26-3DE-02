@@ -14,6 +14,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v4
+    - name: Ensure required repository secrets are set
+      run: |
+        missing=()
+        for s in DB_CONN GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET JWT_SECRET SERVICE_ACCOUNT_CLIENT_SECRET PUBLIC_ORIGIN PUBLIC_ORIGIN_PROLOG ASPNETCORE_URLS; do
+          val="${{ secrets."$s" }}"
+          if [ -z "${val}" ]; then
+            missing+=("$s")
+          fi
+        done
+        if [ ${#missing[@]} -ne 0 ]; then
+          echo "ERROR: Missing required repository secrets: ${missing[*]}" >&2
+          echo "Please add them at: Settings → Secrets and variables → Actions" >&2
+          exit 1
+        fi
+        echo "All required secrets present."
     - name: Setup .NET
       uses: actions/setup-dotnet@v4
       with:
@@ -74,6 +89,22 @@ VITE_API_BASE_URL=${{ secrets.PUBLIC_ORIGIN }}
 VITE_PROLOG_API_URL=${{ secrets.PUBLIC_ORIGIN_PROLOG }}
 ASPNETCORE_URLS=${{ secrets.ASPNETCORE_URLS }}
 EOF
+
+        # Validate required .env variables (do not print secrets)
+        echo "Validating required env variables..." >> deployment.log
+        missing=()
+        for var in ConnectionStrings__DefaultConnection Authentication__Jwt__SecretKey PUBLIC_ORIGIN ASPNETCORE_URLS; do
+          val=$(grep -E "^${var}=" .env | sed -E 's/^[^=]*=//') || val=""
+          if [ -z "${val}" ]; then
+            missing+=("${var}")
+          fi
+        done
+        if [ ${#missing[@]} -ne 0 ]; then
+          echo "ERROR: Missing required env variables: ${missing[*]}" >> deployment.log
+          echo "ERROR: Missing required env variables: ${missing[*]}" >&2
+          rm -f .env
+          exit 1
+        fi
 
         echo "Tearing down existing services..." >> deployment.log
         if ! docker compose down >> deployment.log 2>&1; then
