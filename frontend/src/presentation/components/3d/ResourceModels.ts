@@ -1,4 +1,9 @@
 import * as THREE from 'three'
+// Diamond plate texture maps for crane models (will be bundled by Vite)
+import CraneColorMap from './cranes/DiamondPlate006A_1K-JPG_Color.jpg'
+import CraneRoughnessMap from './cranes/DiamondPlate006A_1K-JPG_Roughness.jpg'
+import CraneNormalMap from './cranes/DiamondPlate006A_1K-JPG_NormalGL.jpg'
+import CraneMetalnessMap from './cranes/DiamondPlate006A_1K-JPG_Metalness.jpg'
 
 type AnyResource = any
 
@@ -23,6 +28,34 @@ const createTexturedMaterial = (colorHex: number, roughness = 0.45) => {
   const roughTex = new THREE.CanvasTexture(rough)
 
   return new THREE.MeshStandardMaterial({ map: colorTex, roughnessMap: roughTex, roughness, metalness: 0.5 })
+}
+
+// Create realistic crane material using diamond plate textures
+const createCraneMaterial = (colorTint?: number) => {
+  const textureLoader = new THREE.TextureLoader()
+
+  const colorMap = textureLoader.load(CraneColorMap)
+  const roughnessMap = textureLoader.load(CraneRoughnessMap)
+  const normalMap = textureLoader.load(CraneNormalMap)
+  const metalnessMap = textureLoader.load(CraneMetalnessMap)
+
+  // Set texture wrapping and repeat for better tiling
+  ;[colorMap, roughnessMap, normalMap, metalnessMap].forEach(tex => {
+    tex.wrapS = THREE.RepeatWrapping
+    tex.wrapT = THREE.RepeatWrapping
+    tex.repeat.set(2, 2)
+  })
+
+  return new THREE.MeshStandardMaterial({
+    map: colorMap,
+    roughnessMap: roughnessMap,
+    normalMap: normalMap,
+    metalnessMap: metalnessMap,
+    color: colorTint !== undefined ? new THREE.Color(colorTint) : 0xffc107,
+    roughness: 0.4,
+    metalness: 0.8,
+    normalScale: new THREE.Vector2(0.5, 0.5),
+  })
 }
 
 export const createTruckPlaceholder = (resource: AnyResource): THREE.Group => {
@@ -172,9 +205,9 @@ export const createLargeCrane = (resource: AnyResource, opts?: { towerHeight?: n
   const group = new THREE.Group()
   // tower (lattice style using four corner posts and cross braces)
   const postThickness = 0.25
-  // use yellow tones for crane structure to match requested appearance
-  const postMat = createTexturedMaterial(0xffc107, 0.36)
-  const braceMat = createTexturedMaterial(0xffb300, 0.5)
+  // use realistic diamond plate material for crane structure
+  const postMat = createCraneMaterial(0xffc107)
+  const braceMat = createCraneMaterial(0xffb300)
 
   const half = 0.9
   const posts: THREE.Mesh[] = []
@@ -212,7 +245,7 @@ export const createLargeCrane = (resource: AnyResource, opts?: { towerHeight?: n
 
   // jib (triangular truss approximated by side beams and crossbars)
   const jibY = towerHeight + 0.8
-  const mainBeam = new THREE.Mesh(new THREE.BoxGeometry(jibLength, 0.18, 0.28), createTexturedMaterial(0xffc107, 0.35))
+  const mainBeam = new THREE.Mesh(new THREE.BoxGeometry(jibLength, 0.18, 0.28), createCraneMaterial(0xffc107))
   mainBeam.position.set(jibLength / 2 - 0.5, jibY, 0)
   mainBeam.castShadow = true
   group.add(mainBeam)
@@ -236,7 +269,7 @@ export const createLargeCrane = (resource: AnyResource, opts?: { towerHeight?: n
   }
 
   // counter-jib and weights
-  const counterBeam = new THREE.Mesh(new THREE.BoxGeometry(counterJib, 0.16, 0.28), createTexturedMaterial(0x999999, 0.45))
+  const counterBeam = new THREE.Mesh(new THREE.BoxGeometry(counterJib, 0.16, 0.28), createCraneMaterial(0x999999))
   counterBeam.position.set(-counterJib / 2 + 0.5, jibY, 0)
   counterBeam.castShadow = true
   group.add(counterBeam)

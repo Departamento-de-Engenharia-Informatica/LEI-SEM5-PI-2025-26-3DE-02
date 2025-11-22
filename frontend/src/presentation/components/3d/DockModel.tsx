@@ -6,6 +6,11 @@
 import * as THREE from 'three'
 import { Model3DProps } from '@/types/port3d'
 import { createTextSprite } from './utils/textSprite'
+// Wood planks texture maps for dock platform (will be bundled by Vite)
+import DockColorMap from './docks/Planks023C_1K-JPG_Color.jpg'
+import DockRoughnessMap from './docks/Planks023C_1K-JPG_Roughness.jpg'
+import DockNormalMap from './docks/Planks023C_1K-JPG_NormalGL.jpg'
+import DockMetalnessMap from './docks/Planks023C_1K-JPG_Metalness.jpg'
 
 interface DockModelProps extends Model3DProps {
   status?: 'available' | 'occupied' | 'maintenance'
@@ -47,60 +52,30 @@ const createDockModel = ({ position, dimensions, color, label, status = 'availab
 
   const dockGeometry = new THREE.BoxGeometry(fullWidth, fullHeight, fullDepth)
 
-  // Criar textura procedural de concreto realista com detalhes
-  const concreteCanvas = document.createElement('canvas')
-  concreteCanvas.width = 512
-  concreteCanvas.height = 512
-  const concreteCtx = concreteCanvas.getContext('2d')!
-  concreteCtx.fillStyle = '#3d3d3d'
-  concreteCtx.fillRect(0, 0, 512, 512)
-  for (let i = 0; i < 2500; i++) {
-    const x = Math.random() * 512
-    const y = Math.random() * 512
-    const brightness = Math.random() * 40 - 20
-    concreteCtx.fillStyle = `rgb(${61 + brightness}, ${61 + brightness}, ${61 + brightness})`
-    concreteCtx.fillRect(x, y, Math.random() * 2 + 1, Math.random() * 2 + 1)
-  }
-  for (let i = 0; i < 20; i++) {
-    const x = Math.random() * 512
-    const y = Math.random() * 512
-    const radius = Math.random() * 50 + 25
-    const gradient = concreteCtx.createRadialGradient(x, y, 0, x, y, radius)
-    gradient.addColorStop(0, 'rgba(45, 45, 45, 0.4)')
-    gradient.addColorStop(1, 'rgba(45, 45, 45, 0)')
-    concreteCtx.fillStyle = gradient
-    concreteCtx.fillRect(x - radius, y - radius, radius * 2, radius * 2)
-  }
-  const concreteTexture = new THREE.CanvasTexture(concreteCanvas)
-  concreteTexture.wrapS = THREE.RepeatWrapping
-  concreteTexture.wrapT = THREE.RepeatWrapping
-  concreteTexture.repeat.set(fullWidth / 8, fullDepth / 8)
+  // Load realistic wood planks textures for dock platform
+  const textureLoader = new THREE.TextureLoader()
 
-  const normalCanvas = document.createElement('canvas')
-  normalCanvas.width = 512
-  normalCanvas.height = 512
-  const normalCtx = normalCanvas.getContext('2d')!
-  normalCtx.fillStyle = '#8080ff'
-  normalCtx.fillRect(0, 0, 512, 512)
-  for (let i = 0; i < 1800; i++) {
-    const x = Math.random() * 512
-    const y = Math.random() * 512
-    const val = Math.random() * 50 + 105
-    normalCtx.fillStyle = `rgb(${val}, ${val}, 255)`
-    normalCtx.fillRect(x, y, 2, 2)
-  }
-  const normalMap = new THREE.CanvasTexture(normalCanvas)
-  normalMap.wrapS = THREE.RepeatWrapping
-  normalMap.wrapT = THREE.RepeatWrapping
-  normalMap.repeat.set(fullWidth / 8, fullDepth / 8)
+  const colorMap = textureLoader.load(DockColorMap)
+  const roughnessMap = textureLoader.load(DockRoughnessMap)
+  const normalMap = textureLoader.load(DockNormalMap)
+  const metalnessMap = textureLoader.load(DockMetalnessMap)
+
+  // Set texture wrapping and repeat for proper tiling
+  ;[colorMap, roughnessMap, normalMap, metalnessMap].forEach(tex => {
+    tex.wrapS = THREE.RepeatWrapping
+    tex.wrapT = THREE.RepeatWrapping
+    tex.repeat.set(fullWidth / 8, fullDepth / 8)
+  })
 
   const dockMaterial = new THREE.MeshStandardMaterial({
-    color: '#4a4a4a',
-    metalness: 0.05,
-    roughness: 0.95,
-    map: concreteTexture,
+    map: colorMap,
+    roughnessMap: roughnessMap,
     normalMap: normalMap,
-    normalScale: new THREE.Vector2(0.4, 0.4),
+    metalnessMap: metalnessMap,
+    color: '#8B7355', // Wood tint
+    metalness: 0.1,
+    roughness: 0.9,
+    normalScale: new THREE.Vector2(0.5, 0.5),
     envMapIntensity: 0.3,
   })
   const dockMesh = new THREE.Mesh(dockGeometry, dockMaterial)
