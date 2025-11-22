@@ -7,9 +7,10 @@ on:
     branches: [ main ]
   schedule:
     - cron: '0 0 * * 0' # Weekly on Sunday at midnight
+  workflow_dispatch:
 
 jobs:
-  build-backend:
+  test-and-build-backend:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v4
@@ -21,8 +22,16 @@ jobs:
       run: dotnet restore Backend/LEI-SEM5-PI-2025-26-3DE-02.sln
     - name: Build backend
       run: dotnet build Backend/LEI-SEM5-PI-2025-26-3DE-02.sln --no-restore
+    - name: Test backend
+      run: dotnet test Backend/LEI-SEM5-PI-2025-26-3DE-02.sln --no-build --verbosity normal --logger "trx;LogFileName=test-results.trx"
+    - name: Upload Backend Test Results
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: backend-test-results
+        path: "**/test-results.trx"
 
-  build-frontend:
+  test-and-build-frontend:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -35,18 +44,28 @@ jobs:
         node-version: 20
     - name: Install dependencies
       run: npm ci
+    - name: Run Unit Tests
+      run: npm run test -- --coverage
+    - name: Upload Frontend Coverage
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: frontend-coverage
+        path: frontend/coverage/
     - name: Build frontend
       run: npm run build
 
   deploy:
-    needs: [build-backend, build-frontend]
+    needs: [test-and-build-backend, test-and-build-frontend]
     runs-on: self-hosted
     if: github.ref == 'refs/heads/main'
     steps:
     - uses: actions/checkout@v4
     - name: Build and Deploy with Docker Compose
       run: |
-        echo "Writing .env from repository secrets"
+        echo "Starting deployment..." > deployment.log
+        
+        echo "Writing .env from repository secrets" >> deployment.log
         cat > .env <<EOF
         ConnectionStrings__DefaultConnection=${{ secrets.DB_CONN }}
         Authentication__Google__ClientId=${{ secrets.GOOGLE_CLIENT_ID }}
@@ -60,11 +79,23 @@ jobs:
         ASPNETCORE_URLS=${{ secrets.ASPNETCORE_URLS }}
         EOF
 
-        docker compose down
-        docker compose --env-file .env up -d --build
+        echo "Tearing down existing services..." >> deployment.log
+        docker compose down >> deployment.log 2>&1
+        
+        echo "Building and starting services..." >> deployment.log
+        docker compose --env-file .env up -d --build >> deployment.log 2>&1
 
-        echo "Cleaning up .env"
+        echo "Cleaning up .env" >> deployment.log
         rm -f .env
+        
+        echo "Deployment finished." >> deployment.log
     - name: Verify Deployment
       run: |
-        docker compose ps
+        docker compose ps >> deployment.log
+        cat deployment.log
+    - name: Upload Deployment Logs
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: deployment-logs
+        path: deployment.log
