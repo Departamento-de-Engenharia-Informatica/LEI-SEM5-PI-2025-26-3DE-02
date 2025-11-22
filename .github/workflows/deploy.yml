@@ -79,7 +79,7 @@ jobs:
         fi
 
         echo "Writing .env from repository secrets" >> deployment.log
-        cat > .env <<EOF
+        cat > .env << 'EOF'
 ConnectionStrings__DefaultConnection=${{ secrets.DB_CONN }}
 Authentication__Google__ClientId=${{ secrets.GOOGLE_CLIENT_ID }}
 Authentication__Google__ClientSecret=${{ secrets.GOOGLE_CLIENT_SECRET }}
