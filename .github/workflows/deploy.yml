@@ -137,30 +137,47 @@ jobs:
           IMAGE_REPO_OWNER: departamento-de-engenharia-informatica
           IMAGE_TAG: latest
         run: |
-          set -e
+          echo "========== Starting deployment ==========" | tee deployment.log
+          echo "Working directory: $(pwd)" | tee -a deployment.log
+          echo "Docker version: $(docker --version)" | tee -a deployment.log
+          echo "Docker Compose version: $(docker compose version)" | tee -a deployment.log
           
-          echo "Starting pull+deploy" > deployment.log
-          echo "Writing .env from repository secrets" >> deployment.log
-          {
-            echo "IMAGE_REPO_OWNER=departamento-de-engenharia-informatica"
-            echo "IMAGE_TAG=latest"
-            echo "ConnectionStrings__DefaultConnection=${{ secrets.DB_CONN }}"
-            echo "Authentication__Jwt__SecretKey=${{ secrets.JWT_SECRET }}"
-            echo "PUBLIC_ORIGIN=${{ secrets.PUBLIC_ORIGIN }}"
-            echo "PUBLIC_ORIGIN_PROLOG=${{ secrets.PUBLIC_ORIGIN_PROLOG }}"
-            echo "ASPNETCORE_URLS=${{ secrets.ASPNETCORE_URLS }}"
-          } > .env
-
-          echo "docker compose pull" >> deployment.log
-          docker compose pull >> deployment.log 2>&1 || echo "WARN: pull failed (images may be absent)" >> deployment.log
-
-          echo "docker compose up -d" >> deployment.log
-          docker compose --env-file .env up -d >> deployment.log 2>&1
-
-          echo "Cleaning up .env" >> deployment.log
+          echo "" | tee -a deployment.log
+          echo "Writing .env from repository secrets" | tee -a deployment.log
+          cat > .env << 'EOF'
+          IMAGE_REPO_OWNER=departamento-de-engenharia-informatica
+          IMAGE_TAG=latest
+          ConnectionStrings__DefaultConnection=${{ secrets.DB_CONN }}
+          Authentication__Jwt__SecretKey=${{ secrets.JWT_SECRET }}
+          PUBLIC_ORIGIN=${{ secrets.PUBLIC_ORIGIN }}
+          PUBLIC_ORIGIN_PROLOG=${{ secrets.PUBLIC_ORIGIN_PROLOG }}
+          ASPNETCORE_URLS=${{ secrets.ASPNETCORE_URLS }}
+          EOF
+          
+          echo "" | tee -a deployment.log
+          echo "========== Pulling images ==========" | tee -a deployment.log
+          if docker compose pull 2>&1 | tee -a deployment.log; then
+            echo "Pull succeeded" | tee -a deployment.log
+          else
+            echo "WARN: Pull failed, will try to continue" | tee -a deployment.log
+          fi
+          
+          echo "" | tee -a deployment.log
+          echo "========== Starting containers ==========" | tee -a deployment.log
+          if docker compose --env-file .env up -d 2>&1 | tee -a deployment.log; then
+            echo "Containers started successfully" | tee -a deployment.log
+          else
+            echo "ERROR: Failed to start containers" | tee -a deployment.log
+            rm -f .env
+            exit 1
+          fi
+          
+          echo "" | tee -a deployment.log
+          echo "Cleaning up .env" | tee -a deployment.log
           rm -f .env
-
-          echo "Deployment finished." >> deployment.log
+          
+          echo "" | tee -a deployment.log
+          echo "========== Deployment finished ==========" | tee -a deployment.log
       - name: Verify Deployment
         shell: bash
         run: |
