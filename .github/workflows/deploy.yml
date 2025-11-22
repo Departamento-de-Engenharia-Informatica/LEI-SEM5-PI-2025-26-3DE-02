@@ -17,12 +17,14 @@ jobs:
     - name: Ensure required repository secrets are set
       run: |
         missing=()
-        for s in DB_CONN GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET JWT_SECRET SERVICE_ACCOUNT_CLIENT_SECRET PUBLIC_ORIGIN PUBLIC_ORIGIN_PROLOG ASPNETCORE_URLS; do
-          val="${{ secrets."$s" }}"
-          if [ -z "${val}" ]; then
-            missing+=("$s")
-          fi
-        done
+        if [ -z "${{ secrets.DB_CONN }}" ]; then missing+=(DB_CONN); fi
+        if [ -z "${{ secrets.GOOGLE_CLIENT_ID }}" ]; then missing+=(GOOGLE_CLIENT_ID); fi
+        if [ -z "${{ secrets.GOOGLE_CLIENT_SECRET }}" ]; then missing+=(GOOGLE_CLIENT_SECRET); fi
+        if [ -z "${{ secrets.JWT_SECRET }}" ]; then missing+=(JWT_SECRET); fi
+        if [ -z "${{ secrets.SERVICE_ACCOUNT_CLIENT_SECRET }}" ]; then missing+=(SERVICE_ACCOUNT_CLIENT_SECRET); fi
+        if [ -z "${{ secrets.PUBLIC_ORIGIN }}" ]; then missing+=(PUBLIC_ORIGIN); fi
+        if [ -z "${{ secrets.PUBLIC_ORIGIN_PROLOG }}" ]; then missing+=(PUBLIC_ORIGIN_PROLOG); fi
+        if [ -z "${{ secrets.ASPNETCORE_URLS }}" ]; then missing+=(ASPNETCORE_URLS); fi
         if [ ${#missing[@]} -ne 0 ]; then
           echo "ERROR: Missing required repository secrets: ${missing[*]}" >&2
           echo "Please add them at: Settings → Secrets and variables → Actions" >&2
