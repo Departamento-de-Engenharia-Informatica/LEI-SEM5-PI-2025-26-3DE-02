@@ -9,132 +9,118 @@ on:
     - cron: '0 0 * * 0' # Weekly on Sunday at midnight
   workflow_dispatch:
 
-jobs:
-  build-backend:
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@v4
-    - name: Ensure required repository secrets are set
-      run: |
-        missing=()
-        if [ -z "${{ secrets.DB_CONN }}" ]; then missing+=(DB_CONN); fi
-        if [ -z "${{ secrets.GOOGLE_CLIENT_ID }}" ]; then missing+=(GOOGLE_CLIENT_ID); fi
-        if [ -z "${{ secrets.GOOGLE_CLIENT_SECRET }}" ]; then missing+=(GOOGLE_CLIENT_SECRET); fi
-        if [ -z "${{ secrets.JWT_SECRET }}" ]; then missing+=(JWT_SECRET); fi
-        if [ -z "${{ secrets.SERVICE_ACCOUNT_CLIENT_SECRET }}" ]; then missing+=(SERVICE_ACCOUNT_CLIENT_SECRET); fi
-        if [ -z "${{ secrets.PUBLIC_ORIGIN }}" ]; then missing+=(PUBLIC_ORIGIN); fi
-        if [ -z "${{ secrets.PUBLIC_ORIGIN_PROLOG }}" ]; then missing+=(PUBLIC_ORIGIN_PROLOG); fi
-        if [ -z "${{ secrets.ASPNETCORE_URLS }}" ]; then missing+=(ASPNETCORE_URLS); fi
-        if [ ${#missing[@]} -ne 0 ]; then
-          echo "ERROR: Missing required repository secrets: ${missing[*]}" >&2
-          echo "Please add them at: Settings → Secrets and variables → Actions" >&2
-          exit 1
-        fi
-        echo "All required secrets present."
-    - name: Setup .NET
-      uses: actions/setup-dotnet@v4
-      with:
-        dotnet-version: 9.0.x
-    - name: Restore dependencies
-      run: dotnet restore Backend/LEI-SEM5-PI-2025-26-3DE-02.sln
-    - name: Build backend
-      run: dotnet build Backend/LEI-SEM5-PI-2025-26-3DE-02.sln --no-restore
+permissions:
+  contents: read
+  packages: write
+  id-token: write
 
-  build-frontend:
+jobs:
+  build-and-push-backend:
+    name: Build & Push backend image
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ./frontend
     steps:
-    - uses: actions/checkout@v4
-    - name: Setup Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: 20
-    - name: Install dependencies
-      run: npm ci
-    - name: Build frontend
-      run: npm run build
+      - uses: actions/checkout@v4
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v2
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v2
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v2
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push backend image
+        uses: docker/build-push-action@v4
+        with:
+          context: .
+          file: Backend/WebApi/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/leisem5-backend:latest
+            ghcr.io/${{ github.repository_owner }}/leisem5-backend:${{ github.sha }}
+          build-args: |
+            VITE_API_BASE_URL=${{ secrets.PUBLIC_ORIGIN }}
+            VITE_PROLOG_API_URL=${{ secrets.PUBLIC_ORIGIN_PROLOG }}
+
+  build-and-push-frontend:
+    name: Build & Push frontend image
+    runs-on: ubuntu-latest
+    needs: build-and-push-backend
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install frontend deps & build
+        run: |
+          cd frontend
+          npm ci
+          VITE_API_BASE_URL=${{ secrets.PUBLIC_ORIGIN }} VITE_PROLOG_API_URL=${{ secrets.PUBLIC_ORIGIN_PROLOG }} npm run build
+      - name: Build & push frontend image
+        uses: docker/build-push-action@v4
+        with:
+          context: ./frontend
+          file: ./Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/leisem5-frontend:latest
+            ghcr.io/${{ github.repository_owner }}/leisem5-frontend:${{ github.sha }}
 
   deploy:
-    needs: [build-backend, build-frontend]
+    name: Deploy (self-hosted)
     runs-on: [self-hosted, linux, deploy]
+    needs: [build-and-push-backend, build-and-push-frontend]
     if: github.ref == 'refs/heads/main'
     steps:
-    - uses: actions/checkout@v4
-    - name: Build and Deploy with Docker Compose
-      env:
-        DOCKER_BUILDKIT: 0
-        COMPOSE_DOCKER_CLI_BUILD: 0
-      run: |
-        set -eo pipefail
-
-        echo "DIAG: whoami=$(whoami) pwd=$(pwd) uid=$(id -u) gid=$(id -g)" > deployment.log
-        echo "DIAG: GITHUB_WORKSPACE=${GITHUB_WORKSPACE:-not-set}" >> deployment.log
-        echo "DIAG: ls -la (cwd)" >> deployment.log
-        ls -la >> deployment.log || true
-
-        # Try to create deployment.log safely
-        if ! printf "Starting deployment...\n" > deployment.log 2>/dev/null; then
-          echo "ERROR: cannot write deployment.log in $(pwd)" >&2
-          ls -la . >&2 || true
-          exit 1
-        fi
-
-        echo "Writing .env from repository secrets" >> deployment.log
-        {
-          echo "ConnectionStrings__DefaultConnection=${{ secrets.DB_CONN }}"
-          echo "Authentication__Google__ClientId=${{ secrets.GOOGLE_CLIENT_ID }}"
-          echo "Authentication__Google__ClientSecret=${{ secrets.GOOGLE_CLIENT_SECRET }}"
-          echo "Authentication__Jwt__SecretKey=${{ secrets.JWT_SECRET }}"
-          echo "Authentication__ServiceAccount__ClientSecret=${{ secrets.SERVICE_ACCOUNT_CLIENT_SECRET }}"
-          echo "PUBLIC_ORIGIN=${{ secrets.PUBLIC_ORIGIN }}"
-          echo "PUBLIC_ORIGIN_PROLOG=${{ secrets.PUBLIC_ORIGIN_PROLOG }}"
-          echo "VITE_API_BASE_URL=${{ secrets.PUBLIC_ORIGIN }}"
-          echo "VITE_PROLOG_API_URL=${{ secrets.PUBLIC_ORIGIN_PROLOG }}"
-          echo "ASPNETCORE_URLS=${{ secrets.ASPNETCORE_URLS }}"
-        } > .env
-
-        # Validate required .env variables (do not print secrets)
-        echo "Validating required env variables..." >> deployment.log
-        missing=()
-        for var in ConnectionStrings__DefaultConnection Authentication__Jwt__SecretKey PUBLIC_ORIGIN ASPNETCORE_URLS; do
-          val=$(grep -E "^${var}=" .env | sed -E 's/^[^=]*=//') || val=""
-          if [ -z "${val}" ]; then
-            missing+=("${var}")
+      - uses: actions/checkout@v4
+      - name: Ensure required repository secrets are set
+        run: |
+          missing=()
+          if [ -z "${{ secrets.DB_CONN }}" ]; then missing+=(DB_CONN); fi
+          if [ -z "${{ secrets.JWT_SECRET }}" ]; then missing+=(JWT_SECRET); fi
+          if [ -z "${{ secrets.PUBLIC_ORIGIN }}" ]; then missing+=(PUBLIC_ORIGIN); fi
+          if [ -z "${{ secrets.PUBLIC_ORIGIN_PROLOG }}" ]; then missing+=(PUBLIC_ORIGIN_PROLOG); fi
+          if [ -z "${{ secrets.ASPNETCORE_URLS }}" ]; then missing+=(ASPNETCORE_URLS); fi
+          if [ ${#missing[@]} -ne 0 ]; then
+            echo "ERROR: Missing required repository secrets: ${missing[*]}" >&2
+            exit 1
           fi
-        done
-        if [ ${#missing[@]} -ne 0 ]; then
-          echo "ERROR: Missing required env variables: ${missing[*]}" >> deployment.log
-          echo "ERROR: Missing required env variables: ${missing[*]}" >&2
+      - name: Build and Deploy (pull-only) with Docker Compose
+        env:
+          DOCKER_BUILDKIT: 0
+          COMPOSE_DOCKER_CLI_BUILD: 0
+        run: |
+          set -eo pipefail
+
+          echo "Starting pull+deploy" > deployment.log
+          echo "Writing .env from repository secrets" >> deployment.log
+          {
+            echo "ConnectionStrings__DefaultConnection=${{ secrets.DB_CONN }}"
+            echo "Authentication__Jwt__SecretKey=${{ secrets.JWT_SECRET }}"
+            echo "PUBLIC_ORIGIN=${{ secrets.PUBLIC_ORIGIN }}"
+            echo "PUBLIC_ORIGIN_PROLOG=${{ secrets.PUBLIC_ORIGIN_PROLOG }}"
+            echo "ASPNETCORE_URLS=${{ secrets.ASPNETCORE_URLS }}"
+          } > .env
+
+          echo "docker compose pull" >> deployment.log
+          docker compose pull >> deployment.log 2>&1 || echo "WARN: pull failed (images may be absent)" >> deployment.log
+
+          echo "docker compose up -d" >> deployment.log
+          docker compose --env-file .env up -d >> deployment.log 2>&1
+
+          echo "Cleaning up .env" >> deployment.log
           rm -f .env
-          exit 1
-        fi
 
-        echo "Tearing down existing services..." >> deployment.log
-        if ! docker compose down >> deployment.log 2>&1; then
-          echo "WARN: docker compose down failed" >> deployment.log
-        fi
-
-        echo "Building and starting services..." >> deployment.log
-        if ! docker compose --env-file .env up -d --build >> deployment.log 2>&1; then
-          echo "ERROR: docker compose up failed, dumping log" >> deployment.log
+          echo "Deployment finished." >> deployment.log
+      - name: Verify Deployment
+        run: |
+          docker compose ps >> deployment.log
           cat deployment.log
-          rm -f .env
-          exit 1
-        fi
-
-        echo "Cleaning up .env" >> deployment.log
-        rm -f .env
-
-        echo "Deployment finished." >> deployment.log
-    - name: Verify Deployment
-      run: |
-        docker compose ps >> deployment.log
-        cat deployment.log
-    - name: Upload Deployment Logs
-      if: always()
-      uses: actions/upload-artifact@v4
-      with:
-        name: deployment-logs
-        path: deployment.log
+      - name: Upload Deployment Logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: deployment-logs
+          path: deployment.log
