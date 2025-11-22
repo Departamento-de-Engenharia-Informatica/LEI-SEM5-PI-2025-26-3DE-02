@@ -63,6 +63,9 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     - name: Build and Deploy with Docker Compose
+      env:
+        DOCKER_BUILDKIT: 0
+        COMPOSE_DOCKER_CLI_BUILD: 0
       run: |
         set -eo pipefail
 
