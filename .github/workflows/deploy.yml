@@ -37,18 +37,12 @@ jobs:
       - name: Build and push backend image
         uses: docker/build-push-action@v4
         with:
-          # Use the Backend directory as build context so paths in the Dockerfile
-          # like WebApi/WebApi.csproj and Infrastructure/Infrastructure.csproj
-          # resolve correctly.
-          context: Backend
-          file: WebApi/Dockerfile
+          context: ./Backend
+          file: ./Backend/WebApi/Dockerfile
           push: true
           tags: |
             ghcr.io/${{ steps.vars.outputs.owner }}/leisem5-backend:latest
             ghcr.io/${{ steps.vars.outputs.owner }}/leisem5-backend:${{ github.sha }}
-          build-args: |
-            VITE_API_BASE_URL=${{ secrets.PUBLIC_ORIGIN }}
-            VITE_PROLOG_API_URL=${{ secrets.PUBLIC_ORIGIN_PROLOG }}
 
   build-and-push-frontend:
     name: Build & Push frontend image
@@ -60,29 +54,63 @@ jobs:
         id: vars
         run: |
           echo "owner=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v2
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v2
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v2
         with:
-          node-version: 20
-      - name: Install frontend deps & build
-        run: |
-          cd frontend
-          npm ci
-          VITE_API_BASE_URL=${{ secrets.PUBLIC_ORIGIN }} VITE_PROLOG_API_URL=${{ secrets.PUBLIC_ORIGIN_PROLOG }} npm run build
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build & push frontend image
         uses: docker/build-push-action@v4
         with:
           context: ./frontend
-          file: ./Dockerfile
+          file: ./frontend/Dockerfile
           push: true
           tags: |
             ghcr.io/${{ steps.vars.outputs.owner }}/leisem5-frontend:latest
             ghcr.io/${{ steps.vars.outputs.owner }}/leisem5-frontend:${{ github.sha }}
+          build-args: |
+            VITE_API_BASE_URL=${{ secrets.PUBLIC_ORIGIN }}
+            VITE_PROLOG_API_URL=${{ secrets.PUBLIC_ORIGIN_PROLOG }}
+
+  build-and-push-prolog:
+    name: Build & Push prolog image
+    runs-on: ubuntu-latest
+    needs: build-and-push-backend
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compute image repo owner (lowercase)
+        id: vars
+        run: |
+          echo "owner=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v2
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v2
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v2
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build & push prolog image
+        uses: docker/build-push-action@v4
+        with:
+          context: ./Backend/PrologSchedulingService
+          file: ./Backend/PrologSchedulingService/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ steps.vars.outputs.owner }}/leisem5-prolog:latest
+            ghcr.io/${{ steps.vars.outputs.owner }}/leisem5-prolog:${{ github.sha }}
 
   deploy:
     name: Deploy (self-hosted)
     runs-on: [self-hosted, linux, deploy]
-    needs: [build-and-push-backend, build-and-push-frontend]
+    needs: [build-and-push-backend, build-and-push-frontend, build-and-push-prolog]
     if: github.ref == 'refs/heads/main'
     steps:
       - uses: actions/checkout@v4
@@ -102,12 +130,16 @@ jobs:
         env:
           DOCKER_BUILDKIT: 0
           COMPOSE_DOCKER_CLI_BUILD: 0
+          IMAGE_REPO_OWNER: departamento-de-engenharia-informatica
+          IMAGE_TAG: latest
         run: |
           set -eo pipefail
 
           echo "Starting pull+deploy" > deployment.log
           echo "Writing .env from repository secrets" >> deployment.log
           {
+            echo "IMAGE_REPO_OWNER=departamento-de-engenharia-informatica"
+            echo "IMAGE_TAG=latest"
             echo "ConnectionStrings__DefaultConnection=${{ secrets.DB_CONN }}"
             echo "Authentication__Jwt__SecretKey=${{ secrets.JWT_SECRET }}"
             echo "PUBLIC_ORIGIN=${{ secrets.PUBLIC_ORIGIN }}"
