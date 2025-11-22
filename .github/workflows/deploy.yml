@@ -37,8 +37,11 @@ jobs:
       - name: Build and push backend image
         uses: docker/build-push-action@v4
         with:
-          context: .
-          file: Backend/WebApi/Dockerfile
+          # Use the Backend directory as build context so paths in the Dockerfile
+          # like WebApi/WebApi.csproj and Infrastructure/Infrastructure.csproj
+          # resolve correctly.
+          context: Backend
+          file: WebApi/Dockerfile
           push: true
           tags: |
             ghcr.io/${{ steps.vars.outputs.owner }}/leisem5-backend:latest
