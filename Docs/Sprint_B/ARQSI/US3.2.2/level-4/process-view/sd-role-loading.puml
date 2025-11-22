@@ -1,0 +1,255 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 4 - Process View (Sequence Diagram): Automatic Role Loading After Authentication (US3.2.2)
+
+participant "Browser" as Browser
+participant "useAuth Hook" as UseAuth
+participant "LocalStorage" as Storage
+participant "React Router" as Router
+participant "AppSidebar Component" as Sidebar
+participant "MenuConfig" as MenuConfig
+participant "ProtectedRoute Component" as ProtectedRoute
+
+== Authentication Callback (Role Loading) ==
+
+-> UseAuth : handleGoogleCallback(authResponse)
+activate UseAuth
+
+UseAuth -> UseAuth : Destructure authResponse:\nconst {\n  accessToken,\n  refreshToken,\n  accessTokenExpiresIn,\n  refreshTokenExpiresIn,\n  user: {\n    id,\n    email,\n    name,\n    role,\n    isActive\n  }\n} = authResponse
+
+note right of UseAuth
+  Role comes from backend's AuthResponseDto.
+  User entity includes:
+  - id: string (GUID)
+  - email: string
+  - name: string
+  - role: "NoPermission" | "Administrator" | 
+         "PortAuthorityOfficer" | "ShippingAgent" | 
+         "LogisticsOperator"
+  - isActive: boolean
+end note
+
+UseAuth -> UseAuth : Calculate token expiration:\nconst now = Date.now()\nconst tokenData = {\n  accessToken,\n  refreshToken,\n  accessTokenExpiresAt: now + accessTokenExpiresIn * 1000,\n  refreshTokenExpiresAt: now + refreshTokenExpiresIn * 1000\n}
+
+UseAuth -> Storage : localStorage.setItem('auth_tokens', JSON.stringify(tokenData))
+activate Storage
+deactivate Storage
+
+UseAuth -> Storage : localStorage.setItem('auth_user', JSON.stringify(user))
+activate Storage
+Storage -> Storage : Store:\n{\n  "id": "550e8400-e29b-41d4-a716-446655440000",\n  "email": "user@example.com",\n  "name": "John Doe",\n  "role": "PortAuthorityOfficer",\n  "isActive": true\n}
+deactivate Storage
+
+UseAuth -> UseAuth : Update React state:\nsetUser(user)\nsetIsAuthenticated(true)
+
+UseAuth -> Router : navigate('/', { replace: true })
+activate Router
+deactivate Router
+
+<- UseAuth : Role loaded and stored
+deactivate UseAuth
+
+== Application Initialization (Role Check) ==
+
+-> UseAuth : useEffect(() => { /* check localStorage */ }, [])
+activate UseAuth
+
+UseAuth -> Storage : localStorage.getItem('auth_tokens')
+activate Storage
+Storage --> UseAuth : tokenDataJSON
+deactivate Storage
+
+UseAuth -> Storage : localStorage.getItem('auth_user')
+activate Storage
+Storage --> UseAuth : userJSON
+deactivate Storage
+
+UseAuth -> UseAuth : const tokenData = JSON.parse(tokenDataJSON)\nconst userData = JSON.parse(userJSON)
+
+UseAuth -> UseAuth : Validate refresh token expiration:\nif (Date.now() < tokenData.refreshTokenExpiresAt) {\n  setUser(userData)\n  setIsAuthenticated(true)\n} else {\n  clearAuthData()\n}
+
+UseAuth -> UseAuth : setIsLoading(false)
+
+<- UseAuth : Authentication state initialized
+deactivate UseAuth
+
+== Menu Rendering (Role-Based Filtering) ==
+
+-> Sidebar : Component render
+activate Sidebar
+
+Sidebar -> UseAuth : const { user } = useAuth()
+activate UseAuth
+UseAuth --> Sidebar : { user: { role: "PortAuthorityOfficer", ... } }
+deactivate UseAuth
+
+Sidebar -> Sidebar : const role = user?.role\n// role = "PortAuthorityOfficer"
+
+Sidebar -> MenuConfig : import menu from '@/config/menu'
+activate MenuConfig
+
+MenuConfig -> MenuConfig : Define menu structure:\nconst menu: MenuItem[] = [\n  {\n    to: '/officer/vessels',\n    labelKey: 'menu.vessels',\n    icon: <Ship />,\n    roles: ['Administrator', 'PortAuthorityOfficer']\n  },\n  {\n    to: '/operator/staffMembers',\n    labelKey: 'menu.staffMembers',\n    icon: <UserCog />,\n    roles: ['Administrator', 'LogisticsOperator']\n  },\n  {\n    to: '/admin/users',\n    labelKey: 'menu.userManagement',\n    icon: <ShieldCheck />,\n    roles: ['Administrator']\n  },\n  // ... more menu items\n]
+
+MenuConfig --> Sidebar : MenuItem[]
+deactivate MenuConfig
+
+Sidebar -> Sidebar : Filter menu by role:\nconst visibleMenu = menu.filter((menuItem) => {\n  // If no roles specified, show to all\n  if (!menuItem.roles || menuItem.roles.length === 0) {\n    return true;\n  }\n  \n  // If user has no role, hide\n  if (!role) {\n    return false;\n  }\n  \n  // Check if user's role is in allowed roles\n  return menuItem.roles.includes(role);\n})
+
+note right of Sidebar
+  For role "PortAuthorityOfficer", visibleMenu includes:
+  - Dashboard (roles: all officers)
+  - Vessels (roles: Admin, Officer)
+  - Vessel Types (roles: Admin, Officer)
+  - Vessel Visits (roles: Admin, Officer, Agent)
+  - Docks (roles: Admin, Officer)
+  - Storage Areas (roles: Admin, Officer)
+  - Representatives (roles: Admin, Officer)
+  - Organizations (roles: Admin, Officer)
+  - Port 3D (roles: all officers)
+  
+  Excludes:
+  - Operator pages (Qualifications, Staff, Resources, Scheduling)
+  - User Management (Admin only)
+end note
+
+Sidebar -> Sidebar : Render filtered menu:\nvisibleMenu.map((item) => (\n  <SidebarMenuItem key={item.to}>\n    <NavLink to={item.to}>\n      {item.icon}\n      {t(item.labelKey)}\n    </NavLink>\n  </SidebarMenuItem>\n))
+
+<- Sidebar : Role-specific menu rendered
+deactivate Sidebar
+
+== Route Protection (Role Authorization) ==
+
+-> Router : User navigates to /officer/vessels
+activate Router
+
+Router -> ProtectedRoute : <ProtectedRoute\n  allowedRoles={['Administrator', 'PortAuthorityOfficer']}\n>\n  <VesselsPage />\n</ProtectedRoute>
+activate ProtectedRoute
+
+ProtectedRoute -> UseAuth : const { isAuthenticated, user, isLoading } = useAuth()
+activate UseAuth
+
+UseAuth -> UseAuth : Return current state from React context:\n{\n  isAuthenticated: true,\n  user: {\n    id: "...",\n    email: "user@example.com",\n    name: "John Doe",\n    role: "PortAuthorityOfficer",\n    isActive: true\n  },\n  isLoading: false\n}
+
+UseAuth --> ProtectedRoute : { isAuthenticated, user, isLoading }
+deactivate UseAuth
+
+ProtectedRoute -> ProtectedRoute : Step 1: Check loading state\nif (isLoading) {\n  return (\n    <div className="min-h-screen flex items-center justify-center">\n      <LoadingSpinner />\n    </div>\n  )\n}
+
+ProtectedRoute -> ProtectedRoute : Step 2: Check authentication\nif (!isAuthenticated) {\n  return <Navigate to="/login" replace />\n}
+
+ProtectedRoute -> ProtectedRoute : Step 3: Check account status\nif (user && !user.isActive) {\n  return (\n    <div className="min-h-screen flex items-center justify-center bg-gray-50">\n      <div className="text-center p-8 bg-white rounded-lg shadow-md">\n        <h2 className="text-2xl font-bold text-red-600 mb-4">\n          Account Inactive\n        </h2>\n        <p className="text-gray-600 mb-4">\n          Your account has been deactivated.\n          Please contact an administrator.\n        </p>\n        <button onClick={() => window.location.href = '/login'}>\n          Back to Login\n        </button>\n      </div>\n    </div>\n  )\n}
+
+ProtectedRoute -> ProtectedRoute : Step 4: Check NoPermission role\nif (user && user.role === 'NoPermission') {\n  return (\n    <div className="min-h-screen flex items-center justify-center bg-gray-50">\n      <div className="text-center p-8 bg-white rounded-lg shadow-md">\n        <h2 className="text-2xl font-bold text-red-600 mb-4">\n          Access Denied\n        </h2>\n        <p className="text-gray-600 mb-4">\n          No role has been assigned to your account.\n          Please contact an administrator.\n        </p>\n        <button onClick={() => window.location.href = '/login'}>\n          Back to Login\n        </button>\n      </div>\n    </div>\n  )\n}
+
+ProtectedRoute -> ProtectedRoute : Step 5: Check role authorization\nif (allowedRoles && allowedRoles.length > 0) {\n  const role = user?.role\n  // role = "PortAuthorityOfficer"\n  // allowedRoles = ['Administrator', 'PortAuthorityOfficer']\n  \n  if (!role || !allowedRoles.includes(role)) {\n    return <Navigate to="/forbidden" replace />\n  }\n}
+
+note right of ProtectedRoute
+  Authorization Scenarios:
+  
+  1. isLoading = true
+     → Show loading spinner
+  
+  2. !isAuthenticated
+     → Redirect to /login
+  
+  3. user.isActive = false
+     → Show "Account Inactive" screen
+  
+  4. user.role = "NoPermission"
+     → Show "Access Denied" screen
+  
+  5. role not in allowedRoles
+     → Redirect to /forbidden
+  
+  6. All checks pass
+     → Render children (page content)
+end note
+
+ProtectedRoute -> ProtectedRoute : All checks passed:\n- User is authenticated\n- Account is active\n- Role is assigned (not NoPermission)\n- Role is in allowed list
+
+ProtectedRoute --> Router : return children\n// Render <VesselsPage />
+deactivate ProtectedRoute
+
+Router --> Browser : Display Vessels page
+deactivate Router
+
+== Alternative: NoPermission Role ==
+
+-> Router : User with NoPermission navigates to any page
+activate Router
+
+Router -> ProtectedRoute : <ProtectedRoute>
+activate ProtectedRoute
+
+ProtectedRoute -> UseAuth : const { user } = useAuth()
+activate UseAuth
+UseAuth --> ProtectedRoute : { user: { role: "NoPermission" } }
+deactivate UseAuth
+
+ProtectedRoute -> ProtectedRoute : Check: user.role === 'NoPermission'\n→ TRUE
+
+ProtectedRoute --> Router : Return "Access Denied" screen
+deactivate ProtectedRoute
+
+Router --> Browser : Display access denied message
+deactivate Router
+
+== Alternative: Insufficient Role ==
+
+-> Router : PortAuthorityOfficer navigates to /admin/users
+activate Router
+
+Router -> ProtectedRoute : <ProtectedRoute allowedRoles={['Administrator']}>
+activate ProtectedRoute
+
+ProtectedRoute -> UseAuth : const { user } = useAuth()
+activate UseAuth
+UseAuth --> ProtectedRoute : { user: { role: "PortAuthorityOfficer" } }
+deactivate UseAuth
+
+ProtectedRoute -> ProtectedRoute : Check: allowedRoles.includes(role)\n// ['Administrator'].includes('PortAuthorityOfficer')\n→ FALSE
+
+ProtectedRoute --> Router : <Navigate to="/forbidden" replace />
+deactivate ProtectedRoute
+
+Router --> Browser : Display forbidden page
+deactivate Router
+
+note right of Storage
+  localStorage Structure:
+  
+  auth_user: {
+    "id": "550e8400-e29b-41d4-a716-446655440000",
+    "email": "user@example.com",
+    "name": "John Doe",
+    "role": "PortAuthorityOfficer",
+    "isActive": true
+  }
+  
+  Role is stored during authentication.
+  No separate API call needed to retrieve role.
+  Available immediately from localStorage/context.
+end note
+
+note right of MenuConfig
+  Menu Configuration Example:
+  
+  {
+    to: '/officer/vessels',
+    labelKey: 'menu.vessels',
+    icon: <Ship className="w-5 h-5" />,
+    roles: ['Administrator', 'PortAuthorityOfficer']
+  }
+  
+  If roles is undefined or empty array,
+  item is visible to all authenticated users.
+  
+  If roles is specified, only users with
+  matching role can see the menu item.
+end note
+
+@enduml
+

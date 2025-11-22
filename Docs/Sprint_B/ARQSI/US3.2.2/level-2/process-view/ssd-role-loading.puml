@@ -1,0 +1,102 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 2 - Process View: Automatic Role Loading After Authentication (US3.2.2)
+
+actor "Authenticated\nSystem User" as User
+participant "SPA (Single Page App)" as SPA
+participant "AuthContext" as AuthContext
+participant "AppSidebar" as Sidebar
+participant "ProtectedRoute" as Guard
+
+User -> SPA : Successfully authenticated\n(redirected from callback)
+activate SPA
+
+SPA -> AuthContext : handleGoogleCallback(authResponse)
+activate AuthContext
+
+AuthContext -> AuthContext : Extract user data:\n- id\n- email\n- name\n- role\n- isActive
+
+AuthContext -> AuthContext : Store in localStorage:\n- auth_user (includes role)\n- auth_tokens
+
+AuthContext -> AuthContext : Update state:\nsetUser(user)\nsetIsAuthenticated(true)
+
+AuthContext --> SPA : Authentication complete
+deactivate AuthContext
+
+SPA -> Sidebar : Render sidebar
+activate Sidebar
+
+Sidebar -> AuthContext : Get current user
+activate AuthContext
+AuthContext --> Sidebar : user { role, isActive }
+deactivate AuthContext
+
+Sidebar -> Sidebar : Filter menu items\nbased on user.role
+
+alt User has Administrator role
+    Sidebar --> User : Show all menu options
+else User has PortAuthorityOfficer role
+    Sidebar --> User : Show officer-specific menu
+else User has LogisticsOperator role
+    Sidebar --> User : Show operator-specific menu
+else User has ShippingAgent role
+    Sidebar --> User : Show agent-specific menu
+else User has NoPermission role
+    Sidebar --> User : Show no menu options
+end
+
+deactivate Sidebar
+
+User -> SPA : Navigate to protected route
+activate SPA
+
+SPA -> Guard : Check access
+activate Guard
+
+Guard -> AuthContext : Get user
+activate AuthContext
+AuthContext --> Guard : user { role, isActive }
+deactivate AuthContext
+
+alt User is active AND has required role
+    Guard --> SPA : Allow access
+    SPA --> User : Display page
+else User has NoPermission
+    Guard --> SPA : Redirect to "Access Denied"
+    SPA --> User : Show access denied message
+else User is inactive
+    Guard --> SPA : Redirect to "Account Inactive"
+    SPA --> User : Show account inactive message
+else User lacks required role
+    Guard --> SPA : Redirect to /forbidden
+    SPA --> User : Show forbidden page
+end
+
+deactivate Guard
+deactivate SPA
+
+note right of AuthContext
+  Role is stored during authentication.
+  No additional backend API call needed.
+  Role is available immediately after login.
+end note
+
+note right of Sidebar
+  Menu filtering is client-side.
+  Based on roles defined in menu config.
+  Dynamic rendering based on user role.
+end note
+
+note right of Guard
+  Route protection is multi-level:
+  1. Check if authenticated
+  2. Check if account is active
+  3. Check if role is not NoPermission
+  4. Check if role matches allowed roles
+end note
+
+@enduml
+

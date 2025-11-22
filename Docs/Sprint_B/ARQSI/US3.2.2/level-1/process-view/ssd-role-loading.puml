@@ -1,0 +1,36 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 1 - Process View: Automatic Role Loading After Authentication (US3.2.2)
+
+actor "Authenticated\nSystem User" as User
+participant "Port Management\nSystem" as System
+
+User -> System : Access System (after authentication)
+activate System
+
+System -> System : Load user profile\nfrom authentication data
+
+alt User has assigned role and is active
+    System -> System : Load role-based\nmenu options
+    System --> User : Display personalized interface\n(role-specific menu)
+    deactivate System
+else User has no role (NoPermission)
+    System --> User : Display "Access Denied"\nmessage
+    deactivate System
+else User account is inactive
+    System --> User : Display "Account Inactive"\nmessage
+    deactivate System
+end
+
+note right of System
+  Role is loaded from authentication response.
+  No separate backend call needed after login.
+  Menu is filtered based on user's role.
+  Access to features is restricted by role.
+end note
+
+@enduml
+

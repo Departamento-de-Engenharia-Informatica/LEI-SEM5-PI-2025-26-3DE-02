@@ -1,117 +1,151 @@
-#!/bin/bash
-set -e
+#!/usr/bin/env bash
+set -euo pipefail
 
-# Configuration
-APP_NAME_WEBAPI="lei-sem5-pi-webapi"
-APP_NAME_SCHEDULING="lei-sem5-pi-scheduling"
+# Automated deploy script for LEI-SEM5-PI
+# - builds frontend (Node 20 required)
+# - publishes WebApi
+# - packages Prolog scheduling files
+# - converts Prolog files to UTF-8 if needed
+# - copies artifacts to deploy targets
+# - sets permissions, restarts services, archives logs and test results
+
+ROOT="/opt/lei-sem5-pi"
+LOGDIR="/var/www/lei-sem5-pi/logs"
+ARTIFACTS="$ROOT/artifacts"
+TIMESTAMP=$(date -u +"%Y%m%dT%H%M%SZ")
+WEBAPI_PROJECT="$ROOT/Backend/WebApi/WebApi.csproj"
+FRONTEND_DIR="$ROOT/frontend"
+PROLOG_DIR="$ROOT/Backend/PrologSchedulingService"
 DEPLOY_DIR="/var/www/lei-sem5-pi"
-PUBLISH_ROOT="$(cd "$(dirname "$0")/.." && pwd)/publish/backend"
-PUBLISH_FRONTEND="$(cd "$(dirname "$0")/.." && pwd)/publish/frontend"
-LOG_DIR="/var/log/deployments"
-TIMESTAMP=$(date +%F_%H-%M-%S)
-LOG_FILE="$LOG_DIR/deploy_$TIMESTAMP.log"
 
-# Create log directory with fallback
-mkdir -p "$LOG_DIR" 2>/dev/null || LOG_DIR="/tmp/deployments" && mkdir -p "$LOG_DIR"
+APP_WEBAPI="lei-sem5-pi-webapi"
+APP_SCHED="lei-sem5-pi-scheduling"
 
-# Detect if running as root
-if [ "$EUID" -eq 0 ]; then
-    SUDO=""
-else
-    SUDO="sudo"
+mkdir -p "$LOGDIR" "$ARTIFACTS" "$ARTIFACTS/frontend" "$ARTIFACTS/WebApi" "$ARTIFACTS/SchedulingService"
+LOGFILE="$LOGDIR/deploy-$TIMESTAMP.log"
+
+echo "==== Deploy started $TIMESTAMP UTC ====" | tee -a "$LOGFILE"
+
+pushd "$ROOT" >/dev/null || exit 1
+
+# Optional: update repo if present
+if [ -d .git ]; then
+    echo "Pulling latest changes..." | tee -a "$LOGFILE"
+    git pull --rebase --autostash || echo "git pull failed, continuing" | tee -a "$LOGFILE"
 fi
 
-echo "[$(date)] Deploying apps..." | tee -a "$LOG_FILE"
-
-# Basic checks
-if [ ! -d "$PUBLISH_ROOT" ]; then
-    echo "[ERROR] Publish directory not found: $PUBLISH_ROOT" | tee -a "$LOG_FILE"
-    exit 1
-fi
-
-# Stop the application services (if they exist)
-echo "[$(date)] Stopping services..." | tee -a "$LOG_FILE"
-$SUDO systemctl stop $APP_NAME_SCHEDULING || echo "[INFO] $APP_NAME_SCHEDULING service not found or already stopped" | tee -a "$LOG_FILE"
-$SUDO systemctl stop $APP_NAME_WEBAPI || echo "[INFO] $APP_NAME_WEBAPI service not found or already stopped" | tee -a "$LOG_FILE"
-
-# Safety: kill any stray processes that may still be holding the ports
-echo "[$(date)] Cleaning up stray processes (if any)" | tee -a "$LOG_FILE"
-# Find PIDs listening on port 5000 (both IPv4 and IPv6) and kill them
-PIDS_PORT5000=$(ss -ltnp 2>/dev/null | awk '/:5000[[:space:]]/ { if (match($0, /pid=([0-9]+)/, a)) print a[1] }' | sort -u | tr '\n' ' ')
-if [ -n "$PIDS_PORT5000" ]; then
-    echo "[$(date)] Found PIDs listening on :5000 -> $PIDS_PORT5000" | tee -a "$LOG_FILE"
-    $SUDO kill $PIDS_PORT5000 || true
-    sleep 1
-fi
-
-# Also kill any dotnet processes running the WebApi.dll directly (safety net)
-PIDS_WEBAPI=$(pgrep -f 'dotnet .*WebApi.dll' || true)
-if [ -n "$PIDS_WEBAPI" ]; then
-    echo "[$(date)] Found dotnet WebApi PIDs -> $PIDS_WEBAPI" | tee -a "$LOG_FILE"
-    $SUDO kill $PIDS_WEBAPI || true
-    sleep 1
-fi
-
-
-# Backup current deployment
-if [ -d "$DEPLOY_DIR" ] && [ "$(ls -A $DEPLOY_DIR)" ]; then
-    BACKUP_DIR="$DEPLOY_DIR.backup.$TIMESTAMP"
-    echo "[$(date)] Creating backup: $BACKUP_DIR" | tee -a "$LOG_FILE"
-    $SUDO cp -r "$DEPLOY_DIR" "$BACKUP_DIR"
-fi
-
-# Deploy new version: copy WebApi and SchedulingService directories
-echo "[$(date)] Copying files to $DEPLOY_DIR..." | tee -a "$LOG_FILE"
-$SUDO mkdir -p "$DEPLOY_DIR"
-$SUDO rm -rf "$DEPLOY_DIR"/*
-
-$SUDO mkdir -p "$DEPLOY_DIR/WebApi"
-$SUDO mkdir -p "$DEPLOY_DIR/SchedulingService"
-
-$SUDO cp -r "$PUBLISH_ROOT/WebApi"/* "$DEPLOY_DIR/WebApi/"
-$SUDO cp -r "$PUBLISH_ROOT/SchedulingService"/* "$DEPLOY_DIR/SchedulingService/"
-
-# Deploy frontend if available
-$SUDO mkdir -p "$DEPLOY_DIR/frontend"
-if [ -d "$PUBLISH_FRONTEND" ]; then
-    echo "[$(date)] Deploying frontend from $PUBLISH_FRONTEND to $DEPLOY_DIR/frontend" | tee -a "$LOG_FILE"
-    # copy content (use rsync if available for safe sync)
-    if command -v rsync >/dev/null 2>&1; then
-        $SUDO rsync -a --delete "$PUBLISH_FRONTEND/" "$DEPLOY_DIR/frontend/"
+# FRONTEND: build in-place (CI build preferred to avoid Node mismatch on VM)
+if [ -d "$FRONTEND_DIR" ]; then
+    echo "Building frontend..." | tee -a "$LOGFILE"
+    pushd "$FRONTEND_DIR" >/dev/null
+    if command -v npm >/dev/null 2>&1; then
+        npm ci --silent || true
+        npm run build --silent || true
+        rm -rf "$ARTIFACTS/frontend"/* || true
+        cp -r dist/* "$ARTIFACTS/frontend/" 2>/dev/null || true
     else
-        $SUDO rm -rf "$DEPLOY_DIR/frontend"/* || true
-        $SUDO cp -r "$PUBLISH_FRONTEND"/* "$DEPLOY_DIR/frontend/" || true
+        echo "npm not found; skipping frontend build" | tee -a "$LOGFILE"
     fi
-else
-    echo "[$(date)] Frontend publish not found: $PUBLISH_FRONTEND" | tee -a "$LOG_FILE"
+    popd >/dev/null
 fi
 
-# Set proper permissions
-echo "[$(date)] Setting permissions..." | tee -a "$LOG_FILE"
-$SUDO chown -R www-data:www-data "$DEPLOY_DIR"
-$SUDO chmod -R 755 "$DEPLOY_DIR"
-
-# Reload nginx so updated frontend is served (if nginx present)
-echo "[$(date)] Reloading nginx (if installed)" | tee -a "$LOG_FILE"
-$SUDO systemctl reload nginx || echo "[INFO] nginx reload failed or nginx not installed" | tee -a "$LOG_FILE"
-
-# Start the services (if unit files exist)
-echo "[$(date)] Starting services..." | tee -a "$LOG_FILE"
-$SUDO systemctl start $APP_NAME_WEBAPI || echo "[WARNING] Could not start $APP_NAME_WEBAPI - ensure the service unit exists" | tee -a "$LOG_FILE"
-$SUDO systemctl start $APP_NAME_SCHEDULING || echo "[WARNING] Could not start $APP_NAME_SCHEDULING - ensure the service unit exists" | tee -a "$LOG_FILE"
-
-# Verify service(s) status
-sleep 2
-if $SUDO systemctl is-active --quiet $APP_NAME_WEBAPI; then
-    echo "[$(date)] $APP_NAME_WEBAPI is running." | tee -a "$LOG_FILE"
+# WEBAPI: publish
+if [ -f "$WEBAPI_PROJECT" ]; then
+    echo "Publishing WebApi..." | tee -a "$LOGFILE"
+    dotnet publish "$WEBAPI_PROJECT" -c Release -o "$ARTIFACTS/WebApi" |& tee -a "$LOGFILE" || echo "dotnet publish may have failed" | tee -a "$LOGFILE"
 else
-    echo "[WARNING] $APP_NAME_WEBAPI not running" | tee -a "$LOG_FILE"
+    echo "WebApi project not found at $WEBAPI_PROJECT" | tee -a "$LOGFILE"
 fi
 
-if $SUDO systemctl is-active --quiet $APP_NAME_SCHEDULING; then
-    echo "[$(date)] $APP_NAME_SCHEDULING is running." | tee -a "$LOG_FILE"
+# SCHEDULING: package Prolog files
+if [ -d "$PROLOG_DIR" ]; then
+    echo "Packaging Prolog scheduling files..." | tee -a "$LOGFILE"
+    rm -rf "$ARTIFACTS/SchedulingService"/* || true
+    cp -r "$PROLOG_DIR"/* "$ARTIFACTS/SchedulingService/" || true
 else
-    echo "[WARNING] $APP_NAME_SCHEDULING not running" | tee -a "$LOG_FILE"
+    echo "Prolog directory not found: $PROLOG_DIR" | tee -a "$LOGFILE"
 fi
 
-echo "[$(date)] Deployment log saved to: $LOG_FILE"
+# Deploy artifacts to targets
+echo "Deploying artifacts to $DEPLOY_DIR" | tee -a "$LOGFILE"
+sudo mkdir -p "$DEPLOY_DIR/frontend" "$DEPLOY_DIR/WebApi" || true
+
+# Frontend copy
+if [ -d "$ARTIFACTS/frontend" ] && [ "$(ls -A "$ARTIFACTS/frontend")" ]; then
+    echo "Copying frontend..." | tee -a "$LOGFILE"
+    sudo rsync -a --delete "$ARTIFACTS/frontend/" "$DEPLOY_DIR/frontend/" || sudo cp -r "$ARTIFACTS/frontend/"* "$DEPLOY_DIR/frontend/" || true
+else
+    echo "No frontend artifacts to deploy" | tee -a "$LOGFILE"
+fi
+
+# WebApi copy
+if [ -d "$ARTIFACTS/WebApi" ] && [ "$(ls -A "$ARTIFACTS/WebApi")" ]; then
+    echo "Copying WebApi..." | tee -a "$LOGFILE"
+    sudo rm -rf "$DEPLOY_DIR/WebApi"/* || true
+    sudo cp -r "$ARTIFACTS/WebApi/"* "$DEPLOY_DIR/WebApi/" || true
+fi
+
+# Prolog copy
+if [ -d "$ARTIFACTS/SchedulingService" ] && [ "$(ls -A "$ARTIFACTS/SchedulingService")" ]; then
+    echo "Copying Prolog scheduling files..." | tee -a "$LOGFILE"
+    sudo rm -rf "$PROLOG_DIR"/* || true
+    sudo cp -r "$ARTIFACTS/SchedulingService/"* "$PROLOG_DIR/" || true
+fi
+
+# Permissions
+echo "Setting permissions..." | tee -a "$LOGFILE"
+sudo chown -R www-data:www-data "$DEPLOY_DIR" "$PROLOG_DIR" || true
+sudo chmod -R u+rX "$PROLOG_DIR" || true
+
+# Ensure locale available for Prolog
+if ! locale -a | grep -qi "en_US.utf"; then
+    echo "Generating en_US.UTF-8 locale..." | tee -a "$LOGFILE"
+    sudo locale-gen en_US.UTF-8 || true
+    sudo update-locale LANG=en_US.UTF-8 || true
+fi
+
+# Convert .pl to UTF-8 where necessary (safe backup .bak)
+echo "Converting .pl files to UTF-8 where needed..." | tee -a "$LOGFILE"
+sudo apt-get update -y || true
+sudo apt-get install -y dos2unix || true
+for f in "$PROLOG_DIR"/*.pl; do
+    [ -f "$f" ] || continue
+    charset=$(file -bi "$f" | sed -n 's/.*charset=//p' || echo "")
+    if [ -z "$charset" ] || [ "${charset,,}" != "utf-8" ]; then
+        echo "Converting $f (detected: ${charset:-unknown})" | tee -a "$LOGFILE"
+        sudo cp -p "$f" "$f.bak" || true
+        sudo iconv -f "${charset:-WINDOWS-1252}" -t UTF-8 "$f.bak" -o "$f" 2>/dev/null || sudo mv "$f.bak" "$f" || true
+        sudo dos2unix "$f" >/dev/null 2>&1 || true
+    else
+        echo "OK: $f already UTF-8" | tee -a "$LOGFILE"
+    fi
+done
+
+# Reload systemd and restart services
+echo "Reloading systemd and restarting services..." | tee -a "$LOGFILE"
+sudo systemctl daemon-reload || true
+sudo systemctl restart "$APP_WEBAPI" || true
+sudo systemctl restart "$APP_SCHED" || true
+sudo systemctl restart nginx || true
+
+# Archive journals and run health checks
+echo "Collecting journals and running health checks..." | tee -a "$LOGFILE"
+sudo journalctl -u "$APP_WEBAPI" -n 500 -o short > "$LOGDIR/webapi-journal-$TIMESTAMP.log" || true
+sudo journalctl -u "$APP_SCHED" -n 500 -o short > "$LOGDIR/scheduling-journal-$TIMESTAMP.log" || true
+sudo journalctl -u nginx -n 500 -o short > "$LOGDIR/nginx-journal-$TIMESTAMP.log" || true
+
+echo "Health checks:" > "$LOGDIR/health-$TIMESTAMP.txt"
+curl -fsS http://127.0.0.1/ >/dev/null 2>&1 && echo "frontend: ok" >> "$LOGDIR/health-$TIMESTAMP.txt" || echo "frontend: fail" >> "$LOGDIR/health-$TIMESTAMP.txt"
+curl -fsS http://127.0.0.1/api/health >/dev/null 2>&1 && echo "webapi: ok" >> "$LOGDIR/health-$TIMESTAMP.txt" || echo "webapi: fail" >> "$LOGDIR/health-$TIMESTAMP.txt"
+curl -fsS http://127.0.0.1:8081/health >/dev/null 2>&1 && echo "scheduling: ok" >> "$LOGDIR/health-$TIMESTAMP.txt" || echo "scheduling: fail" >> "$LOGDIR/health-$TIMESTAMP.txt"
+
+# Run dotnet tests (if present) and save trx
+if [ -d "$ROOT/Application.Tests" ] || [ -d "$ROOT/Domain.Tests" ] || [ -d "$ROOT/WebApi.Tests" ]; then
+    echo "Running dotnet tests..." | tee -a "$LOGFILE"
+    dotnet test "$ROOT" --logger "trx;LogFileName=$LOGDIR/dotnet-tests-$TIMESTAMP.trx" || true
+fi
+
+echo "==== Deploy finished $TIMESTAMP UTC ====" | tee -a "$LOGFILE"
+popd >/dev/null || true
+
+exit 0
