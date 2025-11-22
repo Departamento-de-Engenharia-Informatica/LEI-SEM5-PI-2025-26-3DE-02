@@ -129,6 +129,18 @@ jobs:
             exit 1
           fi
           echo "All required secrets present"
+      - name: Login to GitHub Container Registry (GHCR)
+        if: secrets.GHCR_PAT != ''
+        uses: docker/login-action@v2
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GHCR_PAT }}
+
+      - name: GHCR auth warning
+        if: secrets.GHCR_PAT == ''
+        run: |
+          echo "WARNING: No GHCR_PAT secret found. If images are private, 'docker compose pull' will fail." >&2
       - name: Build and Deploy (pull-only) with Docker Compose
         shell: bash
         env:
