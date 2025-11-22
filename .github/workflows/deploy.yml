@@ -47,31 +47,50 @@ jobs:
     - uses: actions/checkout@v4
     - name: Build and Deploy with Docker Compose
       run: |
-        echo "Starting deployment..." > deployment.log
-        
+        set -eo pipefail
+
+        echo "DIAG: whoami=$(whoami) pwd=$(pwd) uid=$(id -u) gid=$(id -g)" > deployment.log
+        echo "DIAG: GITHUB_WORKSPACE=${GITHUB_WORKSPACE:-not-set}" >> deployment.log
+        echo "DIAG: ls -la (cwd)" >> deployment.log
+        ls -la >> deployment.log || true
+
+        # Try to create deployment.log safely
+        if ! printf "Starting deployment...\n" > deployment.log 2>/dev/null; then
+          echo "ERROR: cannot write deployment.log in $(pwd)" >&2
+          ls -la . >&2 || true
+          exit 1
+        fi
+
         echo "Writing .env from repository secrets" >> deployment.log
         cat > .env <<EOF
-        ConnectionStrings__DefaultConnection=${{ secrets.DB_CONN }}
-        Authentication__Google__ClientId=${{ secrets.GOOGLE_CLIENT_ID }}
-        Authentication__Google__ClientSecret=${{ secrets.GOOGLE_CLIENT_SECRET }}
-        Authentication__Jwt__SecretKey=${{ secrets.JWT_SECRET }}
-        Authentication__ServiceAccount__ClientSecret=${{ secrets.SERVICE_ACCOUNT_CLIENT_SECRET }}
-        PUBLIC_ORIGIN=${{ secrets.PUBLIC_ORIGIN }}
-        PUBLIC_ORIGIN_PROLOG=${{ secrets.PUBLIC_ORIGIN_PROLOG }}
-        VITE_API_BASE_URL=${{ secrets.PUBLIC_ORIGIN }}
-        VITE_PROLOG_API_URL=${{ secrets.PUBLIC_ORIGIN_PROLOG }}
-        ASPNETCORE_URLS=${{ secrets.ASPNETCORE_URLS }}
-        EOF
+ConnectionStrings__DefaultConnection=${{ secrets.DB_CONN }}
+Authentication__Google__ClientId=${{ secrets.GOOGLE_CLIENT_ID }}
+Authentication__Google__ClientSecret=${{ secrets.GOOGLE_CLIENT_SECRET }}
+Authentication__Jwt__SecretKey=${{ secrets.JWT_SECRET }}
+Authentication__ServiceAccount__ClientSecret=${{ secrets.SERVICE_ACCOUNT_CLIENT_SECRET }}
+PUBLIC_ORIGIN=${{ secrets.PUBLIC_ORIGIN }}
+PUBLIC_ORIGIN_PROLOG=${{ secrets.PUBLIC_ORIGIN_PROLOG }}
+VITE_API_BASE_URL=${{ secrets.PUBLIC_ORIGIN }}
+VITE_PROLOG_API_URL=${{ secrets.PUBLIC_ORIGIN_PROLOG }}
+ASPNETCORE_URLS=${{ secrets.ASPNETCORE_URLS }}
+EOF
 
         echo "Tearing down existing services..." >> deployment.log
-        docker compose down >> deployment.log 2>&1
-        
+        if ! docker compose down >> deployment.log 2>&1; then
+          echo "WARN: docker compose down failed" >> deployment.log
+        fi
+
         echo "Building and starting services..." >> deployment.log
-        docker compose --env-file .env up -d --build >> deployment.log 2>&1
+        if ! docker compose --env-file .env up -d --build >> deployment.log 2>&1; then
+          echo "ERROR: docker compose up failed, dumping log" >> deployment.log
+          cat deployment.log
+          rm -f .env
+          exit 1
+        fi
 
         echo "Cleaning up .env" >> deployment.log
         rm -f .env
-        
+
         echo "Deployment finished." >> deployment.log
     - name: Verify Deployment
       run: |
