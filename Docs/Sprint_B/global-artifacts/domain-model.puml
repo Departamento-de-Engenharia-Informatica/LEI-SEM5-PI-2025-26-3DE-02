@@ -1,0 +1,256 @@
+﻿@startuml
+hide empty members
+skinparam rankdir TB
+
+skinparam class {
+    BackgroundColor<<valueObject>> #D6EAF8
+    BackgroundColor<<root>> #FDEBD0
+    BackgroundColor<<service>> #D1F2EB
+    BackgroundColor #FEF9E7
+    ArrowColor Black
+}
+
+skinparam package {
+    BackgroundColor #EBF5FB
+}
+
+package "Authentication & Authorization Aggregate" {
+  entity User <<Aggregate Root>> {
+  }
+  class UserId <<Value Object>> {}
+  enum Role <<Value Object>> {
+    NoPermission
+    Administrator
+    PortAuthorityOfficer
+    ShippingAgent
+    LogisticsOperator
+  }
+}
+
+package "UserCredential Aggregate" {
+  entity UserCredential <<Aggregate Root>> {
+  }
+  class UserCredentialId <<Value Object>> {}
+  enum AuthProvider <<Value Object>> {
+    Local
+    Google
+  }
+}
+
+package "ActivationToken Aggregate" {
+  entity ActivationToken <<Aggregate Root>> {
+  }
+  class ActivationTokenId <<Value Object>> {}
+}
+
+package "RefreshToken Aggregate" {
+  entity RefreshToken <<Aggregate Root>> {
+  }
+  class RefreshTokenId <<Value Object>> {}
+}
+
+package "StorageArea Aggregate" {
+  entity StorageArea <<Aggregate Root>> {
+   
+  }
+
+  entity StorageArea {
+  }
+  
+  class StorageAreaId <<Value Object>> {
+
+  }
+  
+  enum StorageAreaType <<Value Object>> {
+    YARD
+    WAREHOUSE
+  }
+}
+
+package "Organization Aggregate" {
+  entity Organization <<Aggregate Root>> {
+  }
+  class OrganizationId <<Value Object>> {}
+  class Address <<Value Object>> {}
+  class TaxNumber <<Value Object>> {}
+}
+
+package "Representative Aggregate" {
+  entity Representative <<Aggregate Root>> {
+  }
+  class CitizenId <<Value Object>> {}
+  class Email <<Value Object>> {}
+  class PhoneNumber <<Value Object>> {}
+  enum RepresentativeStatus {
+    Active
+    Inactive
+  }
+}
+
+package "Vessel Visit Notification Aggregate" {
+    entity VesselVisitNotification <<Aggregate Root>> {
+    }
+    enum VesselVisitStatus <<Value Object>> {
+        InProgress
+        Submitted
+        Approved
+        Rejected
+    }
+    entity CargoManifest <<entity>> {}
+    enum ManifestType <<Value Object>> {
+        Loading
+        Unloading
+    }
+    class CrewMember <<Value Object>> {}
+    class CitizenID <<Value Object>> {}
+    
+    entity Container <<entity>> {}
+    enum CargoType <<Value Object>> {
+        General
+        Reefer
+        Hazmat
+        Oversized
+        Electronics
+        Other
+    }
+    
+    class ContainerID <<Value Object>> {}
+}
+
+package "Human Resources Aggregate" {
+  entity StaffMember <<Aggregate Root>> {
+  }
+  class StaffEmail <<Value Object>>
+
+  class StaffMemberId <<Value Object>>
+
+  class Phone <<Value Object>>
+
+  class OperationalWindow <<Value Object>>
+
+  class StatusChangeHistory
+
+}
+
+package "Resource Management Aggregate" {
+  entity Resource <<Aggregate Root>>
+
+  class ResourceCode <<Value Object>>
+
+  class OperationalCapacity <<Value Object>>
+
+  class ResourceStatus <<Value Object>>
+
+  class ResourceType <<Value Object>>
+  class SetupTime <<Value Object>>
+}
+
+
+package "Qualifications Aggregate" {
+  entity Qualification <<Aggregate Root>> {}
+}
+
+package "Vessel Type Aggregate" {
+  entity VesselType <<Aggregate Root>> {}
+  class VesselTypeId <<Value Object>> {}
+  class VesselDimensions <<Value Object>> {}
+  class VesselTypeMeasurements <<Value Object>> {}
+}
+
+package "VesselRecord Aggregate" {
+  entity VesselRecord <<Aggregate Root>> {}
+  class IMO <<Value Object>> {}
+    class VesselMeasurements <<Value Object>> {}
+}
+
+package "Dock Aggregate" {
+  entity Dock <<Aggregate Root>> {}
+  class DockLocation <<Value Object>> {}
+}
+
+' ---------------- RELATIONSHIPS WITHIN AGGREGATES ----------------
+
+' Authentication & Authorization Aggregate (internal)
+User *-- UserId : identified by
+User *-- Role : has
+
+' UserCredential Aggregate (internal)
+UserCredential *-- UserCredentialId : identified by
+UserCredential *-- AuthProvider : authenticated via
+
+' ActivationToken Aggregate (internal)
+ActivationToken *-- ActivationTokenId : identified by
+
+' RefreshToken Aggregate (internal)
+RefreshToken *-- RefreshTokenId : identified by
+
+' Vessel Visit Notification Aggregate (internal)
+VesselVisitNotification *-- VesselVisitStatus : has
+VesselVisitNotification *--o{ CargoManifest : contains
+VesselVisitNotification *--o{ CrewMember : has
+CargoManifest *-- ManifestType : has
+CargoManifest *--o{ Container : lists
+CrewMember *-- CitizenID : identified by
+Container *-- ContainerID : identified by
+Container *-- CargoType : categorized as
+
+' Organization Aggregate (internal)
+Organization *-- OrganizationId : identified by
+Organization *-- Address : has
+Organization *-- TaxNumber : has
+
+' Representative Aggregate (internal)
+Representative *-- CitizenId : identified by
+Representative *-- Email : has
+Representative *-- PhoneNumber : has
+Representative *-- RepresentativeStatus : has
+
+' Vessel Type Aggregate (internal)
+VesselType *-- VesselDimensions : has
+VesselType *-- VesselTypeId : identified by
+VesselType *-- VesselTypeMeasurements : has
+
+' Vessel Record Aggregate (internal)
+VesselRecord *-- IMO : identified by
+VesselRecord *-- VesselMeasurements : has
+
+' Dock Aggregate (internal)
+Dock *-- DockLocation : located at
+
+' StorageArea Aggregate (internal)
+StorageArea *-- StorageAreaId : identified by
+StorageArea *-- StorageAreaType : categorized as
+
+' Human Resources Aggregate (internal)
+StaffMember *-- StaffEmail : has
+StaffMember *-- Phone : has
+StaffMember *-- OperationalWindow : has
+StaffMember *-- StatusChangeHistory : has
+StaffMember *-- Qualification : has
+StaffMember *-- StaffMemberId : identifiedBy
+
+' Resource Management Aggregate (internal)
+Resource *-- ResourceCode : identified by
+Resource *-- ResourceType : categorized as
+Resource *-- ResourceStatus : has
+Resource *-- OperationalCapacity : has
+Resource *-- SetupTime : has
+
+' ---------------- RELATIONSHIPS BETWEEN AGGREGATES (by ID reference only) ----------------
+
+' Authentication relationships
+UserCredential ..> User : belongs to
+ActivationToken ..> User : belongs to
+RefreshToken ..> User : belongs to
+User ..> Representative : associated with
+
+VesselVisitNotification ..> VesselRecord : references
+VesselVisitNotification ..> Representative : references 
+Representative ..> Organization : represents 
+VesselRecord ..> VesselType : references 
+Dock ..> VesselType : allows 
+Dock ..> StorageArea : serves
+StaffMember ..> Resource : operates 
+Resource ..> Qualification : requires
+
+@enduml
