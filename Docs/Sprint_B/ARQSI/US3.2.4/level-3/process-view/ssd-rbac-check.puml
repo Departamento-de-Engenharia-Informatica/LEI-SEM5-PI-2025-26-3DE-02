@@ -1,0 +1,68 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 3 - Process View: Role-Based Access Control (US3.2.4)
+
+actor "System User" as User
+participant ":RouteGuard" as Guard
+participant ":AuthService" as AuthService
+participant ":VesselTypeController" as Controller
+participant ":AuthorizationMiddleware" as AuthZMiddleware
+participant ":PolicyEvaluator" as PolicyEval
+participant ":AuditLogger" as Logger
+
+activate User
+User -> Guard : Navigate to '/admin/vessel-types/delete/:id'
+    activate Guard
+    Guard -> AuthService : getUserRoles()
+    activate AuthService
+    AuthService --> Guard : ['PortAuthorityOfficer']
+    deactivate AuthService
+    
+    Guard -> Guard : Check route requires 'Admin' role
+    
+    alt User has required role
+        Guard --> User : Allow navigation, render page
+        User -> Controller : DELETE /api/vessel-type/:id\n(with Access Token)
+            activate Controller
+            Controller -> AuthZMiddleware : authorize(request, user, action)
+            activate AuthZMiddleware
+            
+            AuthZMiddleware -> AuthZMiddleware : Extract user claims from token
+            AuthZMiddleware -> PolicyEval : evaluatePolicy(user, resource, action)
+            activate PolicyEval
+            ref over PolicyEval : \t\tlevel 4
+            
+            PolicyEval -> PolicyEval : Check RBAC rules:\n- User role: 'PortAuthorityOfficer'\n- Required role: 'Admin'\n- Action: 'Delete'
+            
+            alt User authorized (has Admin role)
+                PolicyEval --> AuthZMiddleware : Authorized
+                deactivate PolicyEval
+                AuthZMiddleware --> Controller : Proceed
+                deactivate AuthZMiddleware
+                Controller -> Controller : Execute delete operation
+                Controller --> User : 200 OK (Deleted)
+            else User not authorized
+                PolicyEval --> AuthZMiddleware : Unauthorized
+                deactivate PolicyEval
+                
+                AuthZMiddleware -> Logger : logUnauthorizedAccess(userId, action, resource, timestamp)
+                activate Logger
+                Logger -> Logger : Write to audit log:\n"User 'user123' attempted 'Delete'\non 'VesselType' without permission"
+                ref over Logger : \t\tlevel 4
+                deactivate Logger
+                
+                AuthZMiddleware --> Controller : Throw ForbiddenException
+                deactivate AuthZMiddleware
+                Controller --> User : 403 Forbidden\n{"error": "Access Denied"}
+            end
+            deactivate Controller
+    else User lacks required role
+        Guard -> Guard : Redirect to '/access-denied'
+        Guard --> User : Display "Not Authorized" page
+    end
+    deactivate Guard
+deactivate User
+@enduml

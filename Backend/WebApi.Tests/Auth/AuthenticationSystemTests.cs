@@ -14,17 +14,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace WebApi.Tests.Auth;
 
-/// <summary>
-/// Testes funcionais de caixa opaca com SUT = sistema (isolamento do exterior)
-/// User Story 3.2.1: Authentication & Authorization using external IAM provider
-/// 
-/// Black-box functional E2E tests with SUT = System (isolated from external dependencies)
-/// Tests the complete API stack: HTTP → Controller → Service → Repository → Database
-/// Uses WebApplicationFactory to host the API in-process with in-memory database
-/// 
-/// Note: Google OAuth2 flow is tested through refresh token and logout endpoints
-/// as the full OAuth2 redirect flow requires browser interaction
-/// </summary>
+
 [Trait("SUT", "Sistema")]
 [Collection("Sequential")]
 public class AuthenticationSystemTests : IClassFixture<AuthenticationSystemTestsFixture>
@@ -40,10 +30,6 @@ public class AuthenticationSystemTests : IClassFixture<AuthenticationSystemTests
 
     #region US 3.2.1 - OAuth2/OpenID Connect Integration Tests
 
-    /// <summary>
-    /// Testa que o endpoint de login do Google redireciona para o provider IAM externo
-    /// Critério de Aceitação: Utilizadores não autenticados devem ser redirecionados para a página de login do IAM
-    /// </summary>
     [Fact]
     public async Task LoginGoogle_RedirectsToExternalIAM()
     {
@@ -61,10 +47,6 @@ public class AuthenticationSystemTests : IClassFixture<AuthenticationSystemTests
         );
     }
 
-    /// <summary>
-    /// Testa o fluxo completo de refresh token através do endpoint HTTP
-    /// Critério de Aceitação: Após autenticação bem-sucedida, um access token válido deve estar disponível
-    /// </summary>
     [Fact]
     public async Task RefreshToken_CompleteHttpFlow_ReturnsNewTokens()
     {
@@ -87,10 +69,7 @@ public class AuthenticationSystemTests : IClassFixture<AuthenticationSystemTests
         Assert.Equal("refresh.test@example.com", authResponse.User.Email);
     }
 
-    /// <summary>
-    /// Testa que refresh tokens inválidos são rejeitados
-    /// Critério de Aceitação: Segurança - apenas tokens válidos são aceites
-    /// </summary>
+
     [Fact]
     public async Task RefreshToken_InvalidToken_ReturnsUnauthorized()
     {
@@ -104,10 +83,6 @@ public class AuthenticationSystemTests : IClassFixture<AuthenticationSystemTests
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
-    /// <summary>
-    /// Testa o logout através do endpoint HTTP
-    /// Critério de Aceitação: Logout deve ser suportado, limpando tokens/session data
-    /// </summary>
     [Fact]
     public async Task Logout_CompleteHttpFlow_RevokesToken()
     {
@@ -135,10 +110,7 @@ public class AuthenticationSystemTests : IClassFixture<AuthenticationSystemTests
         Assert.Equal(HttpStatusCode.Unauthorized, secondRefreshResponse.StatusCode);
     }
 
-    /// <summary>
-    /// Testa que após logout, o token não pode mais ser usado
-    /// Critério de Aceitação: Logout deve limpar tokens/session data
-    /// </summary>
+
     [Fact]
     public async Task Logout_AfterLogout_TokenCannotBeReused()
     {
@@ -162,10 +134,7 @@ public class AuthenticationSystemTests : IClassFixture<AuthenticationSystemTests
         Assert.Equal(HttpStatusCode.Unauthorized, reuseResponse.StatusCode);
     }
 
-    /// <summary>
-    /// Testa o endpoint /auth/me para obter o utilizador autenticado
-    /// Critério de Aceitação: Sistema deve retornar dados do utilizador autenticado
-    /// </summary>
+
     [Fact]
     public async Task GetCurrentUser_WithValidToken_ReturnsUserData()
     {
@@ -193,10 +162,7 @@ public class AuthenticationSystemTests : IClassFixture<AuthenticationSystemTests
         Assert.Equal("LogisticsOperator", userDto.Role);
     }
 
-    /// <summary>
-    /// Testa que utilizadores sem token não podem aceder a endpoints protegidos
-    /// Critério de Aceitação: Utilizadores não autenticados devem ser redirecionados/rejeitados
-    /// </summary>
+
     [Fact]
     public async Task GetCurrentUser_WithoutToken_ReturnsUnauthorized()
     {
@@ -210,10 +176,7 @@ public class AuthenticationSystemTests : IClassFixture<AuthenticationSystemTests
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
-    /// <summary>
-    /// Testa que o sistema não armazena passwords - apenas integração com IAM externo
-    /// Critério de Aceitação: Sistema não deve gerir armazenamento de passwords
-    /// </summary>
+
     [Fact]
     public async Task Authentication_NoPasswordEndpoints_OnlyExternalIAM()
     {
@@ -235,9 +198,7 @@ public class AuthenticationSystemTests : IClassFixture<AuthenticationSystemTests
     #endregion
 }
 
-/// <summary>
-/// Fixture para configurar o ambiente de testes de sistema de autenticação
-/// </summary>
+
 public class AuthenticationSystemTestsFixture : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public HttpClient Client { get; private set; } = null!;
@@ -300,9 +261,7 @@ public class AuthenticationSystemTestsFixture : WebApplicationFactory<Program>, 
         await base.DisposeAsync();
     }
 
-    /// <summary>
-    /// Helper method to create an authenticated user with tokens
-    /// </summary>
+
     public async Task<(string userId, string refreshToken)> CreateAuthenticatedUserAsync(string email, string name, Role role = Role.NoPermission)
     {
         var context = _scope!.ServiceProvider.GetRequiredService<ApplicationDbContext>();

@@ -12,10 +12,7 @@ using System.Security.Claims;
 
 namespace WebApi.Tests.Auth;
 
-/// <summary>
-/// Testes funcionais de caixa opaca com SUT = classe AuthController
-/// Black-box functional tests with SUT = Class (Controller with mocked services)
-/// </summary>
+
 [Trait("SUT", "Classe")]
 public class AuthControllerTests
 {

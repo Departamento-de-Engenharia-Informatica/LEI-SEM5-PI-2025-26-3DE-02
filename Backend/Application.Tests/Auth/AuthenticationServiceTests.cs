@@ -8,12 +8,6 @@ using Microsoft.Extensions.Configuration;
 
 namespace Application.Tests.Auth;
 
-/// Testes funcionais de caixa opaca com SUT = aplicação (AuthenticationService)
-/// User Story 3.2.1: Authentication & Authorization using external IAM provider
-/// 
-/// Black-box functional integration tests with SUT = Application (Service + Repository + Database)
-/// Uses in-memory database to test the full application stack without external dependencies
-/// </summary>
 [Trait("SUT", "Aplicação")]
 public class AuthenticationServiceTests : IAsyncLifetime
 {

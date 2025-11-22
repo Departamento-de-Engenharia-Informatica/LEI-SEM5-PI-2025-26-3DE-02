@@ -1,0 +1,60 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 4 - Process View (Sequence Diagram): Assign User Role (US3.2.5)
+
+participant "AuthenticationService" as AuthService
+participant "UserRepository" as UserRepo
+participant "User (Entity)" as UserEntity
+participant "ActivationToken (Entity)" as TokenEntity
+participant "EmailService" as EmailSvc
+
+-> AuthService : CreateUserAsync(dto)
+activate AuthService
+
+AuthService -> UserRepo : GetByEmailAsync(dto.Email)
+activate UserRepo
+UserRepo --> AuthService : null (user not found)
+deactivate UserRepo
+
+AuthService -> AuthService : Enum.TryParse<Role>(dto.Role, out role)
+
+alt Invalid role
+    AuthService --> : throw BadRequestHttpException("Invalid role")
+end
+
+AuthService -> UserEntity : new User(\n  userId: Guid.NewGuid(),\n  email: dto.Email,\n  name: dto.Name,\n  role: role,\n  isActive: false\n)
+activate UserEntity
+UserEntity -> UserEntity : validate email format\nvalidate name not empty\nset CreatedAt, UpdatedAt
+UserEntity --> AuthService : User instance
+deactivate UserEntity
+
+AuthService -> UserRepo : AddAsync(user)
+activate UserRepo
+UserRepo --> AuthService : User (persisted)
+deactivate UserRepo
+
+AuthService -> AuthService : CreateActivationTokenAsync(userId)
+
+AuthService -> TokenEntity : new ActivationToken(\n  tokenId,\n  userId,\n  secureToken,\n  expiresAt: DateTime.UtcNow + 48h\n)
+activate TokenEntity
+TokenEntity --> AuthService : ActivationToken instance
+deactivate TokenEntity
+
+AuthService -> AuthService : Build activation link:\nfrontendUrl + "/activate?token=" + token
+
+AuthService -> EmailSvc : SendActivationEmailAsync(\n  email: user.Email,\n  activationLink\n)
+activate EmailSvc
+EmailSvc -> EmailSvc : Build HTML email body:\n- Welcome message\n- Activation button\n- Expiration notice
+EmailSvc -> EmailSvc : Send via MailerSend API
+EmailSvc --> AuthService : email sent
+deactivate EmailSvc
+
+AuthService -> AuthService : UserDto.FromDomain(user)
+
+<- AuthService : UserDto {\n  id, email, name, role,\n  isActive: false,\n  createdAt\n}
+deactivate AuthService
+
+@enduml

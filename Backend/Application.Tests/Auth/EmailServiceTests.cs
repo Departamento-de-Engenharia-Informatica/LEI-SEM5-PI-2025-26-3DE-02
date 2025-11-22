@@ -8,10 +8,7 @@ using Xunit;
 
 namespace Application.Tests.Auth;
 
-/// <summary>
-/// Testes funcionais de caixa opaca com SUT = classe EmailService
-/// Black-box functional tests with SUT = Class (EmailService with mocked HTTP client)
-/// </summary>
+
 [Trait("SUT", "Classe")]
 public class EmailServiceTests
 {

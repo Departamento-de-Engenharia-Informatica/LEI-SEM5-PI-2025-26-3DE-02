@@ -1,0 +1,65 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 2 - Process View: Assign User Role (US3.2.5)
+
+actor "Administrator" as Admin
+participant "User Management UI" as UI
+participant "Identity Service" as Identity
+participant "Email Service" as Email
+
+activate Admin
+Admin -> UI : requests to manage user roles
+
+    activate UI
+    UI --> Admin : select operation (register or update)
+
+alt Register New User
+    Admin -> UI : provides user details (email, name, role)
+
+    UI -> Identity : Create(userDto)
+
+        activate Identity
+        ref over Identity : \t\tlevel 3
+        Identity -> Email : sendActivationEmail(email, activationLink)
+            
+            activate Email
+            ref over Email : \t\tlevel 3
+            Email --> Identity : emailSent
+            deactivate Email
+
+        ref over Identity : \t\tlevel 3
+        Identity --> UI : userDto (isActive: false)
+        deactivate Identity
+
+    UI --> Admin : displays registration success\n(activation email sent)
+
+else Update Existing User Role
+    Admin -> UI : provides filter criteria
+
+    UI -> Identity : Search(filterCriteria)
+
+        activate Identity
+        ref over Identity : \t\tlevel 3
+        Identity --> UI : List<userDto>
+        deactivate Identity
+
+    UI --> Admin : displays matching users
+
+    Admin -> UI : selects user and provides new role
+
+    UI -> Identity : UpdateRole(userId, roleDto)
+
+        activate Identity
+        ref over Identity : \t\tlevel 3
+        Identity --> UI : updated userDto
+        deactivate Identity
+
+    UI --> Admin : displays update confirmation
+    deactivate UI
+end
+
+deactivate Admin
+@enduml

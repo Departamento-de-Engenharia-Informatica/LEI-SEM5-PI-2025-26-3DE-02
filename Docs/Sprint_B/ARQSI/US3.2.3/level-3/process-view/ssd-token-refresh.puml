@@ -1,0 +1,83 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 3 - Process View: Maintain Authenticated Session (US3.2.3)
+
+actor "System User" as User
+participant ":AuthInterceptor" as Interceptor
+participant ":TokenService" as TokenService
+participant ":AuthController" as AuthController
+participant ":AuthService" as AuthService
+participant ":JwtValidator" as JwtValidator
+participant "IAM Provider" as IAM
+
+activate User
+User -> Interceptor : GET /api/docks
+    activate Interceptor
+    Interceptor -> TokenService : getAccessToken()
+    activate TokenService
+    TokenService --> Interceptor : Access Token (expired)
+    deactivate TokenService
+    
+    Interceptor -> Interceptor : Attach Access Token to request header
+    Interceptor -> AuthController : GET /api/docks (with Access Token)
+        activate AuthController
+        AuthController -> JwtValidator : validateToken(accessToken)
+        activate JwtValidator
+        ref over JwtValidator : \t\tlevel 4
+        JwtValidator --> AuthController : Invalid (expired)
+        deactivate JwtValidator
+        AuthController --> Interceptor : 401 Unauthorized
+    deactivate AuthController
+
+    Interceptor -> TokenService : getRefreshToken()
+    activate TokenService
+    TokenService --> Interceptor : Refresh Token
+    deactivate TokenService
+    
+    Interceptor -> AuthController : POST /api/auth/refresh (with Refresh Token)
+        activate AuthController
+        AuthController -> AuthService : refreshTokens(refreshToken)
+        activate AuthService
+        
+        AuthService -> JwtValidator : validateRefreshToken(refreshToken)
+        activate JwtValidator
+        ref over JwtValidator : \t\tlevel 4
+        JwtValidator --> AuthService : Valid
+        deactivate JwtValidator
+        
+        AuthService -> IAM : (Optional) Validate Refresh Token with IAM
+        activate IAM
+        IAM --> AuthService : Valid
+        deactivate IAM
+        
+        AuthService -> AuthService : Generate new Access Token
+        ref over AuthService : \t\tlevel 4
+        AuthService --> AuthController : New Access Token
+        deactivate AuthService
+        
+        AuthController --> Interceptor : 200 OK (new Access Token)
+    deactivate AuthController
+
+    Interceptor -> TokenService : storeAccessToken(newToken)
+    activate TokenService
+    TokenService -> TokenService : Store in secure storage
+    TokenService --> Interceptor : Success
+    deactivate TokenService
+    
+    Interceptor -> Interceptor : Attach new Access Token to request
+    Interceptor -> AuthController : (Retry) GET /api/docks (with new Access Token)
+        activate AuthController
+        AuthController -> JwtValidator : validateToken(newAccessToken)
+        activate JwtValidator
+        JwtValidator --> AuthController : Valid
+        deactivate JwtValidator
+        AuthController --> Interceptor : 200 OK (Docks data)
+    deactivate AuthController
+    
+    Interceptor --> User : Display Docks data
+    deactivate Interceptor
+deactivate User
+@enduml

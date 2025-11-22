@@ -1,0 +1,40 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 1 - Process View: Complete Activation via IAM (US3.2.6)
+
+actor "New User" as User
+participant "Port Management\nSystem" as System
+participant "IAM Provider" as IAM
+
+User -> System : Click activation link\n(with activation token)
+activate System
+
+System -> System : Validate activation token
+
+alt Token is valid and not expired
+    System -> IAM : Redirect user to authenticate
+    activate IAM
+    IAM -> User : Request authentication
+    User -> IAM : Authenticate (e.g., Google login)
+    IAM --> System : Return authenticated user data\n(email, external ID)
+    deactivate IAM
+    
+    System -> System : Match authenticated user\nwith token's user identity
+    
+    alt User identity matches
+        System -> System : Activate user account\n(set isActive = true)
+        System --> User : Grant role-based access\n(redirect to dashboard)
+    else User identity does not match
+        System --> User : Error: Identity mismatch\n(prevent system access)
+    end
+    
+else Token is expired or invalid
+    System --> User : Error: Invalid or expired link
+end
+
+deactivate System
+
+@enduml
