@@ -1,10 +1,10 @@
 services:
-  # NOTE: The CI builds and pushes images to ghcr.io/${IMAGE_REPO_OWNER:-Departamento-de-Engenharia-Informatica}/<name>.
+  # NOTE: The CI builds and pushes images to ghcr.io/${IMAGE_REPO_OWNER:-departamento-de-engenharia-informatica}/<name>.
   # Set IMAGE_REPO_OWNER and IMAGE_TAG in the host environment or in a .env file to control which image is used.
   # Example: IMAGE_REPO_OWNER=Departamento-de-Engenharia-Informatica IMAGE_TAG=latest docker compose up -d
 
   backend-dotnet:
-    image: ghcr.io/${IMAGE_REPO_OWNER:-Departamento-de-Engenharia-Informatica}/leisem5-backend:${IMAGE_TAG:-latest}
+    image: ghcr.io/${IMAGE_REPO_OWNER:-departamento-de-engenharia-informatica}/leisem5-backend:${IMAGE_TAG:-latest}
     # Fallback build (uncomment to build locally instead of pulling image):
     # build:
     #   context: ./Backend
@@ -35,7 +35,7 @@ services:
     restart: always
 
   backend-prolog:
-    image: ghcr.io/${IMAGE_REPO_OWNER:-Departamento-de-Engenharia-Informatica}/leisem5-prolog:${IMAGE_TAG:-latest}
+    image: ghcr.io/${IMAGE_REPO_OWNER:-departamento-de-engenharia-informatica}/leisem5-prolog:${IMAGE_TAG:-latest}
     # If you don't push a prolog image to GHCR, use the build fallback below (uncomment):
     # build: ./Backend/PrologSchedulingService
     ports:
@@ -45,7 +45,7 @@ services:
     restart: always
 
   frontend:
-    image: ghcr.io/${IMAGE_REPO_OWNER:-Departamento-de-Engenharia-Informatica}/leisem5-frontend:${IMAGE_TAG:-latest}
+    image: ghcr.io/${IMAGE_REPO_OWNER:-departamento-de-engenharia-informatica}/leisem5-frontend:${IMAGE_TAG:-latest}
     # Fallback build (uncomment to build locally instead of pulling image):
     # build: ./frontend
     ports:
