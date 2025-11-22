@@ -1,203 +1,155 @@
-name: CI/CD Pipeline
+name: Build, Test and Deploy
 
 on:
   push:
-    branches: [ main ]
-  pull_request:
-    branches: [ main ]
-  schedule:
-    - cron: '0 0 * * 0' # Weekly on Sunday at midnight
+    branches: [ "main" ]
   workflow_dispatch:
-
-permissions:
-  contents: read
-  packages: write
-  id-token: write
+  schedule:
+    # Configurable schedule (e.g., nightly at 2 AM UTC)
+    - cron: '0 2 * * *'
 
 jobs:
-  build-and-push-backend:
-    name: Build & Push backend image
+  build-and-test:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Compute image repo owner (lowercase)
-        id: vars
-        run: |
-          echo "owner=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v2
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v2
-      - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v2
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Build and push backend image
-        uses: docker/build-push-action@v4
-        with:
-          context: ./Backend
-          file: ./Backend/WebApi/Dockerfile
-          push: true
-          tags: |
-            ghcr.io/${{ steps.vars.outputs.owner }}/leisem5-backend:latest
-            ghcr.io/${{ steps.vars.outputs.owner }}/leisem5-backend:${{ github.sha }}
 
-  build-and-push-frontend:
-    name: Build & Push frontend image
-    runs-on: ubuntu-latest
-    needs: build-and-push-backend
     steps:
-      - uses: actions/checkout@v4
-      - name: Compute image repo owner (lowercase)
-        id: vars
-        run: |
-          echo "owner=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v2
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v2
-      - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v2
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Build & push frontend image
-        uses: docker/build-push-action@v4
-        with:
-          context: ./frontend
-          file: ./frontend/Dockerfile
-          push: true
-          tags: |
-            ghcr.io/${{ steps.vars.outputs.owner }}/leisem5-frontend:latest
-            ghcr.io/${{ steps.vars.outputs.owner }}/leisem5-frontend:${{ github.sha }}
-          build-args: |
-            VITE_API_BASE_URL=${{ secrets.PUBLIC_ORIGIN }}
-            VITE_PROLOG_API_URL=${{ secrets.PUBLIC_ORIGIN_PROLOG }}
+    - uses: actions/checkout@v4
 
-  build-and-push-prolog:
-    name: Build & Push prolog image
-    runs-on: ubuntu-latest
-    needs: build-and-push-backend
-    steps:
-      - uses: actions/checkout@v4
-      - name: Compute image repo owner (lowercase)
-        id: vars
-        run: |
-          echo "owner=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v2
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v2
-      - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v2
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Build & push prolog image
-        uses: docker/build-push-action@v4
-        with:
-          context: ./Backend/PrologSchedulingService
-          file: ./Backend/PrologSchedulingService/Dockerfile
-          push: true
-          tags: |
-            ghcr.io/${{ steps.vars.outputs.owner }}/leisem5-prolog:latest
-            ghcr.io/${{ steps.vars.outputs.owner }}/leisem5-prolog:${{ github.sha }}
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: 8.0.x
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: 20
+
+    - name: Install SWI-Prolog (for potential tests)
+      run: |
+        sudo apt-add-repository ppa:swi-prolog/stable -y
+        sudo apt-get update
+        sudo apt-get install swi-prolog -y
+
+    - name: Restore dependencies
+      run: dotnet restore Backend/LEI-SEM5-PI-2025-26-3DE-02.sln
+
+    - name: Build Backend
+      run: dotnet build Backend/LEI-SEM5-PI-2025-26-3DE-02.sln --no-restore --configuration Release
+
+    - name: Test Backend
+      run: dotnet test Backend/LEI-SEM5-PI-2025-26-3DE-02.sln --no-build --configuration Release --verbosity normal --logger "trx;LogFileName=test_results.trx"
+
+    - name: Upload Test Results
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: test-results
+        path: Backend/**/TestResults/*.trx
+
+    - name: Build Frontend
+      working-directory: ./frontend
+      run: |
+        npm ci
+        npm run build
+
+    - name: Publish Backend
+      run: |
+        dotnet publish Backend/WebApi/WebApi.csproj -c Release -o publish/backend/WebApi
+        mkdir -p publish/backend/SchedulingService
+        cp -r Backend/PrologSchedulingService/* publish/backend/SchedulingService/
+
+    - name: Publish Frontend
+      run: |
+        mkdir -p publish/frontend
+        cp -r frontend/dist/* publish/frontend/
+
+    - name: Copy Scripts
+      run: |
+        cp -r Scripts publish/Scripts
+
+    - name: Archive production artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: deploy-artifacts
+        path: publish
 
   deploy:
-    name: Deploy (self-hosted)
-    runs-on: [self-hosted, linux, deploy]
-    needs: [build-and-push-backend, build-and-push-frontend, build-and-push-prolog]
+    needs: build-and-test
+    runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
+    environment: production
+    
     steps:
-      - uses: actions/checkout@v4
-      - name: Ensure required repository secrets are set
-        shell: bash
-        run: |
-          set -e
-          missing=()
-          if [ -z "${{ secrets.DB_CONN }}" ]; then missing+=(DB_CONN); fi
-          if [ -z "${{ secrets.JWT_SECRET }}" ]; then missing+=(JWT_SECRET); fi
-          if [ -z "${{ secrets.PUBLIC_ORIGIN }}" ]; then missing+=(PUBLIC_ORIGIN); fi
-          if [ -z "${{ secrets.PUBLIC_ORIGIN_PROLOG }}" ]; then missing+=(PUBLIC_ORIGIN_PROLOG); fi
-          if [ -z "${{ secrets.ASPNETCORE_URLS }}" ]; then missing+=(ASPNETCORE_URLS); fi
-          if [ ${#missing[@]} -ne 0 ]; then
-            echo "ERROR: Missing required repository secrets: ${missing[*]}" >&2
-            exit 1
-          fi
-          echo "All required secrets present"
-      - name: GHCR login (if available)
-        shell: bash
-        env:
-          GHCR_PAT: ${{ secrets.GHCR_PAT }}
-          GITHUB_ACTOR: ${{ github.actor }}
-        run: |
-          if [ -n "$GHCR_PAT" ]; then
-            echo "Logging in to ghcr.io" >&2
-            echo "$GHCR_PAT" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          else
-            echo "WARNING: No GHCR_PAT secret found. If images are private, 'docker compose pull' will fail." >&2
-          fi
-      - name: Build and Deploy (pull-only) with Docker Compose
-        shell: bash
-        env:
-          DOCKER_BUILDKIT: 0
-          COMPOSE_DOCKER_CLI_BUILD: 0
-          IMAGE_REPO_OWNER: departamento-de-engenharia-informatica
-          IMAGE_TAG: latest
-        run: |
-          echo "========== Starting deployment ==========" | tee deployment.log
-          echo "Working directory: $(pwd)" | tee -a deployment.log
-          echo "Docker version: $(docker --version)" | tee -a deployment.log
-          echo "Docker Compose version: $(docker compose version)" | tee -a deployment.log
+    - name: Download artifacts
+      uses: actions/download-artifact@v4
+      with:
+        name: deploy-artifacts
+        path: publish
+
+    - name: Deploy to VM via SSH
+      uses: appleboy/ssh-action@master
+      with:
+        host: ${{ secrets.VM_HOST }}
+        username: ${{ secrets.VM_USERNAME }}
+        key: ${{ secrets.VM_SSH_KEY }}
+        script: |
+          # Create deployment directory
+          mkdir -p ~/lei-sem5-pi-deploy
           
-          echo "" | tee -a deployment.log
-          echo "Writing .env from repository secrets" | tee -a deployment.log
-          cat > .env << 'EOF'
-          IMAGE_REPO_OWNER=departamento-de-engenharia-informatica
-          IMAGE_TAG=latest
-          ConnectionStrings__DefaultConnection=${{ secrets.DB_CONN }}
-          Authentication__Jwt__SecretKey=${{ secrets.JWT_SECRET }}
-          PUBLIC_ORIGIN=${{ secrets.PUBLIC_ORIGIN }}
-          PUBLIC_ORIGIN_PROLOG=${{ secrets.PUBLIC_ORIGIN_PROLOG }}
-          ASPNETCORE_URLS=${{ secrets.ASPNETCORE_URLS }}
-          EOF
+          # Clean previous artifacts (optional, but good for clean state)
+          rm -rf ~/lei-sem5-pi-deploy/*
           
-          echo "" | tee -a deployment.log
-          echo "========== Pulling images ==========" | tee -a deployment.log
-          if docker compose pull 2>&1 | tee -a deployment.log; then
-            echo "Pull succeeded" | tee -a deployment.log
-          else
-            echo "WARN: Pull failed, will try to continue" | tee -a deployment.log
-          fi
+    - name: Copy artifacts to VM
+      uses: appleboy/scp-action@master
+      with:
+        host: ${{ secrets.VM_HOST }}
+        username: ${{ secrets.VM_USERNAME }}
+        key: ${{ secrets.VM_SSH_KEY }}
+        source: "publish/*"
+        target: "~/lei-sem5-pi-deploy"
+        strip_components: 1
+
+    - name: Execute deployment script
+      uses: appleboy/ssh-action@master
+      with:
+        host: ${{ secrets.VM_HOST }}
+        username: ${{ secrets.VM_USERNAME }}
+        key: ${{ secrets.VM_SSH_KEY }}
+        script: |
+          chmod +x ~/lei-sem5-pi-deploy/Scripts/deploy.sh
+          # Run the deploy script
+          # Note: deploy.sh expects to be run from Scripts/ or needs to know where publish is.
+          # Our deploy.sh uses: PUBLISH_ROOT="$(cd "$(dirname "$0")/.." && pwd)/publish/backend"
+          # If we copy 'publish' content to '~/lei-sem5-pi-deploy', then:
+          # ~/lei-sem5-pi-deploy/Scripts/deploy.sh
+          # dirname is ~/lei-sem5-pi-deploy/Scripts
+          # .. is ~/lei-sem5-pi-deploy
+          # PUBLISH_ROOT becomes ~/lei-sem5-pi-deploy/publish/backend
+          # But we copied 'publish/backend' to '~/lei-sem5-pi-deploy/backend' (because of strip_components: 1 if we copied publish/*)
+          # Wait, scp source "publish/*" to target "~/lei-sem5-pi-deploy"
+          # This puts 'backend', 'frontend', 'Scripts' inside '~/lei-sem5-pi-deploy'.
+          # So structure is:
+          # ~/lei-sem5-pi-deploy/backend/
+          # ~/lei-sem5-pi-deploy/frontend/
+          # ~/lei-sem5-pi-deploy/Scripts/
           
-          echo "" | tee -a deployment.log
-          echo "========== Starting containers ==========" | tee -a deployment.log
-          if docker compose --env-file .env up -d 2>&1 | tee -a deployment.log; then
-            echo "Containers started successfully" | tee -a deployment.log
-          else
-            echo "ERROR: Failed to start containers" | tee -a deployment.log
-            rm -f .env
-            exit 1
-          fi
+          # deploy.sh expects:
+          # PUBLISH_ROOT="$(cd "$(dirname "$0")/.." && pwd)/publish/backend"
+          # This resolves to ~/lei-sem5-pi-deploy/publish/backend
+          # But we have ~/lei-sem5-pi-deploy/backend
           
-          echo "" | tee -a deployment.log
-          echo "Cleaning up .env" | tee -a deployment.log
-          rm -f .env
+          # So we need to adjust the structure or the script.
+          # Let's move things to match what deploy.sh expects.
           
-          echo "" | tee -a deployment.log
-          echo "========== Deployment finished ==========" | tee -a deployment.log
-      - name: Verify Deployment
-        shell: bash
-        run: |
-          docker compose ps >> deployment.log
-          cat deployment.log
-      - name: Upload Deployment Logs
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: deployment-logs
-          path: deployment.log
+          mkdir -p ~/lei-sem5-pi-deploy/publish
+          mv ~/lei-sem5-pi-deploy/backend ~/lei-sem5-pi-deploy/publish/
+          mv ~/lei-sem5-pi-deploy/frontend ~/lei-sem5-pi-deploy/publish/
+          
+          # Now structure is:
+          # ~/lei-sem5-pi-deploy/Scripts/
+          # ~/lei-sem5-pi-deploy/publish/backend/
+          # ~/lei-sem5-pi-deploy/publish/frontend/
+          
+          # Now run deploy
+          sudo ~/lei-sem5-pi-deploy/Scripts/deploy.sh

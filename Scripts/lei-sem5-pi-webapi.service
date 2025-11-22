@@ -1,0 +1,19 @@
+[Unit]
+Description=LEI SEM5 PI WebApi
+After=network.target
+
+[Service]
+WorkingDirectory=/var/www/lei-sem5-pi/WebApi
+ExecStart=/usr/bin/dotnet /var/www/lei-sem5-pi/WebApi/WebApi.dll
+Restart=always
+RestartSec=10
+KillSignal=SIGINT
+SyslogIdentifier=lei-sem5-pi-webapi
+User=www-data
+Environment=ASPNETCORE_ENVIRONMENT=Production
+Environment=DOTNET_PRINT_TELEMETRY_MESSAGE=false
+# Ensure the app listens on port 5000
+Environment=ASPNETCORE_URLS=http://0.0.0.0:5000
+
+[Install]
+WantedBy=multi-user.target

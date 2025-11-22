@@ -29,9 +29,10 @@ mkdir -p "$PUBLISH_ROOT"
 echo "[$(date)] Publishing WebApi..." | tee -a "$LOG_DIR/build.log"
 dotnet publish ./WebApi/WebApi.csproj -c Release -o "$PUBLISH_ROOT/WebApi"
 
-# Publish SchedulingService
-echo "[$(date)] Publishing SchedulingService..." | tee -a "$LOG_DIR/build.log"
-dotnet publish ./SchedulingService/SchedulingService.csproj -c Release -o "$PUBLISH_ROOT/SchedulingService"
+# Publish SchedulingService (Prolog)
+echo "[$(date)] Publishing SchedulingService (Prolog)..." | tee -a "$LOG_DIR/build.log"
+mkdir -p "$PUBLISH_ROOT/SchedulingService"
+cp -r ./PrologSchedulingService/* "$PUBLISH_ROOT/SchedulingService/"
 
 # Copy frontend build to backend wwwroot (WebApi)
 echo "[$(date)] Building frontend..." | tee -a "$LOG_DIR/build.log"
