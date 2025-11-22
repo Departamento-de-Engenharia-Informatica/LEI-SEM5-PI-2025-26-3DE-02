@@ -1,0 +1,70 @@
+﻿@startuml
+skinparam folder {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+folder "Backend/" {
+    folder "WebApi/" {
+        folder "Controllers/" {
+            folder "VesselTypeController.cs"
+        }
+    }
+    folder "Application/Vessel/" {
+        folder "IVesselTypeService.cs"
+        folder "VesselTypeService.cs"
+        folder "Dtos/" {
+            folder "VesselTypeResponseDto.cs"
+            folder "CreateVesselTypeDto.cs"
+            folder "UpdateVesselTypeDto.cs"
+        }
+    }
+    folder "Domain/Vessel/" {
+        folder "IVesselTypeRepository.cs"
+        folder "VesselType.cs"
+        folder "VesselTypeId.cs"
+        folder "VesselDimensions.cs"
+        folder "VesselMeasurements.cs"
+    }
+    folder "Infrastructure/Vessel/" {
+        folder "VesselTypeRepository.cs"
+        folder "VesselTypeConfiguration.cs"
+    }
+    folder "Infrastructure/" {
+        folder "ApplicationDbContext.cs"
+    }
+    folder "Database/" {
+        folder "Microsoft SQL Server"
+    }
+}
+
+VesselTypeController.cs ..> IVesselTypeService.cs
+VesselTypeController.cs ..> VesselTypeResponseDto.cs
+VesselTypeController.cs ..> CreateVesselTypeDto.cs
+VesselTypeController.cs ..> UpdateVesselTypeDto.cs
+VesselTypeController.cs ..> VesselTypeId.cs
+
+VesselTypeService.cs ..|> IVesselTypeService.cs
+VesselTypeService.cs ..> IVesselTypeRepository.cs
+VesselTypeService.cs ..> VesselType.cs
+VesselTypeService.cs ..> VesselTypeResponseDto.cs
+VesselTypeService.cs ..> CreateVesselTypeDto.cs
+VesselTypeService.cs ..> UpdateVesselTypeDto.cs
+VesselTypeService.cs ..> VesselTypeId.cs
+VesselTypeService.cs ..> VesselDimensions.cs
+VesselTypeService.cs ..> VesselMeasurements.cs
+
+VesselTypeRepository.cs ..|> IVesselTypeRepository.cs
+VesselTypeRepository.cs ..> ApplicationDbContext.cs
+VesselTypeRepository.cs ..> VesselType.cs
+VesselTypeRepository.cs ..> VesselTypeId.cs
+VesselTypeRepository.cs ..> VesselTypeConfiguration.cs
+
+ApplicationDbContext.cs ..> VesselTypeConfiguration.cs
+ApplicationDbContext.cs ..> "Microsoft SQL Server"
+
+VesselType.cs ..> VesselTypeId.cs
+VesselType.cs ..> VesselDimensions.cs
+VesselType.cs ..> VesselMeasurements.cs
+
+@enduml

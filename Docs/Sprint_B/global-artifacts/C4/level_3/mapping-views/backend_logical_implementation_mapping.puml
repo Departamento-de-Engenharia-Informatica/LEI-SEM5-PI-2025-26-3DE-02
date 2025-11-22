@@ -1,11 +1,11 @@
 @startuml backend_logical_implementation_mapping
 
 skinparam component {
-  BackgroundColor #00c8ffff
+  BackgroundColor #7ACFF5
   BorderColor black
 }
 skinparam folder {
-  BackgroundColor #00c8ffff
+  BackgroundColor #7ACFF5
   BorderColor black
 }
 

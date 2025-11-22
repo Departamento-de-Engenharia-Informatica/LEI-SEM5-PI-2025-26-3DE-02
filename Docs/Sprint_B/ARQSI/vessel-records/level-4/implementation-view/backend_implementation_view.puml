@@ -1,0 +1,70 @@
+﻿@startuml
+skinparam folder {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+folder "Backend/" {
+    folder "WebApi/" {
+        folder "Controllers/" {
+            folder "VesselRecordController.cs"
+        }
+    }
+    folder "Application/Vessel/" {
+        folder "IVesselRecordService.cs"
+        folder "VesselRecordService.cs"
+        folder "Dtos/" {
+            folder "VesselRecordDto.cs"
+            folder "CreateVesselRecordDto.cs"
+            folder "UpdateVesselRecordDto.cs"
+        }
+    }
+    folder "Domain/Vessel/" {
+        folder "IVesselRecordRepository.cs"
+        folder "VesselRecord.cs"
+        folder "Imo.cs"
+        folder "VesselMeasurements.cs"
+        folder "VesselTypeId.cs"
+    }
+    folder "Infrastructure/Vessel/" {
+        folder "VesselRecordRepository.cs"
+        folder "VesselRecordConfiguration.cs"
+    }
+    folder "Infrastructure/" {
+        folder "ApplicationDbContext.cs"
+    }
+    folder "Database/" {
+        folder "Microsoft SQL Server"
+    }
+}
+
+VesselRecordController.cs ..> IVesselRecordService.cs
+VesselRecordController.cs ..> VesselRecordDto.cs
+VesselRecordController.cs ..> CreateVesselRecordDto.cs
+VesselRecordController.cs ..> UpdateVesselRecordDto.cs
+VesselRecordController.cs ..> Imo.cs
+
+VesselRecordService.cs ..|> IVesselRecordService.cs
+VesselRecordService.cs ..> IVesselRecordRepository.cs
+VesselRecordService.cs ..> VesselRecord.cs
+VesselRecordService.cs ..> VesselRecordDto.cs
+VesselRecordService.cs ..> CreateVesselRecordDto.cs
+VesselRecordService.cs ..> UpdateVesselRecordDto.cs
+VesselRecordService.cs ..> Imo.cs
+VesselRecordService.cs ..> VesselMeasurements.cs
+VesselRecordService.cs ..> VesselTypeId.cs
+
+VesselRecordRepository.cs ..|> IVesselRecordRepository.cs
+VesselRecordRepository.cs ..> ApplicationDbContext.cs
+VesselRecordRepository.cs ..> VesselRecord.cs
+VesselRecordRepository.cs ..> Imo.cs
+VesselRecordRepository.cs ..> VesselRecordConfiguration.cs
+
+ApplicationDbContext.cs ..> VesselRecordConfiguration.cs
+ApplicationDbContext.cs ..> "Microsoft SQL Server"
+
+VesselRecord.cs ..> Imo.cs
+VesselRecord.cs ..> VesselMeasurements.cs
+VesselRecord.cs ..> VesselTypeId.cs
+
+@enduml

@@ -1,0 +1,89 @@
+﻿@startuml
+skinparam folder {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+folder "frontend/src" {
+    folder "presentation/" {
+        folder "pages/vessel-type/" {
+            folder "VesselTypesPage.tsx"
+        }
+        folder "components/vessel-type/" {
+            folder "VesselTypeFormDialog.tsx"
+            folder "VesselTypeTable.tsx"
+            folder "VesselTypeFormFields.tsx"
+            folder "VesselTypeListHeader.tsx"
+        }
+        folder "hooks/vessel-type/" {
+            folder "useVesselTypeList.ts"
+            folder "useVesselTypeForm.ts"
+        }
+    }
+    folder "application/vessel-type/" {
+        folder "use-cases/" {
+            folder "GetAllVesselTypes.ts"
+            folder "GetVesselTypeById.ts"
+            folder "CreateVesselType.ts"
+            folder "UpdateVesselType.ts"
+        }
+    }
+    folder "infrastructure/vessel-type/" {
+        folder "api/" {
+            folder "VesselTypeApiRepository.ts"
+        }
+        folder "di/" {
+            folder "vesselTypeContainer.ts"
+        }
+    }
+    folder "domain/vessel-type/" {
+        folder "entities/" {
+            folder "VesselType.ts"
+        }
+        folder "repositories/" {
+            folder "IVesselTypeRepository.ts"
+        }
+        folder "validation/" {
+            folder "vesselTypeValidation.ts"
+        }
+    }
+    folder "modules/vessel-type/" {
+        folder "index.ts" as ModuleIndex
+    }
+    folder "infrastructure/" {
+        folder "api.ts" as AxiosClient
+    }
+}
+
+VesselTypesPage.tsx ..> useVesselTypeList.ts
+VesselTypesPage.tsx ..> useVesselTypeForm.ts
+VesselTypesPage.tsx ..> VesselTypeFormDialog.tsx
+VesselTypesPage.tsx ..> VesselTypeTable.tsx
+VesselTypesPage.tsx ..> VesselTypeListHeader.tsx
+VesselTypeFormDialog.tsx ..> VesselTypeFormFields.tsx
+
+useVesselTypeList.ts ..> vesselTypeContainer.ts
+useVesselTypeForm.ts ..> vesselTypeContainer.ts
+useVesselTypeForm.ts ..> vesselTypeValidation.ts
+
+vesselTypeContainer.ts ..> GetAllVesselTypes.ts
+vesselTypeContainer.ts ..> GetVesselTypeById.ts
+vesselTypeContainer.ts ..> CreateVesselType.ts
+vesselTypeContainer.ts ..> UpdateVesselType.ts
+vesselTypeContainer.ts ..> VesselTypeApiRepository.ts
+
+GetAllVesselTypes.ts ..> IVesselTypeRepository.ts
+GetVesselTypeById.ts ..> IVesselTypeRepository.ts
+CreateVesselType.ts ..> IVesselTypeRepository.ts
+UpdateVesselType.ts ..> IVesselTypeRepository.ts
+
+VesselTypeApiRepository.ts ..|> IVesselTypeRepository.ts
+VesselTypeApiRepository.ts ..> AxiosClient
+VesselTypeApiRepository.ts ..> VesselType.ts
+
+ModuleIndex ..> VesselType.ts
+ModuleIndex ..> IVesselTypeRepository.ts
+ModuleIndex ..> GetAllVesselTypes.ts
+ModuleIndex ..> VesselTypeApiRepository.ts
+
+@enduml

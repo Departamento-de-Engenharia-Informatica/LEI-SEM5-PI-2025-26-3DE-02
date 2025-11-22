@@ -1,7 +1,7 @@
 ﻿@startuml frontend_logical_view
 
 skinparam component {
-  BackgroundColor #00c8ffff
+  BackgroundColor #7ACFF5
   BorderColor black
 }
 

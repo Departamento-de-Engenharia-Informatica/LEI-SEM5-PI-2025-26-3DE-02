@@ -1,0 +1,69 @@
+﻿@startuml
+
+skinparam component {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+() "HTTP/REST API" as RestAPI #00ddffff
+
+component "<<component>>\n<<C4 Container>>\nVessel Record Backend" as VesselRecordBackend {
+    folder "WebApi Layer (Frameworks & Drivers)" #0fffffff {
+        component "<<component>>\nVesselRecordController" as VesselRecordController #00c8ffff
+    }
+    folder "Application Layer (Use Cases)" #ff134eff {
+        component "<<component>>\nIVesselRecordService (Interface)" as IVesselRecordService #00c8ffff
+        component "<<component>>\nVesselRecordService" as VesselRecordService #00c8ffff
+        component "<<component>>\nVesselRecordDto" as VesselRecordDto #00c8ffff
+        component "<<component>>\nCreateVesselRecordDto" as CreateVesselRecordDto #00c8ffff
+        component "<<component>>\nUpdateVesselRecordDto" as UpdateVesselRecordDto #00c8ffff
+    }
+    folder "Domain Layer (Entities)" #ffc70fff {
+        component "<<component>>\nVesselRecord (Aggregate Root)" as VesselRecord #00c8ffff
+        component "<<component>>\nImo (Value Object)" as Imo #00c8ffff
+        component "<<component>>\nVesselMeasurements (Value Object)" as VesselMeasurements #00c8ffff
+        component "<<component>>\nVesselTypeId (Value Object)" as VesselTypeId #00c8ffff
+        component "<<component>>\nIVesselRecordRepository (Interface)" as IVesselRecordRepository #00c8ffff
+    }
+    folder "Infrastructure Layer (Interface Adapters)" #0fffafff {
+        component "<<component>>\nVesselRecordRepository" as VesselRecordRepository #00c8ffff
+        component "<<component>>\nVesselRecordConfiguration (EF)" as VesselRecordConfiguration #00c8ffff
+        component "<<component>>\nApplicationDbContext" as ApplicationDbContext #00c8ffff
+    }
+    folder "Database (Frameworks & Drivers)" #0fffffff {
+        component "<<component>>\nMicrosoft SQL Server" as SQLServer #00c8ffff
+    }
+}
+
+RestAPI -- VesselRecordController
+
+VesselRecordController --> IVesselRecordService : uses
+VesselRecordController --> VesselRecordDto : returns
+VesselRecordController --> CreateVesselRecordDto : receives
+VesselRecordController --> UpdateVesselRecordDto : receives
+VesselRecordController --> Imo : uses
+
+VesselRecordService ..|> IVesselRecordService : implements
+VesselRecordService --> IVesselRecordRepository : uses
+VesselRecordService --> VesselRecord : manages
+VesselRecordService --> VesselRecordDto : maps to
+VesselRecordService --> CreateVesselRecordDto : maps from
+VesselRecordService --> UpdateVesselRecordDto : maps from
+VesselRecordService --> Imo : uses
+VesselRecordService --> VesselMeasurements : uses
+VesselRecordService --> VesselTypeId : uses
+
+VesselRecordRepository ..|> IVesselRecordRepository : implements
+VesselRecordRepository --> ApplicationDbContext : uses
+VesselRecordRepository --> VesselRecord : persists
+VesselRecordRepository --> Imo : uses
+
+ApplicationDbContext --> VesselRecordConfiguration : uses
+ApplicationDbContext --> SQLServer : connects to
+
+VesselRecord --> Imo : has
+VesselRecord --> VesselMeasurements : has
+VesselRecord --> VesselTypeId : references
+
+@enduml
+

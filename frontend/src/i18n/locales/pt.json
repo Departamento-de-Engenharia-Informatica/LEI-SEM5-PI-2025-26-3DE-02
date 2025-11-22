@@ -109,9 +109,9 @@
       "length": "Comprimento (m)",
       "beam": "Boca (m)",
       "draft": "Calado (m)",
-      "rows": "Número de Fileiras",
-      "bays": "Número de Baias",
-      "tiers": "Número de Camadas",
+      "rows": "Número de Filas",
+      "bays": "Número de Baías",
+      "tiers": "Altura",
       "capacity": "Capacidade (TEU)"
     },
     "noRecords": "Nenhum tipo de embarcação encontrado",
@@ -149,17 +149,14 @@
     "editTitle": "Editar Visita de Embarcação",
     "createTitle": "Registar Visita de Embarcação",
     "editDescription": "Atualizar detalhes da visita de embarcação",
-    "createDescription": "Introduzir detalhes para registar uma nova visita de embarcação",
+    "createDescription": "Introduza os detalhes para registar uma nova visita de embarcação",
     "fields": {
       "vessel": "Embarcação",
       "port": "Porto",
       "arrivalDate": "Data de Chegada",
       "departureDate": "Data de Partida",
       "status": "Estado",
-      "berth": "Berço",
-      "assignedDock": "Doca Atribuída",
-      "crewMembers": "Membros da Tripulação",
-      "manifests": "Manifestos"
+      "berth": "Cais"
     },
     "table": {
       "vessel": "Embarcação",
@@ -176,11 +173,7 @@
       "CANCELLED": "Cancelada",
       "COMPLETED": "Concluída",
       "IN_PROGRESS": "Em Progresso",
-      "PENDING": "Pendente",
-      "InProgress": "Em Progresso",
-      "Submitted": "Submetida",
-      "Approved": "Aprovada",
-      "Rejected": "Rejeitada"
+      "PENDING": "Pendente"
     },
     "actions": {
       "manageCrew": "Gerir Tripulação",
@@ -194,150 +187,7 @@
       "manifestTitle": "Gerir Manifestos de Carga",
       "manifestDescription": "Carregar e gerir manifestos de carga",
       "decisionTitle": "Rever Visita de Embarcação",
-      "decisionDescription": "Aprovar ou rejeitar esta visita de embarcação",
-      "crewManagement": {
-        "title": "Adicionar Membros da Tripulação",
-        "description": "Adicionar membros da tripulação para a visita da embarcação {{imo}}",
-        "newMember": "Novo Membro da Tripulação",
-        "currentMembers": "Membros Atuais da Tripulação",
-        "noMembers": "Ainda sem membros da tripulação",
-        "addButton": "Adicionar Membro",
-        "close": "Fechar",
-        "fields": {
-          "name": "Nome",
-          "namePlaceholder": "João Silva",
-          "citizenID": "ID do Cidadão",
-          "citizenIDPlaceholder": "ABC123456",
-          "nationality": "Nacionalidade",
-          "nationalityPlaceholder": "Portugal"
-        },
-        "toast": {
-          "missingInfo": "Informação em Falta",
-          "fillFields": "Por favor preencha todos os campos do membro da tripulação.",
-          "added": "✅ Membro da tripulação adicionado",
-          "addedDesc": "{{name}} adicionado com sucesso.",
-          "error": "❌ Erro",
-          "failedToAdd": "Falha ao adicionar membro da tripulação."
-        }
-      },
-      "cargoManagement": {
-        "title": "Gerir Manifestos de Carga",
-        "description": "Adicionar ou remover manifestos de carga para a visita da embarcação {{imo}}",
-        "addNewManifest": "Adicionar Novo Manifesto",
-        "manifestType": "Tipo de Manifesto",
-        "containers": "Contentores",
-        "addContainer": "Adicionar Contentor",
-        "containerLabel": "Contentor {{number}}",
-        "addManifest": "Adicionar Manifesto",
-        "currentManifests": "Manifestos Atuais ({{count}}/2)",
-        "noManifests": "Ainda sem manifestos",
-        "containerCount": "{{count}} contentor(es)",
-        "close": "Fechar",
-        "fields": {
-          "containerID": "ID do Contentor",
-          "containerIDPlaceholder": "MSKU3881445",
-          "cargoType": "Tipo de Carga",
-          "cargoDescription": "Descrição da Carga",
-          "cargoDescriptionPlaceholder": "Eletrónicos",
-          "bay": "Baía",
-          "row": "Linha",
-          "tier": "Camada"
-        },
-        "toast": {
-          "missingInfo": "Informação em Falta",
-          "fillFields": "Por favor preencha todos os campos dos contentores.",
-          "manifestAdded": "✅ Manifesto adicionado",
-          "manifestAddedDesc": "Manifesto de {{type}} adicionado com sucesso.",
-          "manifestRemoved": "✅ Manifesto removido",
-          "manifestRemovedDesc": "Manifesto de {{type}} removido com sucesso.",
-          "error": "❌ Erro",
-          "failedToAdd": "Falha ao adicionar manifesto.",
-          "failedToRemove": "Falha ao remover manifesto."
-        }
-      },
-      "decision": {
-        "title": "Rever Visita de Embarcação",
-        "description": "Aprovar ou rejeitar visita da embarcação {{imo}}",
-        "details": "Detalhes da Visita de Embarcação",
-        "imo": "IMO:",
-        "arrival": "Chegada:",
-        "departure": "Partida:",
-        "crewMembers": "Membros da Tripulação:",
-        "cargoManifests": "Manifestos de Carga:",
-        "noCrewMembers": "Ainda sem membros da tripulação",
-        "noManifests": "Ainda sem manifestos",
-        "containerCount": "{{count}} contentor(es)",
-        "approve": "Aprovar",
-        "reject": "Rejeitar",
-        "assignDock": "Atribuir Doca",
-        "selectDock": "Selecionar uma Doca",
-        "searchDock": "Pesquisar por nome ou localização...",
-        "loadingDocks": "A carregar docas...",
-        "rejectionReason": "Motivo da Rejeição",
-        "rejectionPlaceholder": "Forneça um motivo detalhado para a rejeição (mínimo 10 caracteres)...",
-        "back": "Voltar",
-        "confirmApproval": "Confirmar Aprovação",
-        "confirmRejection": "Confirmar Rejeição",
-        "close": "Fechar",
-        "toast": {
-          "approved": "✅ Visita de embarcação aprovada",
-          "approvedDesc": "Visita da embarcação {{imo}} foi aprovada.",
-          "rejected": "✅ Visita de embarcação rejeitada",
-          "rejectedDesc": "Visita da embarcação {{imo}} foi rejeitada.",
-          "error": "❌ Erro",
-          "failedToApprove": "Falha ao aprovar visita de embarcação.",
-          "failedToReject": "Falha ao rejeitar visita de embarcação."
-        }
-      }
-    },
-    "crew": {
-      "title": "Membros da Tripulação",
-      "addMember": "Adicionar Membro da Tripulação",
-      "memberLabel": "Membro da Tripulação {{number}}",
-      "noMembers": "Nenhum membro da tripulação adicionado. Clique em \"Adicionar Membro da Tripulação\" para adicionar um.",
-      "fields": {
-        "name": "Nome",
-        "namePlaceholder": "João Silva",
-        "citizenID": "ID do Cidadão",
-        "citizenIDPlaceholder": "123456789",
-        "nationality": "Nacionalidade",
-        "nationalityPlaceholder": "Portugal"
-      }
-    },
-    "manifest": {
-      "title": "Manifestos de Carga",
-      "addManifest": "Adicionar Manifesto",
-      "manifestLabel": "Manifesto {{number}}",
-      "noManifests": "Nenhum manifesto de carga adicionado. Clique em \"Adicionar Manifesto\" para adicionar um.",
-      "containers": "Contentores",
-      "addContainer": "Adicionar Contentor",
-      "containerLabel": "Contentor {{number}}",
-      "noContainers": "Nenhum contentor adicionado. Clique em \"Adicionar Contentor\" para adicionar um.",
-      "types": {
-        "loading": "Carregamento",
-        "unloading": "Descarregamento"
-      },
-      "cargoTypes": {
-        "general": "Geral",
-        "reefer": "Refrigerado",
-        "hazmat": "Material Perigoso",
-        "oversized": "Tamanho Excessivo",
-        "electronics": "Eletrónicos",
-        "other": "Outro"
-      },
-      "fields": {
-        "type": "Tipo",
-        "typePlaceholder": "Selecionar tipo",
-        "containerID": "ID do Contentor",
-        "containerIDPlaceholder": "MSKU3881445",
-        "cargoType": "Tipo de Carga",
-        "cargoTypePlaceholder": "Selecionar tipo de carga",
-        "cargoDescription": "Descrição da Carga",
-        "cargoDescriptionPlaceholder": "Eletrónicos",
-        "bay": "Baía",
-        "row": "Linha",
-        "tier": "Camada"
-      }
+      "decisionDescription": "Aprovar ou rejeitar esta visita de embarcação"
     }
   },
   "resource": {
@@ -355,18 +205,7 @@
       "type": "Tipo",
       "status": "Estado",
       "capacity": "Capacidade",
-      "location": "Localização",
-      "containersPerTrip": "Contentores por Viagem",
-      "averageSpeed": "Velocidade Média (km/h)",
-      "containersPerHour": "Contentores por Hora",
-      "capacityDescription": "Descrição da Capacidade",
-      "kind": "Tipo",
-      "code": "Código",
-      "description": "Descrição",
-      "assignedArea": "Área Atribuída",
-      "setupTime": "Tempo de Configuração (min)",
-      "qualifications": "Qualificações",
-      "operationalCapacity": "Capacidade Operacional"
+      "location": "Localização"
     },
     "table": {
       "name": "Nome",
@@ -374,14 +213,7 @@
       "status": "Estado",
       "capacity": "Capacidade",
       "location": "Localização",
-      "actions": "Ações",
-      "kind": "Tipo",
-      "code": "Código",
-      "description": "Descrição",
-      "assignedArea": "Área Atribuída",
-      "setupTime": "Tempo de Config. (min)",
-      "qualifications": "Qualificações",
-      "operationalCapacity": "Capacidade Operacional"
+      "actions": "Ações"
     },
     "status": {
       "AVAILABLE": "Disponível",
@@ -395,29 +227,42 @@
       "TRUCK": "Camião",
       "TUG": "Rebocador",
       "PILOT_BOAT": "Barco Piloto"
-    },
+    }
+  }
+  ,
+  "storageArea": {
+    "title": "Gestão de Áreas de Armazenamento",
+    "description": "Monitorizar e gerir todas as operações de áreas de armazenamento",
+    "add": "Registar Área de Armazenamento",
+    "searchPlaceholder": "Pesquisar por tipo ou localização..."
+  },
+  "staffMember": {
+    "title": "Gestão de Membros da Equipa",
+    "description": "Monitorizar e gerir todas as operações dos membros da equipa",
+    "add": "Registar Membro da Equipa",
+    "searchPlaceholder": "Pesquisar por id, nome, estado e qualificações..."
+  },
+  "qualification": {
+    "title": "Gestão de Qualificações",
+    "description": "Monitorizar e gerir todas as operações de qualificações",
+    "add": "Registar Qualificação",
+    "searchPlaceholder": "Pesquisar por código ou nome...",
+    "noRecords": "Nenhuma qualificação encontrada",
     "form": {
-      "sections": {
-        "generalInfo": "Informação Geral",
-        "resourceType": "Tipo de Recurso",
-        "requiredQualifications": "Qualificações Necessárias"
-      },
-      "kindPlaceholder": "Selecionar tipo de recurso"
+      "createTitle": "Criar Qualificação",
+      "editTitle": "Editar Qualificação",
+      "createDescription": "Introduza detalhes para registar uma nova qualificação",
+      "editDescription": "Atualizar detalhes da qualificação",
+      "fields": {
+        "code": "Código",
+        "name": "Nome"
+      }
     },
-    "kinds": {
-      "Crane_Fixed": "Grua Fixa",
-      "Crane_Mobile": "Grua Móvel",
-      "Truck": "Camião",
-      "Other": "Outro"
-    },
-    "statusLabels": {
-      "Active": "Ativo",
-      "Inactive": "Inativo",
-      "UnderMaintenance": "Em Manutenção"
-    },
-    "actions": {
-      "changeStatus": "Alterar Estado",
-      "openMenu": "Abrir menu"
+    "table": {
+      "name": "Nome",
+      "code": "Código",
+      "createdAt": "Criado Em",
+      "updatedAt": "Atualizado Em"
     }
   },
   "storageArea": {
@@ -542,29 +387,6 @@
       "deactivate": "Desativar"
     }
   },
-  "qualification": {
-    "title": "Gestão de Qualificações",
-    "description": "Monitorizar e gerir todas as operações de qualificações",
-    "add": "Registar Qualificação",
-    "searchPlaceholder": "Pesquisar por código ou nome...",
-    "noRecords": "Nenhuma qualificação encontrada",
-    "form": {
-      "createTitle": "Criar Qualificação",
-      "editTitle": "Editar Qualificação",
-      "createDescription": "Introduza detalhes para registar uma nova qualificação",
-      "editDescription": "Atualizar detalhes da qualificação",
-      "fields": {
-        "code": "Código",
-        "name": "Nome"
-      }
-    },
-    "table": {
-      "name": "Nome",
-      "code": "Código",
-      "createdAt": "Criado Em",
-      "updatedAt": "Atualizado Em"
-    }
-  },
   "scheduling": {
     "title": "Agendamento Diário",
     "description": "Calcular e visualizar o agendamento diário das operações dos navios",
@@ -642,71 +464,7 @@
     "create": "Criar",
     "na": "N/D",
     "yes": "Sim",
-    "no": "Não",
-    "note": "Nota"
-  },
-  "userManagement": {
-    "title": "Gestão de Utilizadores",
-    "description": "Gerir utilizadores do sistema e atribuir funções internas",
-    "add": "Registar Utilizador",
-    "searchPlaceholder": "Pesquisar por email, nome ou função...",
-    "noRecords": "Nenhum utilizador encontrado",
-    "tryAdjusting": "Tente ajustar os critérios de pesquisa",
-    "table": {
-      "email": "Email",
-      "name": "Nome",
-      "role": "Função",
-      "status": "Estado",
-      "lastLogin": "Último Acesso",
-      "actions": "Ações",
-      "never": "Nunca"
-    },
-    "roles": {
-      "NoPermission": "Sem Permissão",
-      "Administrator": "Administrador",
-      "PortAuthorityOfficer": "Oficial da Autoridade Portuária",
-      "LogisticsOperator": "Operador Logístico",
-      "ShippingAgent": "Agente de Navegação"
-    },
-    "status": {
-      "active": "Ativo",
-      "inactive": "Inativo"
-    },
-    "actions": {
-      "manage": "Gerir",
-      "cancelActivation": "Cancelar Ativação",
-      "updateRole": "Atualizar Função",
-      "registerUser": "Registar Utilizador",
-      "updating": "A atualizar...",
-      "registering": "A registar..."
-    },
-    "dialog": {
-      "createTitle": "Registar Novo Utilizador",
-      "editTitle": "Atualizar Função do Utilizador",
-      "createDescription": "Registar um novo utilizador e atribuir a sua função. Um email de ativação será enviado automaticamente.",
-      "editDescription": "Atualizar a função interna deste utilizador",
-      "userInfo": "Informação do Utilizador",
-      "currentRole": "Função Atual",
-      "createdAt": "Criado em",
-      "activationNote": "Um email de ativação será enviado para o endereço de email do utilizador com instruções para concluir a configuração da conta.",
-      "confirmCancel": "Tem certeza de que deseja cancelar o registo de {{email}}? Isto eliminará o utilizador e quaisquer tokens de ativação pendentes."
-    },
-    "form": {
-      "email": "Endereço de Email",
-      "emailPlaceholder": "utilizador@exemplo.com",
-      "name": "Nome Completo",
-      "namePlaceholder": "João Silva",
-      "updateRole": "Atualizar Função",
-      "assignRole": "Atribuir Função",
-      "selectRole": "Selecionar uma função"
-    },
-    "toast": {
-      "userRegisteredTitle": " Utilizador Registado",
-      "userRegisteredDesc": "{{email}} foi registado. Um email de ativação foi enviado.",
-      "roleUpdatedTitle": " Função Atualizada",
-      "roleUpdatedDesc": "A função de {{email}} foi atualizada para {{role}}.",
-      "activationCancelledTitle": " Ativação Cancelada",
-      "activationCancelledDesc": "O registo de {{email}} foi cancelado."
-    }
+    "no": "Não"
   }
 }
+

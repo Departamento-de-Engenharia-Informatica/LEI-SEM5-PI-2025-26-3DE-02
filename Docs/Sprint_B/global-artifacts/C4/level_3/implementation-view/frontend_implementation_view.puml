@@ -1,7 +1,7 @@
 @startuml frontend_implementation_view
 
 skinparam folder {
-  BackgroundColor #00c8ffff
+  BackgroundColor #7ACFF5
   BorderColor black
 }
 

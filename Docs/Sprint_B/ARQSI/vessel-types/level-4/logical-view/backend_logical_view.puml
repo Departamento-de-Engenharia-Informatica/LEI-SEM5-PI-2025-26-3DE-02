@@ -1,0 +1,68 @@
+﻿@startuml
+
+skinparam component {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+() "HTTP/REST API" as RestAPI #00ddffff
+
+component "<<component>>\n<<C4 Container>>\nVessel Type Backend" as VesselTypeBackend {
+    folder "WebApi Layer (Frameworks & Drivers)" #0fffffff {
+        component "<<component>>\nVesselTypeController" as VesselTypeController #00c8ffff
+    }
+    folder "Application Layer (Use Cases)" #ff134eff {
+        component "<<component>>\nIVesselTypeService (Interface)" as IVesselTypeService #00c8ffff
+        component "<<component>>\nVesselTypeService" as VesselTypeService #00c8ffff
+        component "<<component>>\nVesselTypeResponseDto" as VesselTypeResponseDto #00c8ffff
+        component "<<component>>\nCreateVesselTypeDto" as CreateVesselTypeDto #00c8ffff
+        component "<<component>>\nUpdateVesselTypeDto" as UpdateVesselTypeDto #00c8ffff
+    }
+    folder "Domain Layer (Entities)" #ffc70fff {
+        component "<<component>>\nVesselType (Aggregate Root)" as VesselType #00c8ffff
+        component "<<component>>\nVesselTypeId (Value Object)" as VesselTypeId #00c8ffff
+        component "<<component>>\nVesselDimensions (Value Object)" as VesselDimensions #00c8ffff
+        component "<<component>>\nVesselMeasurements (Value Object)" as VesselMeasurements #00c8ffff
+        component "<<component>>\nIVesselTypeRepository (Interface)" as IVesselTypeRepository #00c8ffff
+    }
+    folder "Infrastructure Layer (Interface Adapters)" #0fffafff {
+        component "<<component>>\nVesselTypeRepository" as VesselTypeRepository #00c8ffff
+        component "<<component>>\nVesselTypeConfiguration (EF)" as VesselTypeConfiguration #00c8ffff
+        component "<<component>>\nApplicationDbContext" as ApplicationDbContext #00c8ffff
+    }
+    folder "Database (Frameworks & Drivers)" #0fffffff {
+        component "<<component>>\nMicrosoft SQL Server" as PostgreSQL #00c8ffff
+    }
+}
+
+RestAPI -- VesselTypeController
+
+VesselTypeController --> IVesselTypeService : uses
+VesselTypeController --> VesselTypeResponseDto : returns
+VesselTypeController --> CreateVesselTypeDto : receives
+VesselTypeController --> UpdateVesselTypeDto : receives
+VesselTypeController --> VesselTypeId : uses
+
+VesselTypeService ..|> IVesselTypeService : implements
+VesselTypeService --> IVesselTypeRepository : uses
+VesselTypeService --> VesselType : manages
+VesselTypeService --> VesselTypeResponseDto : maps to
+VesselTypeService --> CreateVesselTypeDto : maps from
+VesselTypeService --> UpdateVesselTypeDto : maps from
+VesselTypeService --> VesselTypeId : uses
+VesselTypeService --> VesselDimensions : uses
+VesselTypeService --> VesselMeasurements : uses
+
+VesselTypeRepository ..|> IVesselTypeRepository : implements
+VesselTypeRepository --> ApplicationDbContext : uses
+VesselTypeRepository --> VesselType : persists
+VesselTypeRepository --> VesselTypeId : uses
+
+ApplicationDbContext --> VesselTypeConfiguration : uses
+ApplicationDbContext --> PostgreSQL : connects to
+
+VesselType --> VesselTypeId : has
+VesselType --> VesselDimensions : has
+VesselType --> VesselMeasurements : has
+
+@enduml

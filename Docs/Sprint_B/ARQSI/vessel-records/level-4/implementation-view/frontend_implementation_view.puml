@@ -1,0 +1,92 @@
+﻿@startuml
+skinparam folder {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+folder "frontend/src" {
+    folder "presentation/" {
+        folder "pages/vessel-record/" {
+            folder "VesselRecordsPage.tsx"
+        }
+        folder "components/vessel-record/" {
+            folder "VesselRecordFormDialog.tsx"
+            folder "VesselRecordFormFields.tsx"
+            folder "VesselRecordListHeader.tsx"
+            folder "VesselRecordLoadingState.tsx"
+            folder "VesselRecordErrorState.tsx"
+        }
+        folder "hooks/vessel-record/" {
+            folder "useVesselRecordList.ts"
+            folder "useVesselRecordForm.ts"
+        }
+    }
+    folder "application/vessel-record/" {
+        folder "use-cases/" {
+            folder "GetAllVesselRecords.ts"
+            folder "GetVesselRecordByImo.ts"
+            folder "CreateVesselRecord.ts"
+            folder "UpdateVesselRecord.ts"
+        }
+    }
+    folder "infrastructure/vessel-record/" {
+        folder "api/" {
+            folder "VesselRecordApiRepository.ts"
+        }
+        folder "di/" {
+            folder "vesselRecordContainer.ts"
+        }
+    }
+    folder "domain/vessel-record/" {
+        folder "entities/" {
+            folder "VesselRecord.ts"
+        }
+        folder "repositories/" {
+            folder "IVesselRecordRepository.ts"
+        }
+        folder "validation/" {
+            folder "vesselRecordValidation.ts"
+        }
+    }
+    folder "modules/vessel-record/" {
+        folder "index.ts" as ModuleIndex
+    }
+    folder "infrastructure/" {
+        folder "api.ts" as AxiosClient
+    }
+}
+
+VesselRecordsPage.tsx ..> useVesselRecordList.ts
+VesselRecordsPage.tsx ..> useVesselRecordForm.ts
+VesselRecordsPage.tsx ..> VesselRecordFormDialog.tsx
+VesselRecordsPage.tsx ..> VesselRecordListHeader.tsx
+VesselRecordsPage.tsx ..> VesselRecordLoadingState.tsx
+VesselRecordsPage.tsx ..> VesselRecordErrorState.tsx
+
+VesselRecordFormDialog.tsx ..> VesselRecordFormFields.tsx
+
+useVesselRecordList.ts ..> vesselRecordContainer.ts
+useVesselRecordForm.ts ..> vesselRecordContainer.ts
+useVesselRecordForm.ts ..> vesselRecordValidation.ts
+
+vesselRecordContainer.ts ..> GetAllVesselRecords.ts
+vesselRecordContainer.ts ..> GetVesselRecordByImo.ts
+vesselRecordContainer.ts ..> CreateVesselRecord.ts
+vesselRecordContainer.ts ..> UpdateVesselRecord.ts
+vesselRecordContainer.ts ..> VesselRecordApiRepository.ts
+
+GetAllVesselRecords.ts ..> IVesselRecordRepository.ts
+GetVesselRecordByImo.ts ..> IVesselRecordRepository.ts
+CreateVesselRecord.ts ..> IVesselRecordRepository.ts
+UpdateVesselRecord.ts ..> IVesselRecordRepository.ts
+
+VesselRecordApiRepository.ts ..|> IVesselRecordRepository.ts
+VesselRecordApiRepository.ts ..> AxiosClient
+VesselRecordApiRepository.ts ..> VesselRecord.ts
+
+ModuleIndex ..> VesselRecord.ts
+ModuleIndex ..> IVesselRecordRepository.ts
+ModuleIndex ..> GetAllVesselRecords.ts
+ModuleIndex ..> VesselRecordApiRepository.ts
+
+@enduml
