@@ -1,0 +1,52 @@
+﻿@startuml
+skinparam component {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+component "<<component>>\n<<C4 Container>>\nFrontend" as Frontend #00c8ffff {
+    folder "Frameworks and Drivers Layer" #0fffffff {
+        component "<<component>>\nReact Components\n(View)" as View #00c8ffff
+        component "<<component>>\nHTTP Client\n(Axios/Fetch)" as HTTPDriver #00c8ffff
+    }
+    folder "Interface Adapters Layer" #0fffafff {
+        component "<<component>>\nHooks/Controllers" as Controller #00c8ffff
+        component "<<component>>\nAPI Repository" as Repository #00c8ffff
+    }
+    component "<<component>>\nTypeScript DTOs/Interfaces" as Dto #00c8ffff
+    folder "Application Business Rules" #ff134eff {
+        component "<<component>>\nBusiness Logic\n(Services)" as Service #00c8ffff
+    }
+    folder "Enterprise Business Rules" #ffc70fff {
+        component "<<component>>\nDomain Models\n(TypeScript Types)" as Model #00c8ffff
+    }
+}
+
+() "UI System Administrator" as UISystemAdministrator #00c8ffff
+UISystemAdministrator -- View
+
+() "UI (Non-Authenticated) System User" as UINonAuthenticatedSystemUser #00c8ffff
+UINonAuthenticatedSystemUser -- View
+
+() "UI Logistics Operator" as UILogisticsOperator #00c8ffff
+UILogisticsOperator -- View
+
+() "UI Port Authority Officer" as UIPortAuthorityOfficer #00c8ffff
+UIPortAuthorityOfficer -- View
+
+() "UI Shipping Agent Representative" as UIShippingAgentRepresentative #00c8ffff
+UIShippingAgentRepresentative -- View
+
+interface "Backend API\n(WebApi)" as BackendAPI
+BackendAPI -0)- HTTPDriver : provides RESTful API
+
+View -(0- Controller : React Hooks API
+HTTPDriver -(0- Dto : DTO API
+HTTPDriver -0)- Repository : HTTP Client API
+Repository -(0- Dto : DTO API
+Controller -(0- Service : Service API
+Repository -0)- Service : Repository API
+Repository -(0- Model : Domain Model API
+Service -(0- Model : Domain Model API
+
+@enduml

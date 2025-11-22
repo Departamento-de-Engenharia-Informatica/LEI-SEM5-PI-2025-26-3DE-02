@@ -1,0 +1,34 @@
+﻿@startuml
+skinparam node {
+  BackgroundColor #7ACFF5
+  BorderColor black
+}
+
+skinparam component {
+  BackgroundColor #7ACFF5
+  BorderColor black
+}
+
+node "localhost:5000" as localhost {
+    component "<<component>>\nBrowser" {
+    }
+}
+
+node "UI server" as Frontend {
+  component "<<component>>\nUI"
+}
+
+node "Backend server" as Backend {
+    component "<<component>>\nData Management Backend"
+    component "<<component>>\nScheduling and Planning Backend"
+}
+
+node "Database server" as database {
+  component "<<component>>\nMicrosoft SQL Server"
+}
+
+localhost -- Frontend : http/s
+Frontend -- Backend : http/s
+Backend -- database : http/s
+
+@enduml

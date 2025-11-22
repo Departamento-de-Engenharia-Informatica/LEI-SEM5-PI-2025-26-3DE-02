@@ -1,0 +1,38 @@
+﻿@startuml
+
+skinparam component {
+  BackgroundColor #7ACFF5
+  BorderColor black
+}
+
+component "<<component>>\n<<C4 System>>\nPort management system" as PortManagement {
+component "<<component>>\n<<C4 Container>>\nPresentation (UI)" as Frontend
+component "<<component>>\n<<C4 Container>>\nData Management Backend" as Backend
+component "<<component>>\n<<C4 Container>>\nScheduling and Planning Backend" as SchedulingAndPlanning
+component "<<component>>\n<<C4 Container>>\nDatabase" as Database
+}
+
+() "UI System Administrator" as UISystemAdministrator #7ACFF5
+UISystemAdministrator -- Frontend
+
+() "UI System User (Non-Authenticated)" as UINonAuthenticatedSystemUser #7ACFF5
+UINonAuthenticatedSystemUser -- Frontend
+
+() "UI Logistics Operator" as UILogisticsOperator #7ACFF5
+UILogisticsOperator -- Frontend
+
+() "UI Port Authority Officer" as UIPortAuthorityOfficer #7ACFF5
+UIPortAuthorityOfficer -- Frontend
+
+() "UI Shipping Agent Representative" as UIShippingAgentRepresentative #7ACFF5
+UIShippingAgentRepresentative -- Frontend
+
+Frontend -(0- Backend : Data Management API
+Frontend -(0- SchedulingAndPlanning : Scheduling API
+SchedulingAndPlanning -(0- Backend : Data Management API
+Backend -(0- Database : Database API
+
+interface "IAM Provider" as IAM
+PortManagement -(0- IAM : provides authentication
+
+@enduml

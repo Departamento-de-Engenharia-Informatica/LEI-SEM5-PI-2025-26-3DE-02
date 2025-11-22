@@ -1,0 +1,15 @@
+﻿@startuml
+
+folder "Port management system" #7ACFF5 {
+folder UI #7ACFF5
+folder SchedulingAndPlanningBackend #7ACFF5
+folder DataManagementBackend #7ACFF5
+folder Database #7ACFF5
+}
+
+DataManagementBackend ..> Database
+UI ..> SchedulingAndPlanningBackend
+UI ..> DataManagementBackend
+SchedulingAndPlanningBackend .> DataManagementBackend
+
+@enduml

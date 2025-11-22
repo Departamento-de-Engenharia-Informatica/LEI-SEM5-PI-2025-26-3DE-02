@@ -1,0 +1,48 @@
+﻿@startuml
+skinparam node {
+  BackgroundColor #7ACFF5
+  BorderColor black
+}
+
+skinparam component {
+  BackgroundColor #7ACFF5
+  BorderColor black
+}
+
+skinparam artifact {
+  BackgroundColor #7ACFF5
+  BorderColor black
+}
+
+node "localhost" as localhost {
+    component "<<component>>\nBrowser" {
+    }
+}
+
+node "UI server" as Frontend {
+    component "<<component>>\nHTTP Server" as HTTPServerComponent
+  component "<<component>>\nUI" as FrontendComponent
+  artifact "<<artifact>>\nUI" as FrontendArtifact
+}
+
+node "Backend server" as Backend {
+    component "<<component>>\nData Management Backend" as DataManagementBackend
+    artifact "<<artifact>>\nData Management Backend" as DataManagementBackendArtifact
+    component "<<component>>\nScheduling and Planning Backend" as SchedulingAndPlanningBackend
+    artifact "<<artifact>>\nScheduling and Planning Backend" as SchedulingAndPlanningBackendArtifact
+}
+
+node "Database server" as database {
+  component "<<component>>\nMicrosoft SQL Server" as PostgreSQLComponent
+}
+
+localhost -- Frontend : http/s
+Frontend -- Backend : http/s
+database -- Backend : http/s
+
+DataManagementBackendArtifact ..> DataManagementBackend : <<manifests>>
+SchedulingAndPlanningBackendArtifact ..> SchedulingAndPlanningBackend : <<manifests>>
+
+FrontendArtifact ..> FrontendComponent : <<manifests>>
+
+@enduml
