@@ -94,7 +94,7 @@ const createDockModel = ({ position, dimensions, color, label, status = 'availab
 
   const statusBarGeometry = new THREE.BoxGeometry(fullWidth * 0.9, 0.1, fullDepth * 0.2)
   const statusBar = new THREE.Mesh(statusBarGeometry, statusMaterial)
-  statusBar.position.set(0, fullHeight / 2 + 0.05, 0)
+  statusBar.position.set(0, fullHeight / 2 + 0.15, 0)
   group.add(statusBar)
 
   // Bollards (cabeços de amarração) - distribuídos ao longo da doca

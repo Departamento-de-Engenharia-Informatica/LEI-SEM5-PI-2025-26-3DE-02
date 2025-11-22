@@ -69,22 +69,16 @@ const createPortInfrastructureModel = (): PortInfrastructureInstance => {
       color: '#707B7C',
       metalness: 0.2,
       roughness: 0.8,
+      polygonOffset: true,
+      polygonOffsetFactor: 1,
+      polygonOffsetUnits: 1,
     })
   )
   platformTop.rotation.x = -Math.PI / 2
-  platformTop.position.y = platformHeight + 0.01
+  platformTop.position.y = platformHeight + 0.02
   platformTop.receiveShadow = true
   group.add(platformTop)
 
-  // Subtle painted lane markings (low-contrast) instead of yellow grid
-  const laneMaterial = new THREE.MeshStandardMaterial({ color: '#E6E6E6', metalness: 0.05, roughness: 0.9 })
-  const laneWidth = platformSize * 0.02
-  const laneLength = platformSize * 0.9
-  const lane = new THREE.Mesh(new THREE.BoxGeometry(laneLength, 0.02, laneWidth), laneMaterial)
-  lane.position.set(0, platformHeight + 0.02, 0)
-  lane.rotation.y = 0
-  lane.receiveShadow = true
-  group.add(lane)
 
   // basic curb dimensions (declared early so road sizing can account for them)
   const curbHeight = 0.3
@@ -129,7 +123,7 @@ const createPortInfrastructureModel = (): PortInfrastructureInstance => {
   // central longitudinal road (asphalt strip inside platform bounds)
   const mainRoadMat = makeAsphaltMaterial(innerSize, mainRoadWidth)
   const mainRoad = new THREE.Mesh(new THREE.BoxGeometry(innerSize, 0.04, mainRoadWidth), mainRoadMat)
-  mainRoad.position.set(0, platformHeight + 0.03, 0)
+  mainRoad.position.set(0, platformHeight + 0.05, 0)
   mainRoad.receiveShadow = true
   group.add(mainRoad)
   roads.push({ cx: 0, cz: 0, halfWidth: innerSize / 2, halfDepth: mainRoadWidth / 2 })
@@ -143,7 +137,7 @@ const createPortInfrastructureModel = (): PortInfrastructureInstance => {
     const perpMat = makeAsphaltMaterial(innerSize, perpRoadWidth)
     const perp = new THREE.Mesh(new THREE.BoxGeometry(innerSize, 0.04, perpRoadWidth), perpMat)
     perp.rotation.y = Math.PI / 2
-    perp.position.set(clampedOffset, platformHeight + 0.03, 0)
+    perp.position.set(clampedOffset, platformHeight + 0.05, 0)
     perp.receiveShadow = true
     group.add(perp)
     roads.push({ cx: clampedOffset, cz: 0, halfWidth: perpRoadWidth / 2, halfDepth: innerSize / 2 })
@@ -163,7 +157,7 @@ const createPortInfrastructureModel = (): PortInfrastructureInstance => {
         ? new THREE.BoxGeometry(dashLength, 0.02, Math.max(0.2, r.halfDepth * 0.2))
         : new THREE.BoxGeometry(Math.max(0.2, r.halfWidth * 0.2), 0.02, dashLength)
       const dash = new THREE.Mesh(dashGeo, dashMat)
-      dash.position.set(r.cx + (isLongX ? offset : 0), platformHeight + 0.05, r.cz + (isLongX ? 0 : offset))
+      dash.position.set(r.cx + (isLongX ? offset : 0), platformHeight + 0.10, r.cz + (isLongX ? 0 : offset))
       dash.receiveShadow = true
       group.add(dash)
     }
@@ -242,7 +236,7 @@ const createPortInfrastructureModel = (): PortInfrastructureInstance => {
     })
   )
   seaFloor.rotation.x = -Math.PI / 2
-  seaFloor.position.y = -0.1
+  seaFloor.position.y = -0.5
   seaFloor.receiveShadow = true
   group.add(seaFloor)
 

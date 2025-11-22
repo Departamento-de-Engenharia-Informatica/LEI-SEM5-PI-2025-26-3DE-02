@@ -198,18 +198,19 @@ const createWarehouseModel = ({
     const pavementMat = new THREE.MeshStandardMaterial({ color: 0x3a3a3a, roughness: 0.95 })
     const pavement = new THREE.Mesh(pavementGeo, pavementMat)
     pavement.rotation.x = -Math.PI / 2
-    pavement.position.set(0, 0.005, 0)
+    pavement.position.set(0, 0.01, 0)
     pavement.receiveShadow = true
     yardGroup.add(pavement)
 
     // Bay number markings along the near edge
-    const numberMat = new THREE.MeshBasicMaterial({ color: 0xffff00 })
+    const numberMat = new THREE.MeshBasicMaterial({ color: 0xffff00, depthWrite: false })
     for (let c = 0; c < cols; c++) {
       const markGeo = new THREE.PlaneGeometry(0.6, 0.6)
       const mark = new THREE.Mesh(markGeo, numberMat)
       mark.rotation.x = -Math.PI / 2
       const mx = startX + c * (contW + gap)
-      mark.position.set(mx, 0.02, -yardDepth / 2 + 1)
+      mark.position.set(mx, 0.06, -yardDepth / 2 + 1)
+      mark.renderOrder = 1 // Render after pavement
       yardGroup.add(mark)
     }
 

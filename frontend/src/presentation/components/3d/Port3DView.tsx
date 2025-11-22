@@ -51,6 +51,8 @@ const Port3DView = () => {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [hoverInfo, setHoverInfo] = useState<HoverInfo | null>(null)
+  const [approvedVesselsCount, setApprovedVesselsCount] = useState(0)
+  const [resourcesCount, setResourcesCount] = useState(0)
 
   useEffect(() => {
     const loadData = async () => {
@@ -80,7 +82,8 @@ const Port3DView = () => {
     const renderer = new THREE.WebGLRenderer({ 
       antialias: true, 
       alpha: false,
-      powerPreference: 'high-performance'
+      powerPreference: 'high-performance',
+      logarithmicDepthBuffer: true // Helps reduce z-fighting
     })
     renderer.setSize(clientWidth, clientHeight)
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
@@ -236,6 +239,7 @@ const Port3DView = () => {
     ;(async () => {
       try {
         const resources: Resource[] = await resourceContainer.getAllResourcesUseCase().execute()
+        setResourcesCount(resources.length)
         console.debug('[Port3DView] resources.count', resources.length)
 
         // Place every resource as a perimeter placeholder around the platform.
@@ -444,6 +448,8 @@ const Port3DView = () => {
           const d = new Date(dateStr)
           return d.getFullYear() === today.getFullYear() && d.getMonth() === today.getMonth() && d.getDate() === today.getDate()
         }
+        let approvedCount = 0
+
 
         // Visits may store `assignedDockId` as a number or as a dock name (e.g. "Dock 1").
         // Resolve the raw assigned value to the numeric `dock.id` used by `portData.docks`.
@@ -488,6 +494,7 @@ const Port3DView = () => {
 
             if (dockId != null) {
               approvedAtDock.set(dockId, v)
+              approvedCount++
               console.debug('[Port3DView] mapped visit to dock', { visitId: v.id, dockId })
             }
           } catch (err) {
@@ -495,6 +502,7 @@ const Port3DView = () => {
           }
         })
 
+        setApprovedVesselsCount(approvedCount)
         console.debug('[Port3DView] approvedAtDock entries', Array.from(approvedAtDock.entries()))
       } catch (err) {
         console.warn('Failed to load vessel visits for 3D view', err)
@@ -673,8 +681,32 @@ const Port3DView = () => {
   return (
     <div className="w-full h-full relative">
       <div ref={containerRef} className="w-full h-[700px] bg-gradient-to-b from-sky-400 to-sky-200" role="presentation" />
-      <div className="absolute top-4 right-4 w-[360px] bg-white/6 backdrop-blur-md border border-white/10 rounded-2xl shadow-lg text-white p-4" style={{ backdropFilter: 'blur(6px)' }} role="region" aria-label="Port overview panel">
-        {/* Overview panel content retained above (unchanged) */}
+
+      {/* Compact overview panel with port statistics */}
+      <div className="absolute top-4 right-4 w-[220px] bg-slate-900/90 backdrop-blur-sm border border-slate-700/50 rounded-lg shadow-2xl text-white p-3" role="region" aria-label="Port overview panel">
+        <h2 className="text-sm font-bold mb-2 text-sky-300 uppercase tracking-wide">Port Overview</h2>
+        <div className="space-y-1.5 text-xs">
+          <div className="flex justify-between items-center py-1">
+            <span className="text-slate-300">🚢 Docks</span>
+            <span className="font-bold text-white bg-slate-700/50 px-2 py-0.5 rounded">{portData.docks.length}</span>
+          </div>
+          <div className="flex justify-between items-center py-1">
+            <span className="text-slate-300">🏭 Storage Areas</span>
+            <span className="font-bold text-white bg-slate-700/50 px-2 py-0.5 rounded">{portData.warehouses.length}</span>
+          </div>
+          <div className="flex justify-between items-center py-1">
+            <span className="text-slate-300">⚙️ Resources</span>
+            <span className="font-bold text-white bg-slate-700/50 px-2 py-0.5 rounded">{resourcesCount}</span>
+          </div>
+          <div className="flex justify-between items-center py-1">
+            <span className="text-slate-300">⛴️ Active Vessels</span>
+            <span className="font-bold text-white bg-slate-700/50 px-2 py-0.5 rounded">{approvedVesselsCount}</span>
+          </div>
+        </div>
+        <div className="mt-3 pt-2 border-t border-slate-700/50 text-[10px] text-slate-400 space-y-0.5">
+          <p>🖱️ Right-click to rotate</p>
+          <p>🔍 Scroll to zoom</p>
+        </div>
       </div>
 
       {hoverInfo && (
