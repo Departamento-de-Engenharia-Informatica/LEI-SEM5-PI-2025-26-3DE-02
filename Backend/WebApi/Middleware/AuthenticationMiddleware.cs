@@ -7,6 +7,24 @@ public class AuthenticationMiddleware(RequestDelegate next, ILogger<Authenticati
 {
     public async Task InvokeAsync(HttpContext context, ITokenService tokenService)
     {
+        // Skip authentication for CORS preflight requests
+        if (context.Request.Method == "OPTIONS")
+        {
+            await next(context);
+            return;
+        }
+
+        // Skip authentication for auth endpoints (login, callback, refresh, activation, service-token)
+        if (context.Request.Path.StartsWithSegments("/api/auth/login") ||
+            context.Request.Path.StartsWithSegments("/api/auth/callback") ||
+            context.Request.Path.StartsWithSegments("/api/auth/refresh") ||
+            context.Request.Path.StartsWithSegments("/api/auth/activation") ||
+            context.Request.Path.StartsWithSegments("/api/auth/service-token"))
+        {
+            await next(context);
+            return;
+        }
+
         var endpoint = context.GetEndpoint();
         var skipAuth = endpoint?.Metadata.GetMetadata<SkipAuthenticationAttribute>() != null;
 
@@ -46,5 +64,17 @@ public class AuthenticationMiddleware(RequestDelegate next, ILogger<Authenticati
             validationResult.Role?.ToString() ?? "None");
 
         await next(context);
+    }
+}
+
+public static class AuthenticationMiddlewareExtensions
+{
+    public static async Task UseAuthenticationMiddleware(this IApplicationBuilder builder, ITokenService tokenService)
+    {
+        builder.UseRouting();
+
+        builder.UseAuthentication();
+        builder.UseMiddleware<AuthenticationMiddleware>();
+        builder.UseAuthorization();
     }
 }

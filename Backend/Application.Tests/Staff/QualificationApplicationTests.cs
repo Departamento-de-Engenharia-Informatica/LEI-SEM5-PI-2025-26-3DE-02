@@ -14,6 +14,11 @@ namespace Application.Tests.Staff;
 /// Black-box functional integration tests with SUT = Application (Service + Repository + Database)
 /// Uses in-memory database to test the full application stack without external dependencies
 /// </summary>
+/// <summary>
+/// Testes funcionais de caixa opaca com SUT = aplicação
+/// Black-box functional tests with SUT = Aplicação
+/// </summary>
+[Trait("SUT", "Aplicação")]
 public class QualificationApplicationTests : IAsyncLifetime
 {
     private ApplicationDbContext _context = null!;

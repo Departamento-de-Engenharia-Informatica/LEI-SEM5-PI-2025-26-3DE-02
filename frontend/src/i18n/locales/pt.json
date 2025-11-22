@@ -47,12 +47,6 @@
     "en": "Inglês",
     "pt": "Português"
   },
-  "common": {
-    "saveChanges": "Guardar alterações",
-    "cancel": "Cancelar",
-    "create": "Criar",
-    "na": "N/D"
-  },
   "vesselRecord": {
     "title": "Gestão de Registos de Embarcações",
     "description": "Monitorizar e gerir todas as operações de registos de embarcações",
@@ -144,6 +138,95 @@
     "legends": {
       "dimensions": "Dimensões",
       "cargoConfiguration": "Configuração de Carga"
+    }
+  },
+  "vesselVisit": {
+    "title": "Gestão de Visitas de Embarcações",
+    "description": "Monitorizar e gerir todas as operações de visitas de embarcações",
+    "add": "Registar Visita de Embarcação",
+    "searchPlaceholder": "Pesquisar por nome da embarcação ou IMO...",
+    "noRecords": "Nenhuma visita de embarcação encontrada",
+    "editTitle": "Editar Visita de Embarcação",
+    "createTitle": "Registar Visita de Embarcação",
+    "editDescription": "Atualizar detalhes da visita de embarcação",
+    "createDescription": "Introduza os detalhes para registar uma nova visita de embarcação",
+    "fields": {
+      "vessel": "Embarcação",
+      "port": "Porto",
+      "arrivalDate": "Data de Chegada",
+      "departureDate": "Data de Partida",
+      "status": "Estado",
+      "berth": "Cais"
+    },
+    "table": {
+      "vessel": "Embarcação",
+      "imo": "Número IMO",
+      "eta": "ETA",
+      "etd": "ETD",
+      "status": "Estado",
+      "actions": "Ações"
+    },
+    "status": {
+      "SCHEDULED": "Agendada",
+      "ARRIVED": "Chegou",
+      "DEPARTED": "Partiu",
+      "CANCELLED": "Cancelada",
+      "COMPLETED": "Concluída",
+      "IN_PROGRESS": "Em Progresso",
+      "PENDING": "Pendente"
+    },
+    "actions": {
+      "manageCrew": "Gerir Tripulação",
+      "manageManifests": "Gerir Manifestos",
+      "submit": "Submeter para Revisão",
+      "review": "Rever Visita"
+    },
+    "dialogs": {
+      "crewTitle": "Gerir Membros da Tripulação",
+      "crewDescription": "Adicionar ou remover membros da tripulação para esta visita",
+      "manifestTitle": "Gerir Manifestos de Carga",
+      "manifestDescription": "Carregar e gerir manifestos de carga",
+      "decisionTitle": "Rever Visita de Embarcação",
+      "decisionDescription": "Aprovar ou rejeitar esta visita de embarcação"
+    }
+  },
+  "resource": {
+    "title": "Gestão de Recursos",
+    "description": "Gerir recursos e equipamentos do porto",
+    "add": "Adicionar Recurso",
+    "searchPlaceholder": "Pesquisar por nome ou tipo...",
+    "noRecords": "Nenhum recurso encontrado",
+    "editTitle": "Editar Recurso",
+    "createTitle": "Adicionar Novo Recurso",
+    "editDescription": "Atualizar detalhes do recurso",
+    "createDescription": "Introduza os detalhes para o novo recurso",
+    "fields": {
+      "name": "Nome",
+      "type": "Tipo",
+      "status": "Estado",
+      "capacity": "Capacidade",
+      "location": "Localização"
+    },
+    "table": {
+      "name": "Nome",
+      "type": "Tipo",
+      "status": "Estado",
+      "capacity": "Capacidade",
+      "location": "Localização",
+      "actions": "Ações"
+    },
+    "status": {
+      "AVAILABLE": "Disponível",
+      "IN_USE": "Em Uso",
+      "MAINTENANCE": "Manutenção",
+      "DECOMMISSIONED": "Desativado"
+    },
+    "types": {
+      "CRANE": "Grua",
+      "FORKLIFT": "Empilhadora",
+      "TRUCK": "Camião",
+      "TUG": "Rebocador",
+      "PILOT_BOAT": "Barco Piloto"
     }
   }
   ,

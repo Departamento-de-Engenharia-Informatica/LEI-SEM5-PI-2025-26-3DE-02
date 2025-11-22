@@ -1,0 +1,29 @@
+@startuml scheduling_logical_view
+
+skinparam component {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+() "Scheduling Service API" as SchedulingAPI #00c8ffff
+() "Backend RESTful API" as BackendAPI #00c8ffff
+
+component "<<component>>\n<<C4 Container>>\nScheduling Service\n(Prolog)" as SchedulingService #00c8ffff {
+    component "<<component>>\nHTTP Server" as HTTPServer #00c8ffff
+    component "<<component>>\nHeuristic Scheduler" as HeuristicScheduler #00c8ffff
+    component "<<component>>\nLegacy Scheduler" as LegacyScheduler #00c8ffff
+    component "<<component>>\nCommon Scheduling Logic" as CommonLogic #00c8ffff
+}
+
+SchedulingAPI -- HTTPServer
+
+HTTPServer -(0- HeuristicScheduler : routes to
+HTTPServer -(0- LegacyScheduler : routes to
+
+HeuristicScheduler -(0- CommonLogic : uses
+LegacyScheduler -(0- CommonLogic : uses
+
+HeuristicScheduler -(0- BackendAPI : fetches data
+LegacyScheduler -(0- BackendAPI : fetches data
+
+@enduml

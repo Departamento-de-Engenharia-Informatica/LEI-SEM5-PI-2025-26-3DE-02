@@ -3,6 +3,11 @@ using Domain.VesselVisit;
 
 namespace Application.Tests.VesselVisit;
 
+/// <summary>
+/// Testes funcionais de caixa opaca com SUT = classe DTO validation
+/// Black-box functional tests with SUT = Classe
+/// </summary>
+[Trait("SUT", "Classe")]
 public class DtoValidationTests
 {
     #region CreateVesselVisitDto Tests

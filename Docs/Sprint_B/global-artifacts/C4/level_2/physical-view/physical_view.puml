@@ -1,0 +1,33 @@
+﻿@startuml level_2_physical_view
+skinparam node {
+  BackgroundColor #7ACFF5
+  BorderColor black
+}
+
+skinparam component {
+  BackgroundColor #7ACFF5
+  BorderColor black
+}
+
+node "Client" as localhost {
+    component "<<component>>\nBrowser"
+}
+
+node "Frontend Server" as Frontend {
+  component "<<component>>\nFrontend"
+}
+
+node "Backend Server" as Backend {
+    component "<<component>>\nBackend (WebApi)"
+    component "<<component>>\nScheduling Service (Prolog)"
+}
+
+node "Database Server" as database {
+  component "<<component>>\nMicrosoft SQL Server"
+}
+
+localhost -- Frontend : HTTPS
+Frontend -- Backend : HTTPS
+Backend -- database : SQL Server Protocol
+
+@enduml

@@ -1,0 +1,47 @@
+﻿@startuml level_2_implementation_physical_mapping
+skinparam node {
+  BackgroundColor #7ACFF5
+  BorderColor black
+}
+
+skinparam component {
+  BackgroundColor #7ACFF5
+  BorderColor black
+}
+
+skinparam artifact {
+  BackgroundColor #7ACFF5
+  BorderColor black
+}
+
+node "Client" as localhost {
+    component "<<component>>\nBrowser"
+}
+
+node "Frontend Server" as Frontend {
+    component "<<component>>\nNginx" as HTTPServerComponent
+    component "<<component>>\nFrontend" as FrontendComponent
+    artifact "<<artifact>>\nFrontend Build" as FrontendArtifact
+}
+
+node "Backend Server" as Backend {
+    component "<<component>>\nBackend (WebApi)" as BackendComponent
+    artifact "<<artifact>>\nBackend (WebApi)" as BackendArtifact
+    component "<<component>>\nScheduling Service (Prolog)" as SchedulingServiceComponent
+    artifact "<<artifact>>\nScheduling Service (Prolog)" as SchedulingServiceArtifact
+}
+
+node "Database Server" as database {
+  component "<<component>>\nMicrosoft SQL Server" as SQLServerComponent
+}
+
+localhost -- Frontend : HTTPS
+Frontend -- Backend : HTTPS
+database -- Backend : SQL Server Protocol
+
+BackendArtifact ..> BackendComponent : <<manifests>>
+SchedulingServiceArtifact ..> SchedulingServiceComponent : <<manifests>>
+
+FrontendArtifact ..> FrontendComponent : <<manifests>>
+
+@enduml

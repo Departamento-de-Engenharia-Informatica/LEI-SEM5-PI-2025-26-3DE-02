@@ -53,40 +53,18 @@ jobs:
         Authentication__Google__ClientSecret=${{ secrets.GOOGLE_CLIENT_SECRET }}
         Authentication__Jwt__SecretKey=${{ secrets.JWT_SECRET }}
         Authentication__ServiceAccount__ClientSecret=${{ secrets.SERVICE_ACCOUNT_CLIENT_SECRET }}
-        PUBLIC_ORIGIN=https://api.freeportmalta.xyz
-        PUBLIC_ORIGIN_PROLOG=https://scheduling.freeportmalta.xyz
-        VITE_API_BASE_URL=https://api.freeportmalta.xyz
-        VITE_PROLOG_API_URL=https://scheduling.freeportmalta.xyz
-        AppUrls__FrontendUrl=https://www.freeportmalta.xyz
-        AppUrls__BackendUrl=https://api.freeportmalta.xyz
-        ASPNETCORE_URLS=http://0.0.0.0:8080
+        PUBLIC_ORIGIN=${{ secrets.PUBLIC_ORIGIN }}
+        PUBLIC_ORIGIN_PROLOG=${{ secrets.PUBLIC_ORIGIN_PROLOG }}
+        VITE_API_BASE_URL=${{ secrets.PUBLIC_ORIGIN }}
+        VITE_PROLOG_API_URL=${{ secrets.PUBLIC_ORIGIN_PROLOG }}
+        ASPNETCORE_URLS=${{ secrets.ASPNETCORE_URLS }}
         EOF
-
-        echo "Writing cloudflared credentials"
-        mkdir -p cloudflared
-        echo '${{ secrets.CLOUDFLARE_CREDENTIALS }}' > cloudflared/credentials.json
-
-        if [ ! -s cloudflared/credentials.json ]; then
-          echo "Error: CLOUDFLARE_CREDENTIALS secret is empty or not set."
-          # Create a dummy file to prevent docker compose from failing on volume mount, 
-          # but the service will still fail to start properly, which is expected.
-          echo "{}" > cloudflared/credentials.json
-        fi
 
         docker compose down
         docker compose --env-file .env up -d --build
 
-    - name: Verify Deployment and Debug
-      run: |
-        echo "=== Container Status ==="
-        docker compose --env-file .env ps
-
-        echo "=== Prolog Service Logs ==="
-        docker compose logs backend-prolog --tail=50
-
-        echo "=== Cloudflared Logs ==="
-        docker compose logs cloudflared --tail=50
-
-        echo "=== Cleaning up secrets ==="
+        echo "Cleaning up .env"
         rm -f .env
-        rm -f cloudflared/credentials.json
+    - name: Verify Deployment
+      run: |
+        docker compose ps

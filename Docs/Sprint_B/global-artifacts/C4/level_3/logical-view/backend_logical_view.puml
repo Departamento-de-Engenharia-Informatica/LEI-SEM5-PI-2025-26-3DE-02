@@ -1,0 +1,52 @@
+@startuml backend_logical_view
+
+skinparam component {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+() "Backend RESTful API" as BackendAPI #00c8ffff
+
+component "<<component>>\n<<C4 Container>>\nBackend\n(WebApi)" as Backend #00c8ffff {
+    folder "Frameworks and Drivers Layer" #0fffffff {
+        component "<<component>>\nSQL Server Database" as SQLServer #00c8ffff
+        component "<<component>>\nEntity Framework Core" as EFCore #00c8ffff
+    }
+    folder "Interface Adapters Layer" #0fffafff {
+        component "<<component>>\nControllers" as Controller #00c8ffff
+        component "<<component>>\nRepositories" as Repository #00c8ffff
+        component "<<component>>\nDTOs" as Dto #00c8ffff
+    }
+    folder "Application Business Rules" #ff134eff {
+        component "<<component>>\nApplication Services" as ApplicationService #00c8ffff
+        component "<<component>>\nUnit of Work" as UnitOfWork #00c8ffff
+    }
+    folder "Enterprise Business Rules" #ffc70fff {
+        component "<<component>>\nDomain Models" as DomainModel #00c8ffff
+        component "<<component>>\nDomain Services" as DomainService #00c8ffff
+    }
+}
+
+BackendAPI -- Controller : HTTP/JSON
+
+SQLServer -0)- EFCore : SQL Server Protocol
+
+EFCore -0)- Repository : EF Core API
+
+Controller -(0- Dto : DTO API
+
+Controller -(0- ApplicationService : Service API
+
+Repository -0)- ApplicationService : Repository Interface
+
+ApplicationService -(0- DomainModel : Domain Model API
+
+ApplicationService -(0- DomainService : Domain Service API
+
+Repository -(0- DomainModel : Entity API
+
+UnitOfWork -0)- ApplicationService : UoW API
+
+UnitOfWork -(0- Repository : Manages
+
+@enduml

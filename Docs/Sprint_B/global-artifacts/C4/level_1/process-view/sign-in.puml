@@ -1,0 +1,16 @@
+﻿@startuml level_1_sign_in
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+actor "Guest User" as User 
+participant "Port Management System" as System #7ACFF5
+participant "Identity Service (IAM)" as IAM #7ACFF5
+
+activate User #7ACFF5
+    User -> System : 1: Submits sign-in request
+    activate System #7ACFF5
+        System -> IAM : 1.1: Routes user to auth portal
+        IAM -->> System : 2: Validated security token
+        System -> User : 2.1: Displays role-based dashboard
+    deactivate System
+@enduml

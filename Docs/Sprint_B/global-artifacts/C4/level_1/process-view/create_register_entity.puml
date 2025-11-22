@@ -1,0 +1,14 @@
+﻿@startuml level_1_create_register_entity
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+actor "User" as User 
+participant "Port Management System" as System #7ACFF5
+
+activate User #7ACFF5
+    User -> System : 1: Submits new <Entity> data
+    activate System #7ACFF5
+        System -> User : 1.1: Returns created instance / Success
+    deactivate System
+
+@enduml

@@ -1,13 +1,14 @@
 import api from "@/infrastructure/api";
 import { IAuthRepository } from '@/domain/auth/repositories/IAuthRepository';
 import { AuthResponse, RefreshTokenRequest } from '@/domain/auth/entities/User';
+import { getApiBaseUrl } from '@/config/environment';
 
 export class AuthApiRepository implements IAuthRepository {
   private readonly basePath = "/auth";
 
   loginWithGoogle(): void {
     // Redirect to backend Google OAuth endpoint
-    const backendUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+    const backendUrl = getApiBaseUrl();
     window.location.href = `${backendUrl}/auth/login/google`;
   }
 

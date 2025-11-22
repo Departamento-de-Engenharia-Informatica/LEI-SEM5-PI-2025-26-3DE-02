@@ -13,6 +13,11 @@ using DockEntity = Domain.Dock.Dock;
 
 namespace Application.Tests.VesselVisit;
 
+/// <summary>
+/// Testes funcionais de caixa opaca com SUT = classe VesselVisitService
+/// Black-box functional tests with SUT = Classe
+/// </summary>
+[Trait("SUT", "Classe")]
 public class VesselVisitServiceTests
 {
     private readonly Mock<IVesselVisitRepository> _vesselVisitRepositoryMock;

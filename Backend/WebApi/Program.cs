@@ -71,7 +71,8 @@ var builder = WebApplication.CreateBuilder(args);
         {
             policy.WithOrigins(appUrlSettings.FrontendUrl)
                 .AllowAnyHeader()
-                .AllowAnyMethod();
+                .AllowAnyMethod()
+                .AllowCredentials();
         });
     });
     
@@ -201,16 +202,13 @@ var app = builder.Build();
     
     app.UseCors("AllowFrontend");
     
+    app.UseRouting();
+    
     app.UseAuthentication();
     app.UseMiddleware<AuthenticationMiddleware>();
     app.UseAuthorization();
     
     app.MapControllers();
-    
-    // Only use fallback for non-API routes (for SPA routing)
-    // Enable fallback so Kestrel will serve index.html for non-API routes
-    // (useful when serving the SPA directly from WebApi/wwwroot)
-    app.MapFallbackToFile("index.html");
     
     app.Run();
 }
