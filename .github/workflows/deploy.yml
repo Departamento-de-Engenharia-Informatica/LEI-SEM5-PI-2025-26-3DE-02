@@ -79,18 +79,18 @@ jobs:
         fi
 
         echo "Writing .env from repository secrets" >> deployment.log
-        cat > .env << 'EOF'
-ConnectionStrings__DefaultConnection=${{ secrets.DB_CONN }}
-Authentication__Google__ClientId=${{ secrets.GOOGLE_CLIENT_ID }}
-Authentication__Google__ClientSecret=${{ secrets.GOOGLE_CLIENT_SECRET }}
-Authentication__Jwt__SecretKey=${{ secrets.JWT_SECRET }}
-Authentication__ServiceAccount__ClientSecret=${{ secrets.SERVICE_ACCOUNT_CLIENT_SECRET }}
-PUBLIC_ORIGIN=${{ secrets.PUBLIC_ORIGIN }}
-PUBLIC_ORIGIN_PROLOG=${{ secrets.PUBLIC_ORIGIN_PROLOG }}
-VITE_API_BASE_URL=${{ secrets.PUBLIC_ORIGIN }}
-VITE_PROLOG_API_URL=${{ secrets.PUBLIC_ORIGIN_PROLOG }}
-ASPNETCORE_URLS=${{ secrets.ASPNETCORE_URLS }}
-EOF
+        {
+          echo "ConnectionStrings__DefaultConnection=${{ secrets.DB_CONN }}"
+          echo "Authentication__Google__ClientId=${{ secrets.GOOGLE_CLIENT_ID }}"
+          echo "Authentication__Google__ClientSecret=${{ secrets.GOOGLE_CLIENT_SECRET }}"
+          echo "Authentication__Jwt__SecretKey=${{ secrets.JWT_SECRET }}"
+          echo "Authentication__ServiceAccount__ClientSecret=${{ secrets.SERVICE_ACCOUNT_CLIENT_SECRET }}"
+          echo "PUBLIC_ORIGIN=${{ secrets.PUBLIC_ORIGIN }}"
+          echo "PUBLIC_ORIGIN_PROLOG=${{ secrets.PUBLIC_ORIGIN_PROLOG }}"
+          echo "VITE_API_BASE_URL=${{ secrets.PUBLIC_ORIGIN }}"
+          echo "VITE_PROLOG_API_URL=${{ secrets.PUBLIC_ORIGIN_PROLOG }}"
+          echo "ASPNETCORE_URLS=${{ secrets.ASPNETCORE_URLS }}"
+        } > .env
 
         # Validate required .env variables (do not print secrets)
         echo "Validating required env variables..." >> deployment.log
