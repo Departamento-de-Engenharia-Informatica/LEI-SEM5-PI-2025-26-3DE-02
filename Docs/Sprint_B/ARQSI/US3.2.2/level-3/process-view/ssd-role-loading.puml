@@ -1,0 +1,160 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 3 - Process View: Automatic Role Loading After Authentication (US3.2.2)
+
+actor "Authenticated\nSystem User" as User
+participant ":useAuth" as UseAuth
+participant ":LocalStorage" as Storage
+participant ":AppSidebar" as Sidebar
+participant ":MenuConfig" as MenuConfig
+participant ":ProtectedRoute" as ProtectedRoute
+participant ":Router" as Router
+
+== After Successful Authentication ==
+
+User -> UseAuth : handleGoogleCallback(authResponse)
+activate UseAuth
+
+UseAuth -> UseAuth : Extract user data from authResponse:\n{\n  id: string,\n  email: string,\n  name: string,\n  role: Role,\n  isActive: boolean\n}
+
+UseAuth -> Storage : setItem('auth_user', JSON.stringify(user))
+activate Storage
+Storage -> Storage : localStorage['auth_user'] = JSON.stringify({\n  id,\n  email,\n  name,\n  role,\n  isActive\n})
+deactivate Storage
+
+UseAuth -> UseAuth : setUser(user)\nsetIsAuthenticated(true)
+
+UseAuth --> User : Navigate to home page
+deactivate UseAuth
+
+== Menu Rendering Based on Role ==
+
+User -> Sidebar : Component renders
+activate Sidebar
+
+Sidebar -> UseAuth : const { user } = useAuth()
+activate UseAuth
+UseAuth -> Storage : getItem('auth_user')
+activate Storage
+Storage --> UseAuth : user JSON
+deactivate Storage
+UseAuth --> Sidebar : user { role }
+deactivate UseAuth
+
+Sidebar -> Sidebar : const role = user?.role
+
+Sidebar -> MenuConfig : Import menu items
+activate MenuConfig
+MenuConfig --> Sidebar : MenuItem[] with roles
+deactivate MenuConfig
+
+Sidebar -> Sidebar : Filter menu:\nconst visibleMenu = menu.filter((item) => {\n  if (!item.roles || item.roles.length === 0) return true;\n  if (!role) return false;\n  return item.roles.includes(role);\n})
+
+alt Role is Administrator
+    Sidebar -> Sidebar : visibleMenu includes:\n- Dashboard\n- All Officer pages\n- All Operator pages\n- User Management\n- Port 3D
+else Role is PortAuthorityOfficer
+    Sidebar -> Sidebar : visibleMenu includes:\n- Dashboard\n- Vessels\n- Vessel Types\n- Vessel Visits\n- Docks\n- Storage Areas\n- Representatives\n- Organizations\n- Port 3D
+else Role is LogisticsOperator
+    Sidebar -> Sidebar : visibleMenu includes:\n- Dashboard\n- Qualifications\n- Staff Members\n- Resources\n- Scheduling\n- Port 3D
+else Role is ShippingAgent
+    Sidebar -> Sidebar : visibleMenu includes:\n- Vessel Visits (only)
+else Role is NoPermission
+    Sidebar -> Sidebar : visibleMenu = [] (empty)
+end
+
+Sidebar --> User : Render filtered menu
+deactivate Sidebar
+
+== Route Protection Based on Role ==
+
+User -> Router : Navigate to /officer/vessels
+activate Router
+
+Router -> ProtectedRoute : <ProtectedRoute allowedRoles={['Administrator', 'PortAuthorityOfficer']}>
+activate ProtectedRoute
+
+ProtectedRoute -> UseAuth : const { isAuthenticated, user, isLoading } = useAuth()
+activate UseAuth
+UseAuth --> ProtectedRoute : { isAuthenticated: true, user, isLoading: false }
+deactivate UseAuth
+
+ProtectedRoute -> ProtectedRoute : if (isLoading) return <LoadingSpinner />
+
+ProtectedRoute -> ProtectedRoute : if (!isAuthenticated) return <Navigate to="/login" />
+
+ProtectedRoute -> ProtectedRoute : Check user status:\nif (user && !user.isActive)
+
+alt User is inactive
+    ProtectedRoute --> User : Display "Account Inactive" screen
+    deactivate ProtectedRoute
+    deactivate Router
+else User is active
+    ProtectedRoute -> ProtectedRoute : Check role:\nif (user && user.role === 'NoPermission')
+    
+    alt User has NoPermission
+        ProtectedRoute --> User : Display "Access Denied" screen\n"No role has been assigned"
+        deactivate ProtectedRoute
+        deactivate Router
+    else User has role
+        ProtectedRoute -> ProtectedRoute : Check allowed roles:\nif (allowedRoles && allowedRoles.length > 0)\nconst role = user?.role\nif (!role || !allowedRoles.includes(role))
+        
+        alt Role not in allowed list
+            ProtectedRoute -> Router : <Navigate to="/forbidden" />
+            Router --> User : Show forbidden page
+            deactivate ProtectedRoute
+            deactivate Router
+        else Role is allowed
+            ProtectedRoute --> Router : Render children
+            Router --> User : Display page content
+            deactivate ProtectedRoute
+            deactivate Router
+        end
+    end
+end
+
+note right of UseAuth
+  Role is loaded during authentication.
+  Stored in localStorage as part of user object.
+  No separate API call needed.
+  Available immediately from context.
+end note
+
+note right of MenuConfig
+  Menu configuration with role restrictions:
+  
+  const menu: MenuItem[] = [
+    {
+      to: '/officer/vessels',
+      roles: ['Administrator', 'PortAuthorityOfficer']
+    },
+    {
+      to: '/operator/staffMembers',
+      roles: ['Administrator', 'LogisticsOperator']
+    },
+    {
+      to: '/admin/users',
+      roles: ['Administrator']
+    },
+    // ... more items
+  ]
+end note
+
+note right of ProtectedRoute
+  Multi-level protection:
+  1. Authentication check
+  2. Account active check
+  3. NoPermission check
+  4. Role authorization check
+  
+  Different responses:
+  - Inactive → "Account Inactive" screen
+  - NoPermission → "Access Denied" screen
+  - Wrong role → /forbidden redirect
+  - Correct role → Render content
+end note
+
+@enduml
+

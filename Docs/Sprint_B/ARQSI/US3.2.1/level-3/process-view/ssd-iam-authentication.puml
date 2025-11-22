@@ -1,0 +1,210 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 3 - Process View: External IAM Authentication (US3.2.1)
+
+actor "Non-Authenticated\nSystem User" as User
+participant ":ProtectedRoute" as ProtectedRoute
+participant ":AuthService\n(Frontend)" as FrontendAuth
+participant ":LocalStorage" as Storage
+participant ":AuthController" as AuthController
+participant ":AuthenticationService\n(Backend)" as BackendAuth
+participant ":TokenService" as TokenService
+participant ":UserRepository" as UserRepo
+participant ":UserCredentialRepository" as CredentialRepo
+participant ":RefreshTokenRepository" as RefreshRepo
+participant "ASP.NET OAuth\nMiddleware" as Middleware
+participant "Google OAuth 2.0" as Google
+
+activate User
+
+== Initial Access ==
+User -> ProtectedRoute : Navigate to protected route
+    activate ProtectedRoute
+    ProtectedRoute -> Storage : getItem('auth_tokens')
+    activate Storage
+    Storage --> ProtectedRoute : null (no token)
+    deactivate Storage
+    
+    ProtectedRoute --> FrontendAuth : loginWithGoogle()
+    deactivate ProtectedRoute
+    
+    activate FrontendAuth
+    FrontendAuth -> FrontendAuth : window.location.href =\n"backend/api/auth/login/google"
+    deactivate FrontendAuth
+
+User -> AuthController : GET /api/auth/login/google
+    activate AuthController
+    AuthController -> AuthController : Create AuthenticationProperties\n(RedirectUri = callback)
+    AuthController --> User : HTTP Challenge\n(302 Redirect to Google)
+    deactivate AuthController
+
+== Google Authentication ==
+User -> Google : Redirected to Google login
+    activate Google
+    Google -> Google : User provides credentials\nValidates credentials
+    Google --> User : HTTP 302 Redirect\n/api/auth/callback/google?code=XXX
+    deactivate Google
+
+== Callback & Token Exchange ==
+User -> AuthController : GET /api/auth/callback/google?code=XXX
+    activate AuthController
+    ref over AuthController : \t\tlevel 4
+    
+    AuthController -> Middleware : AuthenticateAsync(CookieAuthenticationScheme)
+    activate Middleware
+    
+    Middleware -> Google : Exchange code for tokens\n(automatic, via ASP.NET middleware)
+    activate Google
+    Google -> Google : Validate authorization code
+    Google --> Middleware : User claims:\n- email\n- googleId (NameIdentifier)\n- name
+    deactivate Google
+    
+    Middleware --> AuthController : AuthenticateResult with claims
+    deactivate Middleware
+    
+    AuthController -> AuthController : Extract claims:\n- email\n- googleId\n- name
+    
+    AuthController -> BackendAuth : AuthenticateAsync(Google, googleId, email, name)
+    activate BackendAuth
+    
+    BackendAuth -> CredentialRepo : GetByProviderAndExternalIdAsync(Google, googleId)
+    activate CredentialRepo
+    
+    alt Credential exists
+        CredentialRepo --> BackendAuth : credential
+        BackendAuth -> UserRepo : GetByIdAsync(credential.UserId)
+        activate UserRepo
+        UserRepo --> BackendAuth : existingUser
+        deactivate UserRepo
+    else Credential does not exist
+        CredentialRepo --> BackendAuth : null
+        deactivate CredentialRepo
+        
+        BackendAuth -> UserRepo : GetByEmailAsync(email)
+        activate UserRepo
+        alt User with email exists
+            UserRepo --> BackendAuth : existingUser
+            BackendAuth -> CredentialRepo : AddAsync(new UserCredential)
+            activate CredentialRepo
+            deactivate CredentialRepo
+        else User does not exist
+            UserRepo --> BackendAuth : null
+            BackendAuth -> UserRepo : AddAsync(new User)
+            UserRepo --> BackendAuth : newUser
+            BackendAuth -> CredentialRepo : AddAsync(new UserCredential)
+            activate CredentialRepo
+            deactivate CredentialRepo
+        end
+        deactivate UserRepo
+    end
+    
+    BackendAuth -> BackendAuth : user.RecordLogin()
+    BackendAuth -> UserRepo : UpdateAsync(user)
+    activate UserRepo
+    deactivate UserRepo
+    
+    BackendAuth -> TokenService : GenerateAccessToken(userId, email, role)
+    activate TokenService
+    TokenService -> TokenService : Create JWT with claims:\n- userId\n- email\n- role\n- exp (configurable, default 30 min)
+    TokenService --> BackendAuth : accessToken
+    deactivate TokenService
+    
+    BackendAuth -> TokenService : GenerateRefreshToken()
+    activate TokenService
+    TokenService -> TokenService : Generate random 64-byte token
+    TokenService --> BackendAuth : refreshTokenString
+    deactivate TokenService
+    
+    BackendAuth -> RefreshRepo : AddAsync(new RefreshToken)
+    activate RefreshRepo
+    deactivate RefreshRepo
+    
+    BackendAuth --> AuthController : AuthResponseDto\n{ accessToken, refreshToken, user }
+    deactivate BackendAuth
+    
+    AuthController -> AuthController : Serialize tokens to JSON:\n{\n  accessToken,\n  refreshToken,\n  accessTokenExpiresIn,\n  refreshTokenExpiresIn,\n  user\n}
+    
+    AuthController -> AuthController : URL encode token data
+    
+    AuthController --> User : HTTP 302 Redirect\nfrontend/auth/callback?data={encoded_tokens}
+    deactivate AuthController
+
+User -> FrontendAuth : GET /auth/callback?data={tokens}
+    activate FrontendAuth
+    FrontendAuth -> FrontendAuth : Parse and decode token data from URL
+    
+    FrontendAuth -> Storage : setItem('auth_tokens', JSON.stringify({\n  accessToken,\n  refreshToken,\n  accessTokenExpiresAt,\n  refreshTokenExpiresAt\n}))
+    activate Storage
+    deactivate Storage
+    
+    FrontendAuth -> Storage : setItem('auth_user', JSON.stringify(user))
+    activate Storage
+    deactivate Storage
+    
+    FrontendAuth -> FrontendAuth : Update auth state\nNavigate to home
+    FrontendAuth --> User : Display home page
+    deactivate FrontendAuth
+
+== Logout ==
+User -> FrontendAuth : logout()
+    activate FrontendAuth
+    FrontendAuth -> Storage : getItem('auth_tokens')
+    activate Storage
+    Storage --> FrontendAuth : tokenData
+    deactivate Storage
+    
+    FrontendAuth -> AuthController : POST /api/auth/logout\n{ refreshToken }
+        activate AuthController
+        AuthController -> BackendAuth : RevokeRefreshTokenAsync(refreshToken)
+        activate BackendAuth
+        BackendAuth -> RefreshRepo : GetByTokenAsync(refreshToken)
+        activate RefreshRepo
+        RefreshRepo --> BackendAuth : refreshToken
+        deactivate RefreshRepo
+        BackendAuth -> BackendAuth : refreshToken.Revoke()\n(sets IsRevoked = true)
+        BackendAuth -> RefreshRepo : UpdateAsync(refreshToken)
+        activate RefreshRepo
+        deactivate RefreshRepo
+        BackendAuth --> AuthController : success
+        deactivate BackendAuth
+        AuthController --> FrontendAuth : 200 OK
+        deactivate AuthController
+    
+    FrontendAuth -> Storage : removeItem('auth_tokens')
+    activate Storage
+    deactivate Storage
+    
+    FrontendAuth -> Storage : removeItem('auth_user')
+    activate Storage
+    deactivate Storage
+    
+    FrontendAuth --> User : Redirect to login
+    deactivate FrontendAuth
+
+deactivate User
+
+note right of Middleware
+  ASP.NET Core OAuth middleware handles:
+  - CSRF protection (automatic)
+  - Token exchange with Google
+  - Claims extraction
+  - Cookie-based authentication
+  
+  No explicit HTTP calls to Google APIs needed.
+end note
+
+note right of BackendAuth
+  No passwords stored in system.
+  Google handles all credential validation.
+  System stores:
+  - User profile data
+  - UserCredential (links user to Google ID)
+  - Generated JWT tokens
+  - Refresh tokens (revokable, not deleted)
+end note
+
+@enduml
+

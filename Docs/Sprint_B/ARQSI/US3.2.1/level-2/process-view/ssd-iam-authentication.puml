@@ -1,0 +1,78 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 2 - Process View: External IAM Authentication (US3.2.1)
+
+actor "Non-Authenticated\nSystem User" as User
+participant "SPA (Single Page App)" as SPA
+participant "Backend API" as Backend
+participant "Google OAuth 2.0" as Google
+
+activate User
+User -> SPA : Navigate to application
+    activate SPA
+    SPA -> SPA : Check for Access Token\n(not found)
+    
+    SPA -> SPA : Redirect browser to backend\n/api/auth/login/google
+    deactivate SPA
+
+User -> Backend : GET /api/auth/login/google
+    activate Backend
+    Backend --> User : HTTP 302 Redirect\nto Google OAuth page
+    deactivate Backend
+
+User -> Google : Authenticate (provide Google credentials)
+    activate Google
+    Google -> Google : Validate credentials
+    Google --> User : HTTP 302 Redirect to\n/api/auth/callback/google?code=XXX
+    deactivate Google
+
+User -> Backend : GET /api/auth/callback/google?code=XXX
+    activate Backend
+    ref over Backend : \t\tlevel 3
+    
+    Backend -> Google : Exchange authorization code\n(via ASP.NET middleware)
+    activate Google
+    Google -> Google : Validate code
+    Google --> Backend : User claims (email, name, googleId)
+    deactivate Google
+    
+    Backend -> Backend : Create or update user\nGenerate JWT tokens
+    
+    Backend --> User : HTTP 302 Redirect to\nfrontend/auth/callback?data={tokens}
+    deactivate Backend
+
+User -> SPA : GET /auth/callback?data={tokens}
+    activate SPA
+    SPA -> SPA : Parse tokens from URL\nStore in localStorage\n(auth_tokens, auth_user)
+    SPA -> SPA : Navigate to home page
+    SPA --> User : Display authenticated home page
+    deactivate SPA
+
+== Logout Flow ==
+
+User -> SPA : Click logout
+    activate SPA
+    SPA -> Backend : POST /api/auth/logout\n{ refreshToken }
+        activate Backend
+        Backend -> Backend : Revoke refresh token\n(mark as IsRevoked)
+        Backend --> SPA : 200 OK
+        deactivate Backend
+    
+    SPA -> SPA : Clear localStorage\n(auth_tokens, auth_user)
+    SPA --> User : Redirect to login page
+    deactivate SPA
+deactivate User
+
+note right of Backend
+  System does NOT store passwords.
+  Google handles all credentials.
+  Token exchange is server-to-server.
+  Authorization code never reaches frontend.
+  ASP.NET Core middleware abstracts OAuth flow.
+end note
+
+@enduml
+

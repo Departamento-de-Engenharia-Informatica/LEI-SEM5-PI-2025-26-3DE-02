@@ -1,0 +1,274 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 4 - Process View (Sequence Diagram): External IAM Authentication (US3.2.1)
+
+participant "Browser" as Browser
+participant "ProtectedRoute" as ProtectedRoute
+participant "LocalStorage" as Storage
+participant "AuthApiRepository" as AuthRepo
+participant "AuthController" as Controller
+participant "OAuthMiddleware\n(ASP.NET)" as Middleware
+participant "AuthenticationService" as AuthService
+participant "GoogleAuthProvider" as GoogleProvider
+participant "TokenService" as TokenService
+participant "UserRepository" as UserRepo
+participant "UserCredentialRepository" as CredentialRepo
+participant "RefreshTokenRepository" as RefreshRepo
+participant "Google OAuth 2.0" as GoogleAPI
+
+-> Browser : User navigates to /officer/vessels
+activate Browser
+
+Browser -> ProtectedRoute : Route guard check
+activate ProtectedRoute
+
+ProtectedRoute -> Storage : getItem('auth_tokens')
+activate Storage
+Storage --> ProtectedRoute : null
+deactivate Storage
+
+ProtectedRoute -> ProtectedRoute : isAuthenticated = false
+
+ProtectedRoute --> Browser : <Navigate to="/login" />
+deactivate ProtectedRoute
+
+Browser -> AuthRepo : loginWithGoogle()
+activate AuthRepo
+
+AuthRepo -> AuthRepo : const backendUrl = getApiBaseUrl()\nwindow.location.href = `${backendUrl}/auth/login/google`
+
+AuthRepo --> Browser : Browser redirect initiated
+deactivate AuthRepo
+
+== Backend OAuth Challenge ==
+
+Browser -> Controller : GET /api/auth/login/google
+activate Controller
+
+Controller -> Controller : var properties = new AuthenticationProperties {\n  RedirectUri = Url.Action("GoogleCallback")\n}
+
+Controller --> Browser : Challenge(properties, GoogleDefaults.AuthenticationScheme)\n[HTTP 302 to Google OAuth]
+deactivate Controller
+
+== Google Authentication ==
+
+Browser -> GoogleAPI : Redirected to Google OAuth consent page
+activate GoogleAPI
+
+GoogleAPI -> GoogleAPI : User provides email and password\nGoogle validates credentials\nUser consents to scopes:\n- openid\n- email\n- profile
+
+GoogleAPI --> Browser : HTTP 302 Redirect\nLocation: {backend}/api/auth/callback/google?code={auth_code}
+deactivate GoogleAPI
+
+== Callback & Token Exchange ==
+
+Browser -> Controller : GET /api/auth/callback/google?code=XXX
+activate Controller
+
+Controller -> Middleware : HttpContext.AuthenticateAsync(\n  CookieAuthenticationDefaults.AuthenticationScheme)
+activate Middleware
+
+note right of Middleware
+  ASP.NET Core OAuth Middleware automatically:
+  1. Extracts authorization code from query
+  2. Exchanges code for tokens with Google
+  3. Retrieves user info from Google
+  4. Creates ClaimsPrincipal with user claims
+  5. Signs in user with cookie authentication
+end note
+
+Middleware -> GoogleAPI : POST https://oauth2.googleapis.com/token\nBody:\n- code: {authorization_code}\n- client_id: {from appsettings}\n- client_secret: {from appsettings}\n- redirect_uri: {backend}/api/auth/callback/google\n- grant_type: authorization_code
+activate GoogleAPI
+
+GoogleAPI -> GoogleAPI : Validate authorization code\nVerify client credentials\nCheck redirect_uri matches
+
+GoogleAPI --> Middleware : 200 OK\n{\n  access_token,\n  id_token (JWT),\n  refresh_token,\n  expires_in: 3600,\n  scope: "openid email profile",\n  token_type: "Bearer"\n}
+deactivate GoogleAPI
+
+Middleware -> Middleware : Decode id_token:\n{\n  sub: "105...92",\n  email: "user@example.com",\n  name: "John Doe",\n  picture: "https://..."\n}
+
+Middleware -> Middleware : Create ClaimsPrincipal:\n- ClaimTypes.NameIdentifier = sub\n- ClaimTypes.Email = email\n- ClaimTypes.Name = name
+
+Middleware --> Controller : AuthenticateResult {\n  Succeeded = true,\n  Principal = claimsPrincipal\n}
+deactivate Middleware
+
+Controller -> Controller : if (!authenticateResult.Succeeded)\n  redirect to frontend with error
+
+Controller -> Controller : Extract claims from Principal:\nvar claims = authenticateResult.Principal.Claims.ToList()\nemail = claims.FirstOrDefault(c => c.Type == ClaimTypes.Email)?.Value\ngoogleId = claims.FirstOrDefault(c => c.Type == ClaimTypes.NameIdentifier)?.Value\nname = claims.FirstOrDefault(c => c.Type == ClaimTypes.Name)?.Value
+
+Controller -> Controller : if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(googleId))\n  redirect to frontend with error
+
+Controller -> AuthService : AuthenticateAsync(\n  AuthProvider.Google,\n  googleId,\n  email,\n  name)
+activate AuthService
+
+AuthService -> GoogleProvider : AuthenticateAsync(new ExternalAuthRequest {\n  ExternalId = googleId,\n  Email = email,\n  Name = name\n})
+activate GoogleProvider
+
+GoogleProvider -> GoogleProvider : Validate input:\nif (IsNullOrWhiteSpace(ExternalId) || IsNullOrWhiteSpace(Email))\n  return { IsValid = false }
+
+GoogleProvider --> AuthService : ExternalAuthResult { IsValid = true }
+deactivate GoogleProvider
+
+AuthService -> CredentialRepo : GetByProviderAndExternalIdAsync(AuthProvider.Google, googleId)
+activate CredentialRepo
+
+alt Credential exists
+    CredentialRepo --> AuthService : UserCredential { UserId, Provider, ExternalId }
+    
+    AuthService -> UserRepo : GetByIdAsync(credential.UserId)
+    activate UserRepo
+    UserRepo --> AuthService : User
+    deactivate UserRepo
+    
+else Credential does not exist
+    CredentialRepo --> AuthService : null
+    deactivate CredentialRepo
+    
+    AuthService -> UserRepo : GetByEmailAsync(email)
+    activate UserRepo
+    
+    alt User with email exists
+        UserRepo --> AuthService : existingUser
+        
+        AuthService -> AuthService : credential = new UserCredential(\n  UserCredentialId.Create(),\n  existingUser.Id,\n  AuthProvider.Google,\n  googleId)
+        
+        AuthService -> CredentialRepo : AddAsync(credential)
+        activate CredentialRepo
+        deactivate CredentialRepo
+        
+        AuthService -> AuthService : if (!existingUser.IsActive)\n  existingUser.Reactivate()
+        
+        AuthService -> UserRepo : UpdateAsync(existingUser)
+        activate UserRepo
+        deactivate UserRepo
+        
+    else User does not exist
+        UserRepo --> AuthService : null
+        
+        AuthService -> AuthService : user = new User(\n  new UserId(Guid.NewGuid()),\n  email,\n  name,\n  Role.NoPermission)
+        
+        AuthService -> UserRepo : AddAsync(user)
+        UserRepo --> AuthService : savedUser
+        
+        AuthService -> AuthService : credential = new UserCredential(\n  UserCredentialId.Create(),\n  user.Id,\n  AuthProvider.Google,\n  googleId)
+        
+        AuthService -> CredentialRepo : AddAsync(credential)
+        activate CredentialRepo
+        deactivate CredentialRepo
+    end
+    deactivate UserRepo
+end
+
+AuthService -> AuthService : user.RecordLogin()\n// Sets LastLoginAt = DateTime.UtcNow
+
+AuthService -> UserRepo : UpdateAsync(user)
+activate UserRepo
+deactivate UserRepo
+
+AuthService -> TokenService : GenerateAccessToken(user.Id.AsString(), user.Email, user.Role)
+activate TokenService
+
+TokenService -> TokenService : Read config:\njwtSettings = Configuration.GetSection("Authentication:Jwt")\nsecretKey = jwtSettings["SecretKey"]\nissuer = jwtSettings["Issuer"]\naudience = jwtSettings["Audience"]\nexpirationMinutes = int.Parse(jwtSettings["ExpirationMinutes"] ?? "30")
+
+TokenService -> TokenService : Create claims:\n[\n  new Claim(ClaimTypes.NameIdentifier, userId),\n  new Claim(ClaimTypes.Email, email),\n  new Claim(ClaimTypes.Role, role.ToString()),\n  new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())\n]
+
+TokenService -> TokenService : var key = new SymmetricSecurityKey(UTF8.GetBytes(secretKey))\nvar credentials = new SigningCredentials(key, HmacSha256)
+
+TokenService -> TokenService : var token = new JwtSecurityToken(\n  issuer: issuer,\n  audience: audience,\n  claims: claims,\n  expires: DateTime.UtcNow.AddMinutes(expirationMinutes),\n  signingCredentials: credentials\n)
+
+TokenService --> AuthService : accessToken (JWT string)
+deactivate TokenService
+
+AuthService -> TokenService : GenerateRefreshToken()
+activate TokenService
+
+TokenService -> TokenService : var randomBytes = new byte[64]\nusing var rng = RandomNumberGenerator.Create()\nrng.GetBytes(randomBytes)\nreturn Convert.ToBase64String(randomBytes)
+
+TokenService --> AuthService : refreshTokenString
+deactivate TokenService
+
+AuthService -> AuthService : refreshTokenExpiryDays = int.Parse(\n  Configuration["Authentication:Jwt:RefreshTokenExpirationDays"] ?? "30")
+
+AuthService -> AuthService : refreshToken = new RefreshToken(\n  RefreshTokenId.Create(),\n  user.Id,\n  refreshTokenString,\n  DateTime.UtcNow.AddDays(refreshTokenExpiryDays)\n)
+
+AuthService -> RefreshRepo : AddAsync(refreshToken)
+activate RefreshRepo
+RefreshRepo -> RefreshRepo : INSERT INTO RefreshTokens\n(Id, UserId, Token, ExpiresAt, CreatedAt, IsRevoked)
+deactivate RefreshRepo
+
+AuthService -> AuthService : accessTokenExpiryMinutes = int.Parse(\n  Configuration["Authentication:Jwt:ExpirationMinutes"] ?? "30")
+
+AuthService --> Controller : AuthResponseDto {\n  AccessToken = accessToken,\n  RefreshToken = refreshTokenString,\n  AccessTokenExpiresIn = accessTokenExpiryMinutes * 60,\n  RefreshTokenExpiresIn = refreshTokenExpiryDays * 24 * 60 * 60,\n  User = UserDto.FromDomain(user)\n}
+deactivate AuthService
+
+Controller -> Controller : Serialize response:\nvar tokenData = JsonSerializer.Serialize(new {\n  accessToken = authResponse.AccessToken,\n  refreshToken = authResponse.RefreshToken,\n  accessTokenExpiresIn = authResponse.AccessTokenExpiresIn,\n  refreshTokenExpiresIn = authResponse.RefreshTokenExpiresIn,\n  user = new {\n    id = authResponse.User.Id,\n    email = authResponse.User.Email,\n    name = authResponse.User.Name,\n    role = authResponse.User.Role,\n    isActive = authResponse.User.IsActive\n  }\n})
+
+Controller -> Controller : var encodedTokenData = Uri.EscapeDataString(tokenData)\nvar frontendUrl = $"{AppUrlSettings.FrontendUrl}/auth/callback?data={encodedTokenData}"
+
+Controller --> Browser : Redirect(frontendUrl)\n[HTTP 302 to frontend]
+deactivate Controller
+
+== Frontend Token Storage ==
+
+Browser -> Browser : GET /auth/callback?data={encoded_tokens}
+
+Browser -> Browser : Parse URL query parameter\nconst params = new URLSearchParams(window.location.search)\nconst encodedData = params.get('data')\nconst tokenData = JSON.parse(decodeURIComponent(encodedData))
+
+Browser -> Storage : Calculate expiration timestamps:\nconst now = Date.now()\nconst authTokens = {\n  accessToken: tokenData.accessToken,\n  refreshToken: tokenData.refreshToken,\n  accessTokenExpiresAt: now + tokenData.accessTokenExpiresIn * 1000,\n  refreshTokenExpiresAt: now + tokenData.refreshTokenExpiresIn * 1000\n}
+activate Storage
+
+Storage -> Storage : localStorage.setItem('auth_tokens', JSON.stringify(authTokens))
+
+Storage -> Storage : localStorage.setItem('auth_user', JSON.stringify(tokenData.user))
+
+deactivate Storage
+
+Browser -> Browser : setUser(tokenData.user)\nsetIsAuthenticated(true)\nnavigate('/', { replace: true })
+
+<- Browser : Display authenticated home page
+deactivate Browser
+
+note right of Middleware
+  **ASP.NET Core OAuth Middleware Benefits:**
+  - Automatic token exchange (no manual HTTP calls)
+  - Built-in CSRF protection
+  - Authorization code stays server-side
+  - Claims-based authentication
+  - Cookie-based session management
+end note
+
+note right of Controller
+  **Security Implementation:**
+  1. No passwords stored in system
+  2. Authorization code never reaches frontend
+  3. Token exchange is server-to-server only
+  4. Tokens passed via URL (one-time use, immediately stored)
+  5. Access token expires in 30 minutes (configurable)
+  6. Refresh token expires in 30 days (configurable)
+  7. Refresh tokens are revokable (IsRevoked flag)
+end note
+
+note right of Storage
+  **localStorage Structure:**
+  
+  auth_tokens: {
+    accessToken: "eyJhbG...",
+    refreshToken: "rT8xY...",
+    accessTokenExpiresAt: 1700000000000,
+    refreshTokenExpiresAt: 1702592000000
+  }
+  
+  auth_user: {
+    id: "uuid",
+    email: "user@example.com",
+    name: "John Doe",
+    role: "NoPermission",
+    isActive: true
+  }
+end note
+
+@enduml
+

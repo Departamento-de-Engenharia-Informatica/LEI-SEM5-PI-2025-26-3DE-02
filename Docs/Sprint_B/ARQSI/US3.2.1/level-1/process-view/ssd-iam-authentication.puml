@@ -1,0 +1,58 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 1 - Process View: External IAM Authentication (US3.2.1)
+
+actor "Non-Authenticated\nSystem User" as User
+participant "Port Management\nSystem" as System
+participant "Google OAuth 2.0" as Google
+
+User -> System : Access System
+activate System
+
+System -> System : Check authentication status (not authenticated)
+
+System --> User : Redirect to backend OAuth endpoint
+deactivate System
+
+User -> System : Navigate to /auth/login/google
+activate System
+
+System --> User : Redirect to Google login page
+deactivate System
+
+User -> Google : Provide Google credentials
+activate Google
+Google -> Google : Authenticate user
+Google --> User : Redirect to system callback with code
+deactivate Google
+
+User -> System : Callback with authorization code
+activate System
+
+System -> Google : Exchange code for tokens (server-to-server)
+activate Google
+Google --> System : Return tokens and user info
+deactivate Google
+
+System -> System : Create/update user\nGenerate JWT tokens
+
+System --> User : Redirect to frontend with tokens
+deactivate System
+
+User -> System : Frontend stores tokens and displays app
+activate System
+System --> User : Grant access to system
+deactivate System
+
+note right of System
+  System does NOT store passwords.
+  All authentication is handled by Google.
+  Token exchange happens server-to-server.
+  Authorization code never reaches frontend.
+end note
+
+@enduml
+
