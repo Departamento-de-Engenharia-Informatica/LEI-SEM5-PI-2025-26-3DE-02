@@ -14,13 +14,14 @@ import createDockModel, { DockModelInstance } from './DockModel'
 import createWarehouseModel, { WarehouseModelInstance } from './WarehouseModel'
 import createVesselModel, { VesselModelInstance } from './VesselModel'
 import createPortInfrastructureModel from './PortInfrastructureModel'
-import { PortGeometryFactory } from './PortGeometryFactory'
 import createResourcePlaceholder from './ResourceModels'
+import createSeaPlane, { SeaPlaneInstance } from './SeaPlane'
 import { resourceContainer } from '@/infrastructure/resource/di/resourceContainer'
 import { vesselVisitContainer } from '@/infrastructure/vessel-visit/di/vesselVisitContainer'
 import { Resource } from '@/domain/resource/entities/Resource'
 import { PortData } from '@/types/port3d'
 import { fetchPortData } from '@/data/portDataService'
+import { visualizationService } from '@/infrastructure/visualization/visualizationService'
 
 const LoadingFallback = () => (
   <div className="flex items-center justify-center h-full bg-gray-900 text-white">
@@ -42,113 +43,6 @@ type InteractionData = {
   info: HoverInfo
 }
 
-// Create a simple 3D representation for a resource
-const createResourceModel = (resource: Resource): THREE.Group => {
-  const g = new THREE.Group()
-
-  // cheap textured material generator (color map + roughness map)
-  const createTexturedMaterial = (colorHex: number, roughness = 0.45) => {
-    const canvas = document.createElement('canvas')
-    canvas.width = 128
-    canvas.height = 128
-    const ctx = canvas.getContext('2d')!
-    ctx.fillStyle = `#${colorHex.toString(16).padStart(6, '0')}`
-    ctx.fillRect(0, 0, canvas.width, canvas.height)
-    // subtle lines for variation
-    ctx.fillStyle = 'rgba(255,255,255,0.03)'
-    for (let i = 0; i < 6; i++) ctx.fillRect(0, i * 8, canvas.width, 2)
-    const colorTex = new THREE.CanvasTexture(canvas)
-
-    const rough = document.createElement('canvas')
-    rough.width = 64
-    rough.height = 64
-    const rctx = rough.getContext('2d')!
-    const gval = Math.floor(255 * roughness)
-    rctx.fillStyle = `rgb(${gval},${gval},${gval})`
-    rctx.fillRect(0, 0, rough.width, rough.height)
-    const roughTex = new THREE.CanvasTexture(rough)
-
-    return new THREE.MeshStandardMaterial({ map: colorTex, roughnessMap: roughTex, roughness, metalness: 0.5 })
-  }
-
-  const resourceType = ((resource.type ?? resource.typeCode ?? resource.kind) ?? '').toString().toLowerCase()
-  if (resourceType.includes('crane')) {
-    if (((resource.type ?? resource.typeCode ?? resource.kind) ?? '').toString() === 'Crane_Fixed') {
-      const legHeight = 10
-      const span = 28
-      const legThickness = 0.6
-      const beamThickness = 0.8
-      const legMat = createTexturedMaterial(0x444444, 0.36)
-      const beamMat = createTexturedMaterial(0x2f2f2f, 0.42)
-
-      const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(legThickness, legHeight, 0.8), legMat)
-      leftLeg.position.set(-span / 2, legHeight / 2, 0)
-      leftLeg.castShadow = true
-      g.add(leftLeg)
-
-      const rightLeg = leftLeg.clone()
-      rightLeg.position.set(span / 2, legHeight / 2, 0)
-      g.add(rightLeg)
-
-      const topBeam = new THREE.Mesh(new THREE.BoxGeometry(span + 1, beamThickness, 1.2), beamMat)
-      topBeam.position.set(0, legHeight + beamThickness / 2, 0)
-      topBeam.castShadow = true
-      g.add(topBeam)
-
-      const trolley = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.8, 0.8), createTexturedMaterial(0x222222, 0.32))
-      trolley.position.set(0, legHeight + 0.2, 0)
-      trolley.castShadow = true
-      g.add(trolley)
-
-      const hook = new THREE.Mesh(new THREE.BoxGeometry(0.15, 1.2, 0.15), createTexturedMaterial(0x111111, 0.2))
-      hook.position.set(0, legHeight - 1.4, 0)
-      g.add(hook)
-
-      const cab = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.9, 1.0), createTexturedMaterial(0x3a3a3a, 0.45))
-      cab.position.set(-span / 2 + 1.2, 1.1, 0)
-      cab.castShadow = true
-      g.add(cab)
-    } else {
-      const mastHeight = 7
-      const mastMat = createTexturedMaterial(0x666666, 0.45)
-      const mast = new THREE.Mesh(new THREE.BoxGeometry(0.6, mastHeight, 0.6), mastMat)
-      mast.position.set(0, mastHeight / 2, 0)
-      mast.castShadow = true
-      g.add(mast)
-
-      const boomMat = createTexturedMaterial(0x444444, 0.5)
-      const boom = new THREE.Mesh(new THREE.BoxGeometry(6, 0.25, 0.25), boomMat)
-      boom.position.set(3.0, mastHeight - 0.5, 0)
-      boom.castShadow = true
-      g.add(boom)
-
-      const hook = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.9, 0.12), createTexturedMaterial(0x222222, 0.25))
-      hook.position.set(5.5, mastHeight - 1.0, 0)
-      g.add(hook)
-      }
-      // scale crane resource for visibility
-      g.scale.multiplyScalar(2.5)
-  } else if (resourceType.includes('truck')) {
-    const cab = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.7, 1.2), createTexturedMaterial(0x223344, 0.45))
-    cab.position.set(-0.4, 0.35, 0)
-    cab.castShadow = true
-    g.add(cab)
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.6, 1.6), createTexturedMaterial(0x333333, 0.6))
-    body.position.set(0.5, 0.3, 0)
-    body.castShadow = true
-    g.add(body)
-    } else {
-    const mark = new THREE.Mesh(new THREE.ConeGeometry(0.4, 1.0, 8), createTexturedMaterial(0xffcc00, 0.6))
-    mark.position.set(0, 0.5, 0)
-    g.add(mark)
-  }
-    // safety: if this somehow created a crane via other branches, ensure size
-    if (resourceType.includes('crane') && !g.scale.equals(new THREE.Vector3(2.5,2.5,2.5))) {
-      g.scale.set(2.5,2.5,2.5)
-    }
-  g.userData = { resourceId: resource.id, kind: resource.kind }
-  return g
-}
 
 const Port3DView = () => {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -203,9 +97,9 @@ const Port3DView = () => {
 
     const scene = new THREE.Scene()
     scene.background = new THREE.Color('#8ec5ff')
-    scene.fog = new THREE.Fog(0x8ec5ff, 300, 1200)
+    scene.fog = new THREE.Fog(0x8ec5ff, 400, 2000) // Extended fog to fade water edges more smoothly
 
-    const camera = new THREE.PerspectiveCamera(60, clientWidth / clientHeight, 0.1, 1000)
+    const camera = new THREE.PerspectiveCamera(60, clientWidth / clientHeight, 0.1, 3000) // Increased far plane
     camera.position.set(80, 60, 80)
 
     const controls = new OrbitControls(camera, renderer.domElement)
@@ -267,9 +161,10 @@ const Port3DView = () => {
     sky.material.uniforms.mieDirectionalG.value = 0.8
     scene.add(sky)
 
-    const grid = new THREE.GridHelper(800, 32, new THREE.Color('#3b82f6'), new THREE.Color('#6b7280'))
-    grid.position.set(0, -0.01, 0)
-    scene.add(grid)
+    // Grid removed to show clean water surface
+    // const grid = new THREE.GridHelper(800, 32, new THREE.Color('#3b82f6'), new THREE.Color('#6b7280'))
+    // grid.position.set(0, -0.01, 0)
+    // scene.add(grid)
 
     const updatables: Array<(elapsed: number) => void> = []
     const interactiveObjects: THREE.Object3D[] = []
@@ -280,9 +175,50 @@ const Port3DView = () => {
       interactionMap.set(object, { info, onHover })
     }
 
-    // Note: the scene already contains a darker sea floor in PortInfrastructureModel.
-    // To avoid having two overlapping sea planes (a lighter inner plane and a darker outer one),
-    // we intentionally do not add the shader-based/light sea plane here.
+    // Fetch and add water plane using visualization settings from backend
+    let seaPlane: SeaPlaneInstance | null = null
+    ;(async () => {
+      try {
+        console.log('[Port3DView] Fetching water visualization settings from backend...')
+        const vizSettings = await visualizationService.getVisualizationSettings()
+        console.log('[Port3DView] Visualization settings received:', vizSettings)
+        const waterConfig = vizSettings.elements['water']
+        console.log('[Port3DView] Water config:', waterConfig)
+        
+        if (waterConfig) {
+          const useThreeJsWater = waterConfig.material.colorMap === 'threejs:water'
+          console.log('[Port3DView] Water geometry:', waterConfig.geometry)
+          console.log('[Port3DView] Water position Y:', waterConfig.geometry?.positionY)
+          
+          seaPlane = createSeaPlane({
+            width: waterConfig.geometry?.width,
+            depth: waterConfig.geometry?.height,
+            useThreeJsWater,
+            waterColor: waterConfig.material.baseColor,
+            geometry: waterConfig.geometry
+          })
+          
+          scene.add(seaPlane.mesh)
+          console.log('[Port3DView] Water mesh position:', seaPlane.mesh.position)
+          if (seaPlane.update) {
+            updatables.push(seaPlane.update)
+          }
+          console.log('[Port3DView] Water plane added with Three.js Water:', useThreeJsWater)
+        }
+      } catch (error) {
+        console.error('[Port3DView] Failed to load water visualization settings:', error)
+        // Fallback: add basic water plane at correct position
+        seaPlane = createSeaPlane({ 
+          width: 10000, 
+          depth: 10000,
+          geometry: { positionX: 0, positionY: -1, positionZ: 0, rotationX: -Math.PI/2, rotationY: 0, rotationZ: 0 }
+        })
+        scene.add(seaPlane.mesh)
+        if (seaPlane.update) {
+          updatables.push(seaPlane.update)
+        }
+      }
+    })()
 
     // Adicionar infraestrutura do porto (chão central)
     const portInfrastructure = createPortInfrastructureModel()
@@ -323,7 +259,7 @@ const Port3DView = () => {
           resources.forEach((res, idx) => {
             const model = createResourcePlaceholder(res)
 
-            const t = ((res.type ?? res.typeCode ?? res.kind) ?? '').toString().toLowerCase()
+            const t = (res.kind ?? '').toString().toLowerCase()
             let x = 0
             let z = 0
 
@@ -394,7 +330,7 @@ const Port3DView = () => {
             model.name = `resource_${res.id}_${res.code ?? ''}`
             scene.add(model)
 
-            registerInteractive(model, { title: res.code ?? `Resource ${res.id}`, subtitle: res.kind ?? res.type ?? res.typeCode ?? 'resource', details: res.description }, (h) => {
+            registerInteractive(model, { title: res.code ?? `Resource ${res.id}`, subtitle: res.kind ?? 'resource', details: res.description }, (h) => {
               model.traverse((o) => {
                 if ((o as THREE.Mesh).material) {
                   const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial
@@ -439,7 +375,6 @@ const Port3DView = () => {
       const halfW = ((warehouse.dimensions && warehouse.dimensions[0]) || 0) / 2
       const halfD = ((warehouse.dimensions && warehouse.dimensions[2]) || 0) / 2
 
-      const maxNudge = 80
       let attempts = 0
       const maxAttempts = 30
       while (attempts < maxAttempts) {
@@ -472,7 +407,7 @@ const Port3DView = () => {
         attempts++
       }
       // apply nudged positions back into warehouse object for rendering
-      const finalPos = [wx, warehouse.position[1], wz]
+      const finalPos: [number, number, number] = [wx, warehouse.position[1], wz]
       const subtitle = warehouse.category === 'yard' ? 'Container Yard' : 'Warehouse'
       const unitLabel = warehouse.category ? 'TEU' : 't'
       const warehouseModel: WarehouseModelInstance = createWarehouseModel({
@@ -498,7 +433,7 @@ const Port3DView = () => {
 
     // Fetch vessel visits and map approved visits to docks so approved vessels
     // are shown as docked placeholders (prevents loose vessels on map).
-    const approvedAtDock = new Map<number, any>()
+    const approvedAtDock = new Map<string, any>()
     ;(async () => {
       try {
         const visits = await vesselVisitContainer.getAllVesselVisitsUseCase().execute()
@@ -583,14 +518,12 @@ const Port3DView = () => {
 
         const dockX = dock.position[0]
         const dockZ = dock.position[2]
-        let distance = Math.sqrt(dockX * dockX + dockZ * dockZ)
+        const distance = Math.sqrt(dockX * dockX + dockZ * dockZ)
         let dirX = 0
         let dirZ = -1
         if (distance > 1e-3) {
           dirX = dockX / distance
           dirZ = dockZ / distance
-        } else {
-          distance = Math.max(distance, 1)
         }
 
         const dockDepth = dock.dimensions[2]

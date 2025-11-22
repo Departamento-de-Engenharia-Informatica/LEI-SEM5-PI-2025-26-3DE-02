@@ -78,9 +78,11 @@ coverage/*
 __pycache__/
 *.pyc
 
-# Ignore backend WebApi local appsettings
+# Ignore backend WebApi local appsettings and visualization config
 Backend/WebApi/appsettings.json
 Backend/SchedulingService/appsettings.json
+Backend/WebApi/visualization.json
+!Backend/WebApi/visualization.json.example
 
 # Cloudflare Tunnel credentials (sensitive)
 cloudflared/credentials.json
