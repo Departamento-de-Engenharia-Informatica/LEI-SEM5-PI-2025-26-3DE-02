@@ -10,3 +10,7 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv
 }
+
+// Added declarations for static asset imports used for texture maps
+declare module '*.jpg'
+declare module '*.png'

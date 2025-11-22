@@ -6,6 +6,11 @@
 import * as THREE from 'three'
 import { Model3DProps } from '@/types/port3d'
 import { createTextSprite } from './utils/textSprite'
+// Brick wall texture maps for warehouse walls (will be bundled by Vite)
+import BrickColorMap from './warehouse_wall/Bricks101_1K-JPG_Color.jpg'
+import BrickRoughnessMap from './warehouse_wall/Bricks101_1K-JPG_Roughness.jpg'
+import BrickNormalMap from './warehouse_wall/Bricks101_1K-JPG_NormalGL.jpg'
+// (AmbientOcclusion and Displacement exist but skipped for simplicity)
 
 interface WarehouseModelProps extends Model3DProps {
   capacity?: number
@@ -227,143 +232,171 @@ const createWarehouseModel = ({
       onHover: yardHover,
     }
   }
-    // Warehouse design inspired by PortGeometryFactory (procedural, no GLTF)
-    const width = Math.max(dimensions[0], 15)
-    const height = Math.max(dimensions[1], 8)
-    const depth = Math.max(dimensions[2], 18)
+  // Warehouse design inspired by PortGeometryFactory (procedural, no GLTF)
+  const width = Math.max(dimensions[0], 15)
+  const height = Math.max(dimensions[1], 8)
+  const depth = Math.max(dimensions[2], 18)
 
-    // Main warehouse body - Industrial beige/gray concrete
-    const buildingGeo = new THREE.BoxGeometry(width, height, depth)
-    const buildingMat = new THREE.MeshStandardMaterial({ color: 0xd4cfc4, metalness: 0.1, roughness: 0.9 })
-    const building = new THREE.Mesh(buildingGeo, buildingMat)
-    building.position.set(0, height / 2, 0)
-    building.castShadow = true
-    building.receiveShadow = true
-    group.add(building)
+  // Load brick wall textures for warehouse exterior
+  const brickLoader = new THREE.TextureLoader()
+  const brickColor = brickLoader.load(BrickColorMap, () => console.log('[Warehouse] Brick texture loaded'))
+  const brickRoughness = brickLoader.load(BrickRoughnessMap)
+  const brickNormal = brickLoader.load(BrickNormalMap)
+  
+  brickColor.wrapS = brickColor.wrapT = THREE.RepeatWrapping
+  brickRoughness.wrapS = brickRoughness.wrapT = THREE.RepeatWrapping
+  brickNormal.wrapS = brickNormal.wrapT = THREE.RepeatWrapping
+  brickColor.colorSpace = THREE.SRGBColorSpace
+  
+  // Scale texture repeat based on warehouse dimensions for realistic brick size
+  // Assume brick texture at 1K represents ~2m x 2m of real wall
+  const repeatX = Math.max(1, width / 8)
+  const repeatY = Math.max(1, height / 4)
+  const repeatZ = Math.max(1, depth / 8)
+  
+  brickColor.repeat.set(repeatX, repeatY)
+  brickRoughness.repeat.set(repeatX, repeatY)
+  brickNormal.repeat.set(repeatX, repeatY)
 
-    // Keep a reference for hover behaviour
-    const shellMaterial = buildingMat
+  // Main warehouse body - Industrial brick walls
+  const buildingGeo = new THREE.BoxGeometry(width, height, depth)
+  const buildingMat = new THREE.MeshStandardMaterial({
+    color: '#ffffff', // white base lets brick texture show through
+    metalness: 0.1,
+    roughness: 0.9,
+    map: brickColor,
+    roughnessMap: brickRoughness,
+    normalMap: brickNormal,
+  })
+  const building = new THREE.Mesh(buildingGeo, buildingMat)
+  building.position.set(0, height / 2, 0)
+  building.castShadow = true
+  building.receiveShadow = true
+  group.add(building)
 
-    // Flat roof with slight overhang - dark gray
-    const roofGeo = new THREE.BoxGeometry(width + 0.5, 0.4, depth + 0.5)
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0x4a4a4a, metalness: 0.3, roughness: 0.8 })
-    const roof = new THREE.Mesh(roofGeo, roofMat)
-    roof.position.set(0, height + 0.2, 0)
-    roof.castShadow = true
-    group.add(roof)
+  // Keep a reference for hover behaviour
+  const shellMaterial = buildingMat
 
-    // Horizontal bands on walls
-    const numBands = 4
-    for (let i = 0; i < numBands; i++) {
-      const bandHeight = 0.12
-      const bandY = (height / numBands) * (i + 1) - bandHeight / 2
-      const bandGeo = new THREE.BoxGeometry(width + 0.02, bandHeight, depth + 0.02)
-      const bandMat = new THREE.MeshStandardMaterial({ color: 0xb8b3aa, metalness: 0.05, roughness: 0.95 })
-      const band = new THREE.Mesh(bandGeo, bandMat)
-      band.position.set(0, bandY, 0)
-      group.add(band)
+  // Flat roof with slight overhang - dark gray
+  const roofGeo = new THREE.BoxGeometry(width + 0.5, 0.4, depth + 0.5)
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0x4a4a4a, metalness: 0.3, roughness: 0.8 })
+  const roof = new THREE.Mesh(roofGeo, roofMat)
+  roof.position.set(0, height + 0.2, 0)
+  roof.castShadow = true
+  group.add(roof)
+
+  // Horizontal bands on walls
+  const numBands = 4
+  for (let i = 0; i < numBands; i++) {
+    const bandHeight = 0.12
+    const bandY = (height / numBands) * (i + 1) - bandHeight / 2
+    const bandGeo = new THREE.BoxGeometry(width + 0.02, bandHeight, depth + 0.02)
+    const bandMat = new THREE.MeshStandardMaterial({ color: 0xb8b3aa, metalness: 0.05, roughness: 0.95 })
+    const band = new THREE.Mesh(bandGeo, bandMat)
+    band.position.set(0, bandY, 0)
+    group.add(band)
+  }
+
+  // Loading dock doors (roll-up)
+  const numDoors = Math.min(Math.floor(width / 4), 4)
+  const doorWidth = 3.2
+  const doorHeight = 4.5
+  for (let i = 0; i < numDoors; i++) {
+    const doorX = - (numDoors - 1) * doorWidth / 2 + (i * doorWidth)
+    const doorGeo = new THREE.BoxGeometry(doorWidth - 0.3, doorHeight, 0.15)
+    const doorMat = new THREE.MeshStandardMaterial({ color: 0x2c3e50, metalness: 0.6, roughness: 0.7 })
+    const door = new THREE.Mesh(doorGeo, doorMat)
+    door.position.set(doorX, doorHeight / 2 + 0.3, -depth / 2 - 0.08)
+    door.castShadow = true
+    group.add(door)
+
+    // Horizontal segments
+    const numSegments = 15
+    for (let s = 0; s < numSegments; s++) {
+      const segGeo = new THREE.BoxGeometry(doorWidth - 0.3, 0.05, 0.18)
+      const segMat = new THREE.MeshStandardMaterial({ color: 0x34495e, metalness: 0.7, roughness: 0.6 })
+      const segment = new THREE.Mesh(segGeo, segMat)
+      segment.position.set(doorX, 0.3 + (doorHeight / numSegments) * s, -depth / 2 - 0.09)
+      group.add(segment)
     }
 
-    // Loading dock doors (roll-up)
-    const numDoors = Math.min(Math.floor(width / 4), 4)
-    const doorWidth = 3.2
-    const doorHeight = 4.5
-    for (let i = 0; i < numDoors; i++) {
-      const doorX = - (numDoors - 1) * doorWidth / 2 + (i * doorWidth)
-      const doorGeo = new THREE.BoxGeometry(doorWidth - 0.3, doorHeight, 0.15)
-      const doorMat = new THREE.MeshStandardMaterial({ color: 0x2c3e50, metalness: 0.6, roughness: 0.7 })
-      const door = new THREE.Mesh(doorGeo, doorMat)
-      door.position.set(doorX, doorHeight / 2 + 0.3, -depth / 2 - 0.08)
-      door.castShadow = true
-      group.add(door)
+    // Dock platform
+    const dockGeo = new THREE.BoxGeometry(doorWidth, 0.4, 2.0)
+    const dockMat = new THREE.MeshStandardMaterial({ color: 0x808080, roughness: 0.95 })
+    const dock = new THREE.Mesh(dockGeo, dockMat)
+    dock.position.set(doorX, 1.2, -depth / 2 - 1.5)
+    dock.castShadow = true
+    group.add(dock)
 
-      // Horizontal segments
-      const numSegments = 15
-      for (let s = 0; s < numSegments; s++) {
-        const segGeo = new THREE.BoxGeometry(doorWidth - 0.3, 0.05, 0.18)
-        const segMat = new THREE.MeshStandardMaterial({ color: 0x34495e, metalness: 0.7, roughness: 0.6 })
-        const segment = new THREE.Mesh(segGeo, segMat)
-        segment.position.set(doorX, 0.3 + (doorHeight / numSegments) * s, -depth / 2 - 0.09)
-        group.add(segment)
-      }
+    // Safety stripe
+    const stripeGeo = new THREE.BoxGeometry(doorWidth, 0.05, 0.2)
+    const stripeMat = new THREE.MeshBasicMaterial({ color: 0xffcc00 })
+    const stripe = new THREE.Mesh(stripeGeo, stripeMat)
+    stripe.position.set(doorX, 1.42, -depth / 2 - 2.5)
+    group.add(stripe)
+  }
 
-      // Dock platform
-      const dockGeo = new THREE.BoxGeometry(doorWidth, 0.4, 2.0)
-      const dockMat = new THREE.MeshStandardMaterial({ color: 0x808080, roughness: 0.95 })
-      const dock = new THREE.Mesh(dockGeo, dockMat)
-      dock.position.set(doorX, 1.2, -depth / 2 - 1.5)
-      dock.castShadow = true
-      group.add(dock)
+  // Windows
+  const windowHeight = 1.0
+  const windowWidth = 2.5
+  const numWindows = Math.max(1, Math.floor(depth / 5))
+  const windowGeo = new THREE.BoxGeometry(0.08, windowHeight, windowWidth)
+  const windowMat = new THREE.MeshStandardMaterial({ color: 0xa8d8ea, metalness: 0.95, roughness: 0.05, transparent: true, opacity: 0.6 })
+  for (let i = 0; i < numWindows; i++) {
+    const winL = new THREE.Mesh(windowGeo, windowMat)
+    winL.position.set(-width / 2 - 0.04, height * 0.75, -depth / 2 + depth / (numWindows + 1) * (i + 1))
+    group.add(winL)
+    const winR = new THREE.Mesh(windowGeo, windowMat)
+    winR.position.set(width / 2 + 0.04, height * 0.75, -depth / 2 + depth / (numWindows + 1) * (i + 1))
+    group.add(winR)
+  }
 
-      // Safety stripe
-      const stripeGeo = new THREE.BoxGeometry(doorWidth, 0.05, 0.2)
-      const stripeMat = new THREE.MeshBasicMaterial({ color: 0xffcc00 })
-      const stripe = new THREE.Mesh(stripeGeo, stripeMat)
-      stripe.position.set(doorX, 1.42, -depth / 2 - 2.5)
-      group.add(stripe)
-    }
+  // Roof vents
+  const numVents = Math.max(1, Math.floor(width / 6))
+  for (let i = 0; i < numVents; i++) {
+    const ventGeo = new THREE.BoxGeometry(1.0, 0.8, 1.0)
+    const ventMat = new THREE.MeshStandardMaterial({ color: 0x5a5a5a, metalness: 0.4, roughness: 0.8 })
+    const vent = new THREE.Mesh(ventGeo, ventMat)
+    vent.position.set(-width / 2 + width / (numVents + 1) * (i + 1), height + 0.8, 0)
+    vent.castShadow = true
+    group.add(vent)
+  }
 
-    // Windows
-    const windowHeight = 1.0
-    const windowWidth = 2.5
-    const numWindows = Math.max(1, Math.floor(depth / 5))
-    const windowGeo = new THREE.BoxGeometry(0.08, windowHeight, windowWidth)
-    const windowMat = new THREE.MeshStandardMaterial({ color: 0xa8d8ea, metalness: 0.95, roughness: 0.05, transparent: true, opacity: 0.6 })
-    for (let i = 0; i < numWindows; i++) {
-      const winL = new THREE.Mesh(windowGeo, windowMat)
-      winL.position.set(-width / 2 - 0.04, height * 0.75, -depth / 2 + depth / (numWindows + 1) * (i + 1))
-      group.add(winL)
-      const winR = new THREE.Mesh(windowGeo, windowMat)
-      winR.position.set(width / 2 + 0.04, height * 0.75, -depth / 2 + depth / (numWindows + 1) * (i + 1))
-      group.add(winR)
-    }
+  // Apron
+  const apronGeo = new THREE.PlaneGeometry(width + 4, depth + 4)
+  const apronMat = new THREE.MeshStandardMaterial({ color: 0x6b6b6b, roughness: 0.98 })
+  const apron = new THREE.Mesh(apronGeo, apronMat)
+  apron.rotation.x = -Math.PI / 2
+  apron.position.set(0, 0.005, 0)
+  apron.receiveShadow = true
+  group.add(apron)
 
-    // Roof vents
-    const numVents = Math.max(1, Math.floor(width / 6))
-    for (let i = 0; i < numVents; i++) {
-      const ventGeo = new THREE.BoxGeometry(1.0, 0.8, 1.0)
-      const ventMat = new THREE.MeshStandardMaterial({ color: 0x5a5a5a, metalness: 0.4, roughness: 0.8 })
-      const vent = new THREE.Mesh(ventGeo, ventMat)
-      vent.position.set(-width / 2 + width / (numVents + 1) * (i + 1), height + 0.8, 0)
-      vent.castShadow = true
-      group.add(vent)
-    }
+  // Parking lines
+  const lineMat = new THREE.MeshBasicMaterial({ color: 0xffff00 })
+  for (let i = 0; i < numDoors; i++) {
+    const doorX = - (numDoors - 1) * doorWidth / 2 + (i * doorWidth)
+    const leftLineGeo = new THREE.PlaneGeometry(0.15, 4)
+    const leftLine = new THREE.Mesh(leftLineGeo, lineMat)
+    leftLine.rotation.x = -Math.PI / 2
+    leftLine.position.set(doorX - doorWidth / 2, 0.015, -depth / 2 - 4)
+    group.add(leftLine)
+    const rightLine = new THREE.Mesh(leftLineGeo, lineMat)
+    rightLine.rotation.x = -Math.PI / 2
+    rightLine.position.set(doorX + doorWidth / 2, 0.015, -depth / 2 - 4)
+    group.add(rightLine)
+  }
 
-    // Apron
-    const apronGeo = new THREE.PlaneGeometry(width + 4, depth + 4)
-    const apronMat = new THREE.MeshStandardMaterial({ color: 0x6b6b6b, roughness: 0.98 })
-    const apron = new THREE.Mesh(apronGeo, apronMat)
-    apron.rotation.x = -Math.PI / 2
-    apron.position.set(0, 0.005, 0)
-    apron.receiveShadow = true
-    group.add(apron)
+  // Signage and label
+  const signWidth = width * 0.5
+  const signGeo = new THREE.BoxGeometry(signWidth, 1.2, 0.12)
+  const signMat = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, metalness: 0.2, roughness: 0.7 })
+  const sign = new THREE.Mesh(signGeo, signMat)
+  sign.position.set(0, height - 1.0, -depth / 2 - 0.2)
+  group.add(sign)
 
-    // Parking lines
-    const lineMat = new THREE.MeshBasicMaterial({ color: 0xffff00 })
-    for (let i = 0; i < numDoors; i++) {
-      const doorX = - (numDoors - 1) * doorWidth / 2 + (i * doorWidth)
-      const leftLineGeo = new THREE.PlaneGeometry(0.15, 4)
-      const leftLine = new THREE.Mesh(leftLineGeo, lineMat)
-      leftLine.rotation.x = -Math.PI / 2
-      leftLine.position.set(doorX - doorWidth / 2, 0.015, -depth / 2 - 4)
-      group.add(leftLine)
-      const rightLine = new THREE.Mesh(leftLineGeo, lineMat)
-      rightLine.rotation.x = -Math.PI / 2
-      rightLine.position.set(doorX + doorWidth / 2, 0.015, -depth / 2 - 4)
-      group.add(rightLine)
-    }
-
-    // Signage and label
-    const signWidth = width * 0.5
-    const signGeo = new THREE.BoxGeometry(signWidth, 1.2, 0.12)
-    const signMat = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, metalness: 0.2, roughness: 0.7 })
-    const sign = new THREE.Mesh(signGeo, signMat)
-    sign.position.set(0, height - 1.0, -depth / 2 - 0.2)
-    group.add(sign)
-
-    const labelSprite = createTextSprite(`🏭 ${label ?? 'Warehouse'}`, { color: '#ffffff', fontSize: 48, scale: 0.01 })
-    labelSprite.position.set(0, height + 2.0, 0)
-    group.add(labelSprite)
+  const labelSprite = createTextSprite(`🏭 ${label ?? 'Warehouse'}`, { color: '#ffffff', fontSize: 48, scale: 0.01 })
+  labelSprite.position.set(0, height + 2.0, 0)
+  group.add(labelSprite)
 
   const loadSprite = createTextSprite(`${loadPercentage.toFixed(0)}% (${currentLoad}/${capacity} ${unitLabel})`, {
     fontSize: 38,
