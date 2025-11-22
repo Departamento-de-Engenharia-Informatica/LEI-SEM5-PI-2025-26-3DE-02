@@ -11,9 +11,11 @@ using Xunit;
 namespace Application.Tests.Resource;
 
 /// <summary>
+/// Testes funcionais de caixa opaca com SUT = aplicação
 /// Black-box functional integration tests with SUT = Application (Service + Repository + Database)
 /// Uses in-memory database to test the full application stack without external dependencies
 /// </summary>
+[Trait("SUT", "Aplicação")]
 public class ResourceApplicationTests : IAsyncLifetime
 {
     private ApplicationDbContext _context = null!;

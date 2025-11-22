@@ -25,6 +25,7 @@ namespace WebApi.Tests.Auth;
 /// Note: Google OAuth2 flow is tested through refresh token and logout endpoints
 /// as the full OAuth2 redirect flow requires browser interaction
 /// </summary>
+[Trait("SUT", "Sistema")]
 [Collection("Sequential")]
 public class AuthenticationSystemTests : IClassFixture<AuthenticationSystemTestsFixture>
 {

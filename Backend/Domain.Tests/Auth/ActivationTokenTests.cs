@@ -3,6 +3,12 @@ using Xunit;
 
 namespace Domain.Tests.Auth;
 
+/// <summary>
+/// Testes funcionais de caixa opaca com SUT = classe ActivationToken
+/// Black-box functional tests with SUT = Class (ActivationToken entity)
+/// </summary>
+
+[Trait("SUT", "Classe")]
 public class ActivationTokenTests
 {
     [Fact]

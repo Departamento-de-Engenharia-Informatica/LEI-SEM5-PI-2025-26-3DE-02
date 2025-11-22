@@ -141,5 +141,94 @@
       "dimensions": "Dimensions",
       "cargoConfiguration": "Cargo Configuration"
     }
+  },
+  "vesselVisit": {
+    "title": "Vessel Visit Management",
+    "description": "Monitor and manage all vessel visit operations",
+    "add": "Register Vessel Visit",
+    "searchPlaceholder": "Search by vessel name or IMO...",
+    "noRecords": "No vessel visits found",
+    "editTitle": "Edit Vessel Visit",
+    "createTitle": "Register Vessel Visit",
+    "editDescription": "Update vessel visit details",
+    "createDescription": "Enter details to register a new vessel visit",
+    "fields": {
+      "vessel": "Vessel",
+      "port": "Port",
+      "arrivalDate": "Arrival Date",
+      "departureDate": "Departure Date",
+      "status": "Status",
+      "berth": "Berth"
+    },
+    "table": {
+      "vessel": "Vessel",
+      "imo": "IMO Number",
+      "eta": "ETA",
+      "etd": "ETD",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "status": {
+      "SCHEDULED": "Scheduled",
+      "ARRIVED": "Arrived",
+      "DEPARTED": "Departed",
+      "CANCELLED": "Cancelled",
+      "COMPLETED": "Completed",
+      "IN_PROGRESS": "In Progress",
+      "PENDING": "Pending"
+    },
+    "actions": {
+      "manageCrew": "Manage Crew",
+      "manageManifests": "Manage Manifests",
+      "submit": "Submit for Review",
+      "review": "Review Visit"
+    },
+    "dialogs": {
+      "crewTitle": "Manage Crew Members",
+      "crewDescription": "Add or remove crew members for this visit",
+      "manifestTitle": "Manage Cargo Manifests",
+      "manifestDescription": "Upload and manage cargo manifests",
+      "decisionTitle": "Review Vessel Visit",
+      "decisionDescription": "Approve or reject this vessel visit"
+    }
+  },
+  "resource": {
+    "title": "Resource Management",
+    "description": "Manage port resources and equipment",
+    "add": "Add Resource",
+    "searchPlaceholder": "Search by name or type...",
+    "noRecords": "No resources found",
+    "editTitle": "Edit Resource",
+    "createTitle": "Add New Resource",
+    "editDescription": "Update resource details",
+    "createDescription": "Enter details for the new resource",
+    "fields": {
+      "name": "Name",
+      "type": "Type",
+      "status": "Status",
+      "capacity": "Capacity",
+      "location": "Location"
+    },
+    "table": {
+      "name": "Name",
+      "type": "Type",
+      "status": "Status",
+      "capacity": "Capacity",
+      "location": "Location",
+      "actions": "Actions"
+    },
+    "status": {
+      "AVAILABLE": "Available",
+      "IN_USE": "In Use",
+      "MAINTENANCE": "Maintenance",
+      "DECOMMISSIONED": "Decommissioned"
+    },
+    "types": {
+      "CRANE": "Crane",
+      "FORKLIFT": "Forklift",
+      "TRUCK": "Truck",
+      "TUG": "Tug Boat",
+      "PILOT_BOAT": "Pilot Boat"
+    }
   }
 }
