@@ -3,7 +3,7 @@ Description=LEI SEM5 PI Prolog Scheduling Service
 After=network.target
 
 [Service]
-WorkingDirectory=/var/www/lei-sem5-pi/SchedulingService
+WorkingDirectory=/var/www/lei-sem5-pi/Backend/SchedulingService
 # Run swipl with the server.pl file and execute the server(Port) goal.
 # Using port 8081 for the scheduling service.
 ExecStart=/usr/bin/swipl -s server.pl -g "server(8081)"
