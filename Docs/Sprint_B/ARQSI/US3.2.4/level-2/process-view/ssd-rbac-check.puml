@@ -1,0 +1,52 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 2 - Process View: Role-Based Access Control (US3.2.4)
+
+actor "System User" as User
+participant "SPA (Single Page App)" as SPA
+participant "API Gateway" as Gateway
+participant "Authorization Service" as AuthZ
+participant "Logging Service" as Logger
+
+activate User
+User -> SPA : Navigate to restricted page\n(e.g., '/admin/vessel-types/delete')
+    activate SPA
+    SPA -> SPA : Check user role from token claims
+    
+    alt User has required role (Frontend check)
+        SPA -> SPA : Render page
+        User -> SPA : Click 'Delete Vessel Type' button
+        SPA -> Gateway : DELETE /api/vessel-type/:id\n(with Access Token)
+            activate Gateway
+            Gateway -> AuthZ : Validate token and check permissions\n(role: Admin, action: Delete)
+                activate AuthZ
+                ref over AuthZ : \t\tlevel 3
+                
+                alt User authorized (Backend check)
+                    AuthZ --> Gateway : Authorized
+                    deactivate AuthZ
+                    Gateway -> Gateway : Execute delete operation
+                    Gateway --> SPA : 200 OK (Resource deleted)
+                deactivate Gateway
+                SPA --> User : Show success message
+                
+                else User not authorized (Backend check)
+                    AuthZ --> Gateway : Unauthorized
+                    deactivate AuthZ
+                    Gateway -> Logger : Log unauthorized attempt\n(user, action, timestamp)
+                    activate Logger
+                    deactivate Logger
+                    Gateway --> SPA : 403 Forbidden
+                deactivate Gateway
+                SPA --> User : Show "Access Denied" message
+                end
+    else User lacks required role (Frontend check)
+        SPA -> SPA : Redirect to "Access Denied" page
+        SPA --> User : Display "Not Authorized" page
+    end
+    deactivate SPA
+deactivate User
+@enduml

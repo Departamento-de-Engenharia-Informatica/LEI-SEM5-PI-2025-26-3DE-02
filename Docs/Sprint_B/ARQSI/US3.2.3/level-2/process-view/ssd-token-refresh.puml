@@ -1,0 +1,42 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 2 - Process View: Maintain Authenticated Session (US3.2.3)
+
+actor "System User" as User
+participant "SPA (Single Page App)" as SPA
+participant "API Gateway" as Gateway
+participant "Identity Service" as Identity
+participant "IAM Provider" as IAM
+
+activate User
+User -> SPA : Access page "Docks"
+    activate SPA
+    SPA -> Gateway : GET /api/docks (with expired Access Token)
+        activate Gateway
+        Gateway -> Gateway : Validate token (failed: expired)
+        Gateway --> SPA : 401 Unauthorized
+    deactivate Gateway
+
+    SPA -> Identity : POST /api/auth/refresh (with Refresh Token)
+        activate Identity
+        ref over Identity : \t\tlevel 3
+        Identity -> IAM : (Optional) Validate Refresh Token
+        activate IAM
+        IAM --> Identity : (Optional) OK
+        deactivate IAM
+        Identity --> SPA : 200 OK (with new Access Token)
+        deactivate Identity
+
+    SPA -> SPA : Store new Access Token
+    SPA -> Gateway : (Retry) GET /api/docks (with **new** Access Token)
+        activate Gateway
+        Gateway -> Gateway : Validate token (Success)
+        Gateway --> SPA : 200 OK (with Docks data)
+    deactivate Gateway
+    SPA --> User : Display Docks data
+    deactivate SPA
+deactivate User
+@enduml

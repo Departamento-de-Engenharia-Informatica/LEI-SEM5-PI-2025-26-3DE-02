@@ -7,15 +7,7 @@ using WebApi.Middleware;
 
 namespace WebApi.Tests.Auth;
 
-/// <summary>
-/// Testes unitários para o AuthenticationMiddleware
-/// User Story 3.2.1: Authentication & Authorization using external IAM provider
-/// 
-/// Tests middleware behavior for authentication requirements:
-/// - Unauthenticated users should be rejected
-/// - Valid tokens should allow access
-/// - Invalid/expired tokens should be rejected
-/// </summary>
+
 public class AuthenticationMiddlewareTests
 {
     private readonly Mock<ITokenService> _tokenServiceMock;
@@ -30,11 +22,6 @@ public class AuthenticationMiddlewareTests
         _nextMock = new Mock<RequestDelegate>();
         _middleware = new AuthenticationMiddleware(_nextMock.Object, _loggerMock.Object);
     }
-
-    /// <summary>
-    /// Testa que requisições sem token de autenticação são rejeitadas
-    /// Critério de Aceitação: Utilizadores não autenticados devem ser redirecionados para login
-    /// </summary>
     [Fact]
     public async Task InvokeAsync_WithoutAuthorizationHeader_ThrowsUnauthorized()
     {
@@ -51,10 +38,7 @@ public class AuthenticationMiddlewareTests
         _nextMock.Verify(next => next(It.IsAny<HttpContext>()), Times.Never);
     }
 
-    /// <summary>
-    /// Testa que requisições com token válido são permitidas
-    /// Critério de Aceitação: Após autenticação bem-sucedida, utilizador deve poder aceder ao sistema
-    /// </summary>
+
     [Fact]
     public async Task InvokeAsync_WithValidToken_CallsNextDelegate()
     {
@@ -86,10 +70,6 @@ public class AuthenticationMiddlewareTests
         Assert.Equal("LogisticsOperator", context.Items["Role"]);
     }
 
-    /// <summary>
-    /// Testa que requisições com token inválido são rejeitadas
-    /// Critério de Aceitação: Apenas tokens válidos devem ser aceites
-    /// </summary>
     [Fact]
     public async Task InvokeAsync_WithInvalidToken_ThrowsUnauthorized()
     {
@@ -116,10 +96,7 @@ public class AuthenticationMiddlewareTests
         _nextMock.Verify(next => next(It.IsAny<HttpContext>()), Times.Never);
     }
 
-    /// <summary>
-    /// Testa que requisições com token expirado são rejeitadas
-    /// Critério de Aceitação: Tokens expirados devem ser rejeitados por segurança
-    /// </summary>
+
     [Fact]
     public async Task InvokeAsync_WithExpiredToken_ThrowsUnauthorized()
     {
@@ -145,10 +122,7 @@ public class AuthenticationMiddlewareTests
         Assert.Contains("expired", exception.Message, StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>
-    /// Testa que endpoints marcados com [SkipAuthentication] não requerem autenticação
-    /// Critério de Aceitação: Login e callback endpoints devem ser públicos
-    /// </summary>
+
     [Fact]
     public async Task InvokeAsync_WithSkipAuthenticationAttribute_SkipsValidation()
     {
@@ -172,10 +146,7 @@ public class AuthenticationMiddlewareTests
         );
     }
 
-    /// <summary>
-    /// Testa que diferentes formatos de Bearer token são suportados
-    /// Critério de Aceitação: Compatibilidade com clientes HTTP padrão
-    /// </summary>
+
     [Theory]
     [InlineData("Bearer valid-token")]
     [InlineData("bearer valid-token")]
@@ -206,10 +177,7 @@ public class AuthenticationMiddlewareTests
         _tokenServiceMock.Verify(ts => ts.ValidateTokenAsync("valid-token"), Times.Once);
     }
 
-    /// <summary>
-    /// Testa que o middleware popula o HttpContext.Items com informações do utilizador
-    /// Critério de Aceitação: Controllers devem ter acesso aos dados do utilizador autenticado
-    /// </summary>
+
     [Fact]
     public async Task InvokeAsync_WithValidToken_PopulatesContextItems()
     {
@@ -239,10 +207,6 @@ public class AuthenticationMiddlewareTests
         Assert.Equal("Administrator", context.Items["Role"]);
     }
 
-    /// <summary>
-    /// Testa que tokens malformados são rejeitados
-    /// Critério de Aceitação: Segurança - rejeitar tokens inválidos
-    /// </summary>
     [Theory]
     [InlineData("")]
     [InlineData("   ")]

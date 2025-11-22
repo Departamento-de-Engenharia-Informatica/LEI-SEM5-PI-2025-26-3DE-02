@@ -1,0 +1,61 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 2 - Process View: Complete Activation via IAM (US3.2.6)
+
+actor "New User" as User
+participant "SPA" as SPA
+participant "Identity Service" as Identity
+participant "IAM Provider" as IAM
+
+activate User
+User -> SPA : Navigate to activation page\n(/activate?token=xyz)
+    activate SPA
+    SPA -> Identity : GET /api/auth/activation/validate?token=xyz
+        activate Identity
+        ref over Identity : \t\tlevel 3
+        
+        alt Token is valid and not expired
+            Identity --> SPA : 200 OK\n{ userId, email }
+            deactivate Identity
+            
+            SPA -> IAM : Redirect to Google OAuth\n(with activation token in state)
+            activate IAM
+            IAM -> User : Show Google login page
+            User -> IAM : Authenticate with Google
+            IAM --> SPA : Redirect with auth code\n(state includes activation token)
+            deactivate IAM
+            
+            SPA -> Identity : POST /api/auth/callback/google\n(auth code, activation token)
+                activate Identity
+                ref over Identity : \t\tlevel 3
+                
+                Identity -> IAM : Exchange auth code for user data
+                activate IAM
+                IAM --> Identity : { email, externalId, name }
+                deactivate IAM
+                
+                alt Authenticated email matches token email
+                    Identity -> Identity : Activate user\n(isActive = true)
+                    Identity --> SPA : 200 OK\n{ accessToken, refreshToken, user }
+                    deactivate Identity
+                    
+                    SPA -> SPA : Store tokens
+                    SPA --> User : Redirect to dashboard\n(role-based access granted)
+                    
+                else Email mismatch or other error
+                    Identity --> SPA : 403 Forbidden\n{ error: "Identity mismatch" }
+                    deactivate Identity
+                    SPA --> User : Show error page\n(prevent system access)
+                end
+                
+        else Token is expired or invalid
+            Identity --> SPA : 400 Bad Request\n{ error: "Invalid or expired token" }
+            deactivate Identity
+            SPA --> User : Show error message
+        end
+    deactivate SPA
+deactivate User
+@enduml

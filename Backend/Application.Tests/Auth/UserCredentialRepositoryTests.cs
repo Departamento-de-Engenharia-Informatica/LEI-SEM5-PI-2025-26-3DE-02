@@ -6,11 +6,6 @@ using Xunit;
 
 namespace Application.Tests.Auth;
 
-/// <summary>
-/// Testes funcionais de caixa opaca com SUT = agregado e 2 ou + camadas
-/// Black-box functional tests with SUT = Aggregate (Domain + Infrastructure layers)
-/// </summary>
-
 [Trait("SUT", "Agregado")]
 public class UserCredentialRepositoryTests : IAsyncLifetime
 {

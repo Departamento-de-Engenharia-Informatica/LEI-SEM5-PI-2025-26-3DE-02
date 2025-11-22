@@ -1,0 +1,27 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 1 - Process View: Maintain Authenticated Session (US3.2.3)
+
+actor "System User" as User
+participant "Port Management\nSystem" as System
+participant "IAM Provider" as IAM
+
+User -> System : Access a resource (e.g., 'View Docks')
+activate System
+
+System -> System : Validate Access Token (expired)
+
+System -> IAM : Request new tokens using Refresh Token
+activate IAM
+IAM --> System : Validate Refresh Token and issue new tokens
+deactivate IAM
+
+System -> System : Store new Access Token
+
+System --> User : Return requested resource (e.g., Docks data)
+deactivate System
+
+@enduml

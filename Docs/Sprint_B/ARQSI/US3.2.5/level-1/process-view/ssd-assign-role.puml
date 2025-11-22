@@ -1,0 +1,39 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 1 - Process View: Assign User Role (US3.2.5)
+
+actor "Administrator" as Admin
+participant "Port Management\nSystem" as System
+
+activate Admin
+Admin -> System : requests to manage user roles
+
+    activate System
+    System --> Admin : select operation (register or update)
+
+alt Register New User
+    Admin -> System : provides user details (email, name, role)
+    
+    System -> System : create user with assigned role\n(status: deactivated)
+    System -> System : send activation email
+    
+    System --> Admin : displays registration success\n(activation email sent)
+
+else Update Existing User Role
+    Admin -> System : provides search criteria
+    
+    System --> Admin : displays list of users
+    
+    Admin -> System : selects user and provides new role
+    
+    System -> System : update user role
+    
+    System --> Admin : displays update confirmation
+    deactivate System
+end
+
+deactivate Admin
+@enduml

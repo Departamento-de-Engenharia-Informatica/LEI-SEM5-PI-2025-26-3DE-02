@@ -5,11 +5,6 @@ using Xunit;
 
 namespace Application.Tests.Auth;
 
-/// <summary>
-/// Testes funcionais de caixa opaca com SUT = classe TokenService
-/// Black-box functional tests with SUT = Class (TokenService with mocked dependencies)
-/// </summary>
-
 [Trait("SUT", "Classe")]
 public class TokenServiceTests
 {
