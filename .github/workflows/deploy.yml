@@ -115,7 +115,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Ensure required repository secrets are set
+        shell: bash
         run: |
+          set -e
           missing=()
           if [ -z "${{ secrets.DB_CONN }}" ]; then missing+=(DB_CONN); fi
           if [ -z "${{ secrets.JWT_SECRET }}" ]; then missing+=(JWT_SECRET); fi
@@ -126,15 +128,17 @@ jobs:
             echo "ERROR: Missing required repository secrets: ${missing[*]}" >&2
             exit 1
           fi
+          echo "All required secrets present"
       - name: Build and Deploy (pull-only) with Docker Compose
+        shell: bash
         env:
           DOCKER_BUILDKIT: 0
           COMPOSE_DOCKER_CLI_BUILD: 0
           IMAGE_REPO_OWNER: departamento-de-engenharia-informatica
           IMAGE_TAG: latest
         run: |
-          set -eo pipefail
-
+          set -e
+          
           echo "Starting pull+deploy" > deployment.log
           echo "Writing .env from repository secrets" >> deployment.log
           {
@@ -158,6 +162,7 @@ jobs:
 
           echo "Deployment finished." >> deployment.log
       - name: Verify Deployment
+        shell: bash
         run: |
           docker compose ps >> deployment.log
           cat deployment.log
