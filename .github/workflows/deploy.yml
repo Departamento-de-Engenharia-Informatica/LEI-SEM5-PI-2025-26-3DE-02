@@ -20,6 +20,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Compute image repo owner (lowercase)
+        id: vars
+        run: |
+          echo "owner=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v2
       - name: Set up Docker Buildx
@@ -37,8 +41,8 @@ jobs:
           file: Backend/WebApi/Dockerfile
           push: true
           tags: |
-            ghcr.io/${{ toLower(github.repository_owner) }}/leisem5-backend:latest
-            ghcr.io/${{ toLower(github.repository_owner) }}/leisem5-backend:${{ github.sha }}
+            ghcr.io/${{ steps.vars.outputs.owner }}/leisem5-backend:latest
+            ghcr.io/${{ steps.vars.outputs.owner }}/leisem5-backend:${{ github.sha }}
           build-args: |
             VITE_API_BASE_URL=${{ secrets.PUBLIC_ORIGIN }}
             VITE_PROLOG_API_URL=${{ secrets.PUBLIC_ORIGIN_PROLOG }}
@@ -49,6 +53,10 @@ jobs:
     needs: build-and-push-backend
     steps:
       - uses: actions/checkout@v4
+      - name: Compute image repo owner (lowercase)
+        id: vars
+        run: |
+          echo "owner=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -65,8 +73,8 @@ jobs:
           file: ./Dockerfile
           push: true
           tags: |
-            ghcr.io/${{ toLower(github.repository_owner) }}/leisem5-frontend:latest
-            ghcr.io/${{ toLower(github.repository_owner) }}/leisem5-frontend:${{ github.sha }}
+            ghcr.io/${{ steps.vars.outputs.owner }}/leisem5-frontend:latest
+            ghcr.io/${{ steps.vars.outputs.owner }}/leisem5-frontend:${{ github.sha }}
 
   deploy:
     name: Deploy (self-hosted)
