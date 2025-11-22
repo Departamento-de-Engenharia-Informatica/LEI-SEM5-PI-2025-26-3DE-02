@@ -1,6 +1,7 @@
 ﻿import { UseFormReturn } from 'react-hook-form';
 import { FormInputField, FormSelectField } from '@/presentation/components/shared/FormFields';
 import { SchedulingValidationData } from '@/domain/scheduling/validation/schedulingValidation';
+import { useTranslation } from 'react-i18next';
 
 interface SchedulingFormFieldsProps {
   form: UseFormReturn<SchedulingValidationData>;
@@ -8,9 +9,11 @@ interface SchedulingFormFieldsProps {
 }
 
 export function SchedulingFormFields({ form, isSubmitting }: SchedulingFormFieldsProps) {
+  const { t } = useTranslation();
+  
   const algorithmOptions = [
-    { value: 'heuristic', label: 'Heuristic - Finds a good schedule efficiently' },
-    { value: 'optimal', label: 'Optimal - Finds the best possible schedule (slower)' },
+    { value: 'heuristic', label: t('scheduling.form.heuristic') },
+    { value: 'optimal', label: t('scheduling.form.optimal') },
   ];
 
   return (
@@ -18,21 +21,21 @@ export function SchedulingFormFields({ form, isSubmitting }: SchedulingFormField
       <FormInputField
         control={form.control}
         name="date"
-        label="Target Date"
+        label={t('scheduling.form.targetDate')}
         type="date"
         required
         disabled={isSubmitting}
-        placeholder="Select date"
+        placeholder={t('scheduling.form.selectDate')}
       />
 
       <FormSelectField
         control={form.control}
         name="algorithm"
-        label="Scheduling Algorithm"
+        label={t('scheduling.form.algorithm')}
         required
         disabled={isSubmitting}
         options={algorithmOptions}
-        placeholder="Select an algorithm"
+        placeholder={t('scheduling.form.selectAlgorithm')}
       />
     </div>
   );

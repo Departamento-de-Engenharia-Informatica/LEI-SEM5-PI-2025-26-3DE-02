@@ -13,6 +13,7 @@ import { CheckCircle, XCircle } from 'lucide-react';
 import { useQueryClient, useQuery } from '@tanstack/react-query';
 import { VesselVisit } from '@/domain/vessel-visit/entities/VesselVisit';
 import { vesselVisitContainer } from '@/infrastructure/vessel-visit/di/vesselVisitContainer';
+import { displayImo } from '@/presentation/utils/format';
 import { Label } from '@/presentation/components/ui/label';
 import { Textarea } from '@/presentation/components/ui/textarea';
 import { dockContainer } from '@/infrastructure/dock/di/dockContainer';
@@ -94,7 +95,7 @@ export function VesselVisitDecisionDialog({
 
       toast({
         title: '✅ Vessel visit approved',
-        description: `Vessel visit ${vesselVisit.imoNumber} has been approved.`,
+        description: `Vessel visit ${displayImo(vesselVisit.imoNumber)} has been approved.`,
         variant: 'default',
         duration: 2500,
         className: 'bg-green-50 border-green-200',
@@ -131,7 +132,7 @@ export function VesselVisitDecisionDialog({
 
       toast({
         title: '✅ Vessel visit rejected',
-        description: `Vessel visit ${vesselVisit.imoNumber} has been rejected.`,
+        description: `Vessel visit ${displayImo(vesselVisit.imoNumber)} has been rejected.`,
         variant: 'default',
         duration: 2500,
         className: 'bg-green-50 border-green-200',
@@ -168,7 +169,7 @@ export function VesselVisitDecisionDialog({
         <DialogHeader>
           <DialogTitle>Review Vessel Visit</DialogTitle>
           <DialogDescription>
-            Approve or reject vessel visit {vesselVisit.imoNumber}
+            Approve or reject vessel visit {displayImo(vesselVisit.imoNumber)}
           </DialogDescription>
         </DialogHeader>
 
@@ -177,7 +178,7 @@ export function VesselVisitDecisionDialog({
             <h4 className="text-sm font-medium mb-2">Vessel Visit Details</h4>
             <div className="space-y-1 text-sm">
               <div>
-                <span className="font-medium">IMO:</span> {vesselVisit.imoNumber}
+                <span className="font-medium">IMO:</span> {displayImo(vesselVisit.imoNumber)}
               </div>
               <div>
                 <span className="font-medium">Arrival:</span>{' '}

@@ -1,5 +1,6 @@
 ﻿import { Award } from 'lucide-react';
 import { EntityListHeader } from '@/presentation/components/shared/EntityListHeader';
+import { useTranslation } from 'react-i18next';
 
 interface QualificationListHeaderProps {
     searchQuery: string;
@@ -12,15 +13,17 @@ export function QualificationListHeader({
                                             onSearchChange,
                                             onAdd,
                                         }: QualificationListHeaderProps) {
+    const { t } = useTranslation();
+
     return (
         <EntityListHeader
-            title="Qualification Management"
-            description="Monitor and manage all qualification operations"
+            title={t('qualification.title')}
+            description={t('qualification.description')}
             searchQuery={searchQuery}
             onSearchChange={onSearchChange}
             onAdd={onAdd}
-            addButtonText="Register Qualification"
-            searchPlaceholder="Search by code or name..."
+            addButtonText={t('qualification.add')}
+            searchPlaceholder={t('qualification.searchPlaceholder')}
             icon={Award}
         />
     );

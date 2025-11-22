@@ -3,6 +3,7 @@ import { Button } from '@/presentation/components/ui/button';
 import { LoadingSpinner } from '@/presentation/components/ui/loading-spinner';
 import { useState } from 'react';
 import { toast } from '@/presentation/hooks/use-toast';
+import { displayImo } from '@/presentation/utils/format';
 import { Plus, Trash2 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { VesselVisit, ManifestType, CargoType } from '@/domain/vessel-visit/entities/VesselVisit';
@@ -159,7 +160,7 @@ export function ManageCargoManifestsDialog({
         <DialogHeader>
           <DialogTitle>Manage Cargo Manifests</DialogTitle>
           <DialogDescription>
-            Add or remove cargo manifests for vessel visit {vesselVisit.imoNumber}
+            Add or remove cargo manifests for vessel visit {displayImo(vesselVisit.imoNumber)}
           </DialogDescription>
         </DialogHeader>
 

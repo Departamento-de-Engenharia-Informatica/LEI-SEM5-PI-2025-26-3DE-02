@@ -45,6 +45,7 @@
 :- use_module(library(assoc)).
 :- use_module(library(ordsets)).
 :- use_module(library(pcre)).
+:- use_module(library(sort)).
 
 % Allow all origins (development convenience; tighten for production)
 :- set_setting(http:cors, [*]).
@@ -72,7 +73,7 @@ handle_schedule_heuristic(Request) :-
     memberchk(method(options), Request),
     !,
     cors_enable(Request, [methods([post, options])]),
-    reply_json(_{status:"ok"}, [status(204)]).
+    reply_json(_{status:"ok"}, [status(204), content_type('application/json; charset=utf-8')]).
 
 handle_schedule_heuristic(Request) :-
     cors_enable(Request, [methods([post])]),
@@ -81,7 +82,7 @@ handle_schedule_heuristic(Request) :-
         Error,
         (   format(user_error, '[ERROR] Unhandled exception: ~w~n', [Error]),
             reply_json(_{status: "error", message: "Internal server error. Check logs for details."},
-                       [status(500)])
+                       [status(500), content_type('application/json; charset=utf-8')])
         )
     ).
 
@@ -89,7 +90,7 @@ handle_schedule_optimal(Request) :-
     memberchk(method(options), Request),
     !,
     cors_enable(Request, [methods([post, options])]),
-    reply_json(_{status:"ok"}, [status(204)]).
+    reply_json(_{status:"ok"}, [status(204), content_type('application/json; charset=utf-8')]).
 
 handle_schedule_optimal(Request) :-
     cors_enable(Request, [methods([post])]),
@@ -98,7 +99,7 @@ handle_schedule_optimal(Request) :-
         Error,
         (   format(user_error, '[ERROR] Unhandled exception: ~w~n', [Error]),
             reply_json(_{status: "error", message: "Internal server error. Check logs for details."},
-                       [status(500)])
+                       [status(500), content_type('application/json; charset=utf-8')])
         )
     ).
 
@@ -108,7 +109,7 @@ handle_schedule_impl(Request, Algorithm) :-
     (   _{date: DateStr} :< JSONIn
     ->  true
     ;   % missing date -> reply error
-        reply_json(_{status:"error", message:"Missing 'date' field (YYYY-MM-DD)"}, [status(400)]),
+        reply_json(_{status:"error", message:"Missing 'date' field (YYYY-MM-DD)"}, [status(400), content_type('application/json; charset=utf-8')]),
         !
     ),
 
@@ -162,7 +163,7 @@ handle_schedule_impl(Request, Algorithm) :-
     ->  put_dict(_{mockData:true, mockSources:UniqueFallbacks}, ReplyBody, Reply)
     ;   put_dict(_{mockData:false, mockSources:[]}, ReplyBody, Reply)
     ),
-    reply_json(Reply),
+    reply_json(Reply, [content_type('application/json; charset=utf-8')]),
     % Cleanup any forwarded auth header and fallback markers for this request
     retractall(forwarded_auth(_)),
     retractall(fallback_used(_)),
@@ -175,11 +176,11 @@ handle_schedule_impl(Request, Algorithm) :-
 
 collect_blockers(VesselCount, DockCount, CraneCount, StaffCount, StorageCount, Blockers) :-
     findall(Reason, (
-        (VesselCount =:= 0, Reason = 'Sem navios aprovados para a data solicitada');
-        (DockCount =:= 0, Reason = 'Sem docas disponíveis');
-        (CraneCount =:= 0, Reason = 'Sem gruas ou recursos ativos');
-        (StaffCount =:= 0, Reason = 'Sem equipa qualificada disponível');
-        (StorageCount =:= 0, Reason = 'Sem áreas de armazenamento disponíveis')
+        (VesselCount =:= 0, Reason = 'nao existem visitas aprovadas para a data solicitada');
+        (DockCount =:= 0, Reason = 'nao existem docas disponiveis');
+        (CraneCount =:= 0, Reason = 'nao existem gruas ou recursos ativos');
+        (StaffCount =:= 0, Reason = 'nao existe equipa qualificada disponivel');
+        (StorageCount =:= 0, Reason = 'nao existem areas de armazenamento disponiveis')
     ), Blockers).
 
 join_reasons(List, Joined) :-
@@ -189,8 +190,12 @@ build_heuristic_response(DateStr, VesselCount, _DockCount, _CraneCount, _StaffCo
                        Blockers, Reply) :-
     (   VesselCount =:= 0
     ->  empty_schedule_message(Blockers, [], Message),
-        Tasks = []
+        Tasks = [],
+        Status = warning
     ;   format(user_error, '[INFO] Running heuristic scheduling algorithm (minimal window search)...~n', []),
+        % Start timing
+        get_time(StartTime),
+        
         % Obter dia da semana para verificação de disponibilidade de staff
         parse_time(DateStr, Stamp),
         format_time(atom(DayNumStr), '%u', Stamp), % Get day number (1=Monday, 7=Sunday)
@@ -205,8 +210,15 @@ build_heuristic_response(DateStr, VesselCount, _DockCount, _CraneCount, _StaffCo
         % Coletar todos os vessels
         findall(vessel(V, Arr, Dep, UC, LC, UH, LH, Dock), vessel(V, Arr, Dep, UC, LC, UH, LH, Dock), Vessels),
         
+        % Priorizar vessels com menor tempo de operação (SJF) e depois por ordem de chegada
+        predsort(compare_vessels_priority, Vessels, SortedVessels),
+        
         % Executar o novo scheduler que encontra a menor janela possível
-        schedule_all_vessels(Vessels, DayName, Results),
+        schedule_all_vessels(SortedVessels, DayName, Results),
+        
+        % End timing
+        get_time(EndTime),
+        ComputationTime is EndTime - StartTime,
         
         % Converter resultados para formato de Tasks
         findall(Task, (
@@ -232,7 +244,9 @@ build_heuristic_response(DateStr, VesselCount, _DockCount, _CraneCount, _StaffCo
             % Calcular atrasos (vessels que começaram depois do ETD desejado)
             findall(DelayInfo, (
                 member(Result, Results),
-                Result = alloc(VId, _, _, _, _, StartH, _),
+                (   Result = alloc(VId, _, _, _, _, StartH, _)
+                ;   Result = alloc_delayed(VId, _, _, _, _, StartH, _, _)
+                ),
                 vessel(VId, _, ETD, _, _, _, _, _),
                 StartH > ETD,
                 Delay is StartH - ETD,
@@ -240,28 +254,53 @@ build_heuristic_response(DateStr, VesselCount, _DockCount, _CraneCount, _StaffCo
             ), DelayedVessels),
             length(DelayedVessels, DelayCount),
             
+            % Calculate total delay
+            findall(D, member(_-D, DelayedVessels), Delays),
+            sum_list(Delays, TotalDelayRaw),
+            TotalDelay is round(TotalDelayRaw),
+            
+            % Coletar sugestões de atraso
+            findall(Suggestion, (
+                member(alloc_delayed(_, _, _, _, _, _, _, Suggestion), Results)
+            ), Suggestions),
+            sort(Suggestions, UniqueSuggestions), % Remove duplicates
+            
             (   ErrorMessages \= []
             ->  length(ErrorMessages, ErrorCount),
-                format(atom(Base), 'Heuristic plan with ~w operations (~w vessels not scheduled).',
-                       [TaskCount, ErrorCount])
+                format(atom(Base), 'Heuristic plan with ~w operations (~w vessels not scheduled). Computation time: ~3fs.',
+                       [TaskCount, ErrorCount, ComputationTime])
             ;   DelayCount > 0
-            ->  format(atom(Base), 'Heuristic plan with ~w operations (~w vessels scheduled with delays after desired departure).',
-                       [TaskCount, DelayCount])
-            ;   format(atom(Base), 'Heuristic plan with ~w operations (minimal window for each vessel, all on time).',
-                       [TaskCount])
+            ->  (   UniqueSuggestions \= []
+                ->  atomic_list_concat(UniqueSuggestions, ' ', SuggestionText),
+                    format(atom(Base), 'Heuristic plan with ~w operations (~w vessels scheduled with delays). Total Delay: ~w hours. ~w Computation time: ~3fs.',
+                           [TaskCount, DelayCount, TotalDelay, SuggestionText, ComputationTime])
+                ;   format(atom(Base), 'Heuristic plan with ~w operations (~w vessels scheduled with delays after desired departure). Total Delay: ~w hours. Computation time: ~3fs.',
+                           [TaskCount, DelayCount, TotalDelay, ComputationTime])
+                )
+            ;   format(atom(Base), 'Heuristic plan with ~w operations (minimal window for each vessel, all on time). Computation time: ~3fs.',
+                       [TaskCount, ComputationTime])
             ),
             append_message_notes(Base, Blockers, ErrorMessages, FinalMessage)
         ),
         Message = FinalMessage
     ),
-    Reply = _{status: "ok", message: Message, result: Tasks}.
+    % Determine response status: warning when no tasks were produced
+    (   var(Status)
+    ->  (   Tasks = [] -> RespStatus = warning ; RespStatus = ok )
+    ;   RespStatus = Status
+    ),
+    Reply = _{status: RespStatus, message: Message, result: Tasks}.
 
 build_optimal_response(DateStr, VesselCount, _DockCount, _CraneCount, _StaffCount, _StorageCount,
                        Blockers, Reply) :-
     (   VesselCount =:= 0
     ->  empty_schedule_message(Blockers, [], Message),
-        Tasks = []
+        Tasks = [],
+        Status = warning
     ;   format(user_error, '[INFO] Running optimal scheduling algorithm (permutation)...~n', []),
+        % Start timing
+        get_time(StartTime),
+        
         % Obter dia da semana para verificação de disponibilidade de staff
         parse_time(DateStr, Stamp),
         format_time(atom(DayNumStr), '%u', Stamp), % Get day number (1=Monday, 7=Sunday)
@@ -275,7 +314,11 @@ build_optimal_response(DateStr, VesselCount, _DockCount, _CraneCount, _StaffCoun
         
         % Executar o scheduler optimal
         (   find_optimal_schedule(DayName, OptimalAllocations, MinDelay)
-        ->  format(user_error, '[INFO] Optimal schedule found with total delay: ~w~n', [MinDelay]),
+        ->  % End timing
+            get_time(EndTime),
+            ComputationTime is EndTime - StartTime,
+            
+            format(user_error, '[INFO] Optimal schedule found with total delay: ~w~n', [MinDelay]),
             % Converter resultados para formato de Tasks
             findall(Task, (
                 member(Result, OptimalAllocations),
@@ -283,14 +326,24 @@ build_optimal_response(DateStr, VesselCount, _DockCount, _CraneCount, _StaffCoun
             ), Tasks),
             
             length(Tasks, TaskCount),
-            format(atom(BaseMessage), 'Optimal plan generated with ~w operations. Total Delay: ~w hours.', [TaskCount, MinDelay]),
+            (   MinDelay > 0
+            ->  % Analyze what caused the delay
+                analyze_optimal_delay_cause(DayName, OptimalAllocations, Suggestion),
+                format(atom(BaseMessage), 'Optimal plan generated with ~w operations. Total Delay: ~w hours. ~w Computation time: ~3fs.', [TaskCount, MinDelay, Suggestion, ComputationTime])
+            ;   format(atom(BaseMessage), 'Optimal plan generated with ~w operations. Total Delay: ~w hours. Computation time: ~3fs.', [TaskCount, MinDelay, ComputationTime])
+            ),
             append_message_notes(BaseMessage, Blockers, [], Message)
         ;   % Falha
             Message = 'Could not find an optimal schedule (possibly due to resource constraints).',
             Tasks = []
         )
     ),
-    Reply = _{status: "ok", message: Message, result: Tasks}.
+    % Determine response status: warning when no tasks were produced
+    (   var(Status)
+    ->  (   Tasks = [] -> RespStatus = warning ; RespStatus = ok )
+    ;   RespStatus = Status
+    ),
+    Reply = _{status: RespStatus, message: Message, result: Tasks}.
 
 append_message_notes(Base, Blockers, Issues, Message) :-
     note_text('Recursos limitados', Blockers, BlockerText),
@@ -311,11 +364,11 @@ note_text(Label, Items, Text) :-
 empty_schedule_message(Blockers, Issues, Message) :-
     (   Blockers \= []
     ->  join_reasons(Blockers, Joined),
-        format(atom(Message), 'Não foi possível gerar o plano atual: ~w.', [Joined])
+        format(atom(Message), 'Nao foi possivel gerar o plano atual: ~w.', [Joined])
     ;   Issues \= []
     ->  join_reasons(Issues, JoinedIssues),
-        format(atom(Message), 'Não foi possível gerar o plano atual: ~w.', [JoinedIssues])
-    ;   Message = 'Não existem visitas aprovadas para a data solicitada.'
+        format(atom(Message), 'Nao foi possivel gerar o plano atual: ~w.', [JoinedIssues])
+    ;   Message = 'Nao existem visitas aprovadas para a data solicitada.'
     ).
 
 % Converter resultado do scheduler (alloc ou message) em Task
@@ -347,10 +400,114 @@ result_to_task(DateStr, alloc(VesselId, DockId, CraneId, StaffId, StorageId, Sta
         dock: DockId,
         crane: CraneId,
         staff: [StaffId],
-        storageArea: StorageLabel
+        storageArea: StorageLabel,
+        warning: null
+    }.
+
+% Converter resultado do scheduler (alloc_delayed) em Task
+result_to_task(DateStr, alloc_delayed(VesselId, DockId, CraneId, StaffId, StorageId, StartH, EndH, Suggestion), Task) :-
+    % Converter horas em timestamps ISO 8601
+    format(atom(MidnightIso), "~wT00:00:00Z", [DateStr]),
+    parse_time(MidnightIso, MidnightStamp),
+    StartStamp is MidnightStamp + (StartH * 3600),
+    EndStamp is MidnightStamp + (EndH * 3600),
+    format_time(atom(Start), '%FT%T%:z', StartStamp),
+    format_time(atom(End), '%FT%T%:z', EndStamp),
+    
+    % Usar storage area alocada, com fallback para lookup
+    (   StorageId \= 'STORAGE-DEFAULT'
+    ->  (   available_storage(StorageId, Location)
+        ->  StorageLabel = Location
+        ;   atom_string(StorageId, StorageLabel)
+        )
+    ;   (   available_storage(_AnyStorage, Location)
+        ->  StorageLabel = Location
+        ;   StorageLabel = "General Storage"
+        )
+    ),
+    
+    Task = _{
+        vesselId: VesselId,
+        start: Start,
+        end: End,
+        dock: DockId,
+        crane: CraneId,
+        staff: [StaffId],
+        storageArea: StorageLabel,
+        warning: Suggestion
     }.
 % message(...) não gera Task, é apenas ignorado aqui
 result_to_task(_DateStr, message(_Reason, _VesselId), _Task) :- fail.
+
+% Analyze what caused delays in the optimal schedule
+% This examines the schedule to determine which resource type was the bottleneck
+analyze_optimal_delay_cause(Day, Allocations, Suggestion) :-
+    % Get all vessel allocations with their timings
+    findall(alloc(VId, DockId, CraneId, StaffId, StorageId, Start, End),
+            member(alloc(VId, DockId, CraneId, StaffId, StorageId, Start, End), Allocations),
+            VesselAllocs),
+    
+    % For each delayed vessel, analyze what resource constraint likely caused it
+    findall(ResourceType, (
+        member(alloc(VesselId, DockId, CraneId, StaffId, _StorageId, ActualStart, ActualEnd), VesselAllocs),
+        vessel(VesselId, ETA, _, _, _, _, _, _),
+        ActualStart > ETA,  % This vessel was delayed
+        
+        % Check which resources were unavailable at ETA
+        % Check if dock was available at ETA
+        End is ETA + (ActualEnd - ActualStart),
+        (   \+ check_dock_available(DockId, ETA, End, Allocations)
+        ->  ResourceType = dock
+        ;   % Check if any crane was available at ETA
+            findall(C, (
+                available_crane(C, _, _, _),
+                check_crane_available(C, ETA, End, Allocations)
+            ), AvailableCranes),
+            (   AvailableCranes == []
+            ->  ResourceType = crane
+            ;   % Check if any qualified staff was available at ETA
+                available_crane(CraneId, _, ReqQuals, _),
+                findall(S, (
+                    available_staff(S, _, StaffQuals, StaffWindows),
+                    staff_has_qualifications(StaffQuals, ReqQuals),
+                    staff_within_availability_window(ETA, End, Day, StaffWindows),
+                    check_staff_available(S, ETA, End, Allocations)
+                ), AvailableStaff),
+                (   AvailableStaff == []
+                ->  ResourceType = staff
+                ;   ResourceType = unknown
+                )
+            )
+        )
+    ), ResourceTypes),
+    
+    % Determine most common bottleneck
+    (   ResourceTypes == []
+    ->  Suggestion = "Consider increasing resource availability to reduce total delay."
+    ;   % Count each resource type
+        count_resource_types(ResourceTypes, dock, DockCount),
+        count_resource_types(ResourceTypes, crane, CraneCount),
+        count_resource_types(ResourceTypes, staff, StaffCount),
+        
+        % Generate specific suggestion based on most common bottleneck
+        (   CraneCount > 0, CraneCount >= DockCount, CraneCount >= StaffCount
+        ->  Suggestion = "All cranes were occupied. Consider adding more cranes."
+        ;   StaffCount > 0, StaffCount >= DockCount, StaffCount >= CraneCount
+        ->  Suggestion = "All qualified staff were occupied. Consider adding more staff."
+        ;   DockCount > 0
+        ->  Suggestion = "Assigned docks were occupied. Consider adding more docks or reassigning."
+        ;   Suggestion = "Consider increasing resource availability to reduce total delay."
+        )
+    ).
+
+% Helper predicate to count occurrences of a resource type
+count_resource_types([], _, 0).
+count_resource_types([Type|Rest], Type, Count) :-
+    !,
+    count_resource_types(Rest, Type, RestCount),
+    Count is RestCount + 1.
+count_resource_types([_|Rest], Type, Count) :-
+    count_resource_types(Rest, Type, Count).
 
 % helper to build message string (simple wrapper)
 format_time_string(Format, Args, S) :-
@@ -396,6 +553,28 @@ http_get_with_auth(URL, JSON, Code) :-
         http_get(URL, JSON, [request_header('Authorization'=Bearer), json_object(dict), status_code(Code)])
     ).
 
+% Comparador para ordenar vessels por prioridade:
+% 1. Menor hora de chegada (Arrival Time) - First Come First Served
+% 2. Menor hora de partida (Desired Departure) - Earliest Deadline First (para desempate de chegada)
+% 3. Menor duração estimada (Total Containers) - Shortest Job First (para desempate de deadline)
+% 4. ID do vessel (desempate final)
+compare_vessels_priority(Order, vessel(V1, Arr1, Dep1, UC1, LC1, _, _, _), vessel(V2, Arr2, Dep2, UC2, LC2, _, _, _)) :-
+    compare(ArrOrder, Arr1, Arr2),
+    (   ArrOrder == (=)
+    ->  compare(DepOrder, Dep1, Dep2),
+        (   DepOrder == (=)
+        ->  Dur1 is UC1 + LC1,
+            Dur2 is UC2 + LC2,
+            compare(DurOrder, Dur1, Dur2),
+            (   DurOrder == (=)
+            ->  compare(Order, V1, V2)
+            ;   Order = DurOrder
+            )
+        ;   Order = DepOrder
+        )
+    ;   Order = ArrOrder
+    ).
+
 % Helper to extract Authorization header from Request using several methods.
 % Succeeds with AuthHeader when found, fails otherwise.
 extract_auth_header(Request, AuthHeader) :-
@@ -414,7 +593,7 @@ extract_auth_header(Request, AuthHeader) :-
 handle_health(Request) :-
     cors_enable(Request, [methods([get, options])]),
     % Allow cross-origin requests for health check
-    reply_json(_{status: "ok", service: "Planning & Scheduling Module", version: "1.0"}).
+    reply_json(_{status: "ok", service: "Planning & Scheduling Module", version: "1.0"}, [content_type('application/json; charset=utf-8')]).
 
 % Fetch approved vessel visits and assert vessel/5 facts
 fetch_and_assert_vessels(DateStr, Count) :-
@@ -787,7 +966,7 @@ visit_identifier(VisitDict, IdAtom) :-
     ; Imo = ""
     ),
     % Use visit ID as primary identifier to handle multiple visits for same vessel
-    ( IdVal \= 0 -> format(atom(IdAtom), 'IMO ~w', [Imo]) ; IdAtom = Imo ).
+    ( IdVal \= 0 -> format(atom(IdAtom), '~w', [Imo]) ; IdAtom = Imo ).
 
 visit_to_vessel_fact(VisitDict, DateStr, vessel(IdAtom, ArrivalH, DepartureH, UnloadContainers, LoadContainers, UnloadHours, LoadHours, AssignedDockId)) :-
     % extract fields with tolerant key names (try várias variantes comuns)
@@ -800,7 +979,7 @@ visit_to_vessel_fact(VisitDict, DateStr, vessel(IdAtom, ArrivalH, DepartureH, Un
     ; DockId = 0
     ),
     (   DockId > 0
-    ->  format(atom(AssignedDockId), 'DOCK-~w', [DockId])
+    ->  format(atom(AssignedDockId), '~w', [DockId])
     ;   AssignedDockId = "DOCK-1"  % Fallback
     ),
     ( get_dict(estimatedArrival, VisitDict, EA)
@@ -826,9 +1005,13 @@ visit_to_vessel_fact(VisitDict, DateStr, vessel(IdAtom, ArrivalH, DepartureH, Un
     HoursA is (EAStamp - StartStamp) / 3600,
     HoursD is (EDStamp - StartStamp) / 3600,
     ArrivalHFloat is max(0, HoursA),
-    DepartureHFloat is max(ArrivalHFloat + 2, HoursD),
-    ArrivalH is round(ArrivalHFloat),
-    DepartureH is round(DepartureHFloat),
+    % Use actual departure time, ensuring it's not before arrival
+    DepartureHFloat is max(ArrivalHFloat, HoursD),
+    
+    % Use ceiling for arrival (must arrive before start) and floor for departure (must depart after end)
+    % This ensures we don't schedule outside the [Arrival, Departure] window
+    ArrivalH is ceiling(ArrivalHFloat),
+    DepartureH is floor(DepartureHFloat),
 
     % Extract cargo manifests and compute container counts
     ( get_dict(cargoManifests, VisitDict, Manifests)

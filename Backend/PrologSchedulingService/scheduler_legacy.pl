@@ -59,10 +59,43 @@ find_optimal_schedule(_, OptimalAllocations, MinDelay) :-
     MinDelay < 1000000.
 
 update_best_solution(Allocations, TotalDelay) :-
-    shortest_delay(_, CurrentMin),
-    TotalDelay < CurrentMin,
-    retract(shortest_delay(_,_)),
-    asserta(shortest_delay(Allocations, TotalDelay)).
+    shortest_delay(CurrentAlloc, CurrentMin),
+    (   TotalDelay < CurrentMin
+    ->  retract(shortest_delay(_,_)),
+        asserta(shortest_delay(Allocations, TotalDelay))
+    ;   TotalDelay == CurrentMin,
+        prefer_alloc_by_deadline(Allocations, CurrentAlloc)
+    ->  retract(shortest_delay(_,_)),
+        asserta(shortest_delay(Allocations, TotalDelay))
+    ;   true
+    ).
+
+% Extract the scheduled sequence of vessel ids from Allocations.
+% Allocations contain entries like alloc(VesselId, ...). We ignore resource markers (dock, crane, staff, storage).
+is_vessel_alloc(alloc(V,_,_,_,_,_,_)) :- 
+    \+ member(V, [dock, crane, staff, storage]).
+
+extract_seq_from_alloc(Alloc, Seq) :-
+    findall(V, (member(A, Alloc), is_vessel_alloc(A), A = alloc(V,_,_,_,_,_,_)), Vs),
+    reverse(Vs, Seq).  % reverse because Alloc accumulates newest first
+
+% Prefer a new allocation over current when tie on TotalDelay:
+% lexicographic comparison of sequences: at first differing position, if the two vessels
+% have the same arrival time, prefer the one whose desired departure is earlier.
+prefer_alloc_by_deadline(NewAlloc, CurrAlloc) :-
+    extract_seq_from_alloc(NewAlloc, NewSeq),
+    extract_seq_from_alloc(CurrAlloc, CurrSeq),
+    prefer_sequence_by_deadline(NewSeq, CurrSeq).
+
+prefer_sequence_by_deadline([A|_],[B|_]) :-
+    A \= B,
+    vessel(A, Arr, DepA, _, _, _, _, _),
+    vessel(B, Arr, DepB, _, _, _, _, _),
+    DepA < DepB, !.
+prefer_sequence_by_deadline([A|As],[B|Bs]) :-
+    A == B,
+    prefer_sequence_by_deadline(As, Bs).
+% If sequences exhausted or no applicable rule, fail (do not prefer).
 
 % Schedule a sequence of vessels
 % schedule_sequence(Vessels, Day, CurrentAllocations, CurrentDelay, FinalAllocations, FinalDelay)

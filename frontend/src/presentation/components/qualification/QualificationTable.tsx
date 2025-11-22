@@ -1,5 +1,6 @@
 ﻿import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/presentation/components/ui/table';
 import { Qualification } from '@/modules/qualification';
+import { useTranslation } from 'react-i18next';
 
 interface QualificationTableProps {
   qualifications: Qualification[];
@@ -7,6 +8,7 @@ interface QualificationTableProps {
 }
 
 export function QualificationTable({ qualifications, onRowClick }: QualificationTableProps) {
+  const { t } = useTranslation();
   const timeOptions: Intl.DateTimeFormatOptions = {
     day: '2-digit',
     month: '2-digit',
@@ -23,7 +25,7 @@ export function QualificationTable({ qualifications, onRowClick }: Qualification
           <TableBody>
             <TableRow>
               <TableCell colSpan={4} className="text-center text-muted-foreground">
-                No qualifications found
+                {t('qualification.noRecords')}
               </TableCell>
             </TableRow>
           </TableBody>
@@ -52,13 +54,14 @@ export function QualificationTable({ qualifications, onRowClick }: Qualification
 }
 
 function QualificationTableHeader() {
+  const { t } = useTranslation();
   return (
     <TableHeader>
       <TableRow>
-        <TableHead>Name</TableHead>
-        <TableHead>Code</TableHead>
-        <TableHead>Created At</TableHead>
-        <TableHead>Updated At</TableHead>
+        <TableHead>{t('qualification.table.name')}</TableHead>
+        <TableHead>{t('qualification.table.code')}</TableHead>
+        <TableHead>{t('qualification.table.createdAt')}</TableHead>
+        <TableHead>{t('qualification.table.updatedAt')}</TableHead>
       </TableRow>
     </TableHeader>
   );

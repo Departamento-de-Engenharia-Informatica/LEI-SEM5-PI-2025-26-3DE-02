@@ -146,4 +146,242 @@
       "cargoConfiguration": "Configuração de Carga"
     }
   }
+  ,
+  "storageArea": {
+    "title": "Gestão de Áreas de Armazenamento",
+    "description": "Monitorizar e gerir todas as operações de áreas de armazenamento",
+    "add": "Registar Área de Armazenamento",
+    "searchPlaceholder": "Pesquisar por tipo ou localização..."
+  },
+  "staffMember": {
+    "title": "Gestão de Membros da Equipa",
+    "description": "Monitorizar e gerir todas as operações dos membros da equipa",
+    "add": "Registar Membro da Equipa",
+    "searchPlaceholder": "Pesquisar por id, nome, estado e qualificações..."
+  },
+  "qualification": {
+    "title": "Gestão de Qualificações",
+    "description": "Monitorizar e gerir todas as operações de qualificações",
+    "add": "Registar Qualificação",
+    "searchPlaceholder": "Pesquisar por código ou nome...",
+    "noRecords": "Nenhuma qualificação encontrada",
+    "form": {
+      "createTitle": "Criar Qualificação",
+      "editTitle": "Editar Qualificação",
+      "createDescription": "Introduza detalhes para registar uma nova qualificação",
+      "editDescription": "Atualizar detalhes da qualificação",
+      "fields": {
+        "code": "Código",
+        "name": "Nome"
+      }
+    },
+    "table": {
+      "name": "Nome",
+      "code": "Código",
+      "createdAt": "Criado Em",
+      "updatedAt": "Atualizado Em"
+    }
+  },
+  "storageArea": {
+    "title": "Gestão de Áreas de Armazenamento",
+    "description": "Monitorizar e gerir todas as operações de áreas de armazenamento",
+    "add": "Registar Área de Armazenamento",
+    "searchPlaceholder": "Pesquisar por tipo ou localização...",
+    "noRecords": "Nenhuma área de armazenamento encontrada",
+    "form": {
+      "createTitle": "Criar Área de Armazenamento",
+      "editTitle": "Editar Área de Armazenamento",
+      "createDescription": "Introduza detalhes para registar uma nova área de armazenamento",
+      "editDescription": "Atualizar detalhes da área de armazenamento",
+      "sections": {
+        "basicInfo": "Informação Básica",
+        "capacity": "Capacidade",
+        "dockAssociation": "Associação de Docas"
+      },
+      "fields": {
+        "type": "Tipo de Área de Armazenamento",
+        "location": "Localização",
+        "maxCapacity": "Capacidade Máxima (TEU)",
+        "currentOccupancy": "Ocupação Atual (TEU)",
+        "servesAllDocks": "Serve Todas as Docas",
+        "associatedDocksDistances": "Docas Associadas e Distâncias",
+        "distance": "Distância (m)"
+      },
+      "typeOptions": {
+        "yard": "Pátio",
+        "warehouse": "Armazém"
+      },
+      "placeholders": {
+        "location": "Insira a localização da área de armazenamento"
+      },
+      "descriptions": {
+        "servesAllDocks": "Se ativado, esta área de armazenamento pode servir todas as docas do porto"
+      },
+      "loadingDocks": "A carregar docas...",
+      "allDocksSelected": "Todas as docas selecionadas",
+      "selectDocks": "Selecionar docas associadas",
+      "searchDocksPlaceholder": "Pesquisar docas...",
+      "noDocksFound": "Nenhuma doca encontrada."
+    },
+    "table": {
+      "type": "Tipo",
+      "location": "Localização",
+      "maxCapacity": "Capacidade Máxima (TEU)",
+      "currentOccupancy": "Ocupação Atual (TEU)",
+      "occupancyRate": "Taxa de Ocupação",
+      "servesAllDocks": "Serve Todas as Docas",
+      "associatedDocks": "Docas Associadas",
+      "allDocks": "Todas as Docas"
+    }
+  },
+  "staffMember": {
+    "title": "Gestão de Membros da Equipa",
+    "description": "Monitorizar e gerir todas as operações dos membros da equipa",
+    "add": "Registar Membro da Equipa",
+    "searchPlaceholder": "Pesquisar por id, nome, estado e qualificações...",
+    "noRecords": "Nenhum membro da equipa encontrado",
+    "form": {
+      "createTitle": "Criar Membro da Equipa",
+      "editTitle": "Editar Membro da Equipa",
+      "createDescription": "Introduza detalhes para registar um novo membro da equipa",
+      "editDescription": "Atualizar detalhes do membro da equipa",
+      "sections": {
+        "generalInfo": "Informação Geral",
+        "workingTime": "Horário de Trabalho",
+        "qualifications": "Qualificações"
+      },
+      "fields": {
+        "id": "Número Mecanográfico (ID)",
+        "shortName": "Nome Curto",
+        "email": "Email",
+        "phone": "Número de Telefone",
+        "daysOfWeek": "Dias da Semana",
+        "startHour": "Hora de Início",
+        "endHour": "Hora de Fim"
+      },
+      "daysShort": {
+        "0": "Domingo",
+        "1": "Segunda",
+        "2": "Terça",
+        "3": "Quarta",
+        "4": "Quinta",
+        "5": "Sexta",
+        "6": "Sábado"
+      },
+      "loadingQualifications": "A carregar qualificações...",
+      "noQualificationsAvailable": "Nenhuma qualificação disponível",
+      "selectQualification": "Selecionar uma Qualificação",
+      "searchQualificationPlaceholder": "Pesquisar por código ou nome...",
+      "noQualificationFound": "Nenhuma qualificação encontrada.",
+      "noQualificationsSelected": "Nenhuma qualificação selecionada"
+    },
+    "table": {
+      "id": "ID",
+      "shortName": "Nome Curto",
+      "email": "Email",
+      "phone": "Telefone",
+      "qualifications": "Qualificações",
+      "daysOfWeek": "Dias da Semana",
+      "workingHours": "Horário de Trabalho",
+      "status": "Estado",
+      "actions": "Ações"
+    },
+    "days": {
+      "sunday": "Domingo",
+      "monday": "Segunda",
+      "tuesday": "Terça",
+      "wednesday": "Quarta",
+      "thursday": "Quinta",
+      "friday": "Sexta",
+      "saturday": "Sábado"
+    },
+    "status": {
+      "available": "DISPONÍVEL",
+      "unavailable": "INDISPONÍVEL"
+    },
+    "actions": {
+      "activate": "Ativar",
+      "deactivate": "Desativar"
+    }
+  },
+  "scheduling": {
+    "title": "Agendamento Diário",
+    "description": "Calcular e visualizar o agendamento diário das operações dos navios",
+    "calculateButton": "Calcular Agendamento",
+    "calculating": "A calcular...",
+    "form": {
+      "targetDate": "Data Alvo",
+      "selectDate": "Selecionar data",
+      "algorithm": "Algoritmo de Agendamento",
+      "selectAlgorithm": "Selecionar um algoritmo",
+      "heuristic": "Heurístico - Encontra um bom agendamento de forma eficiente",
+      "optimal": "Ótimo - Encontra o melhor agendamento possível (mais lento)"
+    },
+    "status": {
+      "success": "Agendamento Calculado com Sucesso",
+      "statusLabel": "Estado do Agendamento",
+      "tasksGenerated": "Gerada {{count}} tarefa agendada",
+      "tasksGenerated_other": "Geradas {{count}} tarefas agendadas"
+    },
+    "algorithm": {
+      "optimal": "Algoritmo Ótimo",
+      "heuristic": "Algoritmo Heurístico",
+      "current": "Agendamento Atual",
+      "default": "Algoritmo Padrão"
+    },
+    "mockData": {
+      "warning": "Aviso de Dados de Teste",
+      "message": "Alguns dados estão a usar valores de teste/fallback: <strong>{{sources}}</strong>",
+      "detail": "Estes recursos podem não ter dados na base de dados ou a API retornou resultados vazios."
+    },
+    "tabs": {
+      "summary": "Tabela Resumo",
+      "timeline": "Vista Cronológica"
+    },
+    "timeline": {
+      "dockLabel": "Doca",
+      "craneLabel": "Grua",
+      "tooltip": "{{vessel}} em {{dock}}\nGrua: {{crane}} | Armazenamento: {{storage}}\n{{start}} - {{end}}\nDuração: {{minutes}} minutos",
+      "noSchedules": "Sem agendamentos para mostrar. Gere um agendamento para ver a cronologia."
+    },
+    "table": {
+      "title": "Resultados do Agendamento - Tabela Resumo",
+      "vesselId": "ID do Navio",
+      "startTime": "Hora de Início",
+      "endTime": "Hora de Fim",
+      "duration": "Duração",
+      "dock": "Doca",
+      "crane": "Grua",
+      "storage": "Armazenamento",
+      "staff": "Pessoal",
+      "noTasks": "Não foram encontradas tarefas agendadas para esta data"
+    },
+    "loading": "A calcular agendamento...",
+    "error": {
+      "title": "Erro ao Calcular Agendamento",
+      "infeasible": "Agendamento Não Viável",
+      "infeasibleMessage": "O agendamento não pôde ser calculado devido a restrições:",
+      "reasons": {
+        "resources": "Recursos insuficientes (gruas, equipamento)",
+        "staff": "Falta de membros de pessoal disponíveis",
+        "conflicts": "Conflitos de agendamento de navios",
+        "capacity": "Limitações de capacidade do porto"
+      },
+      "reviewMessage": "Por favor, reveja as visitas dos navios e a disponibilidade de recursos para a data selecionada.",
+      "tryAgain": "Por favor, tente novamente mais tarde."
+    },
+    "empty": {
+      "title": "Ainda não foi calculado nenhum agendamento",
+      "description": "Selecione uma data alvo e clique em \"Calcular Agendamento\" para gerar o agendamento diário"
+    }
+  },
+  "common": {
+    "saveChanges": "Guardar alterações",
+    "cancel": "Cancelar",
+    "create": "Criar",
+    "na": "N/D",
+    "yes": "Sim",
+    "no": "Não"
+  }
 }
+

@@ -50,8 +50,8 @@ staff_has_qualifications(StaffQuals, RequiredQuals) :-
 staff_within_availability_window(Start, End, Day, StaffWindows) :-
     member(window(Day, WinStart, WinEnd), StaffWindows),
     % Normalizar Start e End para horas do dia (modulo 24)
-    StartMod is Start mod 24,
-    EndMod is End mod 24,
+    StartMod is Start - 24 * floor(Start / 24),
+    EndMod is End - 24 * floor(End / 24),
     % Pequena tolerância de 5 minutos (0.0833 horas) para lidar com arredondamentos
     Tolerance = 0.1,
     % Verificar se o intervalo está contido na janela (com tolerância)

@@ -1,5 +1,6 @@
 ﻿import { UserCog } from 'lucide-react';
 import { EntityListHeader } from '@/presentation/components/shared/EntityListHeader';
+import { useTranslation } from 'react-i18next';
 
 interface StaffMemberListHeaderProps {
   searchQuery: string;
@@ -12,15 +13,17 @@ export function StaffMemberListHeader({
   onSearchChange,
   onAdd,
 }: StaffMemberListHeaderProps) {
+  const { t } = useTranslation();
+
   return (
     <EntityListHeader
-      title="Staff Member Management"
-      description="Monitor and manage all staff member operations"
+      title={t('staffMember.title')}
+      description={t('staffMember.description')}
       searchQuery={searchQuery}
       onSearchChange={onSearchChange}
       onAdd={onAdd}
-      addButtonText="Register Staff Member"
-      searchPlaceholder="Search by id, name, status and qualifications..."
+      addButtonText={t('staffMember.add')}
+      searchPlaceholder={t('staffMember.searchPlaceholder')}
       icon={UserCog}
     />
   );

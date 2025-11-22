@@ -2,6 +2,7 @@
 import { useStaffMemberForm, StaffMember } from '@/modules/staff-member';
 import { FormActions } from '@/presentation/components/shared/FormActions';
 import { StaffMemberFormFields } from '@/presentation/components/staff-member/StaffMemberFormFields';
+import { useTranslation } from 'react-i18next';
 
 interface StaffMemberFormDialogProps {
   open: boolean;
@@ -14,6 +15,7 @@ export function StaffMemberFormDialog({
   onOpenChange,
   staffMember,
 }: StaffMemberFormDialogProps) {
+  const { t } = useTranslation();
   const { form, handleSubmit, isSubmitting, isEditing } = useStaffMemberForm({
     staffMember,
     onSuccess: () => onOpenChange(false),
@@ -24,9 +26,9 @@ export function StaffMemberFormDialog({
     <EntityDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={isEditing ? 'Edit Staff Member' : 'Create Staff Member'}
+      title={isEditing ? t('staffMember.form.editTitle') : t('staffMember.form.createTitle')}
       description={
-        isEditing ? 'Update staff member details' : 'Enter details to register a new staff member'
+        isEditing ? t('staffMember.form.editDescription') : t('staffMember.form.createDescription')
       }
       form={form}
       onSubmit={handleSubmit}
@@ -36,7 +38,7 @@ export function StaffMemberFormDialog({
       <FormActions
         isSubmitting={isSubmitting}
         onCancel={() => onOpenChange(false)}
-        submitText={isEditing ? 'Save Changes' : 'Register Staff Member'}
+        submitText={isEditing ? t('common.saveChanges') : t('staffMember.add')}
       />
     </EntityDialog>
   );

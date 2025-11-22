@@ -1,11 +1,43 @@
 ﻿import { Card } from '@/presentation/components/ui/card';
 import { ScheduleTask } from '@/domain/scheduling/entities/ScheduleTask';
+import { useQuery } from '@tanstack/react-query';
+import { dockContainer } from '@/infrastructure/dock/di/dockContainer';
+import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+
+function useDockMap() {
+  const { data: docks = [] } = useQuery({
+    queryKey: ['docks'],
+    queryFn: () => dockContainer.getAllDocksUseCase().execute(),
+  });
+
+  return useMemo(() => {
+    const map: Record<string | number, string> = {};
+    docks.forEach((d: any) => {
+      if (d?.id !== undefined) {
+        map[d.id] = d.name || `Dock ${d.id}`;
+        map[`DOCK-${d.id}`] = d.name || `Dock ${d.id}`;
+      }
+    });
+    return map;
+  }, [docks]);
+}
+
+function renderDockName(dockKey: any, dockMap?: Record<string | number, string>) {
+  if (!dockKey) return '-';
+  if (dockMap && dockMap[dockKey]) return dockMap[dockKey];
+  const asNumber = Number(String(dockKey).replace(/^DOCK-/, ''));
+  if (!Number.isNaN(asNumber) && dockMap && dockMap[asNumber]) return dockMap[asNumber];
+  return String(dockKey);
+}
 
 interface SchedulingTimelineProps {
   tasks: ScheduleTask[];
 }
 
 export function SchedulingTimeline({ tasks }: SchedulingTimelineProps) {
+  const { t, i18n } = useTranslation();
+  const dockMap = useDockMap();
   const timeToPosition = (dateTime: Date, isEndTime: boolean = false) => {
     const hours = dateTime.getHours();
     const minutes = dateTime.getMinutes();
@@ -18,10 +50,11 @@ export function SchedulingTimeline({ tasks }: SchedulingTimelineProps) {
   };
 
   const formatTime = (dateTime: Date) => {
-    return dateTime.toLocaleTimeString('en-US', {
+    const locale = i18n?.language || undefined;
+    return dateTime.toLocaleTimeString(locale, {
       hour: '2-digit',
       minute: '2-digit',
-      hour12: false
+      hour12: false,
     });
   };
 
@@ -43,7 +76,7 @@ export function SchedulingTimeline({ tasks }: SchedulingTimelineProps) {
 
   return (
     <Card className="p-4">
-      <h3 className="text-base font-semibold mb-4 text-foreground">Timeline View</h3>
+      <h3 className="text-base font-semibold mb-4 text-foreground">{t('scheduling.tabs.timeline')}</h3>
       <div className="space-y-3">
         <div className="relative h-6 border-b border-border">
           <div className="absolute inset-0 flex justify-between text-xs text-muted-foreground">
@@ -58,7 +91,7 @@ export function SchedulingTimeline({ tasks }: SchedulingTimelineProps) {
         {sortedTasks.map((task, index) => (
           <div key={`${task.vesselId}-${task.crane}-${index}`} className="relative">
             <div className="text-xs font-medium mb-1 text-foreground">
-              {task.vesselId} - Dock: {task.dock} | Crane: {task.crane}
+              {task.vesselId} - {t('scheduling.timeline.dockLabel')}: {renderDockName(task.dock, dockMap)} | {t('scheduling.timeline.craneLabel')}: {task.crane}
             </div>
             <div className="relative h-10 bg-secondary rounded-lg">
               <div
@@ -67,7 +100,17 @@ export function SchedulingTimeline({ tasks }: SchedulingTimelineProps) {
                   left: `${timeToPosition(task.start, false)}%`,
                   width: `${timeToPosition(task.end, true) - timeToPosition(task.start, false)}%`,
                 }}
-                title={`${task.vesselId} at ${task.dock}\nCrane: ${task.crane} | Storage: ${task.storageArea}\n${formatTime(task.start)} - ${formatTime(task.end)}\nDuration: ${Math.round((new Date(task.end).getTime() - new Date(task.start).getTime()) / 60000)} minutes`}
+                title={
+                  t('scheduling.timeline.tooltip', {
+                    vessel: task.vesselId,
+                    dock: renderDockName(task.dock, dockMap),
+                    crane: task.crane,
+                    storage: task.storageArea,
+                    start: formatTime(task.start),
+                    end: formatTime(task.end),
+                    minutes: Math.round((new Date(task.end).getTime() - new Date(task.start).getTime()) / 60000),
+                  })
+                }
               >
                 <div className="text-[10px] text-white font-medium truncate">
                   {formatTime(task.start)} - {formatTime(task.end)}
@@ -79,7 +122,7 @@ export function SchedulingTimeline({ tasks }: SchedulingTimelineProps) {
 
         {sortedTasks.length === 0 && (
           <div className="text-center py-8 text-muted-foreground">
-            No schedules to display. Generate a schedule to see the timeline.
+            {t('scheduling.timeline.noSchedules')}
           </div>
         )}
       </div>

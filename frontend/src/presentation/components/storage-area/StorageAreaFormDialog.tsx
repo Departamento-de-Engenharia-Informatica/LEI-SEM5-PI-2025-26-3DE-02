@@ -1,6 +1,7 @@
 ﻿import { EntityDialog } from '@/presentation/components/shared/EntityDialog';
 import { useStorageAreaForm, StorageArea, StorageAreaFormFields } from "@/modules/storage-area";
 import { FormActions } from '@/presentation/components/shared/FormActions';
+import { useTranslation } from 'react-i18next';
 
 interface StorageAreaFormDialogProps {
   open: boolean;
@@ -13,6 +14,7 @@ export function StorageAreaFormDialog({
   onOpenChange,
   storageArea,
 }: StorageAreaFormDialogProps) {
+  const { t } = useTranslation();
   const { form, handleSubmit, isSubmitting } = useStorageAreaForm({
     storageArea,
     onSuccess: () => onOpenChange(false),
@@ -25,9 +27,9 @@ export function StorageAreaFormDialog({
     <EntityDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={isEditing ? 'Edit Storage Area' : 'Create Storage Area'}
+      title={isEditing ? t('storageArea.form.editTitle') : t('storageArea.form.createTitle')}
       description={
-        isEditing ? 'Update storage area details' : 'Enter details to register a new storage area'
+        isEditing ? t('storageArea.form.editDescription') : t('storageArea.form.createDescription')
       }
       form={form}
       onSubmit={handleSubmit}
@@ -37,7 +39,7 @@ export function StorageAreaFormDialog({
       <FormActions
         isSubmitting={isSubmitting}
         onCancel={() => onOpenChange(false)}
-        submitText={storageArea ? 'Save Changes' : 'Create Storage Area'}
+        submitText={storageArea ? t('common.saveChanges') : t('storageArea.add')}
       />
     </EntityDialog>
   );

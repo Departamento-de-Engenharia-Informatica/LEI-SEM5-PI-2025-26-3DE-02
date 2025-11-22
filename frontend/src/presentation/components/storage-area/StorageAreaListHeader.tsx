@@ -1,5 +1,6 @@
 ﻿import { Warehouse } from 'lucide-react';
 import { EntityListHeader } from '@/presentation/components/shared/EntityListHeader';
+import { useTranslation } from 'react-i18next';
 
 interface StorageAreaListHeaderProps {
     searchQuery: string;
@@ -12,19 +13,20 @@ export function StorageAreaListHeader({
     onSearchChange,
     onAdd,
 }: StorageAreaListHeaderProps) {
+    const { t } = useTranslation();
+
     return (
         <EntityListHeader
-            title="Storage Area Management"
-            description="Monitor and manage all storage areas operations"
+            title={t('storageArea.title')}
+            description={t('storageArea.description')}
             searchQuery={searchQuery}
             onSearchChange={onSearchChange}
             onAdd={onAdd}
-            addButtonText="Register Storage Area"
-            searchPlaceholder="Search by type or location..."
+            addButtonText={t('storageArea.add')}
+            searchPlaceholder={t('storageArea.searchPlaceholder')}
             icon={Warehouse}
         />
     );
 }
 
-// Ensure this file is treated as a module
 export {};

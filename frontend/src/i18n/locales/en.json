@@ -46,12 +46,6 @@
     "en": "English",
     "pt": "Português"
   },
-  "common": {
-    "saveChanges": "Save Changes",
-    "cancel": "Cancel",
-    "create": "Create",
-    "na": "N/A"
-  },
   "vesselRecord": {
     "title": "Vessel Record Management",
     "description": "Monitor and manage all vessel records operations",
@@ -141,5 +135,229 @@
       "dimensions": "Dimensions",
       "cargoConfiguration": "Cargo Configuration"
     }
+  },
+  "storageArea": {
+    "title": "Storage Area Management",
+    "description": "Monitor and manage all storage area operations",
+    "add": "Register Storage Area",
+    "searchPlaceholder": "Search by type or location...",
+    "noRecords": "No storage areas found",
+    "form": {
+      "createTitle": "Create Storage Area",
+      "editTitle": "Edit Storage Area",
+      "createDescription": "Enter details to register a new storage area",
+      "editDescription": "Update storage area details",
+      "sections": {
+        "basicInfo": "Basic Information",
+        "capacity": "Capacity",
+        "dockAssociation": "Dock Association"
+      },
+      "fields": {
+        "type": "Storage Area Type",
+        "location": "Location",
+        "maxCapacity": "Max Capacity (TEU)",
+        "currentOccupancy": "Current Occupancy (TEU)",
+        "servesAllDocks": "Serves All Docks",
+        "associatedDocksDistances": "Associated Docks & Distances",
+        "distance": "Distance (m)"
+      },
+      "typeOptions": {
+        "yard": "Yard",
+        "warehouse": "Warehouse"
+      },
+      "placeholders": {
+        "location": "Enter storage area location"
+      },
+      "descriptions": {
+        "servesAllDocks": "If enabled, this storage area can serve all docks in the port"
+      },
+      "loadingDocks": "Loading docks...",
+      "allDocksSelected": "All docks selected",
+      "selectDocks": "Select associated docks",
+      "searchDocksPlaceholder": "Search docks...",
+      "noDocksFound": "No docks found."
+    },
+    "table": {
+      "type": "Type",
+      "location": "Location",
+      "maxCapacity": "Max Capacity (TEU)",
+      "currentOccupancy": "Current Occupancy (TEU)",
+      "occupancyRate": "Occupancy Rate",
+      "servesAllDocks": "Serves All Docks",
+      "associatedDocks": "Associated Docks",
+      "allDocks": "All Docks"
+    }
+  },
+  "staffMember": {
+    "title": "Staff Member Management",
+    "description": "Monitor and manage all staff member operations",
+    "add": "Register Staff Member",
+    "searchPlaceholder": "Search by id, name, status and qualifications...",
+    "noRecords": "No staff members found",
+    "form": {
+      "createTitle": "Create Staff Member",
+      "editTitle": "Edit Staff Member",
+      "createDescription": "Enter details to register a new staff member",
+      "editDescription": "Update staff member details",
+      "sections": {
+        "generalInfo": "General Info",
+        "workingTime": "Working Time",
+        "qualifications": "Qualifications"
+      },
+      "fields": {
+        "id": "Mecanographic Number (ID)",
+        "shortName": "Short Name",
+        "email": "Email",
+        "phone": "Phone Number",
+        "daysOfWeek": "Days of Week",
+        "startHour": "Start Hour",
+        "endHour": "End Hour"
+      },
+      "daysShort": {
+        "0": "Sunday",
+        "1": "Monday",
+        "2": "Tuesday",
+        "3": "Wednesday",
+        "4": "Thursday",
+        "5": "Friday",
+        "6": "Saturday"
+      },
+      "loadingQualifications": "Loading qualifications...",
+      "noQualificationsAvailable": "No qualifications available",
+      "selectQualification": "Select a Qualification",
+      "searchQualificationPlaceholder": "Search by code or name...",
+      "noQualificationFound": "No qualification found.",
+      "noQualificationsSelected": "No qualifications selected"
+    },
+    "table": {
+      "id": "ID",
+      "shortName": "Short Name",
+      "email": "Email",
+      "phone": "Phone",
+      "qualifications": "Qualifications",
+      "daysOfWeek": "Days of Week",
+      "workingHours": "Working Hours",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "days": {
+      "sunday": "Sunday",
+      "monday": "Monday",
+      "tuesday": "Tuesday",
+      "wednesday": "Wednesday",
+      "thursday": "Thursday",
+      "friday": "Friday",
+      "saturday": "Saturday"
+    },
+    "status": {
+      "available": "AVAILABLE",
+      "unavailable": "UNAVAILABLE"
+    },
+    "actions": {
+      "activate": "Activate",
+      "deactivate": "Deactivate"
+    }
+  },
+  "qualification": {
+    "title": "Qualification Management",
+    "description": "Monitor and manage all qualification operations",
+    "add": "Register Qualification",
+    "searchPlaceholder": "Search by code or name...",
+    "noRecords": "No qualifications found",
+    "form": {
+      "createTitle": "Create Qualification",
+      "editTitle": "Edit Qualification",
+      "createDescription": "Enter details to register a new qualification",
+      "editDescription": "Update qualification details",
+      "fields": {
+        "code": "Code",
+        "name": "Name"
+      }
+    },
+    "table": {
+      "name": "Name",
+      "code": "Code",
+      "createdAt": "Created At",
+      "updatedAt": "Updated At"
+    }
+  },
+  "scheduling": {
+    "title": "Daily Scheduling",
+    "description": "Calculate and view the daily schedule for vessel operations",
+    "calculateButton": "Calculate Schedule",
+    "calculating": "Calculating...",
+    "form": {
+      "targetDate": "Target Date",
+      "selectDate": "Select date",
+      "algorithm": "Scheduling Algorithm",
+      "selectAlgorithm": "Select an algorithm",
+      "heuristic": "Heuristic - Finds a good schedule efficiently",
+      "optimal": "Optimal - Finds the best possible schedule (slower)"
+    },
+    "status": {
+      "success": "Schedule Calculated Successfully",
+      "statusLabel": "Scheduling Status",
+      "tasksGenerated": "Generated {{count}} scheduled task",
+      "tasksGenerated_other": "Generated {{count}} scheduled tasks"
+    },
+    "algorithm": {
+      "optimal": "Optimal Algorithm",
+      "heuristic": "Heuristic Algorithm",
+      "current": "Current Schedule",
+      "default": "Default Algorithm"
+    },
+    "mockData": {
+      "warning": "Mock Data Warning",
+      "message": "Some data are using fallback/mock values: <strong>{{sources}}</strong>",
+      "detail": "These resources may not have data in the database or the API returned empty results."
+    },
+    "tabs": {
+      "summary": "Summary Table",
+      "timeline": "Timeline View"
+    },
+    "timeline": {
+      "dockLabel": "Dock",
+      "craneLabel": "Crane",
+      "tooltip": "{{vessel}} at {{dock}}\nCrane: {{crane}} | Storage: {{storage}}\n{{start}} - {{end}}\nDuration: {{minutes}} minutes",
+      "noSchedules": "No schedules to display. Generate a schedule to see the timeline."
+    },
+    "table": {
+      "title": "Schedule Results - Summary Table",
+      "vesselId": "Vessel ID",
+      "startTime": "Start Time",
+      "endTime": "End Time",
+      "duration": "Duration",
+      "dock": "Dock",
+      "crane": "Crane",
+      "storage": "Storage",
+      "staff": "Staff",
+      "noTasks": "No scheduled tasks found for this date"
+    },
+    "loading": "Calculating schedule...",
+    "error": {
+      "title": "Error Calculating Schedule",
+      "infeasible": "Schedule Not Feasible",
+      "infeasibleMessage": "The schedule could not be calculated due to constraints:",
+      "reasons": {
+        "resources": "Insufficient resources (cranes, equipment)",
+        "staff": "Lack of available staff members",
+        "conflicts": "Conflicting vessel schedules",
+        "capacity": "Port capacity limitations"
+      },
+      "reviewMessage": "Please review the vessel visits and resource availability for the selected date.",
+      "tryAgain": "Please try again later."
+    },
+    "empty": {
+      "title": "No schedule calculated yet",
+      "description": "Select a target date and click \"Calculate Schedule\" to generate the daily schedule"
+    }
+  },
+  "common": {
+    "saveChanges": "Save Changes",
+    "cancel": "Cancel",
+    "create": "Create",
+    "na": "N/A",
+    "yes": "Yes",
+    "no": "No"
   }
 }

@@ -10,6 +10,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Badge } from '@/presentation/components/ui/badge';
 import { useEffect, useState } from 'react';
 import { Qualification, qualificationContainer } from '@/modules/qualification';
+import { useTranslation } from 'react-i18next';
 
 interface StaffMemberFormFieldsProps {
   form: UseFormReturn<StaffMemberValidationData>;
@@ -17,17 +18,8 @@ interface StaffMemberFormFieldsProps {
   isEditing?: boolean;
 }
 
-const daysOfWeek = [
-  { label: 'Sunday', value: 0 },
-  { label: 'Monday', value: 1 },
-  { label: 'Tuesday', value: 2 },
-  { label: 'Wednesday', value: 3 },
-  { label: 'Thursday', value: 4 },
-  { label: 'Friday', value: 5 },
-  { label: 'Saturday', value: 6 },
-];
-
 export function StaffMemberFormFields({ form, isSubmitting, isEditing }: StaffMemberFormFieldsProps) {
+  const { t } = useTranslation();
   const [allQualifications, setAllQualifications] = useState<Qualification[]>([]);
   const [isLoadingQualifications, setIsLoadingQualifications] = useState(false);
 
@@ -74,13 +66,13 @@ export function StaffMemberFormFields({ form, isSubmitting, isEditing }: StaffMe
 
   return (
     <>
-      <FormFieldSet legend="General Info">
+      <FormFieldSet legend={t('staffMember.form.sections.generalInfo')}>
         <div className="grid grid-cols-2 gap-4">
           {!isEditing && (
             <FormInputField
               control={form.control}
               name="id"
-              label="Mecanographic Number (ID)"
+              label={t('staffMember.form.fields.id')}
               type="text"
               required
               disabled={isSubmitting}
@@ -90,7 +82,7 @@ export function StaffMemberFormFields({ form, isSubmitting, isEditing }: StaffMe
           <FormInputField
             control={form.control}
             name="shortName"
-            label="Short Name"
+            label={t('staffMember.form.fields.shortName')}
             required
             disabled={isSubmitting}
           />
@@ -100,7 +92,7 @@ export function StaffMemberFormFields({ form, isSubmitting, isEditing }: StaffMe
           <FormInputField
             control={form.control}
             name="email"
-            label="Email"
+            label={t('staffMember.form.fields.email')}
             type="email"
             required
             disabled={isSubmitting}
@@ -108,7 +100,7 @@ export function StaffMemberFormFields({ form, isSubmitting, isEditing }: StaffMe
           <FormInputField
             control={form.control}
             name="phone"
-            label="Phone Number"
+            label={t('staffMember.form.fields.phone')}
             type="tel"
             required
             disabled={isSubmitting}
@@ -116,31 +108,31 @@ export function StaffMemberFormFields({ form, isSubmitting, isEditing }: StaffMe
         </div>
       </FormFieldSet>
 
-      <FormFieldSet legend="Working Time">
+      <FormFieldSet legend={t('staffMember.form.sections.workingTime')}>
         <FormField
           control={form.control}
           name="daysOfWeek"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Days of Week *</FormLabel>
+              <FormLabel>{t('staffMember.form.fields.daysOfWeek')} *</FormLabel>
               <FormControl>
                 <div className="grid grid-cols-4 gap-2">
-                  {daysOfWeek.map((day) => (
-                    <div key={day.value} className="flex items-center space-x-2">
+                  {[0, 1, 2, 3, 4, 5, 6].map((dayValue) => (
+                    <div key={dayValue} className="flex items-center space-x-2">
                       <Checkbox
-                        id={`day-${day.value}`}
-                        checked={field.value?.includes(day.value)}
+                        id={`day-${dayValue}`}
+                        checked={field.value?.includes(dayValue)}
                         onCheckedChange={(checked: any) => {
                           const current = field.value || [];
                           if (checked) {
-                            field.onChange([...current, day.value]);
+                            field.onChange([...current, dayValue]);
                           } else {
-                            field.onChange(current.filter((v: number) => v !== day.value));
+                            field.onChange(current.filter((v: number) => v !== dayValue));
                           }
                         }}
                       />
-                      <label htmlFor={`day-${day.value}`} className="text-sm">
-                        {day.label}
+                      <label htmlFor={`day-${dayValue}`} className="text-sm">
+                        {t(`staffMember.form.daysShort.${dayValue}`)}
                       </label>
                     </div>
                   ))}
@@ -155,7 +147,7 @@ export function StaffMemberFormFields({ form, isSubmitting, isEditing }: StaffMe
           <FormInputField
             control={form.control}
             name="startHour"
-            label="Start Hour"
+            label={t('staffMember.form.fields.startHour')}
             type="time"
             required
             disabled={isSubmitting}
@@ -163,7 +155,7 @@ export function StaffMemberFormFields({ form, isSubmitting, isEditing }: StaffMe
           <FormInputField
             control={form.control}
             name="endHour"
-            label="End Hour"
+            label={t('staffMember.form.fields.endHour')}
             type="time"
             required
             disabled={isSubmitting}
@@ -171,7 +163,7 @@ export function StaffMemberFormFields({ form, isSubmitting, isEditing }: StaffMe
         </div>
       </FormFieldSet>
 
-      <FormFieldSet legend="Qualifications">
+      <FormFieldSet legend={t('staffMember.form.sections.qualifications')}>
         <div className="space-y-3">
           <div className="flex gap-2">
             <Popover>
@@ -182,19 +174,19 @@ export function StaffMemberFormFields({ form, isSubmitting, isEditing }: StaffMe
                   disabled={isLoadingQualifications || availableQualifications.length === 0}
                 >
                   {isLoadingQualifications
-                    ? 'Loading qualifications...'
+                    ? t('staffMember.form.loadingQualifications')
                     : availableQualifications.length === 0
-                      ? 'No qualifications available'
-                      : 'Select a Qualification'}
+                      ? t('staffMember.form.noQualificationsAvailable')
+                      : t('staffMember.form.selectQualification')}
                   <ChevronsUpDown className="ml-2 h-4 w-4 opacity-50 shrink-0" />
                 </Button>
               </PopoverTrigger>
 
               <PopoverContent className="w-full bg-white">
                 <Command>
-                  <CommandInput placeholder="Search by code or name..." />
+                  <CommandInput placeholder={t('staffMember.form.searchQualificationPlaceholder')} />
                   <CommandList>
-                    <CommandEmpty>No qualification found.</CommandEmpty>
+                    <CommandEmpty>{t('staffMember.form.noQualificationFound')}</CommandEmpty>
                     <CommandGroup>
                       {availableQualifications.map((q) => (
                         <CommandItem
@@ -216,7 +208,7 @@ export function StaffMemberFormFields({ form, isSubmitting, isEditing }: StaffMe
           <div className="flex-1">
             <div className="flex flex-wrap gap-2 min-h-[40px] p-2 border rounded-md">
               {(!selectedQualifications || selectedQualifications.length === 0) ? (
-                <span className="text-sm text-muted-foreground p-2">No qualifications selected</span>
+                <span className="text-sm text-muted-foreground p-2">{t('staffMember.form.noQualificationsSelected')}</span>
               ) : (
                 selectedQualifications.map((code) => {
                   const q = allQualifications.find((x) => x.code === code);

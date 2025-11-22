@@ -9,6 +9,7 @@ import { Button } from '@/presentation/components/ui/button';
 import { LoadingSpinner } from '@/presentation/components/ui/loading-spinner';
 import { useState } from 'react';
 import { toast } from '@/presentation/hooks/use-toast';
+import { displayImo } from '@/presentation/utils/format';
 import { Plus } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { VesselVisit } from '@/domain/vessel-visit/entities/VesselVisit';
@@ -92,7 +93,7 @@ export function ManageCrewMembersDialog({
         <DialogHeader>
           <DialogTitle>Add Crew Members</DialogTitle>
           <DialogDescription>
-            Add crew members to vessel visit {vesselVisit.imoNumber}
+            Add crew members to vessel visit {displayImo(vesselVisit.imoNumber)}
           </DialogDescription>
         </DialogHeader>
 
