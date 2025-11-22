@@ -9,6 +9,11 @@ services:
     # build:
     #   context: ./Backend
     #   dockerfile: WebApi/Dockerfile
+    # NOTE: Some environments (LXC/unprivileged containers) prevent containers from
+    # starting due to cgroup mount restrictions. If you need a quick workaround
+    # for testing, set PRIVILEGED=true in the host environment before running
+    # `docker compose up` to start services in privileged mode.
+    privileged: ${PRIVILEGED:-false}
     ports:
       - "5000:8080"
     environment:
@@ -40,6 +45,7 @@ services:
     # build: ./Backend/PrologSchedulingService
     ports:
       - "5182:5182"
+    privileged: ${PRIVILEGED:-false}
     environment:
       - PUBLIC_ORIGIN=${PUBLIC_ORIGIN_PROLOG:-http://10.9.10.25:5182}
     restart: always
@@ -57,4 +63,5 @@ services:
       - VITE_PROLOG_API_URL=${VITE_PROLOG_API_URL:-http://10.9.10.25:5182}
     depends_on:
       - backend-dotnet
+    privileged: ${PRIVILEGED:-false}
     restart: always
