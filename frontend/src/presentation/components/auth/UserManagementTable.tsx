@@ -10,6 +10,7 @@ import {
 import { Badge } from '@/presentation/components/ui/badge';
 import { Button } from '@/presentation/components/ui/button';
 import { CheckCircle, XCircle } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 interface UserManagementTableProps {
   users: UserManagement[];
@@ -17,6 +18,7 @@ interface UserManagementTableProps {
 }
 
 export function UserManagementTable({ users, onRowClick }: UserManagementTableProps) {
+  const { t } = useTranslation();
   const getRoleBadgeColor = (role: string) => {
     switch (role) {
       case 'Administrator':
@@ -33,15 +35,15 @@ export function UserManagementTable({ users, onRowClick }: UserManagementTablePr
   };
 
   const formatDate = (date: Date | null) => {
-    if (!date) return 'Never';
+    if (!date) return t('userManagement.table.never');
     return new Date(date).toLocaleString();
   };
 
   if (users.length === 0) {
     return (
       <div className="text-center py-12 text-muted-foreground">
-        <p className="text-lg">No users found</p>
-        <p className="text-sm mt-2">Try adjusting your search criteria</p>
+        <p className="text-lg">{t('userManagement.noRecords')}</p>
+        <p className="text-sm mt-2">{t('userManagement.tryAdjusting')}</p>
       </div>
     );
   }
@@ -51,12 +53,12 @@ export function UserManagementTable({ users, onRowClick }: UserManagementTablePr
       <Table>
         <TableHeader>
           <TableRow className="bg-gray-50">
-            <TableHead className="font-semibold">Email</TableHead>
-            <TableHead className="font-semibold">Name</TableHead>
-            <TableHead className="font-semibold">Role</TableHead>
-            <TableHead className="font-semibold">Status</TableHead>
-            <TableHead className="font-semibold">Last Login</TableHead>
-            <TableHead className="font-semibold text-right">Actions</TableHead>
+            <TableHead className="font-semibold">{t('userManagement.table.email')}</TableHead>
+            <TableHead className="font-semibold">{t('userManagement.table.name')}</TableHead>
+            <TableHead className="font-semibold">{t('userManagement.table.role')}</TableHead>
+            <TableHead className="font-semibold">{t('userManagement.table.status')}</TableHead>
+            <TableHead className="font-semibold">{t('userManagement.table.lastLogin')}</TableHead>
+            <TableHead className="font-semibold text-right">{t('userManagement.table.actions')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -69,19 +71,19 @@ export function UserManagementTable({ users, onRowClick }: UserManagementTablePr
               <TableCell>{user.name}</TableCell>
               <TableCell>
                 <Badge className={`${getRoleBadgeColor(user.role)} font-semibold`}>
-                  {user.role}
+                  {t(`userManagement.roles.${user.role}`)}
                 </Badge>
               </TableCell>
               <TableCell>
                 {user.isActive ? (
                   <div className="flex items-center gap-2 text-green-600">
                     <CheckCircle className="w-4 h-4" />
-                    <span className="font-medium">Active</span>
+                    <span className="font-medium">{t('userManagement.status.active')}</span>
                   </div>
                 ) : (
                   <div className="flex items-center gap-2 text-red-600">
                     <XCircle className="w-4 h-4" />
-                    <span className="font-medium">Inactive</span>
+                    <span className="font-medium">{t('userManagement.status.inactive')}</span>
                   </div>
                 )}
               </TableCell>
@@ -95,7 +97,7 @@ export function UserManagementTable({ users, onRowClick }: UserManagementTablePr
                   onClick={() => onRowClick(user)}
                   className="hover:bg-blue-50"
                 >
-                  Manage
+                  {t('userManagement.actions.manage')}
                 </Button>
               </TableCell>
             </TableRow>

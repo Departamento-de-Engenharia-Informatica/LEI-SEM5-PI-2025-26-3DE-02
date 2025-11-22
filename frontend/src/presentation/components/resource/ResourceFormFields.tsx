@@ -29,6 +29,7 @@ import {
 import { Badge } from '@/presentation/components/ui/badge';
 import { Button } from '@/presentation/components/ui/button';
 import { Check, ChevronsUpDown, X } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 interface ResourceFormFieldsProps {
   form: UseFormReturn<ResourceValidationData>;
@@ -38,6 +39,7 @@ interface ResourceFormFieldsProps {
 
 
 export function ResourceFormFields({ form, isSubmitting, isEditing }: ResourceFormFieldsProps) {
+  const { t } = useTranslation();
   const [allQualifications, setAllQualifications] = useState<Qualification[]>([]);
   const [isLoadingQualifications, setIsLoadingQualifications] = useState(false);
 
@@ -51,7 +53,7 @@ export function ResourceFormFields({ form, isSubmitting, isEditing }: ResourceFo
       .then((data) => {
         if (mounted) setAllQualifications(data);
       })
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => {
         if (mounted) setIsLoadingQualifications(false);
       });
@@ -88,19 +90,19 @@ export function ResourceFormFields({ form, isSubmitting, isEditing }: ResourceFo
     switch (kind) {
       case 'Truck':
         return (
-          <FormFieldSet legend="Operational Capacity">
+          <FormFieldSet legend={t('resource.form.sections.resourceType')}>
             <div className="grid grid-cols-2 gap-4">
               <FormInputField
                 control={form.control}
                 name="containersPerTrip"
-                label="Containers Per Trip"
+                label={t('resource.fields.containersPerTrip')}
                 type="number"
                 disabled={isSubmitting}
               />
               <FormInputField
                 control={form.control}
                 name="averageSpeedKmPerHour"
-                label="Average Speed (km/h)"
+                label={t('resource.fields.averageSpeed')}
                 type="number"
                 disabled={isSubmitting}
               />
@@ -110,11 +112,11 @@ export function ResourceFormFields({ form, isSubmitting, isEditing }: ResourceFo
       case 'Crane_Fixed':
       case 'Crane_Mobile':
         return (
-          <FormFieldSet legend="Operational Capacity">
+          <FormFieldSet legend={t('resource.form.sections.resourceType')}>
             <FormInputField
               control={form.control}
               name="containersPerHour"
-              label="Containers Per Hour"
+              label={t('resource.fields.containersPerHour')}
               type="number"
               disabled={isSubmitting}
             />
@@ -122,11 +124,11 @@ export function ResourceFormFields({ form, isSubmitting, isEditing }: ResourceFo
         );
       case 'Other':
         return (
-          <FormFieldSet legend="Operational Capacity">
+          <FormFieldSet legend={t('resource.form.sections.resourceType')}>
             <FormInputField
               control={form.control}
               name="capacityDescription"
-              label="Capacity Description"
+              label={t('resource.fields.capacityDescription')}
               disabled={isSubmitting}
             />
           </FormFieldSet>
@@ -136,13 +138,13 @@ export function ResourceFormFields({ form, isSubmitting, isEditing }: ResourceFo
 
   return (
     <>
-      <FormFieldSet legend="General Info">
+      <FormFieldSet legend={t('resource.form.sections.generalInfo')}>
         <div className="grid grid-cols-2 gap-4">
           {!isEditing && (
             <FormInputField
               control={form.control}
               name="code"
-              label="Code"
+              label={t('resource.fields.code')}
               required
               disabled={isSubmitting}
             />
@@ -151,7 +153,7 @@ export function ResourceFormFields({ form, isSubmitting, isEditing }: ResourceFo
           <FormInputField
             control={form.control}
             name="description"
-            label="Description"
+            label={t('resource.fields.description')}
             required
             disabled={isSubmitting}
           />
@@ -161,13 +163,13 @@ export function ResourceFormFields({ form, isSubmitting, isEditing }: ResourceFo
           <FormInputField
             control={form.control}
             name="assignedArea"
-            label="Assigned Area"
+            label={t('resource.fields.assignedArea')}
             disabled={isSubmitting}
           />
           <FormInputField
             control={form.control}
             name="setupTimeMinutes"
-            label="Setup Time (minutes)"
+            label={t('resource.fields.setupTime')}
             type="number"
             required
             disabled={isSubmitting}
@@ -175,13 +177,13 @@ export function ResourceFormFields({ form, isSubmitting, isEditing }: ResourceFo
         </div>
       </FormFieldSet>
 
-      <FormFieldSet legend="Resource Type">
+      <FormFieldSet legend={t('resource.form.sections.resourceType')}>
         <FormField
           control={form.control}
           name="kind"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Kind *</FormLabel>
+              <FormLabel>{t('resource.fields.kind')} *</FormLabel>
               <Select
                 onValueChange={field.onChange}
                 defaultValue={field.value}
@@ -189,14 +191,14 @@ export function ResourceFormFields({ form, isSubmitting, isEditing }: ResourceFo
               >
                 <FormControl>
                   <SelectTrigger>
-                    <SelectValue placeholder="Select a resource kind" />
+                    <SelectValue placeholder={t('resource.form.kindPlaceholder')} />
                   </SelectTrigger>
                 </FormControl>
                 <SelectContent className="bg-white">
-                  <SelectItem value="Crane_Fixed">Crane Fixed</SelectItem>
-                  <SelectItem value="Crane_Mobile">Crane Mobile</SelectItem>
-                  <SelectItem value="Truck">Truck</SelectItem>
-                  <SelectItem value="Other">Other</SelectItem>
+                  <SelectItem value="Crane_Fixed">{t('resource.kinds.Crane_Fixed')}</SelectItem>
+                  <SelectItem value="Crane_Mobile">{t('resource.kinds.Crane_Mobile')}</SelectItem>
+                  <SelectItem value="Truck">{t('resource.kinds.Truck')}</SelectItem>
+                  <SelectItem value="Other">{t('resource.kinds.Other')}</SelectItem>
                 </SelectContent>
               </Select>
               <FormMessage />
@@ -207,7 +209,7 @@ export function ResourceFormFields({ form, isSubmitting, isEditing }: ResourceFo
         {renderCapacityFields()}
       </FormFieldSet>
 
-      <FormFieldSet legend="Required Qualifications">
+      <FormFieldSet legend={t('resource.form.sections.requiredQualifications')}>
         <div className="space-y-3">
           <div className="flex gap-2">
             <Popover>
@@ -218,19 +220,19 @@ export function ResourceFormFields({ form, isSubmitting, isEditing }: ResourceFo
                   disabled={isLoadingQualifications || availableQualifications.length === 0}
                 >
                   {isLoadingQualifications
-                    ? 'Loading qualifications...'
+                    ? t('staffMember.form.loadingQualifications')
                     : availableQualifications.length === 0
-                    ? 'No qualifications available'
-                    : 'Select a Qualification'}
+                      ? t('staffMember.form.noQualificationsAvailable')
+                      : t('staffMember.form.selectQualification')}
                   <ChevronsUpDown className="ml-2 h-4 w-4 opacity-50 shrink-0" />
                 </Button>
               </PopoverTrigger>
 
               <PopoverContent className="w-full bg-white">
                 <Command>
-                  <CommandInput placeholder="Search by code or name..." />
+                  <CommandInput placeholder={t('staffMember.form.searchQualificationPlaceholder')} />
                   <CommandList>
-                    <CommandEmpty>No qualification found.</CommandEmpty>
+                    <CommandEmpty>{t('staffMember.form.noQualificationFound')}</CommandEmpty>
                     <CommandGroup>
                       {availableQualifications.map((q) => (
                         <CommandItem
@@ -253,7 +255,7 @@ export function ResourceFormFields({ form, isSubmitting, isEditing }: ResourceFo
             <div className="flex flex-wrap gap-2 min-h-[40px] p-2 border rounded-md">
               {!selectedQualifications || selectedQualifications.length === 0 ? (
                 <span className="text-sm text-muted-foreground p-2">
-                  No qualifications selected
+                  {t('staffMember.form.noQualificationsSelected')}
                 </span>
               ) : (
                 selectedQualifications.map((code) => {

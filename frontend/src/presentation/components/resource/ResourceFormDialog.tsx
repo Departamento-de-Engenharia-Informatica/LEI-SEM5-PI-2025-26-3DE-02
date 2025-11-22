@@ -2,6 +2,7 @@
 import { useResourceForm, Resource } from '@/modules/resource';
 import { FormActions } from '@/presentation/components/shared/FormActions';
 import { ResourceFormFields } from '@/presentation/components/resource/ResourceFormFields';
+import { useTranslation } from 'react-i18next';
 
 interface ResourceFormDialogProps {
   open: boolean;
@@ -10,6 +11,7 @@ interface ResourceFormDialogProps {
 }
 
 export function ResourceFormDialog({ open, onOpenChange, resource }: ResourceFormDialogProps) {
+  const { t } = useTranslation();
   const { form, handleSubmit, isSubmitting, isEditing } = useResourceForm({
     resource,
     onSuccess: () => onOpenChange(false),
@@ -20,9 +22,9 @@ export function ResourceFormDialog({ open, onOpenChange, resource }: ResourceFor
     <EntityDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={isEditing ? 'Edit Resource' : 'Create Resource'}
+      title={isEditing ? t('resource.editTitle') : t('resource.createTitle')}
       description={
-        isEditing ? 'Update resource details' : 'Enter details to register a new resource'
+        isEditing ? t('resource.editDescription') : t('resource.createDescription')
       }
       form={form}
       onSubmit={handleSubmit}
@@ -32,7 +34,7 @@ export function ResourceFormDialog({ open, onOpenChange, resource }: ResourceFor
       <FormActions
         isSubmitting={isSubmitting}
         onCancel={() => onOpenChange(false)}
-        submitText={isEditing ? 'Save Changes' : 'Register Resource'}
+        submitText={isEditing ? t('common.saveChanges') : t('resource.add')}
       />
     </EntityDialog>
   );

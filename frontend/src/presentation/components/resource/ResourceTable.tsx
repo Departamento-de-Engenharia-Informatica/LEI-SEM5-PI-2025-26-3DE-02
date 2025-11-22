@@ -11,6 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/presentation/components/ui/dropdown-menu';
+import { useTranslation } from 'react-i18next';
 
 interface ResourceTableProps {
   resources: Resource[];
@@ -70,6 +71,7 @@ export function ResourceTable({
   onStatusChange,
   isChangingStatus
 }: ResourceTableProps) {
+  const { t } = useTranslation();
   if (resources.length === 0) {
     return (
       <div className="rounded-md border">
@@ -78,7 +80,7 @@ export function ResourceTable({
           <TableBody>
             <TableRow>
               <TableCell colSpan={9} className="text-center text-muted-foreground">
-                No resources found
+                {t('resource.noRecords')}
               </TableCell>
             </TableRow>
           </TableBody>
@@ -108,18 +110,19 @@ export function ResourceTable({
 }
 
 function ResourceTableHeader() {
+  const { t } = useTranslation();
   return (
     <TableHeader>
       <TableRow>
-        <TableHead>Kind</TableHead>
-        <TableHead>Code</TableHead>
-        <TableHead>Description</TableHead>
-        <TableHead>Assigned Area</TableHead>
-        <TableHead>Setup Time (min)</TableHead>
-        <TableHead>Qualifications</TableHead>
-        <TableHead>Operational Capacity</TableHead>
-        <TableHead>Status</TableHead>
-        <TableHead className="text-right">Actions</TableHead>
+        <TableHead>{t('resource.table.kind')}</TableHead>
+        <TableHead>{t('resource.table.code')}</TableHead>
+        <TableHead>{t('resource.table.description')}</TableHead>
+        <TableHead>{t('resource.table.assignedArea')}</TableHead>
+        <TableHead>{t('resource.table.setupTime')}</TableHead>
+        <TableHead>{t('resource.table.qualifications')}</TableHead>
+        <TableHead>{t('resource.table.operationalCapacity')}</TableHead>
+        <TableHead>{t('resource.table.status')}</TableHead>
+        <TableHead className="text-right">{t('resource.table.actions')}</TableHead>
       </TableRow>
     </TableHeader>
   );
@@ -138,6 +141,7 @@ function ResourceTableRow({
   onStatusChange,
   isChangingStatus
 }: ResourceTableRowProps) {
+  const { t } = useTranslation();
   return (
     <TableRow
       className="cursor-pointer hover:bg-muted/50"
@@ -165,12 +169,12 @@ function ResourceTableRow({
               className="h-8 w-8 p-0"
               disabled={isChangingStatus}
             >
-              <span className="sr-only">Open menu</span>
+              <span className="sr-only">{t('resource.actions.openMenu')}</span>
               <MoreVertical className="h-4 w-4" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()} className="bg-white">
-            <DropdownMenuLabel>Change Status</DropdownMenuLabel>
+            <DropdownMenuLabel>{t('resource.actions.changeStatus')}</DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem
               onClick={(e) => onStatusChange(resource.id, 'Active', e)}
@@ -178,7 +182,7 @@ function ResourceTableRow({
             >
               <div className="flex items-center gap-2">
                 <div className="h-2 w-2 rounded-full bg-green-500" />
-                Active
+                {t('resource.statusLabels.Active')}
               </div>
             </DropdownMenuItem>
             <DropdownMenuItem
@@ -187,7 +191,7 @@ function ResourceTableRow({
             >
               <div className="flex items-center gap-2">
                 <div className="h-2 w-2 rounded-full bg-red-500" />
-                Inactive
+                {t('resource.statusLabels.Inactive')}
               </div>
             </DropdownMenuItem>
             <DropdownMenuItem
@@ -196,7 +200,7 @@ function ResourceTableRow({
             >
               <div className="flex items-center gap-2">
                 <div className="h-2 w-2 rounded-full bg-yellow-500" />
-                Under Maintenance
+                {t('resource.statusLabels.UnderMaintenance')}
               </div>
             </DropdownMenuItem>
           </DropdownMenuContent>

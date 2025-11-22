@@ -1,5 +1,6 @@
 ﻿import { Boxes } from 'lucide-react';
 import { EntityListHeader } from '@/presentation/components/shared/EntityListHeader';
+import { useTranslation } from 'react-i18next';
 
 interface ResourceListHeaderProps {
   searchQuery: string;
@@ -12,15 +13,17 @@ export function ResourceListHeader({
   onSearchChange,
   onAdd,
 }: ResourceListHeaderProps) {
+  const { t } = useTranslation();
+
   return (
     <EntityListHeader
-      title="Resource Management"
-      description="Monitor and manage all resource operations"
+      title={t('resource.title')}
+      description={t('resource.description')}
       searchQuery={searchQuery}
       onSearchChange={onSearchChange}
       onAdd={onAdd}
-      addButtonText="Register Resource"
-      searchPlaceholder="Search by code, description, kind or status..."
+      addButtonText={t('resource.add')}
+      searchPlaceholder={t('resource.searchPlaceholder')}
       icon={Boxes}
     />
   );

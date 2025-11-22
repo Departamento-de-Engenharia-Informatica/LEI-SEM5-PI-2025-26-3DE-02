@@ -4,9 +4,9 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/presentation/hooks/use-toast';
-import { 
-  userManagementValidationSchema, 
-  createUserValidationSchema 
+import {
+  userManagementValidationSchema,
+  createUserValidationSchema
 } from '@/domain/auth/validation/userManagementValidation';
 import { userManagementContainer } from '@/infrastructure/auth/di/userManagementContainer';
 import {
@@ -29,6 +29,7 @@ import { Button } from '@/presentation/components/ui/button';
 import { Badge } from '@/presentation/components/ui/badge';
 import { Loader2, Mail, CheckCircle, XCircle, AlertTriangle } from 'lucide-react';
 import { Role } from '@/domain/auth/entities/User';
+import { useTranslation } from 'react-i18next';
 
 interface UserManagementDialogProps {
   open: boolean;
@@ -38,6 +39,7 @@ interface UserManagementDialogProps {
 
 export function UserManagementDialog({ open, onOpenChange, user }: UserManagementDialogProps) {
   const { toast } = useToast();
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const isEditMode = !!user;
 
@@ -65,8 +67,8 @@ export function UserManagementDialog({ open, onOpenChange, user }: UserManagemen
     },
     onSuccess: (data) => {
       toast({
-        title: '✅ User Registered',
-        description: `${data.email} has been registered. An activation email has been sent.`,
+        title: t('userManagement.toast.userRegisteredTitle'),
+        description: t('userManagement.toast.userRegisteredDesc', { email: data.email }),
         variant: 'default',
         duration: 3000,
         className: 'bg-green-50 border-green-200',
@@ -76,9 +78,9 @@ export function UserManagementDialog({ open, onOpenChange, user }: UserManagemen
     },
     onError: (error: any) => {
       const message =
-        error?.response?.data?.detail || 
-        error?.response?.data?.message || 
-        error?.message || 
+        error?.response?.data?.detail ||
+        error?.response?.data?.message ||
+        error?.message ||
         'Failed to create user';
       toast({
         title: '❌ Error',
@@ -96,8 +98,8 @@ export function UserManagementDialog({ open, onOpenChange, user }: UserManagemen
     },
     onSuccess: (data) => {
       toast({
-        title: '✅ Role Updated',
-        description: `${user?.email}'s role has been updated to ${data.role}.`,
+        title: t('userManagement.toast.roleUpdatedTitle'),
+        description: t('userManagement.toast.roleUpdatedDesc', { email: user?.email, role: t(`userManagement.roles.${data.role}`) }),
         variant: 'default',
         duration: 3000,
         className: 'bg-green-50 border-green-200',
@@ -107,9 +109,9 @@ export function UserManagementDialog({ open, onOpenChange, user }: UserManagemen
     },
     onError: (error: any) => {
       const message =
-        error?.response?.data?.detail || 
-        error?.response?.data?.message || 
-        error?.message || 
+        error?.response?.data?.detail ||
+        error?.response?.data?.message ||
+        error?.message ||
         'Failed to update user role';
       toast({
         title: '❌ Error',
@@ -127,8 +129,8 @@ export function UserManagementDialog({ open, onOpenChange, user }: UserManagemen
     },
     onSuccess: () => {
       toast({
-        title: '✅ Activation Cancelled',
-        description: `Registration for ${user?.email} has been cancelled.`,
+        title: t('userManagement.toast.activationCancelledTitle'),
+        description: t('userManagement.toast.activationCancelledDesc', { email: user?.email }),
         variant: 'default',
         duration: 3000,
         className: 'bg-green-50 border-green-200',
@@ -138,9 +140,9 @@ export function UserManagementDialog({ open, onOpenChange, user }: UserManagemen
     },
     onError: (error: any) => {
       const message =
-        error?.response?.data?.detail || 
-        error?.response?.data?.message || 
-        error?.message || 
+        error?.response?.data?.detail ||
+        error?.response?.data?.message ||
+        error?.message ||
         'Failed to cancel activation';
       toast({
         title: '❌ Error',
@@ -160,7 +162,7 @@ export function UserManagementDialog({ open, onOpenChange, user }: UserManagemen
   };
 
   const formatDate = (date: Date | null) => {
-    if (!date) return 'Never';
+    if (!date) return t('userManagement.table.never');
     return new Date(date).toLocaleString();
   };
 
@@ -186,12 +188,12 @@ export function UserManagementDialog({ open, onOpenChange, user }: UserManagemen
       <DialogContent className="max-w-2xl bg-white p-6 rounded-xl shadow-2xl">
         <DialogHeader>
           <DialogTitle className="text-2xl font-bold">
-            {isEditMode ? 'Update User Role' : 'Register New User'}
+            {isEditMode ? t('userManagement.dialog.editTitle') : t('userManagement.dialog.createTitle')}
           </DialogTitle>
           <DialogDescription>
-            {isEditMode 
-              ? 'Update the internal role for this user'
-              : 'Register a new user and assign their role. An activation email will be sent automatically.'
+            {isEditMode
+              ? t('userManagement.dialog.editDescription')
+              : t('userManagement.dialog.createDescription')
             }
           </DialogDescription>
         </DialogHeader>
@@ -200,43 +202,43 @@ export function UserManagementDialog({ open, onOpenChange, user }: UserManagemen
           {/* User Information (Edit Mode Only) */}
           {isEditMode && user && (
             <div className="bg-gray-50 p-4 rounded-lg space-y-3">
-              <h3 className="font-semibold text-lg mb-3">User Information</h3>
-              
+              <h3 className="font-semibold text-lg mb-3">{t('userManagement.dialog.userInfo')}</h3>
+
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <p className="text-sm text-muted-foreground">Email</p>
+                  <p className="text-sm text-muted-foreground">{t('userManagement.table.email')}</p>
                   <div className="flex items-center gap-2 mt-1">
                     <Mail className="w-4 h-4 text-gray-500" />
                     <p className="font-medium">{user.email}</p>
                   </div>
                 </div>
-                
+
                 <div>
-                  <p className="text-sm text-muted-foreground">Name</p>
+                  <p className="text-sm text-muted-foreground">{t('userManagement.table.name')}</p>
                   <p className="font-medium mt-1">{user.name}</p>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <p className="text-sm text-muted-foreground">Current Role</p>
+                  <p className="text-sm text-muted-foreground">{t('userManagement.dialog.currentRole')}</p>
                   <Badge className={`${getRoleBadgeColor(user.role)} font-semibold mt-1`}>
-                    {user.role}
+                    {t(`userManagement.roles.${user.role}`)}
                   </Badge>
                 </div>
-                
+
                 <div>
-                  <p className="text-sm text-muted-foreground">Status</p>
+                  <p className="text-sm text-muted-foreground">{t('userManagement.table.status')}</p>
                   <div className="mt-1">
                     {user.isActive ? (
                       <div className="flex items-center gap-2 text-green-600">
                         <CheckCircle className="w-4 h-4" />
-                        <span className="font-medium">Active</span>
+                        <span className="font-medium">{t('userManagement.status.active')}</span>
                       </div>
                     ) : (
                       <div className="flex items-center gap-2 text-red-600">
                         <XCircle className="w-4 h-4" />
-                        <span className="font-medium">Inactive</span>
+                        <span className="font-medium">{t('userManagement.status.inactive')}</span>
                       </div>
                     )}
                   </div>
@@ -245,12 +247,12 @@ export function UserManagementDialog({ open, onOpenChange, user }: UserManagemen
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <p className="text-sm text-muted-foreground">Created At</p>
+                  <p className="text-sm text-muted-foreground">{t('userManagement.dialog.createdAt')}</p>
                   <p className="text-sm font-medium mt-1">{formatDate(user.createdAt)}</p>
                 </div>
-                
+
                 <div>
-                  <p className="text-sm text-muted-foreground">Last Login</p>
+                  <p className="text-sm text-muted-foreground">{t('userManagement.table.lastLogin')}</p>
                   <p className="text-sm font-medium mt-1">{formatDate(user.lastLoginAt)}</p>
                 </div>
               </div>
@@ -264,8 +266,7 @@ export function UserManagementDialog({ open, onOpenChange, user }: UserManagemen
                 <>
                   <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
                     <p className="text-sm text-blue-800">
-                      <strong>Note:</strong> An activation email will be sent to the user's email address 
-                      with instructions to complete their account setup.
+                      <strong>{t('common.note')}:</strong> {t('userManagement.dialog.activationNote')}
                     </p>
                   </div>
 
@@ -275,11 +276,11 @@ export function UserManagementDialog({ open, onOpenChange, user }: UserManagemen
                       name="email"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Email Address *</FormLabel>
+                          <FormLabel>{t('userManagement.form.email')} *</FormLabel>
                           <FormControl>
                             <Input
                               type="email"
-                              placeholder="user@example.com"
+                              placeholder={t('userManagement.form.emailPlaceholder')}
                               disabled={isPending}
                               {...field}
                             />
@@ -294,11 +295,11 @@ export function UserManagementDialog({ open, onOpenChange, user }: UserManagemen
                       name="name"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Full Name *</FormLabel>
+                          <FormLabel>{t('userManagement.form.name')} *</FormLabel>
                           <FormControl>
                             <Input
                               type="text"
-                              placeholder="John Doe"
+                              placeholder={t('userManagement.form.namePlaceholder')}
                               disabled={isPending}
                               {...field}
                             />
@@ -317,7 +318,7 @@ export function UserManagementDialog({ open, onOpenChange, user }: UserManagemen
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel className="text-base font-semibold">
-                      {isEditMode ? 'Update Role *' : 'Assign Role *'}
+                      {isEditMode ? t('userManagement.form.updateRole') : t('userManagement.form.assignRole')} *
                     </FormLabel>
                     <Select
                       onValueChange={field.onChange}
@@ -326,15 +327,15 @@ export function UserManagementDialog({ open, onOpenChange, user }: UserManagemen
                     >
                       <FormControl>
                         <SelectTrigger className="bg-white">
-                          <SelectValue placeholder="Select a role" />
+                          <SelectValue placeholder={t('userManagement.form.selectRole')} />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent className="bg-white">
-                        <SelectItem value="NoPermission">No Permission</SelectItem>
-                        <SelectItem value="Administrator">Administrator</SelectItem>
-                        <SelectItem value="PortAuthorityOfficer">Port Authority Officer</SelectItem>
-                        <SelectItem value="LogisticsOperator">Logistics Operator</SelectItem>
-                        <SelectItem value="ShippingAgent">Shipping Agent</SelectItem>
+                        <SelectItem value="NoPermission">{t('userManagement.roles.NoPermission')}</SelectItem>
+                        <SelectItem value="Administrator">{t('userManagement.roles.Administrator')}</SelectItem>
+                        <SelectItem value="PortAuthorityOfficer">{t('userManagement.roles.PortAuthorityOfficer')}</SelectItem>
+                        <SelectItem value="LogisticsOperator">{t('userManagement.roles.LogisticsOperator')}</SelectItem>
+                        <SelectItem value="ShippingAgent">{t('userManagement.roles.ShippingAgent')}</SelectItem>
                       </SelectContent>
                     </Select>
                     <FormMessage />
@@ -349,7 +350,7 @@ export function UserManagementDialog({ open, onOpenChange, user }: UserManagemen
                     type="button"
                     variant="destructive"
                     onClick={() => {
-                      if (confirm(`Are you sure you want to cancel the registration for ${user.email}? This will delete the user and any pending activation tokens.`)) {
+                      if (confirm(t('userManagement.dialog.confirmCancel', { email: user.email }))) {
                         cancelActivationMutation.mutate();
                       }
                     }}
@@ -357,7 +358,7 @@ export function UserManagementDialog({ open, onOpenChange, user }: UserManagemen
                     className="gap-2"
                   >
                     <AlertTriangle className="w-4 h-4" />
-                    Cancel Activation
+                    {t('userManagement.actions.cancelActivation')}
                   </Button>
                 )}
                 <div className="flex gap-2 ml-auto">
@@ -377,10 +378,10 @@ export function UserManagementDialog({ open, onOpenChange, user }: UserManagemen
                     {isPending ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin" />
-                        {isEditMode ? 'Updating...' : 'Registering...'}
+                        {isEditMode ? t('userManagement.actions.updating') : t('userManagement.actions.registering')}
                       </>
                     ) : (
-                      isEditMode ? 'Update Role' : 'Register User'
+                      isEditMode ? t('userManagement.actions.updateRole') : t('userManagement.actions.registerUser')
                     )}
                   </Button>
                 </div>

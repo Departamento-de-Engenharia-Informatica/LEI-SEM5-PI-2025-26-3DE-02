@@ -16,6 +16,7 @@ import { VesselVisit } from '@/domain/vessel-visit/entities/VesselVisit';
 import { vesselVisitContainer } from '@/infrastructure/vessel-visit/di/vesselVisitContainer';
 import { Input } from '@/presentation/components/ui/input';
 import { Label } from '@/presentation/components/ui/label';
+import { useTranslation } from 'react-i18next';
 
 interface ManageCrewMembersDialogProps {
   open: boolean;
@@ -34,6 +35,7 @@ export function ManageCrewMembersDialog({
   onOpenChange,
   vesselVisit,
 }: ManageCrewMembersDialogProps) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [newMember, setNewMember] = useState<CrewMemberForm>({
@@ -45,8 +47,8 @@ export function ManageCrewMembersDialog({
   const handleAddCrewMember = async () => {
     if (!newMember.name.trim() || !newMember.citizenID.trim() || !newMember.nationality.trim()) {
       return toast({
-        title: 'Missing Information',
-        description: 'Please fill in all crew member fields.',
+        title: t('vesselVisit.dialogs.crewManagement.toast.missingInfo'),
+        description: t('vesselVisit.dialogs.crewManagement.toast.fillFields'),
         variant: 'destructive',
       });
     }
@@ -60,8 +62,8 @@ export function ManageCrewMembersDialog({
       await queryClient.invalidateQueries({ queryKey: ['vesselVisits'] });
 
       toast({
-        title: '✅ Crew member added',
-        description: `${newMember.name} added successfully.`,
+        title: t('vesselVisit.dialogs.crewManagement.toast.added'),
+        description: t('vesselVisit.dialogs.crewManagement.toast.addedDesc', { name: newMember.name }),
         variant: 'default',
         duration: 2500,
         className: 'bg-green-50 border-green-200',
@@ -69,7 +71,7 @@ export function ManageCrewMembersDialog({
 
       onOpenChange(false);
     } catch (error: any) {
-      let message = 'Failed to add crew member.';
+      let message = t('vesselVisit.dialogs.crewManagement.toast.failedToAdd');
       if (error?.response?.data?.message) message = error.response.data.message;
       else if (error?.response?.data?.detail) message = error.response.data.detail;
       else if (error?.response?.data?.errors)
@@ -77,7 +79,7 @@ export function ManageCrewMembersDialog({
       else if (error?.message) message = error.message;
 
       toast({
-        title: '❌ Error',
+        title: t('vesselVisit.dialogs.crewManagement.toast.error'),
         description: message,
         variant: 'destructive',
         duration: 5000,
@@ -91,22 +93,22 @@ export function ManageCrewMembersDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-xl bg-white p-4 rounded-xl shadow-2xl">
         <DialogHeader>
-          <DialogTitle>Add Crew Members</DialogTitle>
+          <DialogTitle>{t('vesselVisit.dialogs.crewManagement.title')}</DialogTitle>
           <DialogDescription>
-            Add crew members to vessel visit {displayImo(vesselVisit.imoNumber)}
+            {t('vesselVisit.dialogs.crewManagement.description', { imo: displayImo(vesselVisit.imoNumber) })}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
           <div className="space-y-3 rounded-lg border p-4">
-            <h4 className="text-sm font-medium">New Crew Member</h4>
+            <h4 className="text-sm font-medium">{t('vesselVisit.dialogs.crewManagement.newMember')}</h4>
 
             <div className="grid gap-3 sm:grid-cols-3">
               <div>
-                <Label htmlFor="name">Name</Label>
+                <Label htmlFor="name">{t('vesselVisit.dialogs.crewManagement.fields.name')}</Label>
                 <Input
                   id="name"
-                  placeholder="John Doe"
+                  placeholder={t('vesselVisit.dialogs.crewManagement.fields.namePlaceholder')}
                   value={newMember.name}
                   onChange={(e) => setNewMember({ ...newMember, name: e.target.value })}
                   disabled={isSubmitting}
@@ -114,10 +116,10 @@ export function ManageCrewMembersDialog({
               </div>
 
               <div>
-                <Label htmlFor="citizenID">Citizen ID</Label>
+                <Label htmlFor="citizenID">{t('vesselVisit.dialogs.crewManagement.fields.citizenID')}</Label>
                 <Input
                   id="citizenID"
-                  placeholder="ABC123456"
+                  placeholder={t('vesselVisit.dialogs.crewManagement.fields.citizenIDPlaceholder')}
                   value={newMember.citizenID}
                   onChange={(e) => setNewMember({ ...newMember, citizenID: e.target.value })}
                   disabled={isSubmitting}
@@ -125,10 +127,10 @@ export function ManageCrewMembersDialog({
               </div>
 
               <div>
-                <Label htmlFor="nationality">Nationality</Label>
+                <Label htmlFor="nationality">{t('vesselVisit.dialogs.crewManagement.fields.nationality')}</Label>
                 <Input
                   id="nationality"
-                  placeholder="USA"
+                  placeholder={t('vesselVisit.dialogs.crewManagement.fields.nationalityPlaceholder')}
                   value={newMember.nationality}
                   onChange={(e) => setNewMember({ ...newMember, nationality: e.target.value })}
                   disabled={isSubmitting}
@@ -138,10 +140,10 @@ export function ManageCrewMembersDialog({
           </div>
 
           <div className="space-y-2">
-            <h4 className="text-sm font-medium">Current Crew Members</h4>
+            <h4 className="text-sm font-medium">{t('vesselVisit.dialogs.crewManagement.currentMembers')}</h4>
             <div className="max-h-[200px] overflow-y-auto space-y-2">
               {vesselVisit.crewMembers.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No crew members yet</p>
+                <p className="text-sm text-muted-foreground">{t('vesselVisit.dialogs.crewManagement.noMembers')}</p>
               ) : (
                 vesselVisit.crewMembers.map((member, index) => (
                   <div key={index} className="flex items-center justify-between p-2 border rounded">
@@ -164,7 +166,7 @@ export function ManageCrewMembersDialog({
               onClick={() => onOpenChange(false)}
               disabled={isSubmitting}
             >
-              Close
+              {t('vesselVisit.dialogs.crewManagement.close')}
             </Button>
             <Button
               type="button"
@@ -173,7 +175,7 @@ export function ManageCrewMembersDialog({
               className="gap-2"
             >
               {isSubmitting ? <LoadingSpinner /> : <Plus className="h-4 w-4" />}
-              Add Member
+              {t('vesselVisit.dialogs.crewManagement.addButton')}
             </Button>
           </div>
         </div>

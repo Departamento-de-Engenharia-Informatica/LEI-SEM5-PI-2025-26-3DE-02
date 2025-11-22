@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { FormComboboxField } from '@/presentation/components/shared/FormComboboxField';
 import { vesselRecordContainer } from '@/infrastructure/vessel-record/di/vesselRecordContainer';
+import { useTranslation } from 'react-i18next';
 
 interface VesselVisitFormFieldsProps {
   form: UseFormReturn<VesselVisitValidationData>;
@@ -19,6 +20,7 @@ export function VesselVisitFormFields({
   isSubmitting,
   isEditing,
 }: VesselVisitFormFieldsProps) {
+  const { t } = useTranslation();
   return (
     <div className="space-y-6">
       <VesselVisitVesselRecordField form={form} isSubmitting={isSubmitting} isEditing={isEditing} />
@@ -27,7 +29,7 @@ export function VesselVisitFormFields({
         <FormInputField
           control={form.control}
           name="estimatedArrival"
-          label="Estimated Arrival"
+          label={t('vesselVisit.fields.arrivalDate')}
           type="datetime-local"
           disabled={isSubmitting}
           required
@@ -36,7 +38,7 @@ export function VesselVisitFormFields({
         <FormInputField
           control={form.control}
           name="estimatedDeparture"
-          label="Estimated Departure"
+          label={t('vesselVisit.fields.departureDate')}
           type="datetime-local"
           disabled={isSubmitting}
           required
@@ -58,6 +60,7 @@ function VesselVisitVesselRecordField({
   isSubmitting,
   isEditing,
 }: VesselVisitFormFieldsProps) {
+  const { t } = useTranslation();
   const { data: vesselRecords = [], isLoading: isLoadingVesselRecords } = useQuery({
     queryKey: ['vesselRecords'],
     queryFn: () => vesselRecordContainer.getAllVesselRecordsUseCase().execute(),
@@ -83,13 +86,13 @@ function VesselVisitVesselRecordField({
         <FormComboboxField
           control={form.control}
           name="imoNumber"
-          label="Vessel Record"
+          label={t('vesselVisit.fields.vessel')}
           required
           options={vesselRecordsOptions}
-          placeholder="Select a Vessel Record"
-          searchPlaceholder="Search by IMO Number, name or operator..."
+          placeholder={t('vesselRecord.selectTypePlaceholder')}
+          searchPlaceholder={t('vesselRecord.searchTypePlaceholder')}
           isLoading={isLoadingVesselRecords}
-          loadingText="Loading vessel records..."
+          loadingText={t('vesselRecord.loadingTypes')}
           disabled={isSubmitting}
         />
       )}

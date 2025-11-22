@@ -1,5 +1,6 @@
 import { ShieldCheck } from 'lucide-react';
 import { EntityListHeader } from '@/presentation/components/shared/EntityListHeader';
+import { useTranslation } from 'react-i18next';
 
 interface UserManagementListHeaderProps {
   searchQuery: string;
@@ -12,15 +13,17 @@ export function UserManagementListHeader({
   onSearchChange,
   onAdd,
 }: UserManagementListHeaderProps) {
+  const { t } = useTranslation();
+
   return (
     <EntityListHeader
-      title="User Management"
-      description="Manage system users and assign internal roles"
+      title={t('userManagement.title')}
+      description={t('userManagement.description')}
       searchQuery={searchQuery}
       onSearchChange={onSearchChange}
       onAdd={onAdd}
-      addButtonText="Register User"
-      searchPlaceholder="Search by email, name, or role..."
+      addButtonText={t('userManagement.add')}
+      searchPlaceholder={t('userManagement.searchPlaceholder')}
       icon={ShieldCheck}
     />
   );

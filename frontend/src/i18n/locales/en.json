@@ -358,7 +358,8 @@
     "create": "Create",
     "na": "N/A",
     "yes": "Yes",
-    "no": "No"
+    "no": "No",
+    "note": "Note"
   },
   "vesselVisit": {
     "title": "Vessel Visit Management",
@@ -376,7 +377,10 @@
       "arrivalDate": "Arrival Date",
       "departureDate": "Departure Date",
       "status": "Status",
-      "berth": "Berth"
+      "berth": "Berth",
+      "assignedDock": "Assigned Dock",
+      "crewMembers": "Crew Members",
+      "manifests": "Manifests"
     },
     "table": {
       "vessel": "Vessel",
@@ -393,7 +397,11 @@
       "CANCELLED": "Cancelled",
       "COMPLETED": "Completed",
       "IN_PROGRESS": "In Progress",
-      "PENDING": "Pending"
+      "PENDING": "Pending",
+      "InProgress": "In Progress",
+      "Submitted": "Submitted",
+      "Approved": "Approved",
+      "Rejected": "Rejected"
     },
     "actions": {
       "manageCrew": "Manage Crew",
@@ -407,7 +415,150 @@
       "manifestTitle": "Manage Cargo Manifests",
       "manifestDescription": "Upload and manage cargo manifests",
       "decisionTitle": "Review Vessel Visit",
-      "decisionDescription": "Approve or reject this vessel visit"
+      "decisionDescription": "Approve or reject this vessel visit",
+      "crewManagement": {
+        "title": "Add Crew Members",
+        "description": "Add crew members to vessel visit {{imo}}",
+        "newMember": "New Crew Member",
+        "currentMembers": "Current Crew Members",
+        "noMembers": "No crew members yet",
+        "addButton": "Add Member",
+        "close": "Close",
+        "fields": {
+          "name": "Name",
+          "namePlaceholder": "John Doe",
+          "citizenID": "Citizen ID",
+          "citizenIDPlaceholder": "ABC123456",
+          "nationality": "Nationality",
+          "nationalityPlaceholder": "USA"
+        },
+        "toast": {
+          "missingInfo": "Missing Information",
+          "fillFields": "Please fill in all crew member fields.",
+          "added": "✅ Crew member added",
+          "addedDesc": "{{name}} added successfully.",
+          "error": "❌ Error",
+          "failedToAdd": "Failed to add crew member."
+        }
+      },
+      "cargoManagement": {
+        "title": "Manage Cargo Manifests",
+        "description": "Add or remove cargo manifests for vessel visit {{imo}}",
+        "addNewManifest": "Add New Manifest",
+        "manifestType": "Manifest Type",
+        "containers": "Containers",
+        "addContainer": "Add Container",
+        "containerLabel": "Container {{number}}",
+        "addManifest": "Add Manifest",
+        "currentManifests": "Current Manifests ({{count}}/2)",
+        "noManifests": "No manifests yet",
+        "containerCount": "{{count}} container(s)",
+        "close": "Close",
+        "fields": {
+          "containerID": "Container ID",
+          "containerIDPlaceholder": "MSKU3881445",
+          "cargoType": "Cargo Type",
+          "cargoDescription": "Cargo Description",
+          "cargoDescriptionPlaceholder": "Electronics",
+          "bay": "Bay",
+          "row": "Row",
+          "tier": "Tier"
+        },
+        "toast": {
+          "missingInfo": "Missing Information",
+          "fillFields": "Please fill in all container fields.",
+          "manifestAdded": "✅ Manifest added",
+          "manifestAddedDesc": "{{type}} manifest added successfully.",
+          "manifestRemoved": "✅ Manifest removed",
+          "manifestRemovedDesc": "{{type}} manifest removed successfully.",
+          "error": "❌ Error",
+          "failedToAdd": "Failed to add manifest.",
+          "failedToRemove": "Failed to remove manifest."
+        }
+      },
+      "decision": {
+        "title": "Review Vessel Visit",
+        "description": "Approve or reject vessel visit {{imo}}",
+        "details": "Vessel Visit Details",
+        "imo": "IMO:",
+        "arrival": "Arrival:",
+        "departure": "Departure:",
+        "crewMembers": "Crew Members:",
+        "cargoManifests": "Cargo Manifests:",
+        "noCrewMembers": "No crew members yet",
+        "noManifests": "No manifests yet",
+        "containerCount": "{{count}} container(s)",
+        "approve": "Approve",
+        "reject": "Reject",
+        "assignDock": "Assign Dock",
+        "selectDock": "Select a Dock",
+        "searchDock": "Search by name or location...",
+        "loadingDocks": "Loading docks...",
+        "rejectionReason": "Rejection Reason",
+        "rejectionPlaceholder": "Provide a detailed reason for rejection (minimum 10 characters)...",
+        "back": "Back",
+        "confirmApproval": "Confirm Approval",
+        "confirmRejection": "Confirm Rejection",
+        "close": "Close",
+        "toast": {
+          "approved": "✅ Vessel visit approved",
+          "approvedDesc": "Vessel visit {{imo}} has been approved.",
+          "rejected": "✅ Vessel visit rejected",
+          "rejectedDesc": "Vessel visit {{imo}} has been rejected.",
+          "error": "❌ Error",
+          "failedToApprove": "Failed to approve vessel visit.",
+          "failedToReject": "Failed to reject vessel visit."
+        }
+      }
+    },
+    "crew": {
+      "title": "Crew Members",
+      "addMember": "Add Crew Member",
+      "memberLabel": "Crew Member {{number}}",
+      "noMembers": "No crew members added. Click \"Add Crew Member\" to add one.",
+      "fields": {
+        "name": "Name",
+        "namePlaceholder": "John Doe",
+        "citizenID": "Citizen ID",
+        "citizenIDPlaceholder": "123456789",
+        "nationality": "Nationality",
+        "nationalityPlaceholder": "USA"
+      }
+    },
+    "manifest": {
+      "title": "Cargo Manifests",
+      "addManifest": "Add Manifest",
+      "manifestLabel": "Manifest {{number}}",
+      "noManifests": "No cargo manifests added. Click \"Add Manifest\" to add one.",
+      "containers": "Containers",
+      "addContainer": "Add Container",
+      "containerLabel": "Container {{number}}",
+      "noContainers": "No containers added. Click \"Add Container\" to add one.",
+      "types": {
+        "loading": "Loading",
+        "unloading": "Unloading"
+      },
+      "cargoTypes": {
+        "general": "General",
+        "reefer": "Reefer",
+        "hazmat": "Hazmat",
+        "oversized": "Oversized",
+        "electronics": "Electronics",
+        "other": "Other"
+      },
+      "fields": {
+        "type": "Type",
+        "typePlaceholder": "Select type",
+        "containerID": "Container ID",
+        "containerIDPlaceholder": "MSKU3881445",
+        "cargoType": "Cargo Type",
+        "cargoTypePlaceholder": "Select cargo type",
+        "cargoDescription": "Cargo Description",
+        "cargoDescriptionPlaceholder": "Electronics",
+        "bay": "Bay",
+        "row": "Row",
+        "tier": "Tier"
+      }
     }
   },
   "resource": {
@@ -425,7 +576,18 @@
       "type": "Type",
       "status": "Status",
       "capacity": "Capacity",
-      "location": "Location"
+      "location": "Location",
+      "containersPerTrip": "Containers Per Trip",
+      "averageSpeed": "Average Speed (km/h)",
+      "containersPerHour": "Containers Per Hour",
+      "capacityDescription": "Capacity Description",
+      "kind": "Kind",
+      "code": "Code",
+      "description": "Description",
+      "assignedArea": "Assigned Area",
+      "setupTime": "Setup Time (min)",
+      "qualifications": "Qualifications",
+      "operationalCapacity": "Operational Capacity"
     },
     "table": {
       "name": "Name",
@@ -433,7 +595,14 @@
       "status": "Status",
       "capacity": "Capacity",
       "location": "Location",
-      "actions": "Actions"
+      "actions": "Actions",
+      "kind": "Kind",
+      "code": "Code",
+      "description": "Description",
+      "assignedArea": "Assigned Area",
+      "setupTime": "Setup Time (min)",
+      "qualifications": "Qualifications",
+      "operationalCapacity": "Operational Capacity"
     },
     "status": {
       "AVAILABLE": "Available",
@@ -447,6 +616,93 @@
       "TRUCK": "Truck",
       "TUG": "Tug Boat",
       "PILOT_BOAT": "Pilot Boat"
+    },
+    "form": {
+      "sections": {
+        "generalInfo": "General Info",
+        "resourceType": "Resource Type",
+        "requiredQualifications": "Required Qualifications"
+      },
+      "kindPlaceholder": "Select a resource kind"
+    },
+    "kinds": {
+      "Crane_Fixed": "Fixed Crane",
+      "Crane_Mobile": "Mobile Crane",
+      "Truck": "Truck",
+      "Other": "Other"
+    },
+    "statusLabels": {
+      "Active": "Active",
+      "Inactive": "Inactive",
+      "UnderMaintenance": "Under Maintenance"
+    },
+    "actions": {
+      "changeStatus": "Change Status",
+      "openMenu": "Open menu"
+    }
+  },
+  "userManagement": {
+    "title": "User Management",
+    "description": "Manage system users and assign internal roles",
+    "add": "Register User",
+    "searchPlaceholder": "Search by email, name, or role...",
+    "noRecords": "No users found",
+    "tryAdjusting": "Try adjusting your search criteria",
+    "table": {
+      "email": "Email",
+      "name": "Name",
+      "role": "Role",
+      "status": "Status",
+      "lastLogin": "Last Login",
+      "actions": "Actions",
+      "never": "Never"
+    },
+    "roles": {
+      "NoPermission": "No Permission",
+      "Administrator": "Administrator",
+      "PortAuthorityOfficer": "Port Authority Officer",
+      "LogisticsOperator": "Logistics Operator",
+      "ShippingAgent": "Shipping Agent"
+    },
+    "status": {
+      "active": "Active",
+      "inactive": "Inactive"
+    },
+    "actions": {
+      "manage": "Manage",
+      "cancelActivation": "Cancel Activation",
+      "updateRole": "Update Role",
+      "registerUser": "Register User",
+      "updating": "Updating...",
+      "registering": "Registering..."
+    },
+    "dialog": {
+      "createTitle": "Register New User",
+      "editTitle": "Update User Role",
+      "createDescription": "Register a new user and assign their role. An activation email will be sent automatically.",
+      "editDescription": "Update the internal role for this user",
+      "userInfo": "User Information",
+      "currentRole": "Current Role",
+      "createdAt": "Created At",
+      "activationNote": "An activation email will be sent to the user email address with instructions to complete their account setup.",
+      "confirmCancel": "Are you sure you want to cancel the registration for {{email}}? This will delete the user and any pending activation tokens."
+    },
+    "form": {
+      "email": "Email Address",
+      "emailPlaceholder": "user@example.com",
+      "name": "Full Name",
+      "namePlaceholder": "John Doe",
+      "updateRole": "Update Role",
+      "assignRole": "Assign Role",
+      "selectRole": "Select a role"
+    },
+    "toast": {
+      "userRegisteredTitle": "✅ User Registered",
+      "userRegisteredDesc": "{{email}} has been registered. An activation email has been sent.",
+      "roleUpdatedTitle": "✅ Role Updated",
+      "roleUpdatedDesc": "{{email}} role has been updated to {{role}}.",
+      "activationCancelledTitle": "✅ Activation Cancelled",
+      "activationCancelledDesc": "Registration for {{email}} has been cancelled."
     }
   }
 }

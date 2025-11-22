@@ -1,5 +1,6 @@
 ﻿import { EntityListHeader } from '@/presentation/components/shared/EntityListHeader';
 import { Calendar } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 interface VesselVisitListHeaderProps {
   searchQuery: string;
@@ -12,16 +13,18 @@ export function VesselVisitListHeader({
   onSearchChange,
   onAdd,
 }: VesselVisitListHeaderProps) {
+  const { t } = useTranslation();
+
   return (
     <EntityListHeader
-      title="Vessel Visit Management"
-      description="Monitor and manage all vessel visit operations"
+      title={t('vesselVisit.title')}
+      description={t('vesselVisit.description')}
       searchQuery={searchQuery}
       onSearchChange={onSearchChange}
       onAdd={onAdd}
-      addButtonText="Register Vessel Visit"
-      searchPlaceholder="Search by vessel time, IMO Number, or status..."
-    icon={Calendar}
+      addButtonText={t('vesselVisit.add')}
+      searchPlaceholder={t('vesselVisit.searchPlaceholder')}
+      icon={Calendar}
     />
   );
 }

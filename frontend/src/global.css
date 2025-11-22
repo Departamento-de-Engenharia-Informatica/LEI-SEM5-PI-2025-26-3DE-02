@@ -57,14 +57,45 @@
 * {
     box-sizing: border-box;
     transition: background-color 0.25s cubic-bezier(0.4, 0, 0.2, 1),
-                color 0.25s cubic-bezier(0.4, 0, 0.2, 1),
-                border-color 0.25s cubic-bezier(0.4, 0, 0.2, 1),
-                transform 0.25s cubic-bezier(0.4, 0, 0.2, 1),
-                box-shadow 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        color 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+        border-color 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+        box-shadow 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 body {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', sans-serif;
+    margin: 0;
+    background: hsl(var(--background));
+    color: hsl(var(--foreground));
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    line-height: 1.6;
+    font-size: 15px;
+}
+
+/* 🌐 Layout Base */
+.app-root {
+    background: hsl(var(--background));
+    min-height: 100vh;
+}
+
+/* 🔝 Header - Modernizado */
+.app-header {
+    background: hsla(var(--card), 0.85);
+    --sidebar-accent: 215 30% 20%;
+    --sidebar-border: 215 30% 22%;
+
+    --header-height: 68px;
+    --brand-logo-height: 42px;
+
+    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.04);
+    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
+    --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -1px rgba(0, 0, 0, 0.04);
+    --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -2px rgba(0, 0, 0, 0.03);
+    --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.10), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+    --shadow-2xl: 0 25px 50px -12px rgba(0, 0, 0, 0.15);
+
+    --gradient-primary: linear-gradient(135deg, hsl(210 90% 48%) 0%, hsl(195 85% 55%) 100%);
     margin: 0;
     background: hsl(var(--background));
     color: hsl(var(--foreground));
@@ -102,9 +133,9 @@ body {
     right: 0;
     height: 1px;
     background: linear-gradient(90deg,
-        transparent 0%,
-        hsl(var(--primary) / 0.2) 50%,
-        transparent 100%);
+            transparent 0%,
+            hsl(var(--primary) / 0.2) 50%,
+            transparent 100%);
 }
 
 .header-inner {
@@ -270,9 +301,9 @@ thead::after {
     right: 0;
     height: 2px;
     background: linear-gradient(90deg,
-        transparent 0%,
-        hsl(var(--primary) / 0.3) 50%,
-        transparent 100%);
+            transparent 0%,
+            hsl(var(--primary) / 0.3) 50%,
+            transparent 100%);
 }
 
 thead th {
@@ -522,6 +553,7 @@ select:focus {
     from {
         opacity: 0;
     }
+
     to {
         opacity: 1;
     }
@@ -532,6 +564,7 @@ select:focus {
         opacity: 0;
         transform: scale(0.95);
     }
+
     to {
         opacity: 1;
         transform: scale(1);
@@ -539,9 +572,12 @@ select:focus {
 }
 
 @keyframes pulse {
-    0%, 100% {
+
+    0%,
+    100% {
         opacity: 1;
     }
+
     50% {
         opacity: 0.5;
     }
@@ -568,7 +604,7 @@ select:focus {
 
 
 @layer base {
-  :root {
+    :root {
         --sidebar-background: 0 0% 98%;
         --sidebar-foreground: 240 5.3% 26.1%;
         --sidebar-primary: 240 5.9% 10%;
@@ -578,7 +614,8 @@ select:focus {
         --sidebar-border: 220 13% 91%;
         --sidebar-ring: 217.2 91.2% 59.8%;
     }
-  .dark {
+
+    .dark {
         --sidebar-background: 240 5.9% 10%;
         --sidebar-foreground: 240 4.8% 95.9%;
         --sidebar-primary: 224.3 76.3% 48%;
@@ -593,10 +630,11 @@ select:focus {
 
 
 @layer base {
-  * {
-    @apply border-border;
+    * {
+        @apply border-border;
     }
-  body {
-    @apply bg-background text-foreground;
+
+    body {
+        @apply bg-background text-foreground;
     }
 }

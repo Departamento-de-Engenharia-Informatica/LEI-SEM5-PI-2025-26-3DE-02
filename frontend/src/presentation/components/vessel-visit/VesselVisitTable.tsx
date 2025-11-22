@@ -15,6 +15,7 @@ import { displayImo } from '@/presentation/utils/format';
 import { useQuery } from '@tanstack/react-query';
 import { dockContainer } from '@/infrastructure/dock/di/dockContainer';
 import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 
 interface VesselVisitTableProps {
   vesselVisits: VesselVisit[];
@@ -42,6 +43,7 @@ export function VesselVisitTable({
   onReview,
   userRole,
 }: VesselVisitTableProps) {
+  const { t } = useTranslation();
   const dockMap = useDockMap();
   if (vesselVisits.length === 0) {
     return (
@@ -51,7 +53,7 @@ export function VesselVisitTable({
           <TableBody>
             <TableRow>
               <TableCell colSpan={8} className="text-center text-muted-foreground">
-                No vessel visits found
+                {t('vesselVisit.noRecords')}
               </TableCell>
             </TableRow>
           </TableBody>
@@ -101,17 +103,18 @@ function useDockMap() {
 }
 
 function VesselVisitTableHeader({ showActions }: { showActions: boolean }) {
+  const { t } = useTranslation();
   return (
     <TableHeader>
       <TableRow>
-        <TableHead>IMO Number</TableHead>
-        <TableHead>Estimated Arrival</TableHead>
-        <TableHead>Estimated Departure</TableHead>
-        <TableHead>Status</TableHead>
-        <TableHead>Assigned Dock</TableHead>
-        <TableHead>Crew Members</TableHead>
-        <TableHead>Manifests</TableHead>
-        {showActions && <TableHead>Actions</TableHead>}
+        <TableHead>{t('vesselVisit.table.imo')}</TableHead>
+        <TableHead>{t('vesselVisit.table.eta')}</TableHead>
+        <TableHead>{t('vesselVisit.table.etd')}</TableHead>
+        <TableHead>{t('vesselVisit.table.status')}</TableHead>
+        <TableHead>{t('vesselVisit.fields.assignedDock')}</TableHead>
+        <TableHead>{t('vesselVisit.fields.crewMembers')}</TableHead>
+        <TableHead>{t('vesselVisit.fields.manifests')}</TableHead>
+        {showActions && <TableHead>{t('vesselVisit.table.actions')}</TableHead>}
       </TableRow>
     </TableHeader>
   );
@@ -138,6 +141,7 @@ function VesselVisitTableRow({
   userRole,
   dockMap,
 }: VesselVisitRowProps) {
+  const { t } = useTranslation();
   const canManage = userRole === 'ShippingAgent' || userRole === 'Administrator';
   const canReview = userRole === 'PortAuthorityOfficer' || userRole === 'Administrator';
   const isInProgress = vesselVisit.status === VesselVisitStatus.InProgress;
@@ -156,7 +160,7 @@ function VesselVisitTableRow({
         {format(new Date(vesselVisit.estimatedDeparture), 'MMM dd, yyyy HH:mm')}
       </TableCell>
       <TableCell>
-        <Badge className={statusColors[vesselVisit.status]}>{vesselVisit.status}</Badge>
+        <Badge className={statusColors[vesselVisit.status]}>{t(`vesselVisit.status.${vesselVisit.status}`)}</Badge>
       </TableCell>
       <TableCell>
         {vesselVisit.assignedDockId ? (dockMap?.[vesselVisit.assignedDockId] || `Dock ${vesselVisit.assignedDockId}`) : '-'}
@@ -205,7 +209,7 @@ function VesselVisitTableRow({
                     e.stopPropagation();
                     onSubmit?.(vesselVisit);
                   }}
-                  title="Submit for Review"
+                  title={t('vesselVisit.actions.submit')}
                 >
                   <Send className="h-4 w-4" />
                 </Button>
@@ -219,11 +223,11 @@ function VesselVisitTableRow({
                   e.stopPropagation();
                   onReview?.(vesselVisit);
                 }}
-                title="Review Visit"
+                title={t('vesselVisit.actions.review')}
                 className="bg-purple-600 hover:bg-purple-700"
               >
                 <CheckCircle className="h-4 w-4 mr-1" />
-                Review
+                {t('vesselVisit.actions.review')}
               </Button>
             )}
           </div>

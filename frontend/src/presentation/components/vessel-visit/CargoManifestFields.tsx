@@ -4,6 +4,7 @@ import { Label } from '@/presentation/components/ui/label';
 import { Plus, Trash2 } from 'lucide-react';
 import { VesselVisitValidationData } from '@/domain/vessel-visit/validation/vesselVisitValidation';
 import { FormInputField, FormSelectField } from '@/presentation/components/shared/FormFields';
+import { useTranslation } from 'react-i18next';
 
 interface CargoManifestFieldsProps {
   form: UseFormReturn<VesselVisitValidationData>;
@@ -11,6 +12,7 @@ interface CargoManifestFieldsProps {
 }
 
 export function CargoManifestFields({ form, isSubmitting }: CargoManifestFieldsProps) {
+  const { t } = useTranslation();
   const {
     fields: manifestFields,
     append: appendManifest,
@@ -23,7 +25,7 @@ export function CargoManifestFields({ form, isSubmitting }: CargoManifestFieldsP
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <Label>Cargo Manifests</Label>
+        <Label>{t('vesselVisit.manifest.title')}</Label>
         <Button
           type="button"
           variant="outline"
@@ -32,7 +34,7 @@ export function CargoManifestFields({ form, isSubmitting }: CargoManifestFieldsP
           disabled={isSubmitting || manifestFields.length >= 2}
         >
           <Plus className="mr-2 h-4 w-4" />
-          Add Manifest
+          {t('vesselVisit.manifest.addManifest')}
         </Button>
       </div>
 
@@ -48,7 +50,7 @@ export function CargoManifestFields({ form, isSubmitting }: CargoManifestFieldsP
 
       {manifestFields.length === 0 && (
         <p className="text-sm text-muted-foreground">
-          No cargo manifests added. Click "Add Manifest" to add one.
+          {t('vesselVisit.manifest.noManifests')}
         </p>
       )}
     </div>
@@ -66,6 +68,7 @@ function ManifestSection({
   onRemove: () => void;
   isSubmitting: boolean;
 }) {
+  const { t } = useTranslation();
   const {
     fields: containerFields,
     append: appendContainer,
@@ -78,7 +81,7 @@ function ManifestSection({
   return (
     <div className="space-y-3 rounded-lg border p-4">
       <div className="flex items-center justify-between">
-        <h4 className="text-sm font-medium">Manifest {manifestIndex + 1}</h4>
+        <h4 className="text-sm font-medium">{t('vesselVisit.manifest.manifestLabel', { number: manifestIndex + 1 })}</h4>
         <Button type="button" variant="ghost" size="sm" onClick={onRemove} disabled={isSubmitting}>
           <Trash2 className="h-4 w-4" />
         </Button>
@@ -88,20 +91,20 @@ function ManifestSection({
         <FormSelectField
           control={form.control}
           name={`cargoManifests.${manifestIndex}.manifestType` as any}
-          label="Type"
-          placeholder="Select type"
+          label={t('vesselVisit.manifest.fields.type')}
+          placeholder={t('vesselVisit.manifest.fields.typePlaceholder')}
           disabled={isSubmitting}
           required
           options={[
-            { value: 'Loading', label: 'Loading' },
-            { value: 'Unloading', label: 'Unloading' },
+            { value: 'Loading', label: t('vesselVisit.manifest.types.loading') },
+            { value: 'Unloading', label: t('vesselVisit.manifest.types.unloading') },
           ]}
         />
       </div>
 
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <Label>Containers</Label>
+          <Label>{t('vesselVisit.manifest.containers')}</Label>
           <Button
             type="button"
             variant="outline"
@@ -119,14 +122,14 @@ function ManifestSection({
             disabled={isSubmitting}
           >
             <Plus className="mr-2 h-4 w-4" />
-            Add Container
+            {t('vesselVisit.manifest.addContainer')}
           </Button>
         </div>
 
         {containerFields.map((containerField, containerIndex) => (
           <div key={containerField.id} className="space-y-3 rounded-lg border bg-muted/50 p-3">
             <div className="flex items-center justify-between">
-              <h5 className="text-xs font-medium">Container {containerIndex + 1}</h5>
+              <h5 className="text-xs font-medium">{t('vesselVisit.manifest.containerLabel', { number: containerIndex + 1 })}</h5>
               <Button
                 type="button"
                 variant="ghost"
@@ -144,8 +147,8 @@ function ManifestSection({
                 name={
                   `cargoManifests.${manifestIndex}.containers.${containerIndex}.containerID` as any
                 }
-                label="Container ID"
-                placeholder="MSKU3881445"
+                label={t('vesselVisit.manifest.fields.containerID')}
+                placeholder={t('vesselVisit.manifest.fields.containerIDPlaceholder')}
                 disabled={isSubmitting}
                 required
               />
@@ -155,70 +158,70 @@ function ManifestSection({
                 name={
                   `cargoManifests.${manifestIndex}.containers.${containerIndex}.cargoType` as any
                 }
-                label="Cargo Type"
-                placeholder="Select cargo type"
+                label={t('vesselVisit.manifest.fields.cargoType')}
+                placeholder={t('vesselVisit.manifest.fields.cargoTypePlaceholder')}
                 disabled={isSubmitting}
                 required
                 options={[
-                  { value: 'General', label: 'General' },
-                  { value: 'Reefer', label: 'Reefer' },
-                  { value: 'Hazmat', label: 'Hazmat' },
-                  { value: 'Oversized', label: 'Oversized' },
-                  { value: 'Electronics', label: 'Electronics' },
-                  { value: 'Other', label: 'Other' },
+                  { value: 'General', label: t('vesselVisit.manifest.cargoTypes.general') },
+                  { value: 'Reefer', label: t('vesselVisit.manifest.cargoTypes.reefer') },
+                  { value: 'Hazmat', label: t('vesselVisit.manifest.cargoTypes.hazmat') },
+                  { value: 'Oversized', label: t('vesselVisit.manifest.cargoTypes.oversized') },
+                  { value: 'Electronics', label: t('vesselVisit.manifest.cargoTypes.electronics') },
+                  { value: 'Other', label: t('vesselVisit.manifest.cargoTypes.other') },
                 ]}
               />
             </div>
 
+            <FormInputField
+              control={form.control}
+              name={
+                `cargoManifests.${manifestIndex}.containers.${containerIndex}.cargoDescription` as any
+              }
+              label={t('vesselVisit.manifest.fields.cargoDescription')}
+              placeholder={t('vesselVisit.manifest.fields.cargoDescriptionPlaceholder')}
+              disabled={isSubmitting}
+              required
+              className="sm:col-span-2"
+            />
+
+            <div className="grid grid-cols-3 gap-4">
               <FormInputField
                 control={form.control}
-                name={
-                  `cargoManifests.${manifestIndex}.containers.${containerIndex}.cargoDescription` as any
-                }
-                label="Cargo Description"
-                placeholder="Electronics"
+                name={`cargoManifests.${manifestIndex}.containers.${containerIndex}.bay` as any}
+                label={t('vesselVisit.manifest.fields.bay')}
+                type="number"
+                placeholder="1"
                 disabled={isSubmitting}
                 required
-                className="sm:col-span-2"
               />
 
-              <div className="grid grid-cols-3 gap-4">
-                <FormInputField
-                  control={form.control}
-                  name={`cargoManifests.${manifestIndex}.containers.${containerIndex}.bay` as any}
-                  label="Bay"
-                  type="number"
-                  placeholder="1"
-                  disabled={isSubmitting}
-                  required
-                />
+              <FormInputField
+                control={form.control}
+                name={`cargoManifests.${manifestIndex}.containers.${containerIndex}.row` as any}
+                label={t('vesselVisit.manifest.fields.row')}
+                type="number"
+                placeholder="1"
+                disabled={isSubmitting}
+                required
+              />
 
-                <FormInputField
-                  control={form.control}
-                  name={`cargoManifests.${manifestIndex}.containers.${containerIndex}.row` as any}
-                  label="Row"
-                  type="number"
-                  placeholder="1"
-                  disabled={isSubmitting}
-                  required
-                />
-
-                <FormInputField
-                  control={form.control}
-                  name={`cargoManifests.${manifestIndex}.containers.${containerIndex}.tier` as any}
-                  label="Tier"
-                  type="number"
-                  placeholder="1"
-                  disabled={isSubmitting}
-                  required
-                />
-              </div>
+              <FormInputField
+                control={form.control}
+                name={`cargoManifests.${manifestIndex}.containers.${containerIndex}.tier` as any}
+                label={t('vesselVisit.manifest.fields.tier')}
+                type="number"
+                placeholder="1"
+                disabled={isSubmitting}
+                required
+              />
+            </div>
           </div>
         ))}
 
         {containerFields.length === 0 && (
           <p className="text-xs text-muted-foreground">
-            No containers added. Click "Add Container" to add one.
+            {t('vesselVisit.manifest.noContainers')}
           </p>
         )}
       </div>

@@ -3,6 +3,7 @@ import { useVesselVisitForm } from '@/presentation/hooks/vessel-visit/useVesselV
 import { VesselVisitFormFields } from './VesselVisitFormFields';
 import { EntityDialog } from '@/presentation/components/shared/EntityDialog';
 import { FormActions } from '@/presentation/components/shared/FormActions';
+import { useTranslation } from 'react-i18next';
 
 interface VesselVisitFormDialogProps {
   open: boolean;
@@ -15,6 +16,7 @@ export function VesselVisitFormDialog({
   onOpenChange,
   vesselVisit,
 }: VesselVisitFormDialogProps) {
+  const { t } = useTranslation();
   const { form, handleSubmit, isSubmitting, isEditing } = useVesselVisitForm({
     vesselVisit,
     onSuccess: () => onOpenChange(false),
@@ -25,9 +27,9 @@ export function VesselVisitFormDialog({
     <EntityDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={isEditing ? 'Edit Vessel Visit' : 'Create Vessel Visit'}
+      title={isEditing ? t('vesselVisit.editTitle') : t('vesselVisit.createTitle')}
       description={
-        isEditing ? 'Update vessel visit details' : 'Enter details to register a new vessel visit'
+        isEditing ? t('vesselVisit.editDescription') : t('vesselVisit.createDescription')
       }
       form={form}
       onSubmit={handleSubmit}
@@ -37,7 +39,7 @@ export function VesselVisitFormDialog({
       <FormActions
         isSubmitting={isSubmitting}
         onCancel={() => onOpenChange(false)}
-        submitText={vesselVisit ? 'Save Changes' : 'Create Vessel Visit'}
+        submitText={vesselVisit ? t('common.saveChanges') : t('vesselVisit.add')}
       />
     </EntityDialog>
   );
