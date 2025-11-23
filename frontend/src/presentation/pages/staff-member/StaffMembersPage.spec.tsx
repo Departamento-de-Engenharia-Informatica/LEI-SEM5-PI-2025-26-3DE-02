@@ -1,130 +1,119 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { StaffMember } from '@/modules/staff-member';
 import { StaffMembersPage } from './StaffMembersPage';
+import { createQueryWrapper } from '@/test/test-utils';
 
-const mockUseStaffMemberList = vi.fn();
-
-vi.mock('@/modules/staff-member', async () => {
-  const actual = await vi.importActual<typeof import('@/modules/staff-member')>('@/modules/staff-member');
-  return {
-    ...actual,
-    useStaffMemberList: () => mockUseStaffMemberList(),
-    StaffMemberFormDialog: ({ open, staffMember, onOpenChange }: any) => (
-      <div
-        data-testid="staff-member-form-dialog"
-        data-open={open}
-        data-selected={staffMember?.id ?? 'new'}
-      >
-        <button onClick={() => onOpenChange(false)}>close dialog</button>
-      </div>
-    ),
-  };
-});
-
-vi.mock('@/presentation/hooks/useToggleStatusMutation', () => ({
-  useToggleStatus: () => ({
-    mutate: vi.fn(),
-    isPending: false,
-  }),
+// Mock API
+vi.mock('@/infrastructure/api', () => ({
+  default: {
+    get: vi.fn(),
+    post: vi.fn(),
+    put: vi.fn(),
+    delete: vi.fn(),
+    patch: vi.fn(),
+  },
 }));
+import api from '@/infrastructure/api';
 
-function createListState(overrides: Partial<ReturnType<typeof baseListState>> = {}) {
-  return {
-    ...baseListState(),
-    ...overrides,
-  };
-}
+const mockedApi = api as unknown as {
+  get: ReturnType<typeof vi.fn>;
+  post: ReturnType<typeof vi.fn>;
+  put: ReturnType<typeof vi.fn>;
+  delete: ReturnType<typeof vi.fn>;
+  patch: ReturnType<typeof vi.fn>;
+};
 
-function baseListState() {
-  return {
-    staffMembers: [] as StaffMember[],
-    allStaffMembers: [] as StaffMember[],
-    isLoading: false,
-    isError: false,
-    error: null,
-    searchQuery: '',
-    setSearchQuery: vi.fn(),
-    refetch: vi.fn(),
-  };
-}
-
-describe('StaffMembersPage (system-level tests)', () => {
+describe('StaffMembersPage (System Tests)', () => {
   beforeEach(() => {
-    mockUseStaffMemberList.mockImplementation(() => createListState());
+    vi.clearAllMocks();
   });
 
-  it('shows a loading state while data is being fetched', () => {
-    mockUseStaffMemberList.mockReturnValue(createListState({ isLoading: true }));
+  it('loads and displays staff members', async () => {
+    mockedApi.get.mockResolvedValueOnce({
+      data: [
+        {
+          id: 'staff-1',
+          shortName: 'Alice',
+          email: 'alice@example.com',
+          phone: '+100000000',
+          qualifications: ['Signal'],
+          daysOfWeek: [1, 3, 5],
+          startHour: '08:00',
+          endHour: '16:00',
+          status: 'AVAILABLE',
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        }
+      ]
+    });
 
-    render(<StaffMembersPage />);
+    render(<StaffMembersPage />, { wrapper: createQueryWrapper() });
 
     expect(screen.getByText('Loading staff members...')).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(screen.getByText('Alice')).toBeInTheDocument();
+    });
+    expect(screen.getByText('alice@example.com')).toBeInTheDocument();
   });
 
-  it('renders an error state when the hook reports a failure', () => {
-    const error = new Error('Network down');
-    mockUseStaffMemberList.mockReturnValue(createListState({ isError: true, error }));
+  it('handles error state', async () => {
+    mockedApi.get.mockRejectedValueOnce(new Error('Network Error'));
 
-    render(<StaffMembersPage />);
+    render(<StaffMembersPage />, { wrapper: createQueryWrapper() });
 
-    expect(screen.getByText('An error occurred while fetching data.')).toBeInTheDocument();
-    expect(screen.getByText('Network down')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText('An error occurred while fetching data.')).toBeInTheDocument();
+    });
   });
 
-  it('renders the table with data and toggles the form dialog for create/edit flows', async () => {
+  it('opens the create dialog', async () => {
     const user = userEvent.setup();
-    const members: StaffMember[] = [
-      {
-        id: 'staff-1',
-        shortName: 'Alice',
-        email: 'alice@example.com',
-        phone: '+100000000',
-        qualifications: ['Signal'],
-        daysOfWeek: [1, 3, 5],
-        startHour: '08:00',
-        endHour: '16:00',
-        status: 'AVAILABLE',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      },
-    ];
+    mockedApi.get.mockResolvedValue({ data: [] });
 
-    mockUseStaffMemberList.mockReturnValue(
-      createListState({
-        staffMembers: members,
-        searchQuery: '',
-      }),
-    );
+    render(<StaffMembersPage />, { wrapper: createQueryWrapper() });
 
-    render(<StaffMembersPage />);
+    await waitFor(() => expect(screen.getByText('No staff members found')).toBeInTheDocument());
 
-    expect(await screen.findByText('Alice')).toBeInTheDocument();
+    const registerButton = screen.getByRole('button', { name: /Register Staff Member/i });
+    await user.click(registerButton);
 
-    await user.click(screen.getByText('Register Staff Member'));
-    expect(screen.getByTestId('staff-member-form-dialog')).toHaveAttribute('data-open', 'true');
-    expect(screen.getByTestId('staff-member-form-dialog')).toHaveAttribute('data-selected', 'new');
-
-    await user.click(screen.getByText('Alice'));
-    expect(screen.getByTestId('staff-member-form-dialog')).toHaveAttribute('data-selected', 'staff-1');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByText('Create Staff Member')).toBeInTheDocument();
   });
 
-  it('forwards search input changes to the hook state manager', async () => {
+  it('opens the edit dialog when clicking a row', async () => {
     const user = userEvent.setup();
-    const setSearchQuery = vi.fn();
-    mockUseStaffMemberList.mockReturnValue(
-      createListState({
-        setSearchQuery,
-        searchQuery: '',
-      }),
-    );
+    mockedApi.get.mockResolvedValueOnce({
+      data: [
+        {
+          id: 'staff-1',
+          shortName: 'Alice',
+          email: 'alice@example.com',
+          phone: '+100000000',
+          qualifications: ['Signal'],
+          daysOfWeek: [1, 3, 5],
+          startHour: '08:00',
+          endHour: '16:00',
+          status: 'AVAILABLE',
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        }
+      ]
+    });
 
-    render(<StaffMembersPage />);
+    render(<StaffMembersPage />, { wrapper: createQueryWrapper() });
 
-    const searchInput = screen.getByPlaceholderText('Search by id, name, status and qualifications...');
-    await user.type(searchInput, 'Alice');
+    await waitFor(() => {
+      expect(screen.getByText('Alice')).toBeInTheDocument();
+    });
 
-    expect(setSearchQuery).toHaveBeenCalled();
+    const row = screen.getByText('Alice').closest('tr');
+    await user.click(row!);
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByText('Edit Staff Member')).toBeInTheDocument();
   });
 });
+

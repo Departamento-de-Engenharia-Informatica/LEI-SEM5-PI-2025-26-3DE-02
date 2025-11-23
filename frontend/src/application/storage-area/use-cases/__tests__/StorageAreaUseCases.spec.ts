@@ -71,4 +71,21 @@ describe('Storage area use cases (class-level black-box tests)', () => {
     expect(repository.findAll).toHaveBeenCalledTimes(1);
     expect(result).toHaveLength(1);
   });
+
+  it('propagates error when repository fails to create', async () => {
+    const dto = {
+      type: 'Yard' as const,
+      location: 'Error Zone',
+      maxCapacityTEU: 100,
+      currentOccupancyTEU: 0,
+      servesAllDocks: false,
+      associatedDocks: [],
+      distanceToDock: {},
+    };
+    const error = new Error('Database error');
+    vi.mocked(repository.create).mockRejectedValue(error);
+    const sut = new CreateStorageAreaUseCase(repository);
+
+    await expect(sut.execute(dto)).rejects.toThrow('Database error');
+  });
 });

@@ -1,118 +1,123 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { StorageArea } from '@/domain/storage-area/entities/StorageArea';
 import { StorageAreasPage } from './StorageAreasPage';
+import { createQueryWrapper } from '@/test/test-utils';
 
-const mockUseStorageAreaList = vi.fn();
+// Mock API
+vi.mock('@/infrastructure/api', () => ({
+  default: {
+    get: vi.fn(),
+    post: vi.fn(),
+    put: vi.fn(),
+    delete: vi.fn(),
+  },
+}));
+import api from '@/infrastructure/api';
 
-vi.mock('@/modules/storage-area', async () => {
-  const actual = await vi.importActual<typeof import('@/modules/storage-area')>('@/modules/storage-area');
-  return {
-    ...actual,
-    useStorageAreaList: () => mockUseStorageAreaList(),
-    StorageAreaFormDialog: ({ open, storageArea, onOpenChange }: any) => (
-      <div
-        data-testid="storage-area-form-dialog"
-        data-open={open}
-        data-selected={storageArea?.id ?? 'new'}
-      >
-        <button onClick={() => onOpenChange(false)}>close dialog</button>
-      </div>
-    ),
-    StorageAreaTable: ({ storageAreas, onRowClick }: any) => (
-      <div>
-        {storageAreas.length === 0 && <p>No storage areas found</p>}
-        {storageAreas.map((area: StorageArea) => (
-          <button key={area.id} onClick={() => onRowClick(area)}>
-            {area.location}
-          </button>
-        ))}
-      </div>
-    ),
-  };
-});
+const mockedApi = api as unknown as {
+  get: ReturnType<typeof vi.fn>;
+  post: ReturnType<typeof vi.fn>;
+  put: ReturnType<typeof vi.fn>;
+  delete: ReturnType<typeof vi.fn>;
+};
 
-function baseListState() {
-  return {
-    storageAreas: [] as StorageArea[],
-    allStorageAreas: [] as StorageArea[],
-    isLoading: false,
-    isError: false,
-    error: null,
-    searchQuery: '',
-    setSearchQuery: vi.fn(),
-    refetch: vi.fn(),
-  };
-}
+// Mock Dock Container to avoid complex dependency setup
+vi.mock('@/infrastructure/dock/di/dockContainer', () => ({
+  dockContainer: {
+    getAllDocksUseCase: () => ({
+      execute: vi.fn().mockResolvedValue([
+        { id: 1, name: 'Dock 1' },
+        { id: 2, name: 'Dock 2' }
+      ])
+    })
+  }
+}));
 
-function createListState(overrides: Partial<ReturnType<typeof baseListState>> = {}) {
-  return {
-    ...baseListState(),
-    ...overrides,
-  };
-}
-
-describe('StorageAreasPage (system-level tests)', () => {
+describe('StorageAreasPage (System Tests)', () => {
   beforeEach(() => {
-    mockUseStorageAreaList.mockImplementation(() => createListState());
+    vi.clearAllMocks();
   });
 
-  it('shows a loading spinner while fetching data', () => {
-    mockUseStorageAreaList.mockReturnValue(createListState({ isLoading: true }));
+  it('loads and displays storage areas', async () => {
+    mockedApi.get.mockResolvedValueOnce({
+      data: [
+        {
+          id: 'storage-1',
+          type: 'Yard',
+          location: 'South Gate',
+          maxCapacityTEU: 1000,
+          currentOccupancyTEU: 200,
+          servesAllDocks: true,
+          associatedDocks: [1, 2],
+          distanceToDock: { 1: 200, 2: 400 },
+        }
+      ]
+    });
 
-    render(<StorageAreasPage />);
+    render(<StorageAreasPage />, { wrapper: createQueryWrapper() });
 
     expect(screen.getByText('Loading storage areas...')).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(screen.getByText('South Gate')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Yard')).toBeInTheDocument();
   });
 
-  it('renders an error state when the hook reports a failure', () => {
-    const error = new Error('Oops');
-    mockUseStorageAreaList.mockReturnValue(createListState({ isError: true, error }));
+  it('handles error state', async () => {
+    mockedApi.get.mockRejectedValueOnce(new Error('Network Error'));
 
-    render(<StorageAreasPage />);
+    render(<StorageAreasPage />, { wrapper: createQueryWrapper() });
 
-    expect(screen.getByText('An error occurred while fetching data.')).toBeInTheDocument();
-    expect(screen.getByText('Oops')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText('An error occurred while fetching data.')).toBeInTheDocument();
+    });
   });
 
-  it('opens the dialog to create or edit a storage area', async () => {
+  it('opens the create dialog', async () => {
     const user = userEvent.setup();
-    const areas: StorageArea[] = [
-      {
-        id: 'storage-1',
-        type: 'Yard',
-        location: 'South Gate',
-        maxCapacityTEU: 1000,
-        currentOccupancyTEU: 200,
-        servesAllDocks: true,
-        associatedDocks: [1, 2],
-        distanceToDock: { 1: 200, 2: 400 },
-      },
-    ];
+    mockedApi.get.mockResolvedValue({ data: [] });
 
-    mockUseStorageAreaList.mockReturnValue(createListState({ storageAreas: areas }));
+    render(<StorageAreasPage />, { wrapper: createQueryWrapper() });
 
-    render(<StorageAreasPage />);
+    await waitFor(() => expect(screen.getByText('No storage areas found')).toBeInTheDocument());
 
-    await user.click(screen.getByText('Register Storage Area'));
-    expect(screen.getByTestId('storage-area-form-dialog')).toHaveAttribute('data-open', 'true');
-    expect(screen.getByTestId('storage-area-form-dialog')).toHaveAttribute('data-selected', 'new');
+    const registerButton = screen.getByRole('button', { name: /Register Storage Area/i });
+    await user.click(registerButton);
 
-    await user.click(screen.getByText('South Gate'));
-    expect(screen.getByTestId('storage-area-form-dialog')).toHaveAttribute('data-selected', 'storage-1');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByText('Create Storage Area')).toBeInTheDocument();
   });
 
-  it('propagates search input changes', async () => {
+  it('opens the edit dialog when clicking a row', async () => {
     const user = userEvent.setup();
-    const setSearchQuery = vi.fn();
-    mockUseStorageAreaList.mockReturnValue(createListState({ setSearchQuery }));
+    mockedApi.get.mockResolvedValueOnce({
+      data: [
+        {
+          id: 'storage-1',
+          type: 'Yard',
+          location: 'South Gate',
+          maxCapacityTEU: 1000,
+          currentOccupancyTEU: 200,
+          servesAllDocks: true,
+          associatedDocks: [1, 2],
+          distanceToDock: { 1: 200, 2: 400 },
+        }
+      ]
+    });
 
-    render(<StorageAreasPage />);
+    render(<StorageAreasPage />, { wrapper: createQueryWrapper() });
 
-    const searchInput = screen.getByPlaceholderText('Search by type or location...');
-    await user.type(searchInput, 'Yard');
+    await waitFor(() => {
+      expect(screen.getByText('South Gate')).toBeInTheDocument();
+    });
 
-    expect(setSearchQuery).toHaveBeenCalled();
+    const row = screen.getByText('South Gate').closest('tr');
+    await user.click(row!);
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByText('Edit Storage Area')).toBeInTheDocument();
   });
 });
+

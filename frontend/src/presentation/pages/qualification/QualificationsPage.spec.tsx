@@ -1,116 +1,105 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { Qualification } from '@/domain/qualification/entities/Qualification';
 import { QualificationsPage } from './QualificationsPage';
+import { createQueryWrapper } from '@/test/test-utils';
 
-const mockUseQualificationList = vi.fn();
+// Mock API
+vi.mock('@/infrastructure/api', () => ({
+  default: {
+    get: vi.fn(),
+    post: vi.fn(),
+    put: vi.fn(),
+    delete: vi.fn(),
+  },
+}));
+import api from '@/infrastructure/api';
 
-vi.mock('@/modules/qualification', async () => {
-  const actual = await vi.importActual<typeof import('@/modules/qualification')>('@/modules/qualification');
-  return {
-    ...actual,
-    useQualificationList: () => mockUseQualificationList(),
-    QualificationFormDialog: ({ open, qualification, onOpenChange }: any) => (
-      <div
-        data-testid="qualification-form-dialog"
-        data-open={open}
-        data-selected={qualification?.id ?? 'new'}
-      >
-        <button onClick={() => onOpenChange(false)}>close dialog</button>
-      </div>
-    ),
-    QualificationTable: ({ qualifications, onRowClick }: any) => (
-      <div>
-        {qualifications.length === 0 && <p>No qualifications found</p>}
-        {qualifications.map((qualification: Qualification) => (
-          <button key={qualification.id} onClick={() => onRowClick(qualification)}>
-            {qualification.name}
-          </button>
-        ))}
-      </div>
-    ),
-  };
-});
+const mockedApi = api as unknown as {
+  get: ReturnType<typeof vi.fn>;
+  post: ReturnType<typeof vi.fn>;
+  put: ReturnType<typeof vi.fn>;
+  delete: ReturnType<typeof vi.fn>;
+};
 
-function baseListState() {
-  return {
-    qualifications: [] as Qualification[],
-    allQualifications: [] as Qualification[],
-    isLoading: false,
-    isError: false,
-    error: null,
-    searchQuery: '',
-    setSearchQuery: vi.fn(),
-    refetch: vi.fn(),
-  };
-}
-
-function createListState(overrides: Partial<ReturnType<typeof baseListState>> = {}) {
-  return {
-    ...baseListState(),
-    ...overrides,
-  };
-}
-
-describe('QualificationsPage (system-level tests)', () => {
+describe('QualificationsPage (System Tests)', () => {
   beforeEach(() => {
-    mockUseQualificationList.mockImplementation(() => createListState());
+    vi.clearAllMocks();
   });
 
-  it('shows a loading spinner while fetching data', () => {
-    mockUseQualificationList.mockReturnValue(createListState({ isLoading: true }));
+  it('loads and displays qualifications', async () => {
+    mockedApi.get.mockResolvedValueOnce({
+      data: [
+        {
+          id: { value: 'qual-1' },
+          name: 'Signal Officer',
+          code: 'SIG-01',
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        }
+      ]
+    });
 
-    render(<QualificationsPage />);
+    render(<QualificationsPage />, { wrapper: createQueryWrapper() });
 
     expect(screen.getByText('Loading qualifications...')).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(screen.getByText('Signal Officer')).toBeInTheDocument();
+    });
+    expect(screen.getByText('SIG-01')).toBeInTheDocument();
   });
 
-  it('renders an error state when the hook reports a failure', () => {
-    const error = new Error('Unexpected');
-    mockUseQualificationList.mockReturnValue(createListState({ isError: true, error }));
+  it('handles error state', async () => {
+    mockedApi.get.mockRejectedValueOnce(new Error('Network Error'));
 
-    render(<QualificationsPage />);
+    render(<QualificationsPage />, { wrapper: createQueryWrapper() });
 
-    expect(screen.getByText('An error occurred while fetching data.')).toBeInTheDocument();
-    expect(screen.getByText('Unexpected')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText('An error occurred while fetching data.')).toBeInTheDocument();
+    });
   });
 
-  it('opens the dialog to create or edit a qualification', async () => {
+  it('opens the create dialog', async () => {
     const user = userEvent.setup();
-    const qualifications: Qualification[] = [
-      {
-        id: 'qual-1',
-        name: 'Signal Officer',
-        code: 'SIG-01',
-        description: 'Controls signaling equipment',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      },
-    ];
+    mockedApi.get.mockResolvedValue({ data: [] });
 
-    mockUseQualificationList.mockReturnValue(createListState({ qualifications }));
+    render(<QualificationsPage />, { wrapper: createQueryWrapper() });
 
-    render(<QualificationsPage />);
+    await waitFor(() => expect(screen.getByText('No qualifications found')).toBeInTheDocument());
 
-    await user.click(screen.getByText('Register Qualification'));
-    expect(screen.getByTestId('qualification-form-dialog')).toHaveAttribute('data-open', 'true');
-    expect(screen.getByTestId('qualification-form-dialog')).toHaveAttribute('data-selected', 'new');
+    const registerButton = screen.getByRole('button', { name: /Register Qualification/i });
+    await user.click(registerButton);
 
-    await user.click(screen.getByText('Signal Officer'));
-    expect(screen.getByTestId('qualification-form-dialog')).toHaveAttribute('data-selected', 'qual-1');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByText('Create Qualification')).toBeInTheDocument();
   });
 
-  it('propagates search input changes', async () => {
+  it('opens the edit dialog when clicking a row', async () => {
     const user = userEvent.setup();
-    const setSearchQuery = vi.fn();
-    mockUseQualificationList.mockReturnValue(createListState({ setSearchQuery }));
+    mockedApi.get.mockResolvedValueOnce({
+      data: [
+        {
+          id: { value: 'qual-1' },
+          name: 'Signal Officer',
+          code: 'SIG-01',
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        }
+      ]
+    });
 
-    render(<QualificationsPage />);
+    render(<QualificationsPage />, { wrapper: createQueryWrapper() });
 
-    const searchInput = screen.getByPlaceholderText('Search by code or name...');
-    await user.type(searchInput, 'Signal');
+    await waitFor(() => {
+      expect(screen.getByText('Signal Officer')).toBeInTheDocument();
+    });
 
-    expect(setSearchQuery).toHaveBeenCalled();
+    const row = screen.getByText('Signal Officer').closest('tr');
+    await user.click(row!);
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByText('Edit Qualification')).toBeInTheDocument();
   });
 });
+

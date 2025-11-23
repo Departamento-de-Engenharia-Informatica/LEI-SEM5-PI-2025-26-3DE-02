@@ -24,3 +24,10 @@ vi.mock('react-i18next', () => ({
         init: vi.fn(),
     },
 }));
+
+// Polyfill ResizeObserver
+global.ResizeObserver = class ResizeObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};

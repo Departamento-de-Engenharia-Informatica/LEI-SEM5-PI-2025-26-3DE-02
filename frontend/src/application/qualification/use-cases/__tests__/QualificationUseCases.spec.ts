@@ -58,6 +58,15 @@ describe('Qualification use cases (class-level black-box tests)', () => {
     expect(result.name).toBe('Operator');
   });
 
+  it('propagates error when repository fails to create', async () => {
+    const dto = { name: 'Error Qual', code: 'ERR-01', description: 'Error' };
+    const error = new Error('Duplicate code');
+    vi.mocked(repository.create).mockRejectedValue(error);
+    const sut = new CreateQualificationUseCase(repository);
+
+    await expect(sut.execute(dto)).rejects.toThrow('Duplicate code');
+  });
+
   it('returns the list of qualifications from the repository', async () => {
     vi.mocked(repository.findAll).mockResolvedValue([qualification]);
     const sut = new GetAllQualificationsUseCase(repository);

@@ -72,4 +72,12 @@ describe('Staff member use cases (class-level black-box tests)', () => {
     expect(repository.findAll).toHaveBeenCalledTimes(1);
     expect(result).toEqual(staffMembers);
   });
+
+  it('propagates error when repository fails to fetch all', async () => {
+    const error = new Error('Network error');
+    vi.mocked(repository.findAll).mockRejectedValue(error);
+    const sut = new GetAllStaffMembersUseCase(repository);
+
+    await expect(sut.execute()).rejects.toThrow('Network error');
+  });
 });
