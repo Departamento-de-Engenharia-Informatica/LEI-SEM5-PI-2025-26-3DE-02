@@ -1,0 +1,41 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 1 - Process View: Create Physical Resource (US2.2.12)
+
+actor "Logistics\nOperator" as User
+participant "Port Management\nSystem" as System
+
+User -> System : Access resource management
+activate System
+
+System -> System : Check user authentication\nand authorization
+
+System --> User : Display resource form
+deactivate System
+
+User -> System : Fill in resource details\n(code, description, kind, capacity,\nqualifications, setup time)
+activate System
+
+alt Valid Data
+    System --> User : Confirmation message\n(Resource created)
+else Validation Error
+    System --> User : Error message\n(invalid code, duplicate,\nor unknown qualifications)
+end
+
+deactivate System
+
+note right of System
+  System validates:
+  - Code is unique and alphanumeric
+  - Kind is valid (Crane_Fixed, Crane_Mobile, Truck, Other)
+  - Qualification codes exist in system
+  - Setup time >= 0
+  
+  Resource is created with status "Active"
+  and can be updated or deactivated later.
+end note
+
+@enduml

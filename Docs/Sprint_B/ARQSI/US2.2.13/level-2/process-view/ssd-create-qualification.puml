@@ -1,0 +1,57 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 2 - Process View: Create Qualification (US2.2.13)
+
+actor "Logistics\nOperator" as User
+participant "SPA (Single Page App)" as SPA
+participant "Backend API" as Backend
+database "Database" as DB
+
+activate User
+User -> SPA : Navigate to qualification management
+    activate SPA
+    SPA -> SPA : Check authentication status
+    SPA --> User : Display qualification creation form
+    deactivate SPA
+
+User -> SPA : Fill in qualification details\n(code, name)
+    activate SPA
+    SPA -> SPA : Client-side validation
+    
+    SPA -> Backend : POST /api/qualifications\n(CreateQualificationDto)
+        activate Backend
+        ref over Backend : \t\tlevel 3
+        
+        Backend -> Backend : Validate code is unique
+        Backend -> Backend : Validate required fields
+        Backend -> Backend : Create Qualification entity
+        
+        Backend -> DB : INSERT Qualification
+        activate DB
+        DB --> Backend : Confirm persisted
+        deactivate DB
+        
+        Backend --> SPA : 201 Created\n{ id, code, name, createdAt, updatedAt }
+        deactivate Backend
+    
+    SPA -> SPA : Update UI state
+    SPA --> User : Display success notification\n"Qualification created successfully"
+    deactivate SPA
+deactivate User
+
+note right of Backend
+  Backend validates:
+  - Code is unique (no duplicates)
+  - Code and name are not empty
+  - Code format (alphanumeric, uppercase)
+  
+  Qualification created with:
+  - Auto-generated GUID ID
+  - CreatedAt timestamp
+  - UpdatedAt timestamp
+end note
+
+@enduml

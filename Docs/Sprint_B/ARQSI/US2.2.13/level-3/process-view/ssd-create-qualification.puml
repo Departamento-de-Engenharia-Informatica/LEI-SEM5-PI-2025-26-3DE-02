@@ -1,0 +1,97 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 3 - Process View: Create Qualification (US2.2.13)
+
+actor "Logistics\nOperator" as User
+participant ":QualificationFormDialog\n(React Component)" as FormDialog
+participant ":QualificationService\n(Frontend)" as FrontendService
+participant ":QualificationsController" as Controller
+participant ":QualificationService\n(Backend)" as BackendService
+participant ":QualificationRepository" as QualificationRepo
+participant "Database" as DB
+
+activate User
+
+== Form Display ==
+User -> FormDialog : Open "Create Qualification" dialog
+    activate FormDialog
+    FormDialog -> FormDialog : Initialize form state
+    FormDialog --> User : Display form with fields:\n- Code\n- Name
+    deactivate FormDialog
+
+== Form Submission ==
+User -> FormDialog : Fill in details and click "Create"
+    activate FormDialog
+    FormDialog -> FormDialog : Validate required fields
+    
+    FormDialog -> FrontendService : createQualification(formData)
+    activate FrontendService
+    
+    FrontendService -> Controller : POST /api/qualifications\nAuthorization: Bearer {token}\n{ code, name }
+        activate Controller
+        ref over Controller : \t\tlevel 4
+        
+        Controller -> Controller : Extract user ID from JWT claims
+        
+        Controller -> BackendService : CreateAsync(dto)
+        activate BackendService
+        
+        BackendService -> QualificationRepo : GetByCodeAsync(dto.Code)
+        activate QualificationRepo
+        QualificationRepo -> DB : SELECT FROM Qualifications WHERE Code = ?
+        activate DB
+        DB --> QualificationRepo : existing or null
+        deactivate DB
+        
+        alt Code Already Exists
+            QualificationRepo --> BackendService : existing qualification
+            deactivate QualificationRepo
+            BackendService --> Controller : throw ConflictException\n"Qualification with code already exists"
+            Controller --> FrontendService : 409 Conflict
+            FrontendService --> FormDialog : Error
+            FormDialog --> User : Error toast:\n"Qualification code already exists"
+        else Code Is Unique
+            QualificationRepo --> BackendService : null
+            deactivate QualificationRepo
+            
+            BackendService -> BackendService : new Qualification(\n  new QualificationId(Guid.NewGuid()),\n  dto.Code,\n  dto.Name)
+            
+            BackendService -> QualificationRepo : AddAsync(qualification)
+            activate QualificationRepo
+            QualificationRepo -> DB : INSERT INTO Qualifications
+            activate DB
+            DB --> QualificationRepo : success
+            deactivate DB
+            QualificationRepo --> BackendService : qualification
+            deactivate QualificationRepo
+            
+            BackendService -> BackendService : UnitOfWork.CommitAsync()
+            BackendService --> Controller : QualificationDto
+            deactivate BackendService
+            
+            Controller --> FrontendService : 201 Created\n{ id, code, name, createdAt, updatedAt }
+            deactivate Controller
+            
+            FrontendService --> FormDialog : success with qualification data
+            deactivate FrontendService
+            
+            FormDialog -> FormDialog : Close dialog\nRefresh qualification list
+            FormDialog --> User : Success toast:\n"Qualification created successfully"
+            deactivate FormDialog
+        end
+deactivate User
+
+note right of BackendService
+  Domain validation enforced:
+  - Code must be unique
+  - Code and name are required (not null/empty)
+  - Code format: alphanumeric, uppercase, underscores
+  - Timestamps auto-generated:
+    * CreatedAt = DateTime.UtcNow
+    * UpdatedAt = DateTime.UtcNow
+end note
+
+@enduml

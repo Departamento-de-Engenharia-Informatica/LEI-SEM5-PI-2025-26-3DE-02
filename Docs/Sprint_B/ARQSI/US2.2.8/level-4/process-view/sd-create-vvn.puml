@@ -1,0 +1,181 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 4 - Process View (Sequence Diagram): Create Vessel Visit Notification (US2.2.8)
+
+participant "Browser" as Browser
+participant "VesselVisitFormDialog" as FormDialog
+participant "VesselVisitApiRepository" as ApiRepo
+participant "VesselVisitController" as Controller
+participant "VesselVisitService" as Service
+participant "VesselRepository" as VesselRepo
+participant "VesselVisitRepository" as VVNRepo
+participant "UnitOfWork" as UoW
+participant "Database" as DB
+
+-> Browser : User clicks "Create Vessel Visit"
+activate Browser
+
+Browser -> FormDialog : Open dialog
+activate FormDialog
+
+FormDialog -> FormDialog : Initialize form state:\\nconst [formData, setFormData] = useState({\\n  imoNumber: '',\\n  estimatedArrival: null,\\n  estimatedDeparture: null,\\n  cargoManifests: [],\\n  crewMembers: []\\n})
+
+FormDialog --> Browser : Display form with fields
+deactivate FormDialog
+
+Browser -> FormDialog : User fills in vessel details and clicks "Create"
+activate FormDialog
+
+FormDialog -> FormDialog : Client-side validation:\\nif (!formData.imoNumber) return error\\nif (!formData.estimatedArrival) return error\\nif (!formData.estimatedDeparture) return error\\nif (formData.estimatedDeparture <= formData.estimatedArrival)\\n  return "Departure must be after arrival"
+
+FormDialog -> ApiRepo : createVesselVisit(formData)
+activate ApiRepo
+
+ApiRepo -> ApiRepo : const token = localStorage.getItem('auth_tokens')?.accessToken\\nconst headers = {\\n  'Authorization': `Bearer ${token}`,\\n  'Content-Type': 'application/json'\\n}
+
+ApiRepo -> Controller : POST /api/vessel-visits\\nHeaders: { Authorization: Bearer {token} }\\nBody: {\\n  imoNumber,\\n  estimatedArrival,\\n  estimatedDeparture,\\n  cargoManifests: [\\n    { manifestType, containers }\\n  ],\\n  crewMembers\\n}
+activate Controller
+
+Controller -> Controller : Extract claims from JWT:\\nvar userId = User.FindFirstValue(ClaimTypes.NameIdentifier)\\nvar userRole = User.FindFirstValue(ClaimTypes.Role)\\n\\nif (!User.Identity.IsAuthenticated)\\n  return Unauthorized()\\n\\nif (userRole != Role.ShippingAgentRepresentative)\\n  return Forbid()
+
+Controller -> Controller : Validate DTO:\\nif (!ModelState.IsValid)\\n  return BadRequest(ModelState)\\n\\nvar dto = await Request.ReadFromJsonAsync<CreateVesselVisitDto>()
+
+Controller -> Service : CreateAsync(dto, int.Parse(userId))
+activate Service
+
+Service -> VesselRepo : GetByImoNumberAsync(dto.ImoNumber)
+activate VesselRepo
+
+VesselRepo -> DB : await context.Vessels\\n  .AsNoTracking()\\n  .FirstOrDefaultAsync(v => v.ImoNumber == imoNumber)
+activate DB
+DB --> VesselRepo : vessel or null
+deactivate DB
+
+alt Vessel Not Found
+    VesselRepo --> Service : null
+    deactivate VesselRepo
+    
+    Service --> Controller : throw NotFoundException($"Vessel with IMO {dto.ImoNumber} not found")
+    deactivate Service
+    
+    Controller --> ApiRepo : 404 Not Found\\n{ error: "Vessel with IMO ... not found" }
+    deactivate Controller
+    
+    ApiRepo --> FormDialog : Promise rejection with error
+    FormDialog -> FormDialog : Show error toast
+    FormDialog --> Browser : Error notification
+else Vessel Exists
+    VesselRepo --> Service : vessel
+    deactivate VesselRepo
+    
+    Service -> Service : Create domain aggregate:\\nvar vesselVisit = new VesselVisitNotification(\\n  new ImoNumber(dto.ImoNumber),\\n  dto.EstimatedArrival,\\n  dto.EstimatedDeparture,\\n  createdBy: userId\\n)
+    
+    note over Service
+      VesselVisitNotification constructor:
+      - Validates ImoNumber format (IMO XXXXXXX)
+      - Ensures estimatedDeparture > estimatedArrival
+      - Sets status = VVNStatus.InProgress
+      - Initializes empty collections for manifests and crew
+      - Sets createdAt and updatedAt timestamps
+    end note
+    
+    Service -> Service : Add cargo manifests:\\nforeach (var manifestDto in dto.CargoManifests) {\\n  var containers = manifestDto.Containers.Select(c =>\\n    new Container(\\n      new ContainerID(c.ContainerID),\\n      c.CargoDescription,\\n      c.CargoType,\\n      c.Bay, c.Row, c.Tier\\n    )\\n  ).ToList()\\n  \\n  vesselVisit.AddCargoManifest(\\n    manifestDto.ManifestType,\\n    containers\\n  )\\n}
+    
+    note over Service
+      AddCargoManifest validation:
+      - Check max 2 manifests (1 Loading + 1 Unloading)
+      - Validate no duplicate manifest types
+      - Validate container IDs (ISO 6346:2022)
+      - Validate bay, row, tier > 0
+      - Validate unique container IDs per manifest
+      
+      ContainerID value object validates:
+      - Format: ^[A-Z]{3}U\\d{7}$
+      - Check digit algorithm per ISO 6346:2022
+    end note
+    
+    Service -> Service : Add crew members:\\nforeach (var crewDto in dto.CrewMembers) {\\n  vesselVisit.AddCrewMember(\\n    crewDto.Name,\\n    new CitizenID(crewDto.CitizenID),\\n    crewDto.Nationality\\n  )\\n}
+    
+    Service -> VVNRepo : AddAsync(vesselVisit)
+    activate VVNRepo
+    
+    VVNRepo -> VVNRepo : await context.VesselVisits.AddAsync(vesselVisit)
+    
+    note over VVNRepo
+      EF Core automatically handles:
+      - VesselVisitNotification
+      - Related CargoManifests (owned entity)
+      - Related Containers (owned entity)
+      - Related CrewMembers (owned entity)
+      
+      All relationships configured via
+      OnModelCreating fluent API.
+    end note
+    
+    VVNRepo --> Service : vesselVisit
+    deactivate VVNRepo
+    
+    Service -> UoW : CommitAsync()
+    activate UoW
+    
+    UoW -> DB : await context.SaveChangesAsync()
+    activate DB
+    
+    DB -> DB : BEGIN TRANSACTION\\nINSERT INTO VesselVisits\\n  (Id, ImoNumber, EstimatedArrival, EstimatedDeparture,\\n   Status, CreatedBy, CreatedAt, UpdatedAt)\\nINSERT INTO CargoManifests (multiple rows)\\nINSERT INTO Containers (multiple rows)\\nINSERT INTO CrewMembers (multiple rows)\\nCOMMIT TRANSACTION
+    
+    DB --> UoW : success
+    deactivate DB
+    
+    UoW --> Service : void
+    deactivate UoW
+    
+    Service -> Service : Map to DTO:\\nvar result = new VesselVisitDto {\\n  Id = vesselVisit.Id,\\n  ImoNumber = vesselVisit.ImoNumber.Value,\\n  EstimatedArrival = vesselVisit.EstimatedArrival,\\n  EstimatedDeparture = vesselVisit.EstimatedDeparture,\\n  Status = vesselVisit.Status.ToString(),\\n  CreatedBy = vesselVisit.CreatedBy,\\n  CreatedAt = vesselVisit.CreatedAt,\\n  UpdatedAt = vesselVisit.UpdatedAt,\\n  CargoManifests = vesselVisit.CargoManifests.Select(...),\\n  CrewMembers = vesselVisit.CrewMembers.Select(...)\\n}
+    
+    Service --> Controller : VesselVisitDto
+    deactivate Service
+    
+    Controller --> ApiRepo : 201 Created\\nLocation: /api/vessel-visits/{id}\\nBody: { id, imoNumber, status: "InProgress", ... }
+    deactivate Controller
+    
+    ApiRepo --> FormDialog : Resolved promise with VVN data
+    deactivate ApiRepo
+    
+    FormDialog -> FormDialog : onSuccess(response)\\ncloseDialog()\\nrefreshVesselVisitList()\\nshowToast({ message: 'Vessel Visit Notification created successfully' })
+    
+    FormDialog --> Browser : Close dialog and show success notification
+    deactivate FormDialog
+end
+
+deactivate Browser
+
+note right of Service
+  **Domain Validation (enforced by aggregate):**
+  - Container ID format: ^[A-Z]{3}U\\d{7}$ with check digit
+  - Manifest type uniqueness (no two Loading or Unloading)
+  - Positive integers for bay, row, tier
+  - ETD > ETA
+  - Status = InProgress (allows future edits)
+  
+  **Service Validation (application layer):**
+  - Vessel must exist (foreign key reference)
+  - User must be authenticated
+  - User must have ShippingAgentRepresentative role
+end note
+
+note right of VVNRepo
+  **Repository Pattern:**
+  - Abstracts EF Core implementation
+  - IVesselVisitRepository (domain layer)
+  - VesselVisitRepository (infrastructure layer)
+  - Enables testing with mock repositories
+  
+  **Unit of Work:**
+  - Manages database transactions
+  - Ensures atomic operations
+  - Coordinates multiple repository changes
+end note
+
+@enduml

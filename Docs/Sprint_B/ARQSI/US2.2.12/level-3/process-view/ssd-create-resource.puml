@@ -1,0 +1,118 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 3 - Process View: Create Physical Resource (US2.2.12)
+
+actor "Logistics\nOperator" as User
+participant ":ResourceFormDialog\n(React Component)" as FormDialog
+participant ":ResourceService\n(Frontend)" as FrontendService
+participant ":ResourceController" as Controller
+participant ":ResourceService\n(Backend)" as BackendService
+participant ":QualificationService" as QualificationService
+participant ":ResourceRepository" as ResourceRepo
+participant "Database" as DB
+
+activate User
+
+== Form Display ==
+User -> FormDialog : Open "Create Resource" dialog
+    activate FormDialog
+    FormDialog -> FormDialog : Initialize form state
+    FormDialog --> User : Display form with fields:\n- Code\n- Description\n- Kind (select)\n- Operational capacity\n- Area\n- Setup time\n- Qualifications (multi-select)
+    deactivate FormDialog
+
+== Form Submission ==
+User -> FormDialog : Fill in details and click "Create"
+    activate FormDialog
+    FormDialog -> FormDialog : Validate required fields
+    
+    FormDialog -> FrontendService : createResource(formData)
+    activate FrontendService
+    
+    FrontendService -> Controller : POST /api/resources\nAuthorization: Bearer {token}\n{ code, description, kind, capacity,\n  area, setupTimeMinutes, qualificationCodes }
+        activate Controller
+        ref over Controller : \t\tlevel 4
+        
+        Controller -> Controller : Extract user ID from JWT claims
+        
+        Controller -> BackendService : CreateAsync(dto)
+        activate BackendService
+        
+        BackendService -> QualificationService : ValidateQualificationCodesAsync(dto.QualificationCodes)
+        activate QualificationService
+        QualificationService -> DB : SELECT FROM Qualifications\nWHERE Code IN (...)
+        activate DB
+        DB --> QualificationService : qualifications
+        deactivate DB
+        
+        alt Invalid Qualifications
+            QualificationService --> BackendService : List of invalid codes
+            BackendService --> Controller : throw ValidationException\n"Invalid qualification codes: ..."
+            Controller --> FrontendService : 400 Bad Request
+            FrontendService --> FormDialog : Error
+            FormDialog --> User : Error toast:\n"Invalid qualification codes"
+        else All Valid
+            QualificationService --> BackendService : All codes valid
+            deactivate QualificationService
+            
+            BackendService -> BackendService : new Resource(\n  code, description, kind,\n  capacity, area, setupTime,\n  qualifications)
+            
+            BackendService -> ResourceRepo : GetByCodeAsync(dto.Code)
+            activate ResourceRepo
+            ResourceRepo -> DB : SELECT FROM Resources WHERE Code = ?
+            activate DB
+            DB --> ResourceRepo : existing or null
+            deactivate DB
+            
+            alt Code Already Exists
+                ResourceRepo --> BackendService : existing resource
+                deactivate ResourceRepo
+                BackendService --> Controller : throw ConflictException\n"Resource code already exists"
+                Controller --> FrontendService : 409 Conflict
+                FrontendService --> FormDialog : Error
+                FormDialog --> User : Error toast:\n"Resource code already in use"
+            else Code Is Unique
+                ResourceRepo --> BackendService : null
+                deactivate ResourceRepo
+                
+                BackendService -> ResourceRepo : AddAsync(resource)
+                activate ResourceRepo
+                ResourceRepo -> DB : INSERT INTO Resources
+                activate DB
+                DB --> ResourceRepo : success
+                deactivate DB
+                ResourceRepo --> BackendService : resource
+                deactivate ResourceRepo
+                
+                BackendService -> BackendService : UnitOfWork.CommitAsync()
+                BackendService --> Controller : ResourceDto
+                deactivate BackendService
+                
+                Controller --> FrontendService : 201 Created\n{ id, code, status: "Active", ... }
+                deactivate Controller
+                
+                FrontendService --> FormDialog : success with resource data
+                deactivate FrontendService
+                
+                FormDialog -> FormDialog : Close dialog\nRefresh resource list
+                FormDialog --> User : Success toast:\n"Resource created successfully"
+                deactivate FormDialog
+            end
+        end
+deactivate User
+
+note right of BackendService
+  Domain validation enforced:
+  - Code must be alphanumeric and unique
+  - Kind must be valid enum
+  - Setup time >= 0
+  - Operational capacity format
+    depends on Kind
+  - Qualification codes must exist
+  
+  Initial status: "Active"
+end note
+
+@enduml

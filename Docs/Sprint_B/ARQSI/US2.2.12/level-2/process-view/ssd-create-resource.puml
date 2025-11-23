@@ -1,0 +1,57 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 2 - Process View: Create Physical Resource (US2.2.12)
+
+actor "Logistics\nOperator" as User
+participant "SPA (Single Page App)" as SPA
+participant "Backend API" as Backend
+database "Database" as DB
+
+activate User
+User -> SPA : Navigate to resource management
+    activate SPA
+    SPA -> SPA : Check authentication status
+    SPA --> User : Display resource creation form
+    deactivate SPA
+
+User -> SPA : Fill in resource details\n(code, description, kind, capacity,\nqualifications, setup time, area)
+    activate SPA
+    SPA -> SPA : Client-side validation
+    
+    SPA -> Backend : POST /api/resources\n(CreateResourceDto)
+        activate Backend
+        ref over Backend : \t\tlevel 3
+        
+        Backend -> Backend : Validate code is unique
+        Backend -> Backend : Validate qualification codes exist
+        Backend -> Backend : Validate operational capacity
+        Backend -> Backend : Create Resource aggregate\n(status = Active)
+        
+        Backend -> DB : INSERT Resource
+        activate DB
+        DB --> Backend : Confirm persisted
+        deactivate DB
+        
+        Backend --> SPA : 201 Created\n{ id, code, description, status: "Active", ... }
+        deactivate Backend
+    
+    SPA -> SPA : Update UI state
+    SPA --> User : Display success notification\n"Resource created successfully"
+    deactivate SPA
+deactivate User
+
+note right of Backend
+  Backend validates:
+  - Code is unique (alphanumeric)
+  - Kind is valid enum value
+  - Qualification codes exist in system
+  - Setup time >= 0
+  - Operational capacity matches kind
+  
+  Resource created with status "Active".
+end note
+
+@enduml

@@ -1,0 +1,78 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 2 - Process View: Update Qualification (US2.2.13)
+
+actor "Logistics\nOperator" as User
+participant "SPA (Single Page App)" as SPA
+participant "Backend API" as Backend
+database "Database" as DB
+
+activate User
+User -> SPA : Navigate to qualification details
+    activate SPA
+    SPA -> Backend : GET /api/qualifications/{id}
+        activate Backend
+        Backend -> DB : SELECT Qualification WHERE id = ?
+        activate DB
+        DB --> Backend : qualification
+        deactivate DB
+        Backend --> SPA : 200 OK\n{ id, code, name, ... }
+        deactivate Backend
+    
+    SPA --> User : Display qualification with edit form
+    deactivate SPA
+
+User -> SPA : Modify fields and submit
+    activate SPA
+    SPA -> SPA : Client-side validation
+    
+    SPA -> Backend : PUT /api/qualifications/{id}\n(UpdateQualificationDto)
+        activate Backend
+        ref over Backend : \t\tlevel 3
+        
+        Backend -> DB : SELECT Qualification WHERE id = ? FOR UPDATE
+        activate DB
+        DB --> Backend : qualification
+        deactivate DB
+        
+        alt Code Changed
+            Backend -> Backend : Check if new code is unique
+            alt Code Already Exists
+                Backend --> SPA : 409 Conflict\n{ error: "Code already exists" }
+            else Code Is Unique
+                Backend -> Backend : qualification.Update(code, name)
+                Backend -> DB : UPDATE Qualification
+                activate DB
+                DB --> Backend : success
+                deactivate DB
+                Backend --> SPA : 200 OK\n{ id, code, name, updatedAt }
+            end
+        else Code Unchanged
+            Backend -> Backend : qualification.Update(code, name)
+            Backend -> DB : UPDATE Qualification
+            activate DB
+            DB --> Backend : success
+            deactivate DB
+            Backend --> SPA : 200 OK\n{ id, code, name, updatedAt }
+            deactivate Backend
+        end
+    
+    SPA -> SPA : Update UI state
+    SPA --> User : Display success notification\n"Qualification updated successfully"
+    deactivate SPA
+deactivate User
+
+note right of Backend
+  Update validation:
+  - If code changes, must remain unique
+  - Name is required
+  - Both fields can be updated
+  - UpdatedAt timestamp refreshed
+  
+  Row-level locking prevents concurrent updates.
+end note
+
+@enduml

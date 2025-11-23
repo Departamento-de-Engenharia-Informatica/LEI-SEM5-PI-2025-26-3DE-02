@@ -1,0 +1,171 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 3 - Process View: Update Qualification (US2.2.13)
+
+actor "Logistics\nOperator" as User
+participant ":QualificationDetailsPage\n(React Component)" as DetailsPage
+participant ":QualificationService\n(Frontend)" as FrontendService
+participant ":QualificationsController" as Controller
+participant ":QualificationService\n(Backend)" as BackendService
+participant ":QualificationRepository" as QualificationRepo
+participant "Database" as DB
+
+activate User
+
+== View Qualification Details ==
+User -> DetailsPage : Navigate to qualification details (id)
+    activate DetailsPage
+    DetailsPage -> FrontendService : getQualificationById(id)
+    activate FrontendService
+    
+    FrontendService -> Controller : GET /api/qualifications/{id}\nAuthorization: Bearer {token}
+        activate Controller
+        Controller -> BackendService : GetByIdAsync(id)
+        activate BackendService
+        BackendService -> QualificationRepo : GetByIdAsync(id)
+        activate QualificationRepo
+        QualificationRepo -> DB : SELECT FROM Qualifications WHERE Id = ?
+        activate DB
+        DB --> QualificationRepo : qualification
+        deactivate DB
+        QualificationRepo --> BackendService : qualification
+        deactivate QualificationRepo
+        BackendService --> Controller : QualificationDto
+        deactivate BackendService
+        Controller --> FrontendService : 200 OK\n{ id, code, name, ... }
+        deactivate Controller
+    
+    FrontendService --> DetailsPage : qualification data
+    deactivate FrontendService
+    
+    DetailsPage --> User : Display qualification with\n"Edit" button
+    deactivate DetailsPage
+
+== Update Qualification ==
+User -> DetailsPage : Click "Edit" and modify fields
+    activate DetailsPage
+    DetailsPage -> DetailsPage : Enable edit mode
+    DetailsPage --> User : Editable form
+    deactivate DetailsPage
+
+User -> DetailsPage : Modify fields and click "Save"
+    activate DetailsPage
+    DetailsPage -> DetailsPage : Validate changes
+    
+    DetailsPage -> FrontendService : updateQualification(id, updatedData)
+    activate FrontendService
+    
+    FrontendService -> Controller : PUT /api/qualifications/{id}\nAuthorization: Bearer {token}\n{ id, code, name }
+        activate Controller
+        ref over Controller : \t\tlevel 4
+        
+        Controller -> BackendService : UpdateAsync(id, dto)
+        activate BackendService
+        
+        BackendService -> QualificationRepo : GetByIdAsync(id)
+        activate QualificationRepo
+        QualificationRepo -> DB : SELECT FROM Qualifications\nWHERE Id = ? FOR UPDATE
+        activate DB
+        DB --> QualificationRepo : qualification (locked)
+        deactivate DB
+        
+        alt Qualification Not Found
+            QualificationRepo --> BackendService : null
+            deactivate QualificationRepo
+            BackendService --> Controller : throw NotFoundException
+            Controller --> FrontendService : 404 Not Found
+            FrontendService --> DetailsPage : Error
+            DetailsPage --> User : Error toast: "Qualification not found"
+        else Qualification Exists
+            QualificationRepo --> BackendService : qualification
+            deactivate QualificationRepo
+            
+            alt Code Changed
+                BackendService -> QualificationRepo : GetByCodeAsync(dto.Code)
+                activate QualificationRepo
+                QualificationRepo -> DB : SELECT FROM Qualifications\nWHERE Code = ? AND Id != ?
+                activate DB
+                DB --> QualificationRepo : conflicting or null
+                deactivate DB
+                
+                alt Code Already Used By Another
+                    QualificationRepo --> BackendService : conflicting qualification
+                    deactivate QualificationRepo
+                    BackendService --> Controller : throw ConflictException
+                    Controller --> FrontendService : 409 Conflict
+                    FrontendService --> DetailsPage : Error
+                    DetailsPage --> User : Error toast:\n"Code already in use"
+                else Code Is Available
+                    QualificationRepo --> BackendService : null
+                    deactivate QualificationRepo
+                    
+                    BackendService -> BackendService : qualification.Update(dto.Code, dto.Name)
+                    BackendService -> QualificationRepo : UpdateAsync(qualification)
+                    activate QualificationRepo
+                    QualificationRepo -> DB : UPDATE Qualifications SET ...\nWHERE Id = ?
+                    activate DB
+                    DB --> QualificationRepo : success
+                    deactivate DB
+                    QualificationRepo --> BackendService : qualification
+                    deactivate QualificationRepo
+                    
+                    BackendService -> BackendService : UnitOfWork.CommitAsync()
+                    BackendService --> Controller : QualificationDto
+                    deactivate BackendService
+                    
+                    Controller --> FrontendService : 200 OK\n{ id, code, name, updatedAt }
+                    deactivate Controller
+                    
+                    FrontendService --> DetailsPage : success
+                    deactivate FrontendService
+                    
+                    DetailsPage -> DetailsPage : Update UI state\nDisable edit mode
+                    DetailsPage --> User : Success toast:\n"Qualification updated successfully"
+                    deactivate DetailsPage
+                end
+            else Code Unchanged
+                BackendService -> BackendService : qualification.Update(dto.Code, dto.Name)
+                BackendService -> QualificationRepo : UpdateAsync(qualification)
+                activate QualificationRepo
+                QualificationRepo -> DB : UPDATE Qualifications SET ...\nWHERE Id = ?
+                activate DB
+                DB --> QualificationRepo : success
+                deactivate DB
+                QualificationRepo --> BackendService : qualification
+                deactivate QualificationRepo
+                
+                BackendService -> BackendService : UnitOfWork.CommitAsync()
+                BackendService --> Controller : QualificationDto
+                deactivate BackendService
+                
+                Controller --> FrontendService : 200 OK\n{ id, code, name, updatedAt }
+                deactivate Controller
+                
+                FrontendService --> DetailsPage : success
+                deactivate FrontendService
+                
+                DetailsPage -> DetailsPage : Update UI state\nDisable edit mode
+                DetailsPage --> User : Success toast:\n"Qualification updated successfully"
+                deactivate DetailsPage
+            end
+        end
+deactivate User
+
+note right of BackendService
+  Update rules:
+  - If code changes, must check uniqueness
+  - Name can be updated freely
+  - Both fields validated (not empty)
+  - UpdatedAt timestamp refreshed
+  
+  Code uniqueness check excludes
+  current qualification (Id != ?)
+  
+  Row-level locking prevents
+  concurrent updates.
+end note
+
+@enduml

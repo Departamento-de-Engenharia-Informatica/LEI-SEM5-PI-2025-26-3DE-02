@@ -1,0 +1,45 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 1 - Process View: Update Physical Resource (US2.2.12)
+
+actor "Logistics\nOperator" as User
+participant "Port Management\nSystem" as System
+
+User -> System : Select resource to update
+activate System
+
+System -> System : Retrieve resource details
+
+System --> User : Display resource with editable fields
+deactivate System
+
+User -> System : Modify resource details\n(description, capacity, area,\nqualifications, setup time)
+activate System
+
+System -> System : Validate changes
+
+alt Valid Update
+    System --> User : Confirmation message\n(Resource updated)
+else Validation Error
+    System --> User : Error message\n(invalid qualifications,\nor negative setup time)
+else Resource Not Found
+    System --> User : Error message\n(Resource does not exist)
+end
+
+deactivate System
+
+note right of System
+  Update validation rules:
+  - Code cannot be changed (immutable)
+  - Qualification codes must exist
+  - Setup time must be >= 0
+  - Kind can be updated
+  - Status can be updated separately
+  
+  All updates are timestamped for audit trail.
+end note
+
+@enduml

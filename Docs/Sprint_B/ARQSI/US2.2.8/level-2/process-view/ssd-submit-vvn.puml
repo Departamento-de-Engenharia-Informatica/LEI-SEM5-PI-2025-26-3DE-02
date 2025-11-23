@@ -1,0 +1,72 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 2 - Process View: Submit Vessel Visit Notification (US2.2.8)
+
+actor "Shipping Agent\nRepresentative" as User
+participant "SPA (Single Page App)" as SPA
+participant "Backend API" as Backend
+database "Database" as DB
+
+activate User
+User -> SPA : Navigate to VVN details page
+    activate SPA
+    SPA -> Backend : GET /api/vessel-visits/{id}
+        activate Backend
+        Backend -> DB : SELECT VesselVisit with manifests, containers, crew
+        activate DB
+        DB --> Backend : VVN data
+        deactivate DB
+        Backend --> SPA : 200 OK\n{ id, imoNumber, status, ... }
+        deactivate Backend
+    
+    SPA --> User : Display VVN with "Submit" button\n(if status = InProgress)
+    deactivate SPA
+
+User -> SPA : Click "Submit VVN"
+    activate SPA
+    SPA -> SPA : Confirm submission intent
+    
+    SPA -> Backend : POST /api/vessel-visits/{id}/submit
+        activate Backend
+        ref over Backend : \t\tlevel 3
+        
+        Backend -> DB : SELECT VesselVisit for update
+        activate DB
+        DB --> Backend : vesselVisit
+        deactivate DB
+        
+        Backend -> Backend : Validate status = InProgress
+        Backend -> Backend : Check Hazmat containers
+        
+        alt Hazmat Cargo Present
+            Backend -> Backend : Validate crew info exists
+        end
+        
+        Backend -> Backend : Change status to "Submitted"\nUpdate timestamp
+        
+        Backend -> DB : UPDATE VesselVisit\nSET status='Submitted', updatedAt=NOW()
+        activate DB
+        DB --> Backend : Confirm updated
+        deactivate DB
+        
+        Backend --> SPA : 200 OK\n{ id, status: "Submitted", updatedAt, ... }
+        deactivate Backend
+    
+    SPA -> SPA : Update UI state\nDisable edit controls
+    SPA --> User : Display success notification\n"VVN submitted for review"
+    deactivate SPA
+deactivate User
+
+note right of Backend
+  Validation enforced at submit:
+  - VVN status must be "InProgress"
+  - If any container has CargoType = Hazmat,
+    crew information is mandatory
+  - After submission, VVN is read-only
+    (state transition to "Submitted")
+end note
+
+@enduml

@@ -1,0 +1,42 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 1 - Process View: Submit Vessel Visit Notification (US2.2.8)
+
+actor "Shipping Agent\nRepresentative" as User
+participant "Port Management\nSystem" as System
+
+User -> System : Select VVN to submit
+activate System
+
+System -> System : Retrieve VVN details
+
+System --> User : Display VVN with submit option
+deactivate System
+
+User -> System : Request submit VVN
+activate System
+
+System -> System : Validate VVN readiness\n(check Hazmat requires crew)
+
+alt Ready for Submission
+    System -> System : Change status to "Submitted"\nTimestamp the update
+    System --> User : Confirmation message\n(VVN submitted successfully)
+else Validation Error
+    System --> User : Error message\n(Hazmat requires crew info,\nor VVN already submitted)
+end
+
+deactivate System
+
+note right of System
+  Submit validation rules:
+  - VVN must have status "InProgress"
+  - If any container has CargoType = Hazmat,
+    crew information must be provided
+  - Once submitted, status changes to "Submitted"
+    and VVN becomes read-only for the agent
+end note
+
+@enduml

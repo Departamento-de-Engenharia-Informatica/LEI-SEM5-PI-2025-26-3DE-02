@@ -1,0 +1,72 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 2 - Process View: Deactivate Physical Resource (US2.2.12)
+
+actor "Logistics\nOperator" as User
+participant "SPA (Single Page App)" as SPA
+participant "Backend API" as Backend
+database "Database" as DB
+
+activate User
+User -> SPA : Navigate to resource details
+    activate SPA
+    SPA -> Backend : GET /api/resources/{id}
+        activate Backend
+        Backend -> DB : SELECT Resource WHERE id = ?
+        activate DB
+        DB --> Backend : resource
+        deactivate DB
+        Backend --> SPA : 200 OK\n{ id, code, status, ... }
+        deactivate Backend
+    
+    SPA --> User : Display resource with\n"Deactivate" button (if status = Active)
+    deactivate SPA
+
+User -> SPA : Click "Deactivate Resource"
+    activate SPA
+    SPA -> SPA : Show confirmation dialog
+    
+    SPA -> Backend : PATCH /api/resources/{id}/status\n{ status: "Inactive" }
+        activate Backend
+        ref over Backend : \t\tlevel 3
+        
+        Backend -> DB : SELECT Resource WHERE id = ? FOR UPDATE
+        activate DB
+        DB --> Backend : resource
+        deactivate DB
+        
+        Backend -> Backend : resource.Deactivate()
+        
+        alt Already Inactive
+            Backend --> SPA : 400 Bad Request\n{ error: "Resource is already inactive" }
+        else Can Deactivate
+            Backend -> DB : UPDATE Resource\nSET status='Inactive'\nWHERE id = ?
+            activate DB
+            DB --> Backend : success
+            deactivate DB
+            
+            Backend --> SPA : 200 OK\n{ id, status: "Inactive", ... }
+            deactivate Backend
+            
+            SPA -> SPA : Update UI:\n- Hide "Deactivate" button\n- Show "Reactivate" button\n- Show status badge
+            SPA --> User : Display success notification\n"Resource deactivated successfully"
+        end
+    deactivate SPA
+deactivate User
+
+note right of Backend
+  Deactivation enforces soft delete:
+  - Status changes to "Inactive"
+  - No data is deleted from database
+  - Resource preserved for audit trail
+  - Can be reactivated later
+  - Inactive resources cannot be scheduled
+  
+  Historical data remains available
+  for reporting and compliance.
+end note
+
+@enduml

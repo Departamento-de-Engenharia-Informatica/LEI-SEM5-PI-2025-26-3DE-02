@@ -1,0 +1,130 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 3 - Process View: Deactivate Physical Resource (US2.2.12)
+
+actor "Logistics\nOperator" as User
+participant ":ResourceDetailsPage\n(React Component)" as DetailsPage
+participant ":ResourceService\n(Frontend)" as FrontendService
+participant ":ResourceController" as Controller
+participant ":ResourceService\n(Backend)" as BackendService
+participant ":ResourceRepository" as ResourceRepo
+participant "Database" as DB
+
+activate User
+
+== View Resource ==
+User -> DetailsPage : Navigate to resource details (id)
+    activate DetailsPage
+    DetailsPage -> FrontendService : getResourceById(id)
+    activate FrontendService
+    
+    FrontendService -> Controller : GET /api/resources/{id}\nAuthorization: Bearer {token}
+        activate Controller
+        Controller -> BackendService : GetByIdAsync(id)
+        activate BackendService
+        BackendService -> ResourceRepo : GetByIdAsync(id)
+        activate ResourceRepo
+        ResourceRepo -> DB : SELECT FROM Resources WHERE id = ?
+        activate DB
+        DB --> ResourceRepo : resource
+        deactivate DB
+        ResourceRepo --> BackendService : resource
+        deactivate ResourceRepo
+        BackendService --> Controller : ResourceDto
+        deactivate BackendService
+        Controller --> FrontendService : 200 OK\n{ id, code, status: "Active", ... }
+        deactivate Controller
+    
+    FrontendService --> DetailsPage : resource data
+    deactivate FrontendService
+    
+    DetailsPage --> User : Display resource with\n"Deactivate" button\n(if status = Active)
+    deactivate DetailsPage
+
+== Deactivate Resource ==
+User -> DetailsPage : Click "Deactivate"
+    activate DetailsPage
+    DetailsPage -> DetailsPage : Show confirmation dialog:\n"Deactivate this resource?\nIt can be reactivated later."
+    
+    DetailsPage -> FrontendService : deactivateResource(id)
+    activate FrontendService
+    
+    FrontendService -> Controller : PATCH /api/resources/{id}/status\nAuthorization: Bearer {token}\n{ status: "Inactive" }
+        activate Controller
+        ref over Controller : \t\tlevel 4
+        
+        Controller -> BackendService : DeactivateAsync(id)
+        activate BackendService
+        
+        BackendService -> ResourceRepo : GetByIdAsync(id)
+        activate ResourceRepo
+        ResourceRepo -> DB : SELECT FROM Resources\nWHERE id = ? FOR UPDATE
+        activate DB
+        DB --> ResourceRepo : resource (locked)
+        deactivate DB
+        ResourceRepo --> BackendService : resource
+        deactivate ResourceRepo
+        
+        BackendService -> BackendService : resource.Deactivate()
+        
+        note over BackendService
+          Deactivate() domain logic:
+          1. Check current status
+          2. If already Inactive, throw exception
+          3. Change status to "Inactive"
+          4. Update timestamp
+          5. Do NOT delete data
+        end note
+        
+        alt Already Inactive
+            BackendService --> Controller : throw InvalidOperationException\n"Resource is already inactive"
+            Controller --> FrontendService : 400 Bad Request
+            FrontendService --> DetailsPage : Error
+            DetailsPage --> User : Error toast:\n"Resource is already inactive"
+        else Can Deactivate
+            BackendService -> ResourceRepo : UpdateAsync(resource)
+            activate ResourceRepo
+            ResourceRepo -> DB : UPDATE Resources\nSET status='Inactive', updatedAt=NOW()\nWHERE id = ?
+            activate DB
+            DB --> ResourceRepo : success
+            deactivate DB
+            ResourceRepo --> BackendService : resource
+            deactivate ResourceRepo
+            
+            BackendService -> BackendService : UnitOfWork.CommitAsync()
+            BackendService --> Controller : ResourceDto\n{ status: "Inactive", ... }
+            deactivate BackendService
+            
+            Controller --> FrontendService : 200 OK\n{ id, status: "Inactive", ... }
+            deactivate Controller
+            
+            FrontendService --> DetailsPage : success
+            deactivate FrontendService
+            
+            DetailsPage -> DetailsPage : Update UI:\n- Hide "Deactivate" button\n- Show "Reactivate" button\n- Show "Inactive" status badge\n- Optionally disable edit controls
+            DetailsPage --> User : Success toast:\n"Resource deactivated successfully"
+            deactivate DetailsPage
+        end
+deactivate User
+
+note right of BackendService
+  Soft Delete Pattern:
+  - No DELETE operation
+  - Status changes to "Inactive"
+  - All data preserved in database
+  - Can be reactivated later
+  - Historical data available for:
+    * Audit trails
+    * Compliance reports
+    * Historical planning analysis
+  
+  Inactive resources:
+  - Cannot be scheduled for operations
+  - Still appear in historical views
+  - Can be filtered out in active lists
+end note
+
+@enduml

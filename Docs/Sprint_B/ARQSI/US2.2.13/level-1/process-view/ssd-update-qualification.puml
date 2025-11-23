@@ -1,0 +1,45 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 1 - Process View: Update Qualification (US2.2.13)
+
+actor "Logistics\nOperator" as User
+participant "Port Management\nSystem" as System
+
+User -> System : Select qualification to update
+activate System
+
+System -> System : Retrieve qualification details
+
+System --> User : Display qualification with editable fields
+deactivate System
+
+User -> System : Modify qualification details\n(code, name)
+activate System
+
+System -> System : Validate changes
+
+alt Valid Update
+    System --> User : Confirmation message\n(Qualification updated)
+else Duplicate Code
+    System --> User : Error message\n(Code already exists)
+else Qualification Not Found
+    System --> User : Error message\n(Qualification does not exist)
+end
+
+deactivate System
+
+note right of System
+  Update validation rules:
+  - Code must remain unique
+  - Name is required
+  - Both code and name can be updated
+  - Changes are timestamped
+  
+  Qualification updates propagate to
+  staff and resource references.
+end note
+
+@enduml

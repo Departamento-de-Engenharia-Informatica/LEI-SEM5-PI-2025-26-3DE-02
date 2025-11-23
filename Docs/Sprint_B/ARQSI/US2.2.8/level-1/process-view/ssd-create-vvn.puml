@@ -1,0 +1,41 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 1 - Process View: Create Vessel Visit Notification (US2.2.8)
+
+actor "Shipping Agent\nRepresentative" as User
+participant "Port Management\nSystem" as System
+
+User -> System : Access vessel visit management
+activate System
+
+System -> System : Check user authentication\nand authorization
+
+System --> User : Display vessel visit form
+deactivate System
+
+User -> System : Fill in vessel visit details\n(vessel, ETA/ETD, cargo manifest)
+activate System
+
+alt Valid Data
+    System --> User : Confirmation message\n(VVN created with status InProgress)
+else Validation Error
+    System --> User : Error message\n(invalid vessel, dates, or container IDs)
+end
+
+deactivate System
+
+note right of System
+  System validates:
+  - Vessel exists (IMO number)
+  - ETA < ETD
+  - Container IDs comply with ISO 6346:2022
+  - Manifest type uniqueness (max 1 Loading + 1 Unloading)
+  
+  VVN is created with status "InProgress"
+  and can be edited until submitted.
+end note
+
+@enduml

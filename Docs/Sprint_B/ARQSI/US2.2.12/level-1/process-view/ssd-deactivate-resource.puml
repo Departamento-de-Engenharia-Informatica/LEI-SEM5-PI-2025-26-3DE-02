@@ -1,0 +1,47 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 1 - Process View: Deactivate Physical Resource (US2.2.12)
+
+actor "Logistics\nOperator" as User
+participant "Port Management\nSystem" as System
+
+User -> System : Select resource to deactivate
+activate System
+
+System -> System : Retrieve resource details
+
+System --> User : Display resource with deactivate option
+deactivate System
+
+User -> System : Request resource deactivation
+activate System
+
+System -> System : Validate resource can be deactivated
+
+alt Can Deactivate
+    System -> System : Change status to "Inactive"\nPreserve all resource data
+    System --> User : Confirmation message\n(Resource deactivated)
+else Already Inactive
+    System --> User : Error message\n(Resource is already inactive)
+else Resource Not Found
+    System --> User : Error message\n(Resource does not exist)
+end
+
+deactivate System
+
+note right of System
+  Deactivation rules:
+  - Data is NOT deleted (soft delete)
+  - Status changes to "Inactive"
+  - Resource can be reactivated later
+  - Historical data preserved for audit
+  - Cannot schedule inactive resources
+  
+  This ensures compliance with audit
+  and historical planning requirements.
+end note
+
+@enduml

@@ -1,0 +1,249 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 4 - Process View (Sequence Diagram): Submit Vessel Visit Notification (US2.2.8)
+
+participant "Browser" as Browser
+participant "VesselVisitDetailsPage" as DetailsPage
+participant "VesselVisitApiRepository" as ApiRepo
+participant "VesselVisitController" as Controller
+participant "VesselVisitService" as Service
+participant "VesselVisitRepository" as VVNRepo
+participant "UnitOfWork" as UoW
+participant "Database" as DB
+
+-> Browser : User navigates to VVN details page
+activate Browser
+
+Browser -> DetailsPage : Load page with VVN id from URL
+activate DetailsPage
+
+DetailsPage -> ApiRepo : getVesselVisitById(id)
+activate ApiRepo
+
+ApiRepo -> Controller : GET /api/vessel-visits/{id}\\nAuthorization: Bearer {token}
+activate Controller
+
+Controller -> Service : GetByIdAsync(id, int.Parse(userId))
+activate Service
+
+Service -> VVNRepo : GetByIdAsync(id)
+activate VVNRepo
+
+VVNRepo -> DB : await context.VesselVisits\\n  .Include(v => v.CargoManifests)\\n    .ThenInclude(m => m.Containers)\\n  .Include(v => v.CrewMembers)\\n  .FirstOrDefaultAsync(v => v.Id == id)
+activate DB
+DB --> VVNRepo : vesselVisit
+deactivate DB
+
+VVNRepo --> Service : vesselVisit
+deactivate VVNRepo
+
+Service -> Service : Authorization check:\\nif (vesselVisit.CreatedBy != userId)\\n  throw ForbiddenException("Not authorized to view this VVN")
+
+Service -> Service : Map to DTO and return
+Service --> Controller : VesselVisitDto
+deactivate Service
+
+Controller --> ApiRepo : 200 OK\\n{ id, imoNumber, status: "InProgress", ... }
+deactivate Controller
+
+ApiRepo --> DetailsPage : VVN data
+deactivate ApiRepo
+
+DetailsPage -> DetailsPage : Render UI:\\nif (vvn.status === 'InProgress') {\\n  showSubmitButton = true\\n}
+
+DetailsPage --> Browser : Display VVN with "Submit for Review" button
+deactivate DetailsPage
+
+== User Initiates Submit ==
+
+Browser -> DetailsPage : User clicks "Submit for Review"
+activate DetailsPage
+
+DetailsPage -> DetailsPage : Show confirmation dialog:\\nconst confirmed = await confirm({\\n  title: 'Submit VVN?',\\n  description: 'Once submitted, you cannot edit this notification.'\\n})\\nif (!confirmed) return
+
+DetailsPage -> ApiRepo : submitVesselVisit(id)
+activate ApiRepo
+
+ApiRepo -> ApiRepo : const token = localStorage.getItem('auth_tokens')?.accessToken\\nconst headers = { 'Authorization': `Bearer ${token}` }
+
+ApiRepo -> Controller : POST /api/vessel-visits/{id}/submit\\nAuthorization: Bearer {token}
+activate Controller
+
+Controller -> Controller : Extract user from JWT:\\nvar userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier))\\n\\nif (!User.Identity.IsAuthenticated)\\n  return Unauthorized()
+
+Controller -> Service : SubmitAsync(id, userId)
+activate Service
+
+Service -> VVNRepo : GetByIdAsync(id)
+activate VVNRepo
+
+VVNRepo -> DB : await context.VesselVisits\\n  .Include(v => v.CargoManifests)\\n    .ThenInclude(m => m.Containers)\\n  .Include(v => v.CrewMembers)\\n  .FirstOrDefaultAsync(v => v.Id == id)\\n  // FOR UPDATE lock
+activate DB
+DB --> VVNRepo : vesselVisit (with row lock)
+deactivate DB
+
+VVNRepo --> Service : vesselVisit
+deactivate VVNRepo
+
+Service -> Service : Authorization check:\\nif (vesselVisit.CreatedBy != userId)\\n  throw ForbiddenException("Not authorized to submit this VVN")
+
+Service -> Service : Call domain method:\\nvesselVisit.Submit()
+
+note over Service
+  VesselVisitNotification.Submit() domain logic:
+  
+  public void Submit() {
+    // Check current status
+    if (Status != VVNStatus.InProgress) {
+      throw new InvalidOperationException(
+        $"Cannot submit VVN with status {Status}. " +
+        "Only InProgress VVNs can be submitted."
+      );
+    }
+    
+    // Check for Hazmat cargo
+    var hasHazmat = CargoManifests
+      .SelectMany(m => m.Containers)
+      .Any(c => c.CargoType == CargoType.Hazmat);
+    
+    // Validate crew info if Hazmat present
+    if (hasHazmat && !CrewMembers.Any()) {
+      throw new ValidationException(
+        "Crew information is mandatory when handling hazardous cargo."
+      );
+    }
+    
+    // State transition
+    Status = VVNStatus.Submitted;
+    UpdatedAt = DateTime.UtcNow;
+    
+    // Domain event (optional)
+    AddDomainEvent(new VesselVisitSubmittedEvent(Id));
+  }
+end note
+
+alt Status Not InProgress
+    Service --> Controller : throw InvalidOperationException\\n"Cannot submit VVN with status Submitted..."
+    deactivate Service
+    
+    Controller --> ApiRepo : 400 Bad Request\\n{ error: "Cannot submit VVN with status Submitted..." }
+    deactivate Controller
+    
+    ApiRepo --> DetailsPage : Promise rejection
+    deactivate ApiRepo
+    
+    DetailsPage -> DetailsPage : Show error toast:\\nshowToast({\\n  variant: 'error',\\n  message: 'This VVN has already been submitted'\\n})
+    
+    DetailsPage --> Browser : Error notification
+    
+else Hazmat Without Crew Info
+    Service --> Controller : throw ValidationException\\n"Crew information is mandatory when handling hazardous cargo"
+    deactivate Service
+    
+    Controller --> ApiRepo : 422 Unprocessable Entity\\n{ error: "Crew information is mandatory..." }
+    deactivate Controller
+    
+    ApiRepo --> DetailsPage : Promise rejection with validation error
+    deactivate ApiRepo
+    
+    DetailsPage -> DetailsPage : Show error dialog:\\nshowDialog({\\n  title: 'Missing Crew Information',\\n  description: 'Hazardous cargo requires crew details. Please add crew members before submitting.',\\n  actions: [{ label: 'Add Crew', onClick: navigateToEditPage }]\\n})
+    
+    DetailsPage --> Browser : Error dialog
+    
+else Valid Submit
+    Service -> VVNRepo : UpdateAsync(vesselVisit)
+    activate VVNRepo
+    
+    VVNRepo -> VVNRepo : Mark entity as modified:\\ncontext.Entry(vesselVisit).State = EntityState.Modified
+    
+    VVNRepo --> Service : vesselVisit
+    deactivate VVNRepo
+    
+    Service -> UoW : CommitAsync()
+    activate UoW
+    
+    UoW -> DB : await context.SaveChangesAsync()
+    activate DB
+    
+    DB -> DB : BEGIN TRANSACTION\\nUPDATE VesselVisits\\nSET\\n  Status = 'Submitted',\\n  UpdatedAt = '{timestamp}'\\nWHERE Id = {id}\\nCOMMIT TRANSACTION
+    
+    DB --> UoW : 1 row affected
+    deactivate DB
+    
+    UoW --> Service : void
+    deactivate UoW
+    
+    Service -> Service : Map to DTO:\\nvar result = new VesselVisitDto {\\n  Id = vesselVisit.Id,\\n  ImoNumber = vesselVisit.ImoNumber.Value,\\n  Status = vesselVisit.Status.ToString(), // "Submitted"\\n  UpdatedAt = vesselVisit.UpdatedAt,\\n  // ... other fields\\n}
+    
+    Service --> Controller : VesselVisitDto
+    deactivate Service
+    
+    Controller --> ApiRepo : 200 OK\\n{ id, imoNumber, status: "Submitted", updatedAt, ... }
+    deactivate Controller
+    
+    ApiRepo --> DetailsPage : Resolved promise with updated VVN
+    deactivate ApiRepo
+    
+    DetailsPage -> DetailsPage : Update component state:\\nsetVvn(updatedVvn)\\nsetIsEditable(false)\\n\\nShow success notification:\\nshowToast({\\n  variant: 'success',\\n  message: 'Vessel Visit Notification submitted for review'\\n})\\n\\nRefresh UI to hide submit button
+    
+    DetailsPage --> Browser : Success notification and updated UI\\n(Submit button hidden, edit controls disabled)
+    deactivate DetailsPage
+end
+
+deactivate Browser
+
+note right of Service
+  **Submit Business Rules (Domain Layer):**
+  1. Status must be "InProgress"
+  2. If any container has CargoType = Hazmat,
+     crew information is mandatory
+  3. State transition: InProgress → Submitted
+  4. Update timestamp for audit trail
+  5. After submit, VVN is immutable for the agent
+  
+  **Validation Exceptions:**
+  - InvalidOperationException: Wrong status
+  - ValidationException: Missing crew for Hazmat
+  
+  **Authorization:**
+  - Only the creator (ShippingAgentRepresentative
+    who created the VVN) can submit it
+end note
+
+note right of VVNRepo
+  **Optimistic Concurrency:**
+  EF Core uses row versioning to prevent
+  concurrent updates:
+  
+  - RowVersion property (timestamp/rowversion)
+  - If another transaction modified the row,
+    SaveChangesAsync() throws DbUpdateConcurrencyException
+  - Frontend should handle and retry
+  
+  **Transaction Isolation:**
+  - FOR UPDATE lock acquired during SELECT
+  - Ensures no concurrent modifications
+  - Released after COMMIT
+end note
+
+note right of DetailsPage
+  **Frontend State Management:**
+  After successful submit:
+  
+  1. Update local state (setVvn)
+  2. Disable edit controls
+  3. Hide "Submit" button
+  4. Show "Submitted" status badge
+  5. Optionally redirect to list view
+  
+  **Error Handling:**
+  - 400: Show toast with message
+  - 422: Show dialog with actionable steps
+  - 403: Redirect to unauthorized page
+  - 404: Redirect to not found page
+end note
+
+@enduml

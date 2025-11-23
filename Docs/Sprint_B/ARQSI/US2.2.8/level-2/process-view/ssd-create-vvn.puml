@@ -1,0 +1,57 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 2 - Process View: Create Vessel Visit Notification (US2.2.8)
+
+actor "Shipping Agent\nRepresentative" as User
+participant "SPA (Single Page App)" as SPA
+participant "Backend API" as Backend
+database "Database" as DB
+
+activate User
+User -> SPA : Navigate to vessel visit management
+    activate SPA
+    SPA -> SPA : Check authentication status
+    SPA --> User : Display vessel visit form
+    deactivate SPA
+
+User -> SPA : Fill in vessel visit details\n(IMO, ETA/ETD, cargo manifests, crew)
+    activate SPA
+    SPA -> SPA : Client-side validation
+    
+    SPA -> Backend : POST /api/vessel-visits\n(CreateVesselVisitDto)
+        activate Backend
+        ref over Backend : \t\tlevel 3
+        
+        Backend -> Backend : Validate vessel exists
+        Backend -> Backend : Validate container IDs (ISO 6346:2022)
+        Backend -> Backend : Validate dates (ETD > ETA)
+        Backend -> Backend : Create VesselVisit aggregate\n(status = InProgress)
+        
+        Backend -> DB : INSERT VesselVisit, CargoManifests,\nContainers, CrewMembers
+        activate DB
+        DB --> Backend : Confirm persisted
+        deactivate DB
+        
+        Backend --> SPA : 201 Created\n{ id, imoNumber, status: "InProgress", ... }
+        deactivate Backend
+    
+    SPA -> SPA : Update UI state
+    SPA --> User : Display success notification\n"VVN created successfully"
+    deactivate SPA
+deactivate User
+
+note right of Backend
+  Backend validates:
+  - IMO number references existing vessel
+  - Container IDs match ISO 6346:2022 format
+  - No duplicate manifest types
+  - ETA < ETD
+  
+  VVN created with status "InProgress"
+  allowing further edits.
+end note
+
+@enduml

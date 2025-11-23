@@ -1,0 +1,160 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 4 - Process View (Sequence Diagram): Create Qualification (US2.2.13)
+
+participant "Browser" as Browser
+participant "QualificationFormDialog" as FormDialog
+participant "QualificationApiRepository" as ApiRepo
+participant "QualificationsController" as Controller
+participant "QualificationService" as Service
+participant "QualificationRepository" as QualificationRepo
+participant "UnitOfWork" as UoW
+participant "Database" as DB
+
+-> Browser : User clicks "Create Qualification"
+activate Browser
+
+Browser -> FormDialog : Open dialog
+activate FormDialog
+
+FormDialog -> FormDialog : Initialize form state:\\nconst [formData, setFormData] = useState({\\n  code: '',\\n  name: ''\\n})
+
+FormDialog --> Browser : Display form with fields
+deactivate FormDialog
+
+Browser -> FormDialog : User fills in code and name, clicks "Create"
+activate FormDialog
+
+FormDialog -> FormDialog : Client-side validation:\\nif (!formData.code) return error("Code is required")\\nif (!formData.name) return error("Name is required")\\nif (!/^[A-Z0-9_]+$/.test(formData.code))\\n  return error("Code must be alphanumeric uppercase with underscores")
+
+FormDialog -> ApiRepo : createQualification(formData)
+activate ApiRepo
+
+ApiRepo -> ApiRepo : const token = localStorage.getItem('auth_tokens')?.accessToken\\nconst headers = {\\n  'Authorization': `Bearer ${token}`,\\n  'Content-Type': 'application/json'\\n}
+
+ApiRepo -> Controller : POST /api/qualifications\\nHeaders: { Authorization: Bearer {token} }\\nBody: { code, name }
+activate Controller
+
+Controller -> Controller : Validate DTO:\\nif (!ModelState.IsValid)\\n  return BadRequest(ModelState)\\n\\nvar dto = await Request.ReadFromJsonAsync<CreateQualificationDto>()
+
+Controller -> Service : CreateAsync(dto)
+activate Service
+
+Service -> QualificationRepo : GetByCodeAsync(dto.Code)
+activate QualificationRepo
+
+QualificationRepo -> DB : await context.Qualifications\\n  .AsNoTracking()\\n  .FirstOrDefaultAsync(q => q.Code == code)
+activate DB
+DB --> QualificationRepo : existing or null
+deactivate DB
+
+alt Code Already Exists
+    QualificationRepo --> Service : existingQualification
+    deactivate QualificationRepo
+    
+    Service --> Controller : throw QualificationAlreadyExistsException(\\n  $"Qualification with code '{dto.Code}' already exists")
+    deactivate Service
+    
+    Controller --> ApiRepo : 409 Conflict\\n{ error: "Qualification with code 'STS_CRANE_OP' already exists" }
+    deactivate Controller
+    
+    ApiRepo --> FormDialog : Promise rejection
+    deactivate ApiRepo
+    
+    FormDialog -> FormDialog : Show error toast:\\nshowToast({\\n  variant: 'error',\\n  message: response.error\\n})
+    
+    FormDialog --> Browser : Error notification
+else Code Is Unique
+    QualificationRepo --> Service : null
+    deactivate QualificationRepo
+    
+    Service -> Service : Create domain entity:\\nvar qualification = new Qualification(\\n  new QualificationId(Guid.NewGuid()),\\n  dto.Code,\\n  dto.Name\\n)
+    
+    note over Service
+      Qualification constructor:
+      - Validates code is not null/whitespace
+      - Validates name is not null/whitespace
+      - Optional: Validates code format (uppercase, alphanumeric, underscores)
+      - Sets CreatedAt = DateTime.UtcNow
+      - Sets UpdatedAt = DateTime.UtcNow
+    end note
+    
+    Service -> QualificationRepo : AddAsync(qualification)
+    activate QualificationRepo
+    
+    QualificationRepo -> QualificationRepo : await context.Qualifications.AddAsync(qualification)
+    
+    note over QualificationRepo
+      EF Core configuration:
+      - Qualification is entity with Guid ID
+      - QualificationId is value object
+        (converted to Guid in database)
+      - Unique index on Code column
+      - CreatedAt and UpdatedAt tracked
+    end note
+    
+    QualificationRepo --> Service : qualification
+    deactivate QualificationRepo
+    
+    Service -> UoW : CommitAsync()
+    activate UoW
+    
+    UoW -> DB : await context.SaveChangesAsync()
+    activate DB
+    
+    DB -> DB : BEGIN TRANSACTION\\nINSERT INTO Qualifications\\n  (Id, Code, Name, CreatedAt, UpdatedAt)\\nVALUES\\n  ('{guid}', '{code}', '{name}', '{timestamp}', '{timestamp}')\\nCOMMIT TRANSACTION
+    
+    DB --> UoW : 1 row inserted
+    deactivate DB
+    
+    UoW --> Service : void
+    deactivate UoW
+    
+    Service -> Service : Map to DTO:\\nvar result = new QualificationDto {\\n  Id = qualification.Id.Value,\\n  Code = qualification.Code,\\n  Name = qualification.Name,\\n  CreatedAt = qualification.CreatedAt,\\n  UpdatedAt = qualification.UpdatedAt\\n}
+    
+    Service --> Controller : QualificationDto
+    deactivate Service
+    
+    Controller --> ApiRepo : 201 Created\\nLocation: /api/qualifications/{id}\\nBody: { id, code, name, createdAt, updatedAt }
+    deactivate Controller
+    
+    ApiRepo --> FormDialog : Resolved promise with qualification data
+    deactivate ApiRepo
+    
+    FormDialog -> FormDialog : onSuccess(response)\\ncloseDialog()\\nrefreshQualificationList()\\nshowToast({\\n  variant: 'success',\\n  message: 'Qualification created successfully'\\n})
+    
+    FormDialog --> Browser : Close dialog and show success notification
+    deactivate FormDialog
+end
+
+deactivate Browser
+
+note right of Service
+  **Domain Validation:**
+  - Code must be unique (checked before insert)
+  - Code and name are required
+  - Code format: alphanumeric, uppercase, underscores
+  - Timestamps auto-generated
+  
+  **Database Constraint:**
+  - Unique index on Code column provides
+    additional safety against race conditions
+  - Concurrent inserts with same code will fail
+end note
+
+note right of QualificationRepo
+  **Repository Pattern:**
+  - IQualificationRepository (domain layer)
+  - QualificationRepository (infrastructure layer)
+  - Abstracts EF Core persistence
+  
+  **Value Object Conversion:**
+  - QualificationId stored as Guid
+  - EF Core value converter handles mapping
+  - Code and Name stored as strings
+end note
+
+@enduml

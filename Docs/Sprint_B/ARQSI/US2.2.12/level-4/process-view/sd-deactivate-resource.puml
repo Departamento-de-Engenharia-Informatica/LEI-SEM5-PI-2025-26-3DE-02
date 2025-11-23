@@ -1,0 +1,215 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 4 - Process View (Sequence Diagram): Deactivate Physical Resource (US2.2.12)
+
+participant "Browser" as Browser
+participant "ResourceDetailsPage" as DetailsPage
+participant "ResourceApiRepository" as ApiRepo
+participant "ResourceController" as Controller
+participant "ResourceService" as Service
+participant "ResourceRepository" as ResourceRepo
+participant "UnitOfWork" as UoW
+participant "Database" as DB
+
+-> Browser : User viewing active resource
+activate Browser
+
+Browser -> DetailsPage : Resource details loaded (status = Active)
+activate DetailsPage
+
+DetailsPage --> Browser : Display resource with "Deactivate" button
+deactivate DetailsPage
+
+== User Initiates Deactivation ==
+
+Browser -> DetailsPage : User clicks "Deactivate"
+activate DetailsPage
+
+DetailsPage -> DetailsPage : Show confirmation dialog:\\nconst confirmed = await confirm({\\n  title: 'Deactivate Resource?',\\n  description: 'This resource will no longer be available\\n  for scheduling. It can be reactivated later.\\n  Historical data will be preserved.'\\n})\\nif (!confirmed) return
+
+DetailsPage -> ApiRepo : deactivateResource(id)
+activate ApiRepo
+
+ApiRepo -> ApiRepo : const token = localStorage.getItem('auth_tokens')?.accessToken\\nconst headers = { 'Authorization': `Bearer ${token}` }
+
+ApiRepo -> Controller : PATCH /api/resources/{id}/status\\nAuthorization: Bearer {token}\\nBody: { status: "Inactive" }
+activate Controller
+
+Controller -> Controller : Validate DTO:\\nif (dto.Status != ResourceStatus.Inactive)\\n  return BadRequest("Only Inactive status allowed")
+
+Controller -> Service : DeactivateAsync(id)
+activate Service
+
+Service -> ResourceRepo : GetByIdAsync(id)
+activate ResourceRepo
+
+ResourceRepo -> DB : await context.Resources\\n  .FirstOrDefaultAsync(r => r.Id == id)\\n  // FOR UPDATE lock
+activate DB
+DB --> ResourceRepo : resource (with row lock)
+deactivate DB
+
+alt Resource Not Found
+    ResourceRepo --> Service : null
+    deactivate ResourceRepo
+    
+    Service --> Controller : throw NotFoundException(\\n  $"Resource with ID {id} not found")
+    deactivate Service
+    
+    Controller --> ApiRepo : 404 Not Found\\n{ error: "Resource not found" }
+    deactivate Controller
+    
+    ApiRepo --> DetailsPage : Promise rejection
+    deactivate ApiRepo
+    
+    DetailsPage -> DetailsPage : Show error toast
+    DetailsPage --> Browser : Error notification
+else Resource Exists
+    ResourceRepo --> Service : resource
+    deactivate ResourceRepo
+    
+    Service -> Service : resource.Deactivate()
+    
+    note over Service
+      Resource.Deactivate() domain logic:
+      
+      public void Deactivate() {
+        if (Status == ResourceStatus.Inactive) {
+          throw new InvalidOperationException(
+            "Resource is already inactive."
+          );
+        }
+        
+        if (Status == ResourceStatus.UnderMaintenance) {
+          // Can deactivate from maintenance
+        }
+        
+        // Soft delete: change status, keep all data
+        Status = ResourceStatus.Inactive;
+        UpdatedAt = DateTime.UtcNow;
+        
+        // Optional: Domain event
+        AddDomainEvent(new ResourceDeactivatedEvent(Id));
+      }
+    end note
+    
+    alt Already Inactive
+        Service --> Controller : throw InvalidOperationException(\\n  "Resource is already inactive")
+        deactivate Service
+        
+        Controller --> ApiRepo : 400 Bad Request\\n{ error: "Resource is already inactive" }
+        deactivate Controller
+        
+        ApiRepo --> DetailsPage : Promise rejection
+        deactivate ApiRepo
+        
+        DetailsPage -> DetailsPage : Show error toast:\\nshowToast({\\n  variant: 'warning',\\n  message: 'Resource is already inactive'\\n})
+        
+        DetailsPage --> Browser : Warning notification
+    else Can Deactivate
+        Service -> ResourceRepo : UpdateAsync(resource)
+        activate ResourceRepo
+        
+        ResourceRepo -> ResourceRepo : Mark entity as modified:\\ncontext.Entry(resource).State = EntityState.Modified
+        
+        ResourceRepo --> Service : resource
+        deactivate ResourceRepo
+        
+        Service -> UoW : CommitAsync()
+        activate UoW
+        
+        UoW -> DB : await context.SaveChangesAsync()
+        activate DB
+        
+        DB -> DB : BEGIN TRANSACTION\\n-- Soft delete: UPDATE, not DELETE\\nUPDATE Resources\\nSET\\n  Status = 'Inactive',\\n  UpdatedAt = '{timestamp}'\\nWHERE Id = {id}\\n-- Data is preserved\\n-- No DELETE operation\\nCOMMIT TRANSACTION
+        
+        note over DB
+          Soft Delete Pattern:
+          - No DELETE statement executed
+          - Row remains in database
+          - Status column = 'Inactive'
+          - All historical data preserved:
+            * Code, Description
+            * Kind, Operational Capacity
+            * Setup Time, Qualifications
+            * Assigned Area
+            * Creation timestamp
+          
+          Benefits:
+          - Audit trail maintained
+          - Historical analysis possible
+          - Compliance with regulations
+          - Can be reactivated if needed
+        end note
+        
+        DB --> UoW : 1 row updated (0 rows deleted)
+        deactivate DB
+        
+        UoW --> Service : void
+        deactivate UoW
+        
+        Service -> Service : Map to DTO:\\nvar result = new ResourceDto {\\n  Id = resource.Id,\\n  Code = resource.Code.Value,\\n  Status = resource.Status.ToString(), // "Inactive"\\n  UpdatedAt = resource.UpdatedAt,\\n  // ... other fields\\n}
+        
+        Service --> Controller : ResourceDto
+        deactivate Service
+        
+        Controller --> ApiRepo : 200 OK\\n{ id, code, status: "Inactive", updatedAt, ... }
+        deactivate Controller
+        
+        ApiRepo --> DetailsPage : Resolved promise with updated resource
+        deactivate ApiRepo
+        
+        DetailsPage -> DetailsPage : Update component state:\\nsetResource(updatedResource)\\n\\nUpdate UI:\\n- Hide "Deactivate" button\\n- Show "Reactivate" button\\n- Add "Inactive" status badge (gray)\\n- Optionally disable edit controls\\n- Add visual indicator (opacity, strikethrough)\\n\\nShow success notification:\\nshowToast({\\n  variant: 'success',\\n  message: 'Resource deactivated successfully'\\n})
+        
+        DetailsPage --> Browser : Success notification and updated UI
+        deactivate DetailsPage
+    end
+end
+
+deactivate Browser
+
+note right of Service
+  **Soft Delete Pattern Benefits:**
+  
+  1. **Audit & Compliance:**
+     - Complete history of all resources
+     - Who created, when, what changes
+     - Regulatory compliance (port authorities)
+  
+  2. **Data Integrity:**
+     - Foreign key references preserved
+     - Historical schedules still valid
+     - Reporting on past operations
+  
+  3. **Reversibility:**
+     - Can reactivate if needed
+     - No data reconstruction required
+     - Status change is atomic operation
+  
+  4. **Analytics:**
+     - Resource utilization over time
+     - Equipment lifecycle analysis
+     - Capacity planning with historical data
+end note
+
+note right of DetailsPage
+  **Frontend State Management:**
+  
+  After deactivation:
+  1. Update local resource state
+  2. Toggle button visibility (Deactivate ↔ Reactivate)
+  3. Update status badge color/text
+  4. Apply visual indicators (e.g., opacity: 0.6)
+  5. Disable edit controls (optional)
+  6. Show success feedback
+  
+  **List View Impact:**
+  - Apply filter to hide inactive by default
+  - Show "Include Inactive" toggle
+  - Visual distinction for inactive items
+  - Sort inactive to bottom
+end note
+
+@enduml

@@ -1,0 +1,133 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 3 - Process View: Submit Vessel Visit Notification (US2.2.8)
+
+actor "Shipping Agent\nRepresentative" as User
+participant ":VesselVisitDetailsPage\n(React Component)" as DetailsPage
+participant ":VesselVisitService\n(Frontend)" as FrontendService
+participant ":VesselVisitController" as Controller
+participant ":VesselVisitService\n(Backend)" as BackendService
+participant ":VesselVisitRepository" as VVNRepo
+participant ":ContainerRepository" as ContainerRepo
+participant "Database" as DB
+
+activate User
+
+== View VVN Details ==
+User -> DetailsPage : Navigate to VVN details (id)
+    activate DetailsPage
+    DetailsPage -> FrontendService : getVesselVisitById(id)
+    activate FrontendService
+    
+    FrontendService -> Controller : GET /api/vessel-visits/{id}\nAuthorization: Bearer {token}
+        activate Controller
+        Controller -> BackendService : GetByIdAsync(id, userId)
+        activate BackendService
+        BackendService -> VVNRepo : GetByIdAsync(id)
+        activate VVNRepo
+        VVNRepo -> DB : SELECT VesselVisit with manifests,\ncontainers, crew WHERE id = ?
+        activate DB
+        DB --> VVNRepo : vesselVisit
+        deactivate DB
+        VVNRepo --> BackendService : vesselVisit
+        deactivate VVNRepo
+        
+        BackendService -> BackendService : Verify user owns VVN\n(vesselVisit.CreatedBy == userId)
+        BackendService --> Controller : VesselVisitDto
+        deactivate BackendService
+        Controller --> FrontendService : 200 OK\n{ id, status, ... }
+        deactivate Controller
+    
+    FrontendService --> DetailsPage : VVN data
+    deactivate FrontendService
+    
+    DetailsPage --> User : Display VVN details with\n"Submit" button (if status = InProgress)
+    deactivate DetailsPage
+
+== Submit VVN ==
+User -> DetailsPage : Click "Submit for Review"
+    activate DetailsPage
+    DetailsPage -> DetailsPage : Show confirmation dialog
+    
+    DetailsPage -> FrontendService : submitVesselVisit(id)
+    activate FrontendService
+    
+    FrontendService -> Controller : POST /api/vessel-visits/{id}/submit\nAuthorization: Bearer {token}
+        activate Controller
+        ref over Controller : \t\tlevel 4
+        
+        Controller -> BackendService : SubmitAsync(id, userId)
+        activate BackendService
+        
+        BackendService -> VVNRepo : GetByIdAsync(id)
+        activate VVNRepo
+        VVNRepo -> DB : SELECT VesselVisit with manifests,\ncontainers, crew WHERE id = ? FOR UPDATE
+        activate DB
+        DB --> VVNRepo : vesselVisit
+        deactivate DB
+        VVNRepo --> BackendService : vesselVisit
+        deactivate VVNRepo
+        
+        BackendService -> BackendService : Verify user owns VVN
+        BackendService -> BackendService : vesselVisit.Submit()
+        
+        note over BackendService
+          Submit() domain logic:
+          1. Verify status == InProgress
+          2. Check for Hazmat cargo
+          3. If Hazmat exists, verify crew info provided
+          4. Change status to "Submitted"
+          5. Update timestamp
+        end note
+        
+        alt Status Not InProgress
+            BackendService --> Controller : throw InvalidOperationException\n"VVN already submitted"
+            Controller --> FrontendService : 400 Bad Request
+            FrontendService --> DetailsPage : Error
+            DetailsPage --> User : Error toast:\n"VVN has already been submitted"
+        else Hazmat Without Crew
+            BackendService --> Controller : throw ValidationException\n"Crew info required for Hazmat"
+            Controller --> FrontendService : 422 Unprocessable Entity
+            FrontendService --> DetailsPage : Error
+            DetailsPage --> User : Error toast:\n"Crew information required for hazardous cargo"
+        else Valid Submission
+            BackendService -> VVNRepo : UpdateAsync(vesselVisit)
+            activate VVNRepo
+            VVNRepo -> DB : UPDATE VesselVisits\nSET status='Submitted', updatedAt=NOW()\nWHERE id = ?
+            activate DB
+            DB --> VVNRepo : success
+            deactivate DB
+            VVNRepo --> BackendService : vesselVisit
+            deactivate VVNRepo
+            
+            BackendService -> BackendService : UnitOfWork.CommitAsync()
+            BackendService --> Controller : VesselVisitDto\n{ status: "Submitted", ... }
+            deactivate BackendService
+            
+            Controller --> FrontendService : 200 OK\n{ id, status: "Submitted", updatedAt, ... }
+            deactivate Controller
+            
+            FrontendService --> DetailsPage : success
+            deactivate FrontendService
+            
+            DetailsPage -> DetailsPage : Update UI:\n- Hide "Submit" button\n- Disable edit controls\n- Show "Submitted" badge
+            DetailsPage --> User : Success toast:\n"VVN submitted for Port Authority review"
+            deactivate DetailsPage
+        end
+deactivate User
+
+note right of BackendService
+  Submit enforces invariants:
+  - Only "InProgress" VVNs can be submitted
+  - Hazmat cargo requires crew info
+  - State transition: InProgress → Submitted
+  - Update timestamp for audit trail
+  
+  After submission, VVN is immutable
+  for the Shipping Agent Representative.
+end note
+
+@enduml

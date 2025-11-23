@@ -1,0 +1,137 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 3 - Process View: Update Physical Resource (US2.2.12)
+
+actor "Logistics\nOperator" as User
+participant ":ResourceDetailsPage\n(React Component)" as DetailsPage
+participant ":ResourceService\n(Frontend)" as FrontendService
+participant ":ResourceController" as Controller
+participant ":ResourceService\n(Backend)" as BackendService
+participant ":QualificationService" as QualificationService
+participant ":ResourceRepository" as ResourceRepo
+participant "Database" as DB
+
+activate User
+
+== View Resource Details ==
+User -> DetailsPage : Navigate to resource details (id)
+    activate DetailsPage
+    DetailsPage -> FrontendService : getResourceById(id)
+    activate FrontendService
+    
+    FrontendService -> Controller : GET /api/resources/{id}\nAuthorization: Bearer {token}
+        activate Controller
+        Controller -> BackendService : GetByIdAsync(id)
+        activate BackendService
+        BackendService -> ResourceRepo : GetByIdAsync(id)
+        activate ResourceRepo
+        ResourceRepo -> DB : SELECT FROM Resources WHERE id = ?
+        activate DB
+        DB --> ResourceRepo : resource
+        deactivate DB
+        ResourceRepo --> BackendService : resource
+        deactivate ResourceRepo
+        BackendService --> Controller : ResourceDto
+        deactivate BackendService
+        Controller --> FrontendService : 200 OK\n{ id, code, description, ... }
+        deactivate Controller
+    
+    FrontendService --> DetailsPage : resource data
+    deactivate FrontendService
+    
+    DetailsPage --> User : Display resource with\n"Edit" button
+    deactivate DetailsPage
+
+== Update Resource ==
+User -> DetailsPage : Click "Edit" and modify fields
+    activate DetailsPage
+    DetailsPage -> DetailsPage : Enable edit mode
+    DetailsPage --> User : Editable form
+    deactivate DetailsPage
+
+User -> DetailsPage : Modify fields and click "Save"
+    activate DetailsPage
+    DetailsPage -> DetailsPage : Validate changes
+    
+    DetailsPage -> FrontendService : updateResource(id, updatedData)
+    activate FrontendService
+    
+    FrontendService -> Controller : PUT /api/resources/{id}\nAuthorization: Bearer {token}\n{ description, kind, capacity,\n  area, setupTimeMinutes, qualificationCodes }
+        activate Controller
+        ref over Controller : \t\tlevel 4
+        
+        Controller -> BackendService : UpdateAsync(id, dto)
+        activate BackendService
+        
+        BackendService -> ResourceRepo : GetByIdAsync(id)
+        activate ResourceRepo
+        ResourceRepo -> DB : SELECT FROM Resources\nWHERE id = ? FOR UPDATE
+        activate DB
+        DB --> ResourceRepo : resource (locked)
+        deactivate DB
+        ResourceRepo --> BackendService : resource
+        deactivate ResourceRepo
+        
+        BackendService -> QualificationService : ValidateQualificationCodesAsync(dto.QualificationCodes)
+        activate QualificationService
+        QualificationService -> DB : SELECT FROM Qualifications WHERE Code IN (...)
+        activate DB
+        DB --> QualificationService : qualifications
+        deactivate DB
+        
+        alt Invalid Qualifications
+            QualificationService --> BackendService : Invalid codes
+            deactivate QualificationService
+            BackendService --> Controller : throw ValidationException
+            Controller --> FrontendService : 400 Bad Request
+            FrontendService --> DetailsPage : Error
+            DetailsPage --> User : Error toast:\n"Invalid qualification codes"
+        else All Valid
+            QualificationService --> BackendService : All codes valid
+            deactivate QualificationService
+            
+            BackendService -> BackendService : resource.Update(\n  dto.Description,\n  dto.Kind,\n  dto.OperationalCapacity,\n  dto.AssignedArea,\n  dto.SetupTimeMinutes,\n  dto.QualificationCodes)
+            
+            BackendService -> ResourceRepo : UpdateAsync(resource)
+            activate ResourceRepo
+            ResourceRepo -> DB : UPDATE Resources SET ...\nWHERE id = ?
+            activate DB
+            DB --> ResourceRepo : success
+            deactivate DB
+            ResourceRepo --> BackendService : resource
+            deactivate ResourceRepo
+            
+            BackendService -> BackendService : UnitOfWork.CommitAsync()
+            BackendService --> Controller : ResourceDto
+            deactivate BackendService
+            
+            Controller --> FrontendService : 200 OK\n{ id, code, description, ... }
+            deactivate Controller
+            
+            FrontendService --> DetailsPage : success
+            deactivate FrontendService
+            
+            DetailsPage -> DetailsPage : Update UI state\nDisable edit mode
+            DetailsPage --> User : Success toast:\n"Resource updated successfully"
+            deactivate DetailsPage
+        end
+deactivate User
+
+note right of BackendService
+  Update rules:
+  - Code is immutable (cannot change)
+  - Qualification codes must be valid
+  - Setup time must be >= 0
+  - Kind can be changed
+  - Operational capacity format
+    validated per kind
+  - Status updated separately
+  
+  Row-level locking prevents
+  concurrent updates.
+end note
+
+@enduml

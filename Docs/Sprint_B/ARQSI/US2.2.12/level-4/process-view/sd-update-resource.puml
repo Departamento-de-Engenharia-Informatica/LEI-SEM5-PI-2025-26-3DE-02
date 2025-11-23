@@ -1,0 +1,207 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 4 - Process View (Sequence Diagram): Update Physical Resource (US2.2.12)
+
+participant "Browser" as Browser
+participant "ResourceDetailsPage" as DetailsPage
+participant "ResourceApiRepository" as ApiRepo
+participant "ResourceController" as Controller
+participant "ResourceService" as Service
+participant "QualificationService" as QualService
+participant "ResourceRepository" as ResourceRepo
+participant "UnitOfWork" as UoW
+participant "Database" as DB
+
+-> Browser : User navigates to resource details
+activate Browser
+
+Browser -> DetailsPage : Load page with resource id from URL
+activate DetailsPage
+
+DetailsPage -> ApiRepo : getResourceById(id)
+activate ApiRepo
+
+ApiRepo -> Controller : GET /api/resources/{id}\\nAuthorization: Bearer {token}
+activate Controller
+
+Controller -> Service : GetByIdAsync(id)
+activate Service
+
+Service -> ResourceRepo : GetByIdAsync(id)
+activate ResourceRepo
+
+ResourceRepo -> DB : await context.Resources\\n  .FirstOrDefaultAsync(r => r.Id == id)
+activate DB
+DB --> ResourceRepo : resource
+deactivate DB
+
+ResourceRepo --> Service : resource
+deactivate ResourceRepo
+
+Service --> Controller : ResourceDto
+deactivate Service
+
+Controller --> ApiRepo : 200 OK\\n{ id, code, description, kind, status, ... }
+deactivate Controller
+
+ApiRepo --> DetailsPage : resource data
+deactivate ApiRepo
+
+DetailsPage -> DetailsPage : Render UI with resource data\\nEnable "Edit" button
+DetailsPage --> Browser : Display resource details
+deactivate DetailsPage
+
+== User Initiates Update ==
+
+Browser -> DetailsPage : User clicks "Edit"
+activate DetailsPage
+DetailsPage -> DetailsPage : setEditMode(true)\\nEnable form fields (code is disabled/readonly)
+DetailsPage --> Browser : Editable form
+deactivate DetailsPage
+
+Browser -> DetailsPage : User modifies fields and clicks "Save"
+activate DetailsPage
+
+DetailsPage -> DetailsPage : Validate changes:\\nif (setupTimeMinutes < 0) return error
+
+DetailsPage -> ApiRepo : updateResource(id, updatedData)
+activate ApiRepo
+
+ApiRepo -> ApiRepo : const token = localStorage.getItem('auth_tokens')?.accessToken
+
+ApiRepo -> Controller : PUT /api/resources/{id}\\nAuthorization: Bearer {token}\\nBody: {\\n  description,\\n  kind,\\n  assignedArea,\\n  setupTimeMinutes,\\n  requiredQualificationCodes,\\n  ...(capacity fields)\\n}
+activate Controller
+
+Controller -> Service : UpdateAsync(id, dto)
+activate Service
+
+Service -> ResourceRepo : GetByIdAsync(id)
+activate ResourceRepo
+
+ResourceRepo -> DB : await context.Resources\\n  .FirstOrDefaultAsync(r => r.Id == id)\\n  // FOR UPDATE lock
+activate DB
+DB --> ResourceRepo : resource (with row lock)
+deactivate DB
+
+alt Resource Not Found
+    ResourceRepo --> Service : null
+    deactivate ResourceRepo
+    Service --> Controller : throw NotFoundException($"Resource with ID {id} not found")
+    Controller --> ApiRepo : 404 Not Found
+    ApiRepo --> DetailsPage : Error
+    DetailsPage --> Browser : Error toast: "Resource not found"
+else Resource Exists
+    ResourceRepo --> Service : resource
+    deactivate ResourceRepo
+    
+    Service -> QualService : ValidateQualificationCodesAsync(dto.RequiredQualificationCodes)
+    activate QualService
+    
+    QualService -> DB : await context.Qualifications\\n  .Where(q => dto.RequiredQualificationCodes.Contains(q.Code))\\n  .Select(q => q.Code)\\n  .ToListAsync()
+    activate DB
+    DB --> QualService : existingCodes
+    deactivate DB
+    
+    alt Invalid Qualifications
+        QualService -> QualService : var invalidCodes = dto.RequiredQualificationCodes\\n  .Except(existingCodes)\\n  .ToList()
+        
+        QualService --> Service : (valid: false, invalidCodes)
+        deactivate QualService
+        
+        Service --> Controller : throw ValidationException(\\n  $"Invalid qualification codes: {string.Join(\", \", invalidCodes)}")
+        Controller --> ApiRepo : 400 Bad Request
+        ApiRepo --> DetailsPage : Error
+        DetailsPage --> Browser : Error toast: "Invalid qualification codes"
+    else All Valid
+        QualService --> Service : (valid: true, [])
+        deactivate QualService
+        
+        Service -> Service : Update operational capacity:\\nOperationalCapacity capacity = dto.Kind switch {\\n  ResourceKind.Crane_Fixed => CraneCapacity.Create(dto.ContainersPerHour),\\n  ResourceKind.Crane_Mobile => CraneCapacity.Create(dto.ContainersPerHour),\\n  ResourceKind.Truck => TruckCapacity.Create(dto.ContainersPerTrip, dto.AvgSpeedKmH),\\n  ResourceKind.Other => GenericCapacity.Create(dto.CapacityDescription)\\n}
+        
+        Service -> Service : resource.Update(\\n  dto.Description,\\n  dto.Kind,\\n  capacity,\\n  dto.AssignedArea,\\n  dto.SetupTimeMinutes,\\n  dto.RequiredQualificationCodes\\n)
+        
+        note over Service
+          Resource.Update() domain logic:
+          1. Validate description not empty
+          2. Validate setupTimeMinutes >= 0
+          3. Update all mutable properties
+          4. Code remains immutable
+          5. Update timestamp
+          6. Keep existing status (unless changed separately)
+        end note
+        
+        Service -> ResourceRepo : UpdateAsync(resource)
+        activate ResourceRepo
+        
+        ResourceRepo -> ResourceRepo : Mark entity as modified:\\ncontext.Entry(resource).State = EntityState.Modified
+        
+        ResourceRepo --> Service : resource
+        deactivate ResourceRepo
+        
+        Service -> UoW : CommitAsync()
+        activate UoW
+        
+        UoW -> DB : await context.SaveChangesAsync()
+        activate DB
+        
+        DB -> DB : BEGIN TRANSACTION\\nUPDATE Resources\\nSET\\n  Description = '{value}',\\n  Kind = '{value}',\\n  OperationalCapacity = '{json}',\\n  AssignedArea = '{value}',\\n  SetupTimeMinutes = {value},\\n  RequiredQualificationCodes = '{json}',\\n  UpdatedAt = '{timestamp}'\\nWHERE Id = {id}\\nCOMMIT TRANSACTION
+        
+        DB --> UoW : 1 row updated
+        deactivate DB
+        
+        UoW --> Service : void
+        deactivate UoW
+        
+        Service -> Service : Map to DTO
+        Service --> Controller : ResourceDto
+        deactivate Service
+        
+        Controller --> ApiRepo : 200 OK\\n{ id, code, description, kind, ... }
+        deactivate Controller
+        
+        ApiRepo --> DetailsPage : success with updated resource
+        deactivate ApiRepo
+        
+        DetailsPage -> DetailsPage : Update component state:\\nsetResource(updatedResource)\\nsetEditMode(false)\\n\\nShow success notification
+        
+        DetailsPage --> Browser : Success toast: "Resource updated successfully"
+        deactivate DetailsPage
+    end
+end
+
+deactivate Browser
+
+note right of Service
+  **Update Rules:**
+  - Code is immutable (cannot be changed)
+  - Qualification codes must be valid
+  - Setup time must be >= 0
+  - Kind can be changed (affects capacity structure)
+  - Operational capacity validated per kind
+  - Status updated via separate endpoint
+  - UpdatedAt timestamp maintained
+  
+  **Concurrency:**
+  - Row-level locking (FOR UPDATE)
+  - Optimistic concurrency via EF Core
+  - RowVersion/Timestamp column prevents conflicts
+end note
+
+note right of ResourceRepo
+  **EF Core Update:**
+  - Only modified properties updated
+  - Related owned entities (OperationalCapacity)
+    updated automatically
+  - Change tracking detects modifications
+  - Explicit EntityState.Modified ensures update
+  
+  **Polymorphic Capacity:**
+  - Discriminator column determines type
+  - Different JSON structures per Kind
+  - When Kind changes, capacity type changes
+end note
+
+@enduml

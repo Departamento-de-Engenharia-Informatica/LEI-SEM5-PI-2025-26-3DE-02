@@ -1,0 +1,100 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 3 - Process View: Create Vessel Visit Notification (US2.2.8)
+
+actor "Shipping Agent\nRepresentative" as User
+participant ":VesselVisitFormDialog\n(React Component)" as FormDialog
+participant ":VesselVisitService\n(Frontend)" as FrontendService
+participant ":VesselVisitController" as Controller
+participant ":VesselVisitService\n(Backend)" as BackendService
+participant ":VesselRepository" as VesselRepo
+participant ":VesselVisitRepository" as VVNRepo
+participant "Database" as DB
+
+activate User
+
+== Form Display ==
+User -> FormDialog : Open "Create Vessel Visit" dialog
+    activate FormDialog
+    FormDialog -> FormDialog : Initialize form state
+    FormDialog --> User : Display empty form with fields:\n- Vessel (IMO select)\n- ETA/ETD\n- Cargo manifests\n- Crew members
+    deactivate FormDialog
+
+== Form Submission ==
+User -> FormDialog : Fill in details and click "Create"
+    activate FormDialog
+    FormDialog -> FormDialog : Validate required fields
+    
+    FormDialog -> FrontendService : createVesselVisit(formData)
+    activate FrontendService
+    
+    FrontendService -> Controller : POST /api/vessel-visits\nAuthorization: Bearer {token}\n{ imoNumber, estimatedArrival, estimatedDeparture,\n  cargoManifests: [...], crewMembers: [...] }
+        activate Controller
+        ref over Controller : \t\tlevel 4
+        
+        Controller -> Controller : Extract user ID from JWT claims
+        
+        Controller -> BackendService : CreateAsync(dto, createdBy)
+        activate BackendService
+        
+        BackendService -> VesselRepo : GetByImoNumberAsync(imoNumber)
+        activate VesselRepo
+        VesselRepo -> DB : SELECT FROM Vessels WHERE ImoNumber = ?
+        activate DB
+        DB --> VesselRepo : vessel
+        deactivate DB
+        
+        alt Vessel Not Found
+            VesselRepo --> BackendService : null
+            BackendService --> Controller : throw NotFoundException
+            Controller --> FrontendService : 404 Not Found
+            FrontendService --> FormDialog : Error
+            FormDialog --> User : "Vessel not found"
+        else Vessel Exists
+            VesselRepo --> BackendService : vessel
+            deactivate VesselRepo
+            
+            BackendService -> BackendService : new VesselVisit(\n  imoNumber, arrival, departure, createdBy)
+            BackendService -> BackendService : vesselVisit.AddCargoManifest(manifest)
+            BackendService -> BackendService : vesselVisit.AddCrewMember(crew)
+            BackendService -> BackendService : Validate:\n- Container IDs (ISO 6346:2022)\n- No duplicate manifest types\n- ETD > ETA
+            
+            BackendService -> VVNRepo : AddAsync(vesselVisit)
+            activate VVNRepo
+            VVNRepo -> DB : INSERT INTO VesselVisits, CargoManifests,\nContainers, CrewMembers
+            activate DB
+            DB --> VVNRepo : success
+            deactivate DB
+            VVNRepo --> BackendService : vesselVisit
+            deactivate VVNRepo
+            
+            BackendService -> BackendService : UnitOfWork.CommitAsync()
+            BackendService --> Controller : VesselVisitDto
+            deactivate BackendService
+            
+            Controller --> FrontendService : 201 Created\n{ id, imoNumber, status: "InProgress", ... }
+            deactivate Controller
+            
+            FrontendService --> FormDialog : success with VVN data
+            deactivate FrontendService
+            
+            FormDialog -> FormDialog : Close dialog\nRefresh vessel visit list
+            FormDialog --> User : Success toast:\n"Vessel Visit Notification created"
+            deactivate FormDialog
+        end
+deactivate User
+
+note right of BackendService
+  Domain validation enforced:
+  - Container ID format: ^[A-Z]{3}U\\d{7}$
+  - Check digit algorithm (ISO 6346:2022)
+  - Max 2 manifests (1 Loading + 1 Unloading)
+  - Bay, Row, Tier > 0
+  
+  Initial status: "InProgress"
+end note
+
+@enduml

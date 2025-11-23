@@ -1,0 +1,40 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 1 - Process View: Create Qualification (US2.2.13)
+
+actor "Logistics\nOperator" as User
+participant "Port Management\nSystem" as System
+
+User -> System : Access qualification management
+activate System
+
+System -> System : Check user authentication\nand authorization
+
+System --> User : Display qualification form
+deactivate System
+
+User -> System : Fill in qualification details\n(code, name)
+activate System
+
+alt Valid Data
+    System --> User : Confirmation message\n(Qualification created)
+else Validation Error
+    System --> User : Error message\n(missing fields or\nduplicate code)
+end
+
+deactivate System
+
+note right of System
+  System validates:
+  - Code is required and unique
+  - Name is required
+  - Code format (alphanumeric, uppercase, underscores)
+  
+  Qualification created with timestamps
+  and can be assigned to staff/resources.
+end note
+
+@enduml

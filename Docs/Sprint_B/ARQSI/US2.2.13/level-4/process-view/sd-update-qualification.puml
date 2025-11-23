@@ -1,0 +1,273 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 4 - Process View (Sequence Diagram): Update Qualification (US2.2.13)
+
+participant "Browser" as Browser
+participant "QualificationDetailsPage" as DetailsPage
+participant "QualificationApiRepository" as ApiRepo
+participant "QualificationsController" as Controller
+participant "QualificationService" as Service
+participant "QualificationRepository" as QualificationRepo
+participant "UnitOfWork" as UoW
+participant "Database" as DB
+
+-> Browser : User navigates to qualification details
+activate Browser
+
+Browser -> DetailsPage : Load page with qualification id from URL
+activate DetailsPage
+
+DetailsPage -> ApiRepo : getQualificationById(id)
+activate ApiRepo
+
+ApiRepo -> Controller : GET /api/qualifications/{id}\\nAuthorization: Bearer {token}
+activate Controller
+
+Controller -> Service: GetByIdAsync(id)
+activate Service
+
+Service -> QualificationRepo : GetByIdAsync(id)
+activate QualificationRepo
+
+QualificationRepo -> DB : await context.Qualifications\\n  .FirstOrDefaultAsync(q => q.Id == new QualificationId(id))
+activate DB
+DB --> QualificationRepo : qualification
+deactivate DB
+
+QualificationRepo --> Service : qualification
+deactivate QualificationRepo
+
+Service --> Controller : QualificationDto
+deactivate Service
+
+Controller --> ApiRepo : 200 OK\\n{ id, code, name, createdAt, updatedAt }
+deactivate Controller
+
+ApiRepo --> DetailsPage : qualification data
+deactivate ApiRepo
+
+DetailsPage -> DetailsPage : Render UI with qualification data\\nEnable "Edit" button
+DetailsPage --> Browser : Display qualification details
+deactivate DetailsPage
+
+== User Initiates Update ==
+
+Browser -> DetailsPage : User clicks "Edit"
+activate DetailsPage
+DetailsPage -> DetailsPage : setEditMode(true)\\nEnable form fields
+DetailsPage --> Browser : Editable form
+deactivate DetailsPage
+
+Browser -> DetailsPage : User modifies code/name and clicks "Save"
+activate DetailsPage
+
+DetailsPage -> DetailsPage : Validate changes:\\nif (!formData.code) return error\\nif (!formData.name) return error
+
+DetailsPage -> ApiRepo : updateQualification(id, updatedData)
+activate ApiRepo
+
+ApiRepo -> ApiRepo : const token = localStorage.getItem('auth_tokens')?.accessToken
+
+ApiRepo -> Controller : PUT /api/qualifications/{id}\\nAuthorization: Bearer {token}\\nBody: { id, code, name }
+activate Controller
+
+Controller -> Service : UpdateAsync(id, dto)
+activate Service
+
+Service -> QualificationRepo : GetByIdAsync(id)
+activate QualificationRepo
+
+QualificationRepo -> DB : await context.Qualifications\\n  .FirstOrDefaultAsync(q => q.Id == id)\\n  // FOR UPDATE lock
+activate DB
+DB --> QualificationRepo : qualification (with row lock)
+deactivate DB
+
+alt Qualification Not Found
+    QualificationRepo --> Service : null
+    deactivate QualificationRepo
+    
+    Service --> Controller : throw QualificationNotFoundException(\\n  $"Qualification with ID {id} not found")
+    deactivate Service
+    
+    Controller --> ApiRepo : 404 Not Found\\n{ error: "Qualification not found" }
+    deactivate Controller
+    
+    ApiRepo --> DetailsPage : Promise rejection
+    deactivate ApiRepo
+    
+    DetailsPage -> DetailsPage : Show error toast
+    DetailsPage --> Browser : Error notification
+else Qualification Exists
+    QualificationRepo --> Service : qualification
+    deactivate QualificationRepo
+    
+    Service -> Service : Check if code changed:\\nvar codeChanged = qualification.Code != dto.Code
+    
+    alt Code Changed
+        Service -> QualificationRepo : GetByCodeAsync(dto.Code)
+        activate QualificationRepo
+        
+        QualificationRepo -> DB : await context.Qualifications\\n  .AsNoTracking()\\n  .FirstOrDefaultAsync(q =>\\n    q.Code == code &&\\n    q.Id != currentId)
+        activate DB
+        DB --> QualificationRepo : conflicting or null
+        deactivate DB
+        
+        alt Code Already Used By Another Qualification
+            QualificationRepo --> Service : conflictingQualification
+            deactivate QualificationRepo
+            
+            Service --> Controller : throw QualificationAlreadyExistsException(\\n  $"Qualification with code '{dto.Code}' already exists")
+            deactivate Service
+            
+            Controller --> ApiRepo : 409 Conflict\\n{ error: "Code already in use" }
+            deactivate Controller
+            
+            ApiRepo --> DetailsPage : Promise rejection
+            deactivate ApiRepo
+            
+            DetailsPage -> DetailsPage : Show error toast:\\nshowToast({\\n  variant: 'warning',\\n  message: 'Code is already in use by another qualification'\\n})
+            
+            DetailsPage --> Browser : Warning notification
+        else Code Is Available
+            QualificationRepo --> Service : null
+            deactivate QualificationRepo
+            
+            Service -> Service : qualification.Update(dto.Code, dto.Name)
+            
+            note over Service
+              Qualification.Update(code, name) domain logic:
+              
+              public void Update(string code, string name) {
+                if (string.IsNullOrWhiteSpace(code))
+                  throw new ArgumentException("Code is required");
+                if (string.IsNullOrWhiteSpace(name))
+                  throw new ArgumentException("Name is required");
+                
+                Code = code;
+                Name = name;
+                UpdatedAt = DateTime.UtcNow;
+              }
+            end note
+            
+            Service -> QualificationRepo : UpdateAsync(qualification)
+            activate QualificationRepo
+            
+            QualificationRepo -> QualificationRepo : Mark entity as modified:\\ncontext.Entry(qualification).State = EntityState.Modified
+            
+            QualificationRepo --> Service : qualification
+            deactivate QualificationRepo
+            
+            Service -> UoW : CommitAsync()
+            activate UoW
+            
+            UoW -> DB : await context.SaveChangesAsync()
+            activate DB
+            
+            DB -> DB : BEGIN TRANSACTION\\nUPDATE Qualifications\\nSET\\n  Code = '{newCode}',\\n  Name = '{newName}',\\n  UpdatedAt = '{timestamp}'\\nWHERE Id = '{id}'\\nCOMMIT TRANSACTION
+            
+            DB --> UoW : 1 row updated
+            deactivate DB
+            
+            UoW --> Service : void
+            deactivate UoW
+            
+            Service -> Service : Map to DTO
+            Service --> Controller : QualificationDto
+            deactivate Service
+            
+            Controller --> ApiRepo : 200 OK\\n{ id, code, name, updatedAt }
+            deactivate Controller
+            
+            ApiRepo --> DetailsPage : Resolved promise
+            deactivate ApiRepo
+            
+            DetailsPage -> DetailsPage : Update component state:\\nsetQualification(updated)\\nsetEditMode(false)\\nShow success toast
+            
+            DetailsPage --> Browser : Success notification
+            deactivate DetailsPage
+        end
+    else Code Unchanged (Name Only Update)
+        Service -> Service : qualification.Update(dto.Code, dto.Name)
+        
+        Service -> QualificationRepo : UpdateAsync(qualification)
+        activate QualificationRepo
+        QualificationRepo -> QualificationRepo : Mark entity as modified
+        QualificationRepo --> Service : qualification
+        deactivate QualificationRepo
+        
+        Service -> UoW : CommitAsync()
+        activate UoW
+        UoW -> DB : UPDATE Qualifications SET Name=..., UpdatedAt=...
+        activate DB
+        DB --> UoW : 1 row updated
+        deactivate DB
+        UoW --> Service : void
+        deactivate UoW
+        
+        Service -> Service : Map to DTO
+        Service --> Controller : QualificationDto
+        deactivate Service
+        
+        Controller --> ApiRepo : 200 OK
+        deactivate Controller
+        
+        ApiRepo --> DetailsPage : success
+        deactivate ApiRepo
+        
+        DetailsPage -> DetailsPage : Update UI and show success
+        DetailsPage --> Browser : Success notification
+        deactivate DetailsPage
+    end
+end
+
+deactivate Browser
+
+note right of Service
+  **Update Rules:**
+  - Code can be changed (unlike Resource code)
+  - If code changes, must check uniqueness
+    excluding current qualification (Id != ?)
+  - Name can be updated freely
+  - Both validated (not null/empty)
+  - UpdatedAt timestamp refreshed
+  
+  **Concurrency:**
+  - Row-level locking (FOR UPDATE)
+  - Optimistic concurrency via EF Core
+  - Unique constraint on Code prevents duplicates
+end note
+
+note right of QualificationRepo
+  **Uniqueness Check:**
+  When checking if new code is available:
+  
+  await context.Qualifications
+    .Where(q => q.Code == newCode && q.Id != currentId)
+    .AnyAsync()
+  
+  The "Id != currentId" clause excludes
+  the qualification being updated.
+  
+  **Database Constraint:**
+  Unique index on Code column ensures
+  no duplicates even with race conditions.
+end note
+
+note right of DetailsPage
+  **Frontend State Management:**
+  After successful update:
+  
+  1. Update local state (setQualification)
+  2. Exit edit mode (setEditMode(false))
+  3. Show success feedback
+  
+  **Validation:**
+  - Client-side: Code and name required
+  - Format validation optional (uppercase, underscores)
+  - Server-side: Code uniqueness + domain validation
+end note
+
+@enduml

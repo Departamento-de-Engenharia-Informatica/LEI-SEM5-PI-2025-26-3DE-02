@@ -1,0 +1,72 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 2 - Process View: Update Physical Resource (US2.2.12)
+
+actor "Logistics\nOperator" as User
+participant "SPA (Single Page App)" as SPA
+participant "Backend API" as Backend
+database "Database" as DB
+
+activate User
+User -> SPA : Navigate to resource details
+    activate SPA
+    SPA -> Backend : GET /api/resources/{id}
+        activate Backend
+        Backend -> DB : SELECT Resource WHERE id = ?
+        activate DB
+        DB --> Backend : resource
+        deactivate DB
+        Backend --> SPA : 200 OK\n{ id, code, description, ... }
+        deactivate Backend
+    
+    SPA --> User : Display resource with edit form
+    deactivate SPA
+
+User -> SPA : Modify resource fields and submit
+    activate SPA
+    SPA -> SPA : Client-side validation
+    
+    SPA -> Backend : PUT /api/resources/{id}\n(UpdateResourceDto)
+        activate Backend
+        ref over Backend : \t\tlevel 3
+        
+        Backend -> DB : SELECT Resource WHERE id = ? FOR UPDATE
+        activate DB
+        DB --> Backend : resource
+        deactivate DB
+        
+        Backend -> Backend : Validate qualification codes exist
+        Backend -> Backend : resource.Update(\n  description, kind, capacity,\n  area, setupTime, qualifications)
+        
+        alt Invalid Qualifications
+            Backend --> SPA : 400 Bad Request\n{ error: "Qualification code not found" }
+        else Valid Update
+            Backend -> DB : UPDATE Resource
+            activate DB
+            DB --> Backend : success
+            deactivate DB
+            
+            Backend --> SPA : 200 OK\n{ id, code, description, ... }
+            deactivate Backend
+            
+            SPA -> SPA : Update UI state
+            SPA --> User : Display success notification\n"Resource updated successfully"
+        end
+    deactivate SPA
+deactivate User
+
+note right of Backend
+  Update validation:
+  - Code is immutable (cannot be changed)
+  - Qualification codes must exist
+  - Setup time must be >= 0
+  - Kind can be updated
+  - Updates are timestamped
+  
+  Row-level locking prevents concurrent updates.
+end note
+
+@enduml
