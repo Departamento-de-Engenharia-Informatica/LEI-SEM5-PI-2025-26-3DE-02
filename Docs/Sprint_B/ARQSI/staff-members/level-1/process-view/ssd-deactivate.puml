@@ -1,0 +1,32 @@
+@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 1 - Process View: Deactivate Staff Member
+
+actor "Administrator" as User #7ACFF5
+participant "Port Management\nSystem" as System #7ACFF5
+participant "Database" as DB #7ACFF5
+
+User -> System : Request to deactivate staff member\n(ID)
+activate System #7ACFF5
+
+System -> DB : Check if staff member exists\n(by ID)
+activate DB #7ACFF5
+DB --> System : Staff member status
+deactivate DB
+
+alt Staff member not found
+    System --> User : Error: Staff member not found
+else Staff member found
+    System -> DB : Update status to Inactive
+    activate DB #7ACFF5
+    DB --> System : Success
+    deactivate DB
+
+    System --> User : Staff member deactivated successfully
+end
+
+deactivate System
+
+@enduml

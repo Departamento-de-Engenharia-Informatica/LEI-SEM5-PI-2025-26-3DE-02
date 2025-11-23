@@ -1,0 +1,34 @@
+@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 1 - Process View: Register Storage Area
+
+actor "Warehouse Manager" as User #7ACFF5
+participant "Port Management\nSystem" as System #7ACFF5
+participant "Database" as DB #7ACFF5
+
+User -> System : Request to register storage area\n(Name, Capacity, Type, etc.)
+activate System #7ACFF5
+
+System -> System : Validate input data\n(e.g. MaxCapacity > Capacity, Required fields)
+
+System -> DB : Check if storage area exists\n(by Name/ID)
+activate DB #7ACFF5
+DB --> System : Storage area status
+deactivate DB
+
+alt Storage area already exists
+    System --> User : Error: Storage area already exists
+else Storage area does not exist
+    System -> DB : Store storage area
+    activate DB #7ACFF5
+    DB --> System : Success
+    deactivate DB
+
+    System --> User : Storage area registered successfully
+end
+
+deactivate System
+
+@enduml

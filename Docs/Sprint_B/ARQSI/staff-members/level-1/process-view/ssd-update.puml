@@ -1,0 +1,34 @@
+@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 1 - Process View: Update Staff Member
+
+actor "Administrator" as User #7ACFF5
+participant "Port Management\nSystem" as System #7ACFF5
+participant "Database" as DB #7ACFF5
+
+User -> System : Request to update staff member\n(ID, Updated Fields)
+activate System #7ACFF5
+
+System -> System : Validate input data
+
+System -> DB : Check if staff member exists\n(by ID)
+activate DB #7ACFF5
+DB --> System : Staff member status
+deactivate DB
+
+alt Staff member not found
+    System --> User : Error: Staff member not found
+else Staff member found
+    System -> DB : Update staff member details
+    activate DB #7ACFF5
+    DB --> System : Success
+    deactivate DB
+
+    System --> User : Staff member updated successfully
+end
+
+deactivate System
+
+@enduml

@@ -1,0 +1,34 @@
+@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 1 - Process View: Update Storage Area
+
+actor "Warehouse Manager" as User #7ACFF5
+participant "Port Management\nSystem" as System #7ACFF5
+participant "Database" as DB #7ACFF5
+
+User -> System : Request to update storage area\n(ID, Updated Fields)
+activate System #7ACFF5
+
+System -> System : Validate input data
+
+System -> DB : Check if storage area exists\n(by ID)
+activate DB #7ACFF5
+DB --> System : Storage area status
+deactivate DB
+
+alt Storage area not found
+    System --> User : Error: Storage area not found
+else Storage area found
+    System -> DB : Update storage area details
+    activate DB #7ACFF5
+    DB --> System : Success
+    deactivate DB
+
+    System --> User : Storage area updated successfully
+end
+
+deactivate System
+
+@enduml

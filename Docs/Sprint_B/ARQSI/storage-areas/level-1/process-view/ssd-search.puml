@@ -1,0 +1,23 @@
+@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 1 - Process View: Search/List Storage Areas
+
+actor "Warehouse Manager" as User #7ACFF5
+participant "Port Management\nSystem" as System #7ACFF5
+participant "Database" as DB #7ACFF5
+
+User -> System : Request to list storage areas\n(Optional filters)
+activate System #7ACFF5
+
+System -> DB : Retrieve storage areas
+activate DB #7ACFF5
+DB --> System : List of storage areas
+deactivate DB
+
+System --> User : Display storage areas list
+
+deactivate System
+
+@enduml

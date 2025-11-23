@@ -1,0 +1,53 @@
+@startuml
+skinparam folder {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+folder "frontend/src" {
+    folder "presentation/" {
+        folder "pages/storage-area/" {
+            folder "StorageAreasPage.tsx"
+        }
+        folder "components/storage-area/" {
+            folder "StorageAreaFormDialog.tsx"
+            folder "StorageAreaFormFields.tsx"
+            folder "StorageAreaListHeader.tsx"
+            folder "StorageAreaLoadingState.tsx"
+            folder "StorageAreaErrorState.tsx"
+            folder "StorageAreaTable.tsx"
+        }
+        folder "hooks/storage-area/" {
+            folder "useStorageAreaList.ts"
+            folder "useStorageAreaForm.ts"
+        }
+    }
+    folder "application/storage-area/" {
+        folder "use-cases/" {
+            folder "GetAllStorageAreas.ts"
+            folder "GetStorageAreaById.ts"
+            folder "CreateStorageArea.ts"
+            folder "UpdateStorageArea.ts"
+        }
+    }
+    folder "infrastructure/storage-area/" {
+        folder "api/" {
+            folder "StorageAreaApiRepository.ts"
+        }
+        folder "di/" {
+            folder "storageAreaContainer.ts"
+        }
+    }
+    folder "domain/storage-area/" {
+        folder "entities/" {
+            folder "StorageArea.ts"
+        }
+        folder "repositories/" {
+            folder "IStorageAreaRepository.ts"
+        }
+        folder "validation/" {
+            folder "storageAreaValidation.ts"
+        }
+    }
+}
+@enduml

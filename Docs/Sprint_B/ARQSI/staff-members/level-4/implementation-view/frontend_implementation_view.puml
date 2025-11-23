@@ -1,0 +1,55 @@
+@startuml
+skinparam folder {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+folder "frontend/src" {
+    folder "presentation/" {
+        folder "pages/staff-member/" {
+            folder "StaffMembersPage.tsx"
+        }
+        folder "components/staff-member/" {
+            folder "StaffMemberFormDialog.tsx"
+            folder "StaffMemberFormFields.tsx"
+            folder "StaffMemberListHeader.tsx"
+            folder "StaffMemberLoadingState.tsx"
+            folder "StaffMemberErrorState.tsx"
+            folder "StaffMemberTable.tsx"
+        }
+        folder "hooks/staff-member/" {
+            folder "useStaffMemberList.ts"
+            folder "useStaffMemberForm.ts"
+        }
+    }
+    folder "application/staff-member/" {
+        folder "use-cases/" {
+            folder "GetAllStaffMembers.ts"
+            folder "GetStaffMemberById.ts"
+            folder "CreateStaffMember.ts"
+            folder "UpdateStaffMember.ts"
+            folder "ActivateStaffMember.ts"
+            folder "DeactivateStaffMember.ts"
+        }
+    }
+    folder "infrastructure/staff-member/" {
+        folder "api/" {
+            folder "StaffMemberApiRepository.ts"
+        }
+        folder "di/" {
+            folder "staffMemberContainer.ts"
+        }
+    }
+    folder "domain/staff-member/" {
+        folder "entities/" {
+            folder "StaffMember.ts"
+        }
+        folder "repositories/" {
+            folder "IStaffMemberRepository.ts"
+        }
+        folder "validation/" {
+            folder "staffMemberValidation.ts"
+        }
+    }
+}
+@enduml
