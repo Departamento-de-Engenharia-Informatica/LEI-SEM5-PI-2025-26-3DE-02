@@ -151,7 +151,7 @@ public class AuthController : ControllerBase
                         });
                         
                         var encodedActivationTokenData = Uri.EscapeDataString(activationTokenData);
-                        var activationFrontendUrl = $"{_appUrlSettings.FrontendUrl}/auth/callback?data={encodedActivationTokenData}";
+                        var activationFrontendUrl = $"{_appUrlSettings.FrontendUrl.TrimEnd('/')}/auth/callback?data={encodedActivationTokenData}";
                         
                         _logger.LogInformation("Redirecting to frontend with activation tokens");
                         return Redirect(activationFrontendUrl);
@@ -186,7 +186,7 @@ public class AuthController : ControllerBase
             });
             
             var encodedTokenData = Uri.EscapeDataString(tokenData);
-            var frontendUrl = $"{_appUrlSettings.FrontendUrl}/auth/callback?data={encodedTokenData}";
+            var frontendUrl = $"{_appUrlSettings.FrontendUrl.TrimEnd('/')}/auth/callback?data={encodedTokenData}";
             
             _logger.LogInformation("Redirecting to frontend with tokens");
             return Redirect(frontendUrl);
@@ -194,7 +194,7 @@ public class AuthController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error in Google callback");
-            return Redirect($"{_appUrlSettings.FrontendUrl}/login?error=server_error");
+            return Redirect($"{_appUrlSettings.FrontendUrl.TrimEnd('/')}/login?error=server_error");
         }
     }
 

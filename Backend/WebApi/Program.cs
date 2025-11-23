@@ -82,6 +82,9 @@ builder.Configuration.AddJsonFile("visualization.json", optional: true, reloadOn
     
     builder.Services.AddHttpClient();
     
+    // Ensure appsettings.json is loaded
+    builder.Configuration.AddJsonFile("appsettings.json", optional: true, reloadOnChange: true);
+
     var authSettings = builder.Configuration.GetSection(AuthSettings.SectionName).Get<AuthSettings>();
     if (authSettings != null)
     {
@@ -89,6 +92,10 @@ builder.Configuration.AddJsonFile("visualization.json", optional: true, reloadOn
         builder.Services.AddSingleton(authSettings);
         builder.Logging.AddConsole();
         builder.Services.AddLogging();
+    }
+    else
+    {
+        Console.WriteLine($"CRITICAL: Failed to load '{AuthSettings.SectionName}' configuration section.");
     }
     
     builder.Services.AddAuthentication(options =>
@@ -98,7 +105,9 @@ builder.Configuration.AddJsonFile("visualization.json", optional: true, reloadOn
     })
     .AddJwtBearer(options =>
     {
-        var jwtSettings = authSettings!.Jwt;
+        if (authSettings == null) return;
+
+        var jwtSettings = authSettings.Jwt;
         var key = Encoding.UTF8.GetBytes(jwtSettings.SecretKey);
         
         options.TokenValidationParameters = new TokenValidationParameters
@@ -124,7 +133,9 @@ builder.Configuration.AddJsonFile("visualization.json", optional: true, reloadOn
     })
     .AddGoogle(options =>
     {
-        options.ClientId = authSettings!.Google.ClientId;
+        if (authSettings == null) return;
+
+        options.ClientId = authSettings.Google.ClientId;
         options.ClientSecret = authSettings.Google.ClientSecret;
         options.SignInScheme = CookieAuthenticationDefaults.AuthenticationScheme;
         options.SaveTokens = true;
