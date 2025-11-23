@@ -28,18 +28,21 @@ interface SeaPlaneProps {
 }
 
 /**
- * Função que cria o plano do mar em three.js
+ * Creates the sea plane for 3D port visualization
  * Supports both simple flat material and Three.js Water shader
  */
-const createSeaPlane = ({ 
-  width = 10000, 
-  depth = 10000, 
+const createSeaPlane = ({
+  width = 10000,
+  depth = 10000,
   useThreeJsWater = false,
   waterColor = '#38bdf8',
   geometry
 }: SeaPlaneProps): SeaPlaneInstance => {
-  
-  // Apply geometry config if provided
+
+  // ========================================
+  // GEOMETRY CONFIGURATION
+  // ========================================
+
   const posX = geometry?.positionX ?? 0
   const posY = geometry?.positionY ?? 0
   const posZ = geometry?.positionZ ?? 0
@@ -49,18 +52,18 @@ const createSeaPlane = ({
   const rotY = geometry?.rotationY ?? 0
   const rotZ = geometry?.rotationZ ?? 0
 
-  console.log('[SeaPlane] Creating water with geometry:', { 
-    posX, posY, posZ, 
-    finalWidth, finalDepth, 
+  console.log('[SeaPlane] Creating water with geometry:', {
+    posX, posY, posZ,
+    finalWidth, finalDepth,
     rotX, rotY, rotZ,
-    useThreeJsWater 
+    useThreeJsWater
   })
 
   if (useThreeJsWater) {
     // Cap water size to prevent horizon "wall" illusion from excessive perspective
     const cappedWidth = Math.min(finalWidth, 4000)
     const cappedDepth = Math.min(finalDepth, 4000)
-    
+
     // Use Three.js Water shader for realistic animated water
     // Create the geometry WITHOUT pre-rotation - Water handles orientation internally
     // Reduced subdivision (128x128) for better performance - still smooth enough
@@ -82,13 +85,13 @@ const createSeaPlane = ({
       fog: false,
       alpha: 1.0,
     })
-    
+
     // Rotate the Water object to make it horizontal (not the geometry)
     water.rotation.x = -Math.PI / 2
-    
+
     // Position water at the correct height
     water.position.set(posX, posY, posZ)
-    
+
     console.log('[SeaPlane] Water created with capped size:', cappedWidth, 'x', cappedDepth)
 
     const update = (elapsed: number) => {

@@ -1,17 +1,31 @@
 ﻿/**
  * Componente DockModel - Modelo 3D de uma doca (cais)
  * Sprint B - User Story 3.3.1
- * Performance optimized version
  */
 
 import * as THREE from 'three'
 import { Model3DProps } from '@/types/port3d'
 import { createTextSprite } from './utils/textSprite'
-// Wood planks texture maps for dock platform (will be bundled by Vite)
 import DockColorMap from './docks/Planks023C_1K-JPG_Color.jpg'
-import DockRoughnessMap from './docks/Planks023C_1K-JPG_Roughness.jpg'
 import DockNormalMap from './docks/Planks023C_1K-JPG_NormalGL.jpg'
-import DockMetalnessMap from './docks/Planks023C_1K-JPG_Metalness.jpg'
+
+// ============================================================================
+// CONFIGURATION CONSTANTS
+// ============================================================================
+
+const SIZE_MULTIPLIER = 0.5
+const BOLLARD_COUNT = 4 // Reduced from dynamic calculation
+const LAMP_COUNT = 2
+
+const STATUS_COLORS: Record<string, string> = {
+  available: '#4CAF50',
+  occupied: '#FF9800',
+  maintenance: '#F44336',
+}
+
+// ============================================================================
+// INTERFACES
+// ============================================================================
 
 interface DockModelProps extends Model3DProps {
   status?: 'available' | 'occupied' | 'maintenance'
@@ -22,147 +36,214 @@ export interface DockModelInstance {
   onHover?: (hovered: boolean) => void
 }
 
-const statusColors: Record<string, string> = {
-  available: '#4CAF50',
-  occupied: '#FF9800',
-  maintenance: '#F44336',
+// ============================================================================
+// HELPER FUNCTIONS
+// ============================================================================
+
+/**
+ * Creates a simple material for dock elements (no complex PBR)
+ */
+const createSimpleMaterial = (baseColor: string, emissive = false) => {
+  return new THREE.MeshStandardMaterial({
+    color: baseColor,
+    emissive: emissive ? baseColor : '#000000',
+    emissiveIntensity: emissive ? 0.4 : 0,
+    metalness: 0.3,
+    roughness: 0.6,
+  })
 }
 
 /**
- * Cria a doca como um THREE.Group independente.
+ * Loads and configures wood texture for dock platform
  */
-const createDockModel = ({ position, dimensions, color, label, status = 'available', rotation }: DockModelProps): DockModelInstance => {
+const loadDockTextures = (width: number, depth: number) => {
+  const textureLoader = new THREE.TextureLoader()
+  const colorMap = textureLoader.load(DockColorMap)
+  const normalMap = textureLoader.load(DockNormalMap)
+
+  // Configure texture tiling
+  const repeat = width / 8
+    ;[colorMap, normalMap].forEach(tex => {
+      tex.wrapS = THREE.RepeatWrapping
+      tex.wrapT = THREE.RepeatWrapping
+      tex.repeat.set(repeat, depth / 8)
+    })
+
+  return { colorMap, normalMap }
+}
+
+// ============================================================================
+// MAIN COMPONENT
+// ============================================================================
+
+const createDockModel = ({
+  position,
+  dimensions,
+  color,
+  label,
+  status = 'available',
+  rotation
+}: DockModelProps): DockModelInstance => {
   const group = new THREE.Group()
-  const sizeMultiplier = 0.5
-  group.position.set(position[0], position[1] * sizeMultiplier, position[2])
+  group.position.set(position[0], position[1] * SIZE_MULTIPLIER, position[2])
   if (rotation != null) {
     group.rotation.y = rotation
   }
 
-  const halfWidth = dimensions[0]
-  const halfHeight = dimensions[1]
-  const halfDepth = dimensions[2]
-  const fullWidth = halfWidth * 2 * sizeMultiplier
-  const fullHeight = halfHeight * 2 * sizeMultiplier
-  const fullDepth = halfDepth * 2 * sizeMultiplier
+  // Calculate dimensions
+  const fullWidth = dimensions[0] * 2 * SIZE_MULTIPLIER
+  const fullHeight = dimensions[1] * 2 * SIZE_MULTIPLIER
+  const fullDepth = dimensions[2] * 2 * SIZE_MULTIPLIER
+
+  // ========================================
+  // DOCK PLATFORM
+  // ========================================
 
   const dockGeometry = new THREE.BoxGeometry(fullWidth, fullHeight, fullDepth)
-
-  // Load realistic wood planks textures for dock platform
-  const textureLoader = new THREE.TextureLoader()
-
-  const colorMap = textureLoader.load(DockColorMap)
-  const roughnessMap = textureLoader.load(DockRoughnessMap)
-  const normalMap = textureLoader.load(DockNormalMap)
-  const metalnessMap = textureLoader.load(DockMetalnessMap)
-
-  // Set texture wrapping and repeat for proper tiling
-  ;[colorMap, roughnessMap, normalMap, metalnessMap].forEach(tex => {
-    tex.wrapS = THREE.RepeatWrapping
-    tex.wrapT = THREE.RepeatWrapping
-    tex.repeat.set(fullWidth / 8, fullDepth / 8)
-  })
+  const { colorMap, normalMap } = loadDockTextures(fullWidth, fullDepth)
 
   const dockMaterial = new THREE.MeshStandardMaterial({
     map: colorMap,
-    roughnessMap: roughnessMap,
     normalMap: normalMap,
-    metalnessMap: metalnessMap,
     color: '#8B7355',
     metalness: 0.1,
     roughness: 0.9,
     normalScale: new THREE.Vector2(0.5, 0.5),
-    envMapIntensity: 0.3,
   })
+
   const dockMesh = new THREE.Mesh(dockGeometry, dockMaterial)
   dockMesh.castShadow = true
   dockMesh.receiveShadow = true
   group.add(dockMesh)
 
-  const baseStatusColor = new THREE.Color(statusColors[status] ?? color)
-  const statusMaterial = new THREE.MeshStandardMaterial({
-    color: baseStatusColor,
-    emissive: baseStatusColor,
-    emissiveIntensity: 0.4,
-    metalness: 0.3,
-    roughness: 0.6,
-  })
+  // ========================================
+  // STATUS INDICATOR BAR
+  // ========================================
 
-  const statusBarGeometry = new THREE.BoxGeometry(fullWidth * 0.9, 0.1, fullDepth * 0.2)
-  const statusBar = new THREE.Mesh(statusBarGeometry, statusMaterial)
+  const baseStatusColor = new THREE.Color(STATUS_COLORS[status] ?? color)
+  const statusMaterial = createSimpleMaterial(STATUS_COLORS[status] ?? color, true)
+
+  const statusBar = new THREE.Mesh(
+    new THREE.BoxGeometry(fullWidth * 0.9, 0.1, fullDepth * 0.2),
+    statusMaterial
+  )
   statusBar.position.set(0, fullHeight / 2 + 0.15, 0)
   group.add(statusBar)
 
-  // Bollards - Performance optimized: Reuse geometries and materials
-  const bollardSpacing = 10
-  const numBollards = Math.max(1, Math.floor(fullWidth / bollardSpacing))
+  // ========================================
+  // BOLLARDS (Simplified to 4 total)
+  // ========================================
 
-  const bollardBaseGeo = new THREE.CylinderGeometry(0.6, 0.7, 2.5, 8)
-  const bollardBaseMat = new THREE.MeshStandardMaterial({ color: '#1A1A1A', metalness: 0.85, roughness: 0.25 })
-  const bollardRingGeo = new THREE.TorusGeometry(0.7, 0.18, 8, 12)
-  const bollardRingMat = new THREE.MeshStandardMaterial({ color: '#2C2C2C', metalness: 0.9, roughness: 0.15 })
-  const bollardPlateGeo = new THREE.CylinderGeometry(0.9, 0.9, 0.3, 8)
-  const bollardPlateMat = new THREE.MeshStandardMaterial({ color: '#3A3A3A', metalness: 0.7, roughness: 0.4 })
+  const bollardGeo = new THREE.CylinderGeometry(0.6, 0.7, 2.5, 8)
+  const bollardMat = new THREE.MeshStandardMaterial({
+    color: '#1A1A1A',
+    metalness: 0.85,
+    roughness: 0.25
+  })
+  const ringGeo = new THREE.TorusGeometry(0.7, 0.18, 8, 12)
 
-  for (let i = 0; i < numBollards; i++) {
-    for (let side of [-1, 1]) {
-      const bollardGroup = new THREE.Group()
-      const xPos = -fullWidth / 2 + (i + 0.5) * bollardSpacing
-      const zPos = side * (fullDepth / 2 - 1.5)
-      bollardGroup.position.set(xPos, fullHeight / 2, zPos)
+  const bollardSpacing = fullWidth / (BOLLARD_COUNT + 1)
 
-      const base = new THREE.Mesh(bollardBaseGeo, bollardBaseMat)
-      base.position.set(0, 1.25, 0)
-      base.castShadow = true
-      bollardGroup.add(base)
+  for (let i = 0; i < BOLLARD_COUNT; i++) {
+    const side = i < BOLLARD_COUNT / 2 ? -1 : 1
+    const xPos = -fullWidth / 2 + (i % (BOLLARD_COUNT / 2) + 1) * bollardSpacing
+    const zPos = side * (fullDepth / 2 - 1.5)
 
-      const ring = new THREE.Mesh(bollardRingGeo, bollardRingMat)
-      ring.position.set(0, 2.8, 0)
-      ring.rotation.x = Math.PI / 2
-      ring.castShadow = true
-      bollardGroup.add(ring)
+    const bollardGroup = new THREE.Group()
+    bollardGroup.position.set(xPos, fullHeight / 2, zPos)
 
-      const plate = new THREE.Mesh(bollardPlateGeo, bollardPlateMat)
-      plate.position.set(0, 0.15, 0)
-      plate.castShadow = true
-      bollardGroup.add(plate)
+    // Base cylinder
+    const base = new THREE.Mesh(bollardGeo, bollardMat)
+    base.position.y = 1.25
+    base.castShadow = true
+    bollardGroup.add(base)
 
-      group.add(bollardGroup)
-    }
+    // Ring on top
+    const ring = new THREE.Mesh(ringGeo, bollardMat)
+    ring.position.y = 2.8
+    ring.rotation.x = Math.PI / 2
+    bollardGroup.add(ring)
+
+    group.add(bollardGroup)
   }
 
-  // Lamps - Performance optimized: Reuse geometries
+  // ========================================
+  // LAMPS
+  // ========================================
+
   const lampPositions = [fullWidth / 4, -fullWidth / 4]
   const hoverColor = new THREE.Color('#FFFFFF')
-
-  const lampPoleGeo = new THREE.CylinderGeometry(0.15, 0.2, 6, 6)
-  const lampPoleMat = new THREE.MeshStandardMaterial({ color: '#4A4A4A', metalness: 0.5, roughness: 0.5 })
-  const lampBulbGeo = new THREE.SphereGeometry(0.4, 8, 8)
 
   lampPositions.forEach((x) => {
     const lamp = new THREE.Group()
     lamp.position.set(x, fullHeight / 2, -fullDepth / 2 + 0.5)
 
-    const pole = new THREE.Mesh(lampPoleGeo, lampPoleMat)
+    // Lamp pole
+    const pole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.15, 0.2, 6, 6),
+      new THREE.MeshStandardMaterial({ color: '#4A4A4A' })
+    )
     pole.castShadow = true
     lamp.add(pole)
 
+    // Light bulb
     const isAvailable = status === 'available'
-    const bulbMat = new THREE.MeshStandardMaterial({
-      color: '#FFFFAA',
-      emissive: '#FFFFAA',
-      emissiveIntensity: isAvailable ? 0.8 : 0.2,
-    })
-    const bulb = new THREE.Mesh(lampBulbGeo, bulbMat)
-    bulb.position.set(0, 3.5, 0)
+    const bulb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.4, 8, 8),
+      new THREE.MeshStandardMaterial({
+        color: '#FFFFAA',
+        emissive: '#FFFFAA',
+        emissiveIntensity: isAvailable ? 0.8 : 0.2,
+      })
+    )
+    bulb.position.y = 3.5
     lamp.add(bulb)
 
+    // Point light
     const bulbLight = new THREE.PointLight('#FFFFAA', isAvailable ? 15 : 5, 20)
-    bulbLight.position.set(0, 3.5, 0)
+    bulbLight.position.y = 3.5
     lamp.add(bulbLight)
 
     group.add(lamp)
   })
+
+  // ========================================
+  // STATUS INDICATOR GLOBE
+  // ========================================
+
+  let indicatorMaterial: THREE.MeshStandardMaterial | null = null
+
+  if (status) {
+    const indicator = new THREE.Group()
+    indicator.position.set(fullWidth / 2 - 1, fullHeight / 2 + 2, 0)
+
+    // Pillar
+    const pillar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.3, 0.3, 2, 6),
+      new THREE.MeshStandardMaterial({ color: '#1A1A1A' })
+    )
+    pillar.castShadow = true
+    indicator.add(pillar)
+
+    // Status globe
+    indicatorMaterial = createSimpleMaterial(STATUS_COLORS[status] ?? color, true)
+    indicatorMaterial.emissiveIntensity = 0.8
+
+    const globe = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 12), indicatorMaterial)
+    globe.position.y = 1.2
+    indicator.add(globe)
+
+    // Globe light
+    const globeLight = new THREE.PointLight(baseStatusColor, 10, 15)
+    globeLight.position.y = 1.2
+    indicator.add(globeLight)
+
+    group.add(indicator)
+  }
+
+  // ========================================
+  // LABEL
+  // ========================================
 
   if (label) {
     const labelSprite = createTextSprite(label, { fontSize: 64, scale: 0.012 })
@@ -170,34 +251,9 @@ const createDockModel = ({ position, dimensions, color, label, status = 'availab
     group.add(labelSprite)
   }
 
-  let indicatorMaterial: THREE.MeshStandardMaterial | null = null
-  const indicatorGlobeGeo = new THREE.SphereGeometry(0.5, 12, 12)
-  const indicatorPillarGeo = new THREE.CylinderGeometry(0.3, 0.3, 2, 6)
-
-  if (status) {
-    const indicatorGroup = new THREE.Group()
-    indicatorGroup.position.set(fullWidth / 2 - 1, fullHeight / 2 + 2, 0)
-
-    const pillarMat = new THREE.MeshStandardMaterial({ color: '#1A1A1A', metalness: 0.6, roughness: 0.4 })
-    const pillar = new THREE.Mesh(indicatorPillarGeo, pillarMat)
-    pillar.castShadow = true
-    indicatorGroup.add(pillar)
-
-    indicatorMaterial = new THREE.MeshStandardMaterial({
-      color: baseStatusColor,
-      emissive: baseStatusColor,
-      emissiveIntensity: 0.8,
-    })
-    const globe = new THREE.Mesh(indicatorGlobeGeo, indicatorMaterial)
-    globe.position.set(0, 1.2, 0)
-    indicatorGroup.add(globe)
-
-    const globeLight = new THREE.PointLight(baseStatusColor, 10, 15)
-    globeLight.position.set(0, 1.2, 0)
-    indicatorGroup.add(globeLight)
-
-    group.add(indicatorGroup)
-  }
+  // ========================================
+  // HOVER INTERACTION
+  // ========================================
 
   const setHoverState = (isHovered: boolean) => {
     const targetColor = isHovered ? hoverColor : baseStatusColor

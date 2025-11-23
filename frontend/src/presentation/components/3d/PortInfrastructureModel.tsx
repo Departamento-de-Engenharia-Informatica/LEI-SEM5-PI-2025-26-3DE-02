@@ -17,9 +17,12 @@ export type PortInfrastructureInstance = {
 const createPortInfrastructureModel = (): PortInfrastructureInstance => {
   const group = new THREE.Group()
 
-  // === PLATAFORMA CENTRAL ELEVADA (quadrada) ===
+  // ========================================
+  // CENTRAL PLATFORM
+  // ========================================
+
   const platformHeight = 3
-  const platformSize = 220 // square side length (increased per user request)
+  const platformSize = 220
   const platformHalf = platformSize / 2
 
   const platform = new THREE.Mesh(
@@ -84,11 +87,12 @@ const createPortInfrastructureModel = (): PortInfrastructureInstance => {
   const curbHeight = 0.3
   const curbThickness = 2
 
-  // Create additional perpendicular roads across the platform
-  // We'll generate a central main lane plus several perpendicular crossing lanes
+  // ========================================
+  // ROADS & ASPHALT
+  // ========================================
+
   const roads: RectFootprint[] = []
 
-  // Load asphalt textures once
   const asphaltLoader = new THREE.TextureLoader()
   const baseAsphaltColor = asphaltLoader.load(AsphaltColorMap, () => console.log('[PortInfra] Asphalt color loaded'))
   const baseAsphaltRoughness = asphaltLoader.load(AsphaltRoughnessMap)
@@ -140,7 +144,10 @@ const createPortInfrastructureModel = (): PortInfrastructureInstance => {
     roads.push({ cx: clampedOffset, cz: 0, halfWidth: perpRoadWidth / 2, halfDepth: innerSize / 2 })
   }
 
-  // Add middle white dashed lines to each road (centerline markings)
+  // ========================================
+  // ROAD MARKINGS (DASHED CENTERLINES)
+  // ========================================
+
   const dashMat = new THREE.MeshStandardMaterial({ color: '#FFFFFF', emissive: '#FFFFFF', emissiveIntensity: 0.6 })
   for (const r of roads) {
     const isLongX = r.halfWidth > r.halfDepth
@@ -160,7 +167,10 @@ const createPortInfrastructureModel = (): PortInfrastructureInstance => {
     }
   }
 
-  // Add a subtle raised curb/rebordo around the platform for definition
+  // ========================================
+  // CURBS
+  // ========================================
+
   const curbMat = new THREE.MeshStandardMaterial({ color: '#4b5155', metalness: 0.05, roughness: 0.8 })
   // front/back curbs
   const curbFront = new THREE.Mesh(new THREE.BoxGeometry(platformSize + curbThickness * 2, curbHeight, curbThickness), curbMat)
@@ -177,11 +187,13 @@ const createPortInfrastructureModel = (): PortInfrastructureInstance => {
   curbSide2.position.set(platformHalf + curbThickness / 2, platformHeight + curbHeight / 2, 0)
   group.add(curbSide2)
 
-  // Bollards along the edge (spaced) for visual detail
-  // Performance: Reuse geometry and increase spacing to reduce draw calls
+  // ========================================
+  // BOLLARDS (EDGE MARKERS)
+  // ========================================
+
   const bollardMat = new THREE.MeshStandardMaterial({ color: '#1A1A1A', metalness: 0.8, roughness: 0.25 })
-  const bollardGeo = new THREE.CylinderGeometry(0.4, 0.6, 2.2, 8) // Reduced from 12 to 8 segments
-  const bollardSpacing = 18 // Increased from 12 for fewer bollards
+  const bollardGeo = new THREE.CylinderGeometry(0.4, 0.6, 2.2, 8)
+  const bollardSpacing = 18
 
   for (let x = -platformHalf + 6; x <= platformHalf - 6; x += bollardSpacing) {
     const bollard = new THREE.Mesh(bollardGeo, bollardMat)
@@ -208,7 +220,10 @@ const createPortInfrastructureModel = (): PortInfrastructureInstance => {
     group.add(bollard)
   }
 
-  // Corner lighting posts (decorative)
+  // ========================================
+  // CORNER LIGHTS
+  // ========================================
+
   const postMat = new THREE.MeshStandardMaterial({ color: '#2f3336', metalness: 0.6, roughness: 0.4 })
   const bulbMat = new THREE.MeshStandardMaterial({ color: '#FFFFCC', emissive: '#FFFFCC', emissiveIntensity: 0.6 })
   const cornerOffsets = [
@@ -226,7 +241,10 @@ const createPortInfrastructureModel = (): PortInfrastructureInstance => {
     group.add(bulb)
   })
 
-  // === CHÃO AO REDOR (nível do mar) ===
+  // ========================================
+  // SEA FLOOR (BASE GROUND PLANE)
+  // ========================================
+
   const seaFloor = new THREE.Mesh(
     new THREE.PlaneGeometry(1400, 1400),
     new THREE.MeshStandardMaterial({
