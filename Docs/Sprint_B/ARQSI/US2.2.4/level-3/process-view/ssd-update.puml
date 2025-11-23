@@ -1,0 +1,58 @@
+
+@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 3 - Process View: Update Storage Area
+
+actor "Port Authority Officer" as User #7ACFF5
+participant "StorageAreasPage\n(View)" as View #7ACFF5
+participant "StorageAreaService\n(Frontend)" as FE_Service #7ACFF5
+participant "StorageAreaController\n(Backend)" as Controller #7ACFF5
+participant "StorageAreaService\n(Backend)" as BE_Service #7ACFF5
+participant "StorageAreaRepository" as Repo #7ACFF5
+participant "Database" as DB #7ACFF5
+
+User -> View : Submits update
+activate View #7ACFF5
+
+View -> FE_Service : update(id, data)
+activate FE_Service #7ACFF5
+
+FE_Service -> Controller : PUT /api/storage-areas/{id}
+activate Controller #7ACFF5
+
+Controller -> BE_Service : UpdateStorageArea(id, dto)
+activate BE_Service #7ACFF5
+
+BE_Service -> Repo : GetByIdAsync(id)
+activate Repo #7ACFF5
+Repo --> BE_Service : Entity
+deactivate Repo
+
+BE_Service -> BE_Service : Validate Capacity
+
+BE_Service -> Repo : UpdateAsync(entity)
+activate Repo #7ACFF5
+
+Repo -> DB : UPDATE
+activate DB #7ACFF5
+DB --> Repo : Success
+deactivate DB
+
+Repo --> BE_Service : Entity
+deactivate Repo
+
+BE_Service --> Controller : Dto
+deactivate BE_Service
+
+Controller --> FE_Service : 200 OK
+deactivate Controller
+
+FE_Service --> View : Result
+deactivate FE_Service
+
+View --> User : Show success toast
+deactivate View
+
+@enduml

@@ -1,0 +1,81 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 4 - Process View (Sequence Diagram): Register Storage Area (US 2.2.4)
+
+participant "Browser" as Browser
+participant "StorageAreaFormDialog" as FormDialog
+participant "StorageAreaApiRepository" as ApiRepo
+participant "StorageAreaController" as Controller
+participant "StorageAreaService" as Service
+participant "StorageAreaRepository" as Repo
+participant "UnitOfWork" as UoW
+participant "Database" as DB
+
+-> Browser : User clicks "Register Storage Area"
+activate Browser
+
+Browser -> FormDialog : Open dialog
+activate FormDialog
+
+FormDialog -> FormDialog : Initialize form state
+
+FormDialog --> Browser : Display form
+deactivate FormDialog
+
+Browser -> FormDialog : User fills details and clicks "Register"
+activate FormDialog
+
+FormDialog -> FormDialog : Client-side validation
+
+FormDialog -> ApiRepo : register(formData)
+activate ApiRepo
+
+ApiRepo -> ApiRepo : Add Auth Headers
+
+ApiRepo -> Controller : POST /api/storage-areas
+activate Controller
+
+Controller -> Controller : Validate DTO
+
+Controller -> Service : RegisterStorageArea(dto)
+activate Service
+
+Service -> Service : Create domain entity
+
+Service -> Repo : AddAsync(storageArea)
+activate Repo
+
+Repo -> DB : Save changes
+activate DB
+DB --> Repo : Success
+deactivate DB
+
+Repo --> Service : storageArea
+deactivate Repo
+
+Service -> UoW : CommitAsync()
+activate UoW
+UoW -> DB : SaveChangesAsync()
+activate DB
+DB --> UoW : Success
+deactivate DB
+UoW --> Service : Success
+deactivate UoW
+
+Service --> Controller : storageArea
+deactivate Service
+
+Controller --> ApiRepo : 201 Created (storageArea)
+deactivate Controller
+
+ApiRepo --> FormDialog : Success
+deactivate ApiRepo
+
+FormDialog --> Browser : Success notification
+deactivate FormDialog
+deactivate Browser
+
+@enduml

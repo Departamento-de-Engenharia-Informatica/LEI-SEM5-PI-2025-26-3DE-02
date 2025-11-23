@@ -1,0 +1,171 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 4 - Process View (Sequence Diagram): Update Vessel Type - Frontend
+
+participant "Browser" as Browser
+participant "VesselTypeFormDialog" as FormDialog
+participant "useVesselTypeForm\\n(Hook)" as FormHook
+participant "UpdateVesselTypeUseCase" as UpdateUseCase
+participant "VesselTypeApiRepository" as ApiRepo
+participant "Backend API" as API
+
+-> Browser : User clicks "Edit" on vessel type
+activate Browser
+
+Browser -> FormDialog : Open dialog with vesselType
+activate FormDialog
+
+FormDialog -> FormDialog : Initialize component:\\nconst { form, handleSubmit, isSubmitting, isEditing } =\\n  useVesselTypeForm({\\n    vesselType,\\n    onSuccess: handleClose,\\n    open\\n  })
+
+FormDialog -> FormHook : useVesselTypeForm({ vesselType, onSuccess, open })
+activate FormHook
+
+FormHook -> FormHook : Initialize form:\\nconst form = useForm<VesselTypeValidationData>({\\n  resolver: zodResolver(vesselTypeValidationSchema),\\n  defaultValues: vesselTypeDefaultValues\\n})\\n\\nconst isEditing = !!vesselType
+
+FormHook -> FormHook : useEffect(() => {\\n  if (vesselType) {\\n    form.reset({\\n      name: vesselType.name,\\n      description: vesselType.description,\\n      capacity: vesselType.capacity,\\n      maxNumberOfRows: vesselType.maxNumberOfRows,\\n      maxNumberOfBays: vesselType.maxNumberOfBays,\\n      maxNumberOfTiers: vesselType.maxNumberOfTiers,\\n      length: vesselType.length,\\n      beam: vesselType.beam,\\n      draft: vesselType.draft\\n    })\\n  }\\n}, [vesselType, open])
+
+FormHook --> FormDialog : { form, handleSubmit, isSubmitting, isEditing: true }
+deactivate FormHook
+
+FormDialog --> Browser : Display form pre-filled with vessel type data
+deactivate FormDialog
+
+Browser -> FormDialog : User modifies vessel type details and clicks "Update"
+activate FormDialog
+
+FormDialog -> FormHook : handleSubmit(formData)
+activate FormHook
+
+FormHook -> FormHook : Client-side validation (Zod):\\nvesselTypeValidationSchema.parse(formData)\\n- name: string, min 1 char\\n- description: string, min 1 char\\n- capacity: positive integer\\n- dimensions: positive integers\\n- measurements: positive numbers
+
+FormHook -> UpdateUseCase : execute({ ...formData, id: vesselType.id })
+activate UpdateUseCase
+
+note over UpdateUseCase
+  UpdateVesselTypeUseCase:
+  - Receives validated data with ID
+  - Delegates to repository
+end note
+
+UpdateUseCase -> ApiRepo : update(vesselType)
+activate ApiRepo
+
+ApiRepo -> ApiRepo : Validate ID:\\nif (!vesselType.id)\\n  throw new Error("Vessel Type ID required")\\n\\nconst token = localStorage.getItem('auth_tokens')?.accessToken\\nconst headers = {\\n  'Authorization': `Bearer ${token}`,\\n  'Content-Type': 'application/json'\\n}
+
+ApiRepo -> API : PUT /api/vessel-type/{id}\\nHeaders: { Authorization: Bearer {token} }\\nBody: {\\n  name, description, capacity,\\n  maxNumberOfRows, maxNumberOfBays,\\n  maxNumberOfTiers, length, beam, draft\\n}
+activate API
+ref over API : \t\tlevel 4 (backend)
+
+alt Success Response
+    API --> ApiRepo : 204 No Content
+    deactivate API
+    
+    ApiRepo --> UpdateUseCase : VesselType (updated from response)
+    deactivate ApiRepo
+    
+    UpdateUseCase --> FormHook : VesselType
+    deactivate UpdateUseCase
+    
+    FormHook -> FormHook : handleSuccess('updated', name):\\n- queryClient.invalidateQueries(['vesselTypes'])\\n- toast.success('Vessel Type updated successfully')\\n- form.reset(defaultValues)\\n- onSuccess()
+    
+    FormHook --> FormDialog : Success
+    deactivate FormHook
+    
+    FormDialog -> FormDialog : closeDialog()\\nrefreshList()
+    
+    FormDialog --> Browser : Close dialog and show success toast
+    deactivate FormDialog
+
+else Not Found Error (404)
+    API --> ApiRepo : 404 Not Found\\n{ error: "Vessel type not found" }
+    deactivate API
+    
+    ApiRepo --> UpdateUseCase : Promise rejection (404)
+    deactivate ApiRepo
+    
+    UpdateUseCase --> FormHook : Error (404)
+    deactivate UpdateUseCase
+    
+    FormHook -> FormHook : handleError(error):\\nif (error.status === 404)\\n  toast.error('Vessel type not found')
+    
+    FormHook --> FormDialog : Error
+    deactivate FormHook
+    
+    FormDialog --> Browser : Show error toast and close dialog
+    deactivate FormDialog
+
+else Conflict Error (409)
+    API --> ApiRepo : 409 Conflict\\n{ error: "Vessel type with the same name or\\n  description already exists" }
+    deactivate API
+    
+    ApiRepo --> UpdateUseCase : Promise rejection (409)
+    deactivate ApiRepo
+    
+    UpdateUseCase --> FormHook : Error (409)
+    deactivate UpdateUseCase
+    
+    FormHook -> FormHook : handleError(error):\\nif (error.status === 409)\\n  toast.error('Name or description already in use')
+    
+    FormHook --> FormDialog : Error
+    deactivate FormHook
+    
+    FormDialog --> Browser : Show error toast
+    deactivate FormDialog
+
+else Validation Error (400)
+    API --> ApiRepo : 400 Bad Request\\n{ errors: { ... } }
+    deactivate API
+    
+    ApiRepo --> UpdateUseCase : Promise rejection (400)
+    deactivate ApiRepo
+    
+    UpdateUseCase --> FormHook : Error (400)
+    deactivate UpdateUseCase
+    
+    FormHook -> FormHook : handleError(error):\\ntoast.error('Validation failed')
+    
+    FormHook --> FormDialog : Error
+    deactivate FormHook
+    
+    FormDialog --> Browser : Show error toast
+    deactivate FormDialog
+end
+
+deactivate Browser
+
+note right of FormHook
+  **React Hook Form + Zod Validation:**
+  - Client-side validation before API call
+  - Form pre-filled with existing values
+  - useEffect resets form when vessel type changes
+  
+  **State Management:**
+  - isEditing flag based on vesselType presence
+  - Different mutation based on isEditing
+  - Form reset on dialog open/close
+  
+  **Query Invalidation:**
+  - On success, invalidates 'vesselTypes' cache
+  - Causes automatic refetch of updated list
+end note
+
+note right of ApiRepo
+  **Repository Pattern:**
+  - VesselTypeApiRepository implementation
+  - ID validation before API call
+  - PUT request to specific endpoint
+  
+  **Authentication:**
+  - JWT token from localStorage
+  - Sent in Authorization header
+  
+  **Error Handling:**
+  - 404: Vessel type deleted/not found
+  - 409: Duplicate name or description
+  - 400: Validation errors
+end note
+
+@enduml

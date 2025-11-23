@@ -1,0 +1,29 @@
+@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 2 - Process View: Search Storage Areas
+
+actor "Port Authority Officer" as User #7ACFF5
+participant "Frontend\n(SPA)" as SPA #7ACFF5
+participant "Backend\n(API)" as API #7ACFF5
+participant "Database" as DB #7ACFF5
+
+User -> SPA : Views storage area list
+activate SPA #7ACFF5
+
+SPA -> API : GET /api/storage-areas
+activate API #7ACFF5
+
+API -> DB : Fetch all records
+activate DB #7ACFF5
+DB --> API : List of storage areas
+deactivate DB
+
+API --> SPA : 200 OK (JSON List)
+deactivate API
+
+SPA --> User : Displays list
+deactivate SPA
+
+@enduml

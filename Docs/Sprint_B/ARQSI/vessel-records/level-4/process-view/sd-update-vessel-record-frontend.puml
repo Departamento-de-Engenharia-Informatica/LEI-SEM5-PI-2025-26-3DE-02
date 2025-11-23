@@ -1,0 +1,210 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 4 - Process View (Sequence Diagram): Update Vessel Record - Frontend
+
+participant "Browser" as Browser
+participant "VesselRecordFormDialog" as FormDialog
+participant "useVesselRecordForm\\n(Hook)" as FormHook
+participant "UpdateVesselRecordUseCase" as UpdateUseCase
+participant "VesselRecordApiRepository" as ApiRepo
+participant "Backend API" as API
+
+-> Browser : User clicks "Edit" on vessel record
+activate Browser
+
+Browser -> FormDialog : Open dialog with vesselRecord
+activate FormDialog
+
+FormDialog -> FormDialog : Initialize component:\\nconst { form, handleSubmit, isSubmitting, isEditing } =\\n  useVesselRecordForm({\\n    vesselRecord,\\n    onSuccess: handleClose,\\n    open\\n  })
+
+FormDialog -> FormHook : useVesselRecordForm({ vesselRecord, onSuccess, open })
+activate FormHook
+
+FormHook -> FormHook : Initialize form:\\nconst form = useForm<VesselRecordValidationData>({\\n  resolver: zodResolver(vesselRecordValidationSchema),\\n  defaultValues: vesselRecordDefaultValues\\n})\\n\\nconst isEditing = !!vesselRecord
+
+FormHook -> FormHook : useEffect(() => {\\n  if (vesselRecord) {\\n    form.reset({\\n      imoNumber: vesselRecord.imoNumber,\\n      name: vesselRecord.name,\\n      vesselTypeId: vesselRecord.vesselType.id,\\n      vesselOwner: vesselRecord.vesselOwner,\\n      vesselOperator: vesselRecord.vesselOperator,\\n      length: vesselRecord.length,\\n      beam: vesselRecord.beam,\\n      draft: vesselRecord.draft\\n    })\\n  }\\n}, [vesselRecord, open])
+
+FormHook --> FormDialog : { form, handleSubmit, isSubmitting, isEditing: true }
+deactivate FormHook
+
+FormDialog --> Browser : Display form pre-filled with vessel record data\\n(IMO field readonly)
+deactivate FormDialog
+
+Browser -> FormDialog : User modifies vessel record details and clicks "Update"
+activate FormDialog
+
+FormDialog -> FormHook : handleSubmit(formData)
+activate FormHook
+
+FormHook -> FormHook : Client-side validation (Zod):\\nvesselRecordValidationSchema.parse(formData)\\n- imoNumber: string, valid IMO format (readonly)\\n- name: string, min 1 char\\n- vesselTypeId: positive integer\\n- vesselOwner: string\\n- vesselOperator: string\\n- measurements: positive numbers
+
+FormHook -> UpdateUseCase : execute({ ...formData, imoNumber: vesselRecord.imoNumber })
+activate UpdateUseCase
+
+note over UpdateUseCase
+  UpdateVesselRecordUseCase:
+  - Receives validated data with IMO
+  - IMO used as identifier
+  - Delegates to repository
+end note
+
+UpdateUseCase -> ApiRepo : update(vesselRecord)
+activate ApiRepo
+
+ApiRepo -> ApiRepo : Validate IMO:\\nif (!vesselRecord.imoNumber)\\n  throw new Error("IMO required")\\n\\nconst token = localStorage.getItem('auth_tokens')?.accessToken\\nconst headers = {\\n  'Authorization': `Bearer ${token}`,\\n  'Content-Type': 'application/json'\\n}
+
+ApiRepo -> API : PUT /api/vessel-record/{imo}\\nHeaders: { Authorization: Bearer {token} }\\nBody: {\\n  name, vesselTypeId,\\n  vesselOwner, vesselOperator,\\n  length, beam, draft\\n}
+activate API
+ref over API : \t\tlevel 4 (backend)
+
+alt Success Response
+    API --> ApiRepo : 204 No Content
+    deactivate API
+    
+    ApiRepo --> UpdateUseCase : VesselRecord (updated from response)
+    deactivate ApiRepo
+    
+    UpdateUseCase --> FormHook : VesselRecord
+    deactivate UpdateUseCase
+    
+    FormHook -> FormHook : handleSuccess('updated', name):\\n- queryClient.invalidateQueries(['vesselRecords'])\\n- toast.success('Vessel Record updated successfully')\\n- form.reset(defaultValues)\\n- onSuccess()
+    
+    FormHook --> FormDialog : Success
+    deactivate FormHook
+    
+    FormDialog -> FormDialog : closeDialog()\\nrefreshList()
+    
+    FormDialog --> Browser : Close dialog and show success toast
+    deactivate FormDialog
+
+else Not Found Error (404) - Vessel Record
+    API --> ApiRepo : 404 Not Found\\n{ error: "Vessel record not found" }
+    deactivate API
+    
+    ApiRepo --> UpdateUseCase : Promise rejection (404)
+    deactivate ApiRepo
+    
+    UpdateUseCase --> FormHook : Error (404)
+    deactivate UpdateUseCase
+    
+    FormHook -> FormHook : handleError(error):\\nif (error.status === 404)\\n  toast.error('Vessel record not found')
+    
+    FormHook --> FormDialog : Error
+    deactivate FormHook
+    
+    FormDialog --> Browser : Show error toast and close dialog
+    deactivate FormDialog
+
+else Not Found Error (404) - Vessel Type
+    API --> ApiRepo : 404 Not Found\\n{ error: "Vessel type not found" }
+    deactivate API
+    
+    ApiRepo --> UpdateUseCase : Promise rejection (404)
+    deactivate ApiRepo
+    
+    UpdateUseCase --> FormHook : Error (404)
+    deactivate UpdateUseCase
+    
+    FormHook -> FormHook : handleError(error):\\nif (error.status === 404)\\n  toast.error('Vessel type not found')
+    
+    FormHook --> FormDialog : Error
+    deactivate FormHook
+    
+    FormDialog --> Browser : Show error toast
+    deactivate FormDialog
+
+else Conflict Error - Duplicate Name (409)
+    API --> ApiRepo : 409 Conflict\\n{ error: "Vessel record with the same IMO\\n  Number or name already exists" }
+    deactivate API
+    
+    ApiRepo --> UpdateUseCase : Promise rejection (409)
+    deactivate ApiRepo
+    
+    UpdateUseCase --> FormHook : Error (409)
+    deactivate UpdateUseCase
+    
+    FormHook -> FormHook : handleError(error):\\nif (error.status === 409)\\n  toast.error('Name already in use')
+    
+    FormHook --> FormDialog : Error
+    deactivate FormHook
+    
+    FormDialog --> Browser : Show error toast
+    deactivate FormDialog
+
+else Conflict Error - Measurements Exceed (409)
+    API --> ApiRepo : 409 Conflict\\n{ error: "Vessel measurements exceed\\n  the maximum allowed..." }
+    deactivate API
+    
+    ApiRepo --> UpdateUseCase : Promise rejection (409)
+    deactivate ApiRepo
+    
+    UpdateUseCase --> FormHook : Error (409)
+    deactivate UpdateUseCase
+    
+    FormHook -> FormHook : handleError(error):\\nif (error.status === 409)\\n  toast.error('Measurements exceed vessel type limits')
+    
+    FormHook --> FormDialog : Error
+    deactivate FormHook
+    
+    FormDialog --> Browser : Show error toast
+    deactivate FormDialog
+
+else Validation Error (400)
+    API --> ApiRepo : 400 Bad Request\\n{ errors: { ... } }
+    deactivate API
+    
+    ApiRepo --> UpdateUseCase : Promise rejection (400)
+    deactivate ApiRepo
+    
+    UpdateUseCase --> FormHook : Error (400)
+    deactivate UpdateUseCase
+    
+    FormHook -> FormHook : handleError(error):\\ntoast.error('Validation failed')
+    
+    FormHook --> FormDialog : Error
+    deactivate FormHook
+    
+    FormDialog --> Browser : Show error toast
+    deactivate FormDialog
+end
+
+deactivate Browser
+
+note right of FormHook
+  **React Hook Form + Zod Validation:**
+  - Client-side validation before API call
+  - Form pre-filled with existing values
+  - IMO field readonly (cannot be changed)
+  - Vessel type can be changed
+  
+  **State Management:**
+  - isEditing flag based on vesselRecord presence
+  - Different mutation based on isEditing
+  - Form reset on dialog open/close
+  
+  **Query Invalidation:**
+  - On success, invalidates 'vesselRecords' cache
+  - Causes automatic refetch of updated list
+end note
+
+note right of ApiRepo
+  **Repository Pattern:**
+  - VesselRecordApiRepository implementation
+  - IMO used as identifier in URL
+  - PUT request to specific endpoint
+  
+  **Authentication:**
+  - JWT token from localStorage
+  - Sent in Authorization header
+  
+  **Error Handling:**
+  - 404: Vessel record or vessel type not found
+  - 409 (duplicate): Name already exists
+  - 409 (measurements): Exceed vessel type limits
+  - 400: Validation errors
+end note
+
+@enduml

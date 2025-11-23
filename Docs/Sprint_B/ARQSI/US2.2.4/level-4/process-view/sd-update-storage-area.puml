@@ -1,0 +1,77 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 4 - Process View (Sequence Diagram): Update Storage Area (US 2.2.4)
+
+participant "Browser" as Browser
+participant "StorageAreaFormDialog" as FormDialog
+participant "StorageAreaApiRepository" as ApiRepo
+participant "StorageAreaController" as Controller
+participant "StorageAreaService" as Service
+participant "StorageAreaRepository" as Repo
+participant "UnitOfWork" as UoW
+participant "Database" as DB
+
+-> Browser : User clicks "Edit Storage Area"
+activate Browser
+
+Browser -> FormDialog : Open dialog with data
+activate FormDialog
+
+FormDialog --> Browser : Display form
+deactivate FormDialog
+
+Browser -> FormDialog : User modifies details and clicks "Save"
+activate FormDialog
+
+FormDialog -> FormDialog : Client-side validation
+
+FormDialog -> ApiRepo : update(id, formData)
+activate ApiRepo
+
+ApiRepo -> ApiRepo : Add Auth Headers
+
+ApiRepo -> Controller : PUT /api/storage-areas/{id}
+activate Controller
+
+Controller -> Controller : Validate DTO
+
+Controller -> Service : UpdateStorageArea(id, dto)
+activate Service
+
+Service -> Repo : GetByIdAsync(id)
+activate Repo
+Repo -> DB : Find
+activate DB
+DB --> Repo : Entity
+deactivate DB
+Repo --> Service : storageArea
+deactivate Repo
+
+Service -> Service : Update domain entity properties
+
+Service -> UoW : CommitAsync()
+activate UoW
+UoW -> DB : SaveChangesAsync()
+activate DB
+DB --> UoW : Success
+deactivate DB
+UoW --> Service : Success
+deactivate UoW
+
+Service --> Controller : Success
+deactivate Service
+
+Controller --> ApiRepo : 200 OK
+deactivate Controller
+
+ApiRepo --> FormDialog : Success
+deactivate ApiRepo
+
+FormDialog --> Browser : Success notification
+deactivate FormDialog
+deactivate Browser
+
+@enduml

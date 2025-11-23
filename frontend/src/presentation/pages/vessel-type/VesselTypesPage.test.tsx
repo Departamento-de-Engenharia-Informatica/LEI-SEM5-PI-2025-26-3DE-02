@@ -8,18 +8,31 @@ vi.mock('@/modules/vessel-type', async () => {
     const actual = await vi.importActual('@/modules/vessel-type');
     return {
         ...actual,
-        VesselTypeFormDialog: ({ open }: { open: boolean }) =>
-            open ? <div data-testid="vessel-type-form-dialog">Form Dialog</div> : null,
-        VesselTypeListHeader: ({ onAdd }: { onAdd: () => void }) =>
+        VesselTypeFormDialog: ({ open, onOpenChange, vesselType }: { open: boolean; onOpenChange: (open: boolean) => void; vesselType: any }) =>
+            open ? (
+                <div data-testid="vessel-type-form-dialog">
+                    Form Dialog
+                    {vesselType && <span data-testid="editing-vessel">{vesselType.name}</span>}
+                    <button data-testid="close-dialog-btn" onClick={() => onOpenChange(false)}>Close</button>
+                    <button data-testid="keep-open-btn" onClick={() => onOpenChange(true)}>Keep Open</button>
+                </div>
+            ) : null,
+        VesselTypeListHeader: ({ onAdd, onSearchChange, searchQuery }: { onAdd: () => void; onSearchChange: (value: string) => void; searchQuery: string }) =>
             <div data-testid="list-header">
                 <h1>vesselType.title</h1>
                 <p>vesselType.description</p>
+                <input
+                    data-testid="search-input"
+                    value={searchQuery}
+                    onChange={(e) => onSearchChange(e.target.value)}
+                    placeholder="Search"
+                />
                 <button onClick={onAdd}>vesselType.add</button>
             </div>,
-        VesselTypeTable: ({ vesselTypes }: { vesselTypes: any[] }) =>
+        VesselTypeTable: ({ vesselTypes, onRowClick }: { vesselTypes: any[]; onRowClick: (vesselType: any) => void }) =>
             <div data-testid="vessel-type-table">
                 {vesselTypes.map((v) => (
-                    <div key={v.id}>
+                    <div key={v.id} onClick={() => onRowClick(v)} data-testid={`vessel-row-${v.id}`}>
                         <span>{v.name}</span>
                         <span>{v.capacity}</span>
                         <span>{v.description}</span>
@@ -71,6 +84,7 @@ describe('VesselTypesPage', () => {
         mockUseVesselTypeList.vesselTypes = [];
         mockUseVesselTypeList.isLoading = false;
         mockUseVesselTypeList.isError = false;
+        mockUseVesselTypeList.searchQuery = '';
     });
 
     const renderPage = () => {
@@ -140,16 +154,6 @@ describe('VesselTypesPage', () => {
         expect(screen.getByTestId('vessel-type-table')).toBeInTheDocument();
     });
 
-    it('should close dialog when dialog open state changes', () => {
-        renderPage();
-        const addButton = screen.getByText('vesselType.add');
-        fireEvent.click(addButton);
-        expect(screen.getByTestId('vessel-type-form-dialog')).toBeInTheDocument();
-
-        // The dialog would close when onOpenChange is called with false
-        // This is handled by the component's internal state
-    });
-
     it('should display multiple vessel types', () => {
         const mockTypes = [
             {
@@ -209,5 +213,122 @@ describe('VesselTypesPage', () => {
         expect(screen.getByText('Basic Vessel')).toBeInTheDocument();
         expect(screen.getByText('5000')).toBeInTheDocument();
     });
-});
 
+    it('should open edit dialog when vessel type row is clicked', () => {
+        const mockType = {
+            id: 1,
+            name: 'Container Ship',
+            description: 'Large container vessel',
+            capacity: 10000,
+            length: 400,
+            beam: 60,
+            draft: 16,
+            maxNumberOfRows: 20,
+            maxNumberOfBays: 40,
+            maxNumberOfTiers: 10
+        };
+        // @ts-ignore
+        mockUseVesselTypeList.vesselTypes = [mockType];
+
+        renderPage();
+
+        // Click on the vessel type row
+        const vesselRow = screen.getByTestId('vessel-row-1');
+        fireEvent.click(vesselRow);
+
+        // Check that the dialog opened with the selected vessel type
+        expect(screen.getByTestId('vessel-type-form-dialog')).toBeInTheDocument();
+        expect(screen.getByTestId('editing-vessel')).toHaveTextContent('Container Ship');
+    });
+
+    it('should reset selected vessel type when dialog is closed', () => {
+        const mockType = {
+            id: 1,
+            name: 'Container Ship',
+            description: 'Large container vessel',
+            capacity: 10000,
+            length: 400,
+            beam: 60,
+            draft: 16,
+            maxNumberOfRows: 20,
+            maxNumberOfBays: 40,
+            maxNumberOfTiers: 10
+        };
+        // @ts-ignore
+        mockUseVesselTypeList.vesselTypes = [mockType];
+
+        renderPage();
+
+        // Open edit dialog by clicking a row
+        const vesselRow = screen.getByTestId('vessel-row-1');
+        fireEvent.click(vesselRow);
+
+        // Verify dialog is open with vessel type
+        expect(screen.getByTestId('vessel-type-form-dialog')).toBeInTheDocument();
+        expect(screen.getByTestId('editing-vessel')).toHaveTextContent('Container Ship');
+
+        // Close the dialog
+        const closeButton = screen.getByTestId('close-dialog-btn');
+        fireEvent.click(closeButton);
+
+        // Dialog should be closed (selectedVesselType is reset)
+        expect(screen.queryByTestId('vessel-type-form-dialog')).not.toBeInTheDocument();
+    });
+
+    it('should not reset selected vessel type when dialog remains open', () => {
+        const mockType = {
+            id: 1,
+            name: 'Container Ship',
+            description: 'Large container vessel',
+            capacity: 10000,
+            length: 400,
+            beam: 60,
+            draft: 16,
+            maxNumberOfRows: 20,
+            maxNumberOfBays: 40,
+            maxNumberOfTiers: 10
+        };
+        // @ts-ignore
+        mockUseVesselTypeList.vesselTypes = [mockType];
+
+        renderPage();
+
+        // Open edit dialog by clicking a row
+        const vesselRow = screen.getByTestId('vessel-row-1');
+        fireEvent.click(vesselRow);
+
+        // Verify dialog is open with vessel type
+        expect(screen.getByTestId('vessel-type-form-dialog')).toBeInTheDocument();
+        expect(screen.getByTestId('editing-vessel')).toHaveTextContent('Container Ship');
+
+        // Call onOpenChange with true (keeps dialog open)
+        const keepOpenButton = screen.getByTestId('keep-open-btn');
+        fireEvent.click(keepOpenButton);
+
+        // Dialog should still be open and vessel type should still be set
+        expect(screen.getByTestId('vessel-type-form-dialog')).toBeInTheDocument();
+        expect(screen.getByTestId('editing-vessel')).toHaveTextContent('Container Ship');
+    });
+
+    it('should handle search query changes', () => {
+        const mockSetSearchQuery = vi.fn();
+        mockUseVesselTypeList.setSearchQuery = mockSetSearchQuery;
+        mockUseVesselTypeList.searchQuery = '';
+
+        renderPage();
+
+        const searchInput = screen.getByTestId('search-input');
+        fireEvent.change(searchInput, { target: { value: 'Container' } });
+
+        expect(mockSetSearchQuery).toHaveBeenCalledWith('Container');
+    });
+
+    it('should maintain search query value in input', () => {
+        mockUseVesselTypeList.searchQuery = 'Bulk Carrier';
+
+        renderPage();
+
+        const searchInput = screen.getByTestId('search-input') as HTMLInputElement;
+        expect(searchInput.value).toBe('Bulk Carrier');
+    });
+});

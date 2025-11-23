@@ -1,0 +1,48 @@
+@startuml
+
+skinparam component {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+() "HTTP/REST API" as RestAPI #00ddffff
+
+component "<<component>>\n<<C4 Container>>\nStaff Member Backend" as StaffMemberBackend {
+    folder "WebApi Layer (Frameworks & Drivers)" #0fffffff {
+        component "<<component>>\nStaffMemberController" as StaffMemberController #00c8ffff
+    }
+    folder "Application Layer (Use Cases)" #ff134eff {
+        component "<<component>>\nIStaffMemberService (Interface)" as IStaffMemberService #00c8ffff
+        component "<<component>>\nStaffMemberService" as StaffMemberService #00c8ffff
+        component "<<component>>\nStaffMemberDto" as StaffMemberDto #00c8ffff
+        component "<<component>>\nCreateStaffMemberDto" as CreateStaffMemberDto #00c8ffff
+        component "<<component>>\nUpdateStaffMemberDto" as UpdateStaffMemberDto #00c8ffff
+    }
+    folder "Domain Layer (Entities)" #ffc70fff {
+        component "<<component>>\nStaffMember (Aggregate Root)" as StaffMember #00c8ffff
+        component "<<component>>\nStaffMemberId (Value Object)" as StaffMemberId #00c8ffff
+        component "<<component>>\nIStaffMemberRepository (Interface)" as IStaffMemberRepository #00c8ffff
+    }
+    folder "Infrastructure Layer (Interface Adapters)" #0fffafff {
+        component "<<component>>\nStaffMemberRepository" as StaffMemberRepository #00c8ffff
+        component "<<component>>\nStaffMemberConfiguration (EF)" as StaffMemberConfiguration #00c8ffff
+        component "<<component>>\nApplicationDbContext" as ApplicationDbContext #00c8ffff
+    }
+    folder "Database (Frameworks & Drivers)" #0fffffff {
+        component "<<component>>\nMicrosoft SQL Server" as SQLServer #00c8ffff
+    }
+}
+
+RestAPI -- StaffMemberController
+
+StaffMemberController --> IStaffMemberService : uses
+StaffMemberController --> StaffMemberDto : returns
+StaffMemberController --> CreateStaffMemberDto : receives
+StaffMemberController --> UpdateStaffMemberDto : receives
+
+StaffMemberService ..|> IStaffMemberService : implements
+StaffMemberService --> IStaffMemberRepository : uses
+StaffMemberService --> StaffMember : manages
+StaffMemberService --> StaffMemberDto : maps to
+StaffMemberService --> CreateStaffMemberDto : maps from
+@enduml

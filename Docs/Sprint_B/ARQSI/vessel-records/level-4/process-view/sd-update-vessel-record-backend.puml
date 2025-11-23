@@ -1,0 +1,186 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 4 - Process View (Sequence Diagram): Update Vessel Record - Backend
+
+participant "VesselRecordController" as Controller
+participant "VesselRecordService" as Service
+participant "VesselRecordRepository" as VesselRecordRepo
+participant "VesselTypeRepository" as VesselTypeRepo
+participant "UnitOfWork" as UoW
+participant "Database" as DB
+
+-> Controller : PUT /api/vessel-record/{imo}\\nHeaders: { Authorization: Bearer {token} }\\nBody: {\\n  name, vesselTypeId,\\n  vesselOwner, vesselOperator,\\n  length, beam, draft\\n}
+activate Controller
+
+Controller -> Controller : Validate DTO:\\nif (!ModelState.IsValid)\\n  return BadRequest(ModelState)\\n\\nvar dto = await Request.ReadFromJsonAsync<UpdateVesselRecordDto>()
+
+Controller -> Service : UpdateVesselRecord(new Imo(imo), dto)
+activate Service
+
+Service -> VesselRecordRepo : GetByIdAsync(imo)
+activate VesselRecordRepo
+
+VesselRecordRepo -> DB : await context.VesselRecords\\n  .Include(vr => vr.Measurements)\\n  .Include(vr => vr.VesselType)\\n  .FirstOrDefaultAsync(vr => vr.Id == imo)
+activate DB
+DB --> VesselRecordRepo : vesselRecord or null
+deactivate DB
+
+alt Vessel Record Not Found
+    VesselRecordRepo --> Service : null
+    deactivate VesselRecordRepo
+    
+    Service --> Controller : throw NotFoundHttpException(\\n  "Vessel record not found")
+    deactivate Service
+    
+    Controller --> : 404 Not Found\\n{ error: "Vessel record not found" }
+    deactivate Controller
+    
+else Vessel Record Found
+    VesselRecordRepo --> Service : vesselRecord
+    deactivate VesselRecordRepo
+    
+    Service -> VesselRecordRepo : VesselRecordExists(imo, dto.Name, vesselRecord.Id.Value)
+    activate VesselRecordRepo
+    
+    VesselRecordRepo -> DB : await context.VesselRecords\\n  .AsNoTracking()\\n  .AnyAsync(vr => vr.Id != imo &&\\n            (vr.Id == imo || vr.Name == name))
+    activate DB
+    DB --> VesselRecordRepo : true or false
+    deactivate DB
+    
+    alt Duplicate Name
+        VesselRecordRepo --> Service : true
+        deactivate VesselRecordRepo
+        
+        Service --> Controller : throw ConflictHttpException(\\n  "Vessel record with the same IMO Number\\n   or name already exists")
+        deactivate Service
+        
+        Controller --> : 409 Conflict\\n{ error: "Vessel record with the same IMO\\n  Number or name already exists" }
+        deactivate Controller
+        
+    else No Conflict
+        VesselRecordRepo --> Service : false
+        deactivate VesselRecordRepo
+        
+        Service -> VesselTypeRepo : GetByIdAsync(new VesselTypeId(dto.VesselTypeId))
+        activate VesselTypeRepo
+        
+        VesselTypeRepo -> DB : await context.VesselTypes\\n  .Include(vt => vt.Measurements)\\n  .FirstOrDefaultAsync(vt => vt.Id == vesselTypeId)
+        activate DB
+        DB --> VesselTypeRepo : vesselType or null
+        deactivate DB
+        
+        alt Vessel Type Not Found
+            VesselTypeRepo --> Service : null
+            deactivate VesselTypeRepo
+            
+            Service --> Controller : throw NotFoundHttpException(\\n  "Vessel type not found")
+            deactivate Service
+            
+            Controller --> : 404 Not Found\\n{ error: "Vessel type not found" }
+            deactivate Controller
+            
+        else Vessel Type Found
+            VesselTypeRepo --> Service : vesselType
+            deactivate VesselTypeRepo
+            
+            Service -> Service : Validate measurements against vessel type:\\nif (dto.Length > vesselType.Measurements.Length ||\\n    dto.Beam > vesselType.Measurements.Beam ||\\n    dto.Draft > vesselType.Measurements.Draft) {\\n  throw ConflictHttpException(...)\\n}
+            
+            alt Measurements Exceed Vessel Type Limits
+                Service --> Controller : throw ConflictHttpException(\\n  "Vessel measurements exceed the maximum\\n   allowed for the selected vessel type")
+                deactivate Service
+                
+                Controller --> : 409 Conflict\\n{ error: "Vessel measurements exceed\\n  the maximum allowed..." }
+                deactivate Controller
+                
+            else Measurements Valid
+                Service -> Service : Create value objects:\\nvar measurements = new VesselMeasurements(\\n  dto.Length,\\n  dto.Beam,\\n  dto.Draft)
+                
+                Service -> Service : vesselRecord.Update(\\n  dto.Name,\\n  new VesselTypeId(dto.VesselTypeId),\\n  dto.VesselOwner,\\n  dto.VesselOperator,\\n  measurements)
+                
+                note over Service
+                  VesselRecord.Update method:
+                  - Validates name is not empty
+                  - Validates measurements not null
+                  - Updates VesselTypeId
+                  - Updates owner and operator
+                  - Updates measurements
+                end note
+                
+                note over VesselRecordRepo
+                  EF Core change tracking:
+                  - VesselRecord entity is already tracked
+                  - Update method modifies properties
+                  - Changes detected automatically
+                  - No explicit repository update needed
+                end note
+                
+                Service -> UoW : CommitAsync()
+                activate UoW
+                
+                UoW -> DB : await context.SaveChangesAsync()
+                activate DB
+                
+                DB -> DB : BEGIN TRANSACTION\\nUPDATE VesselRecords\\nSET Name = ?,\\n    VesselTypeId = ?,\\n    VesselOwner = ?,\\n    VesselOperator = ?,\\n    Length = ?,\\n    Beam = ?,\\n    Draft = ?\\nWHERE ImoNumber = ?\\nCOMMIT TRANSACTION
+                
+                DB --> UoW : 1 row updated
+                deactivate DB
+                
+                UoW --> Service : void
+                deactivate UoW
+                
+                Service -> VesselRecordRepo : GetByIdAsync(imo)
+                activate VesselRecordRepo
+                
+                VesselRecordRepo -> DB : await context.VesselRecords\\n  .Include(vr => vr.VesselType)\\n  .ThenInclude(vt => vt.Dimensions)\\n  .FirstOrDefaultAsync(vr => vr.Id == imo)
+                activate DB
+                DB --> VesselRecordRepo : vesselRecord with VesselType
+                deactivate DB
+                
+                VesselRecordRepo --> Service : vesselRecord
+                deactivate VesselRecordRepo
+                
+                Service -> Service : Map to DTO:\\nvar result = new VesselRecordDto(\\n  vesselRecord.Id.Value,\\n  vesselRecord.Name,\\n  vesselRecord.VesselOwner,\\n  vesselRecord.VesselOperator,\\n  vesselRecord.Measurements.Length,\\n  vesselRecord.Measurements.Beam,\\n  vesselRecord.Measurements.Draft,\\n  new VesselTypeDto(vesselRecord.VesselType))
+                
+                Service --> Controller : VesselRecordDto
+                deactivate Service
+                
+                Controller --> : 204 No Content
+                deactivate Controller
+            end
+        end
+    end
+end
+
+note right of Service
+  **Domain Validation in Update:**
+  - Same validations as Register:
+    * Name not empty/whitespace
+    * Vessel type must exist
+    * Measurements <= vessel type limits
+    * Measurements object not null
+  
+  **Uniqueness Check:**
+  - Excludes current vessel record IMO
+  - Name must be unique among others
+  - IMO cannot be changed (identifier)
+  
+  **Transaction:**
+  - All changes committed atomically via UnitOfWork
+  - EF Core tracks changes automatically
+end note
+
+note right of VesselRecordRepo
+  **Change Tracking:**
+  - Entity retrieved with tracking enabled
+  - Update method modifies properties
+  - SaveChangesAsync detects and persists changes
+  
+  **Owned Entities:**
+  - VesselMeasurements updated inline
+  - VesselType reference can be changed
+end note
+
+@enduml

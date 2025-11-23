@@ -1,0 +1,30 @@
+﻿@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 2 - Process View: Update Vessel Type
+
+actor "Port Authority Officer" as Officer #7ACFF5
+participant "Web Application" as WebApp #7ACFF5
+participant "API Application" as API #7ACFF5
+participant "Database" as DB #7ACFF5
+
+Officer -> WebApp : Fill Vessel Type form with vessel type details that can be updated (name, description, capacity, dimensions,\n and measurements)
+activate WebApp #7ACFF5
+
+WebApp -> API : PUT /api/vessel-type/{id:int}
+activate API #7ACFF5
+
+API -> DB : Update Vessel Type
+activate DB #7ACFF5
+DB --> API : Confirm
+deactivate DB
+
+API --> WebApp : 204 No Content\n(updated successfully)
+deactivate API
+
+WebApp --> Officer : Display success\n(No Content)
+deactivate WebApp
+
+@enduml
+

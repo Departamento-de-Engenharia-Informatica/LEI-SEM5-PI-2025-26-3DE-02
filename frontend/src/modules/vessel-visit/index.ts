@@ -56,6 +56,9 @@ export { VesselVisitLoadingState } from '@/presentation/components/vessel-visit/
 export { VesselVisitErrorState } from '@/presentation/components/vessel-visit/VesselVisitErrorState';
 export { CrewMemberFields } from '@/presentation/components/vessel-visit/CrewMemberFields';
 export { CargoManifestFields } from '@/presentation/components/vessel-visit/CargoManifestFields';
+export { ManageCrewMembersDialog } from '@/presentation/components/vessel-visit/ManageCrewMembersDialog';
+export { ManageCargoManifestsDialog } from '@/presentation/components/vessel-visit/ManageCargoManifestsDialog';
+export { VesselVisitDecisionDialog } from '@/presentation/components/vessel-visit/VesselVisitDecisionDialog';
 
 // Presentation Layer - Pages
 export { VesselVisitsPage } from '@/presentation/pages/vessel-visit/VesselVisitsPage';

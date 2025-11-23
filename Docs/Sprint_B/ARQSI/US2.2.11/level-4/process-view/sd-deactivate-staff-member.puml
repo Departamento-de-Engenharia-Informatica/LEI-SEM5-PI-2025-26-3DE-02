@@ -1,0 +1,67 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 4 - Process View (Sequence Diagram): Deactivate Staff Member (US 2.2.11)
+
+participant "Browser" as Browser
+participant "StaffMembersPage" as Page
+participant "StaffMemberApiRepository" as ApiRepo
+participant "StaffMemberController" as Controller
+participant "StaffMemberService" as Service
+participant "StaffMemberRepository" as Repo
+participant "UnitOfWork" as UoW
+participant "Database" as DB
+
+-> Browser : User clicks "Deactivate"
+activate Browser
+
+Browser -> Page : Handle click
+activate Page
+
+Page -> ApiRepo : deactivate(id)
+activate ApiRepo
+
+ApiRepo -> ApiRepo : Add Auth Headers
+
+ApiRepo -> Controller : PATCH /api/StaffMember/{id}/deactivate
+activate Controller
+
+Controller -> Service : DeactivateStaffMemberAsync(id)
+activate Service
+
+Service -> Repo : GetByIdAsync(id)
+activate Repo
+Repo -> DB : Find
+activate DB
+DB --> Repo : Entity
+deactivate DB
+Repo --> Service : staffMember
+deactivate Repo
+
+Service -> Service : staffMember.Deactivate()
+
+Service -> UoW : CommitAsync()
+activate UoW
+UoW -> DB : SaveChangesAsync()
+activate DB
+DB --> UoW : Success
+deactivate DB
+UoW --> Service : Success
+deactivate UoW
+
+Service --> Controller : Success
+deactivate Service
+
+Controller --> ApiRepo : 200 OK
+deactivate Controller
+
+ApiRepo --> Page : Success
+deactivate ApiRepo
+
+Page --> Browser : Update UI
+deactivate Page
+deactivate Browser
+
+@enduml

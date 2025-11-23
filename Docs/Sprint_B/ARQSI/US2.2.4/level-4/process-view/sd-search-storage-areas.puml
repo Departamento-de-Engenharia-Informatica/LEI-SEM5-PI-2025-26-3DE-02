@@ -1,0 +1,55 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 4 - Process View (Sequence Diagram): Search Storage Areas (US 2.2.4)
+
+participant "Browser" as Browser
+participant "StorageAreasPage" as Page
+participant "StorageAreaApiRepository" as ApiRepo
+participant "StorageAreaController" as Controller
+participant "StorageAreaService" as Service
+participant "StorageAreaRepository" as Repo
+participant "Database" as DB
+
+-> Browser : User views Storage Areas page
+activate Browser
+
+Browser -> Page : Load page
+activate Page
+
+Page -> ApiRepo : getAll() / search(filters)
+activate ApiRepo
+
+ApiRepo -> ApiRepo : Add Auth Headers
+
+ApiRepo -> Controller : GET /api/storage-areas
+activate Controller
+
+Controller -> Service : GetAllStorageAreas() / SearchStorageAreas(filters)
+activate Service
+
+Service -> Repo : GetAllAsync()
+activate Repo
+Repo -> DB : Query
+activate DB
+DB --> Repo : List<StorageArea>
+deactivate DB
+Repo --> Service : List<StorageArea>
+deactivate Repo
+
+Service --> Controller : List<StorageArea>
+deactivate Service
+
+Controller --> ApiRepo : 200 OK (List)
+deactivate Controller
+
+ApiRepo --> Page : List<StorageArea>
+deactivate ApiRepo
+
+Page --> Browser : Render list
+deactivate Page
+deactivate Browser
+
+@enduml

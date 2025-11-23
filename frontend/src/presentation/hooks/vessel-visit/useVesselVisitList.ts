@@ -1,5 +1,5 @@
 ﻿import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { vesselVisitContainer } from '@/infrastructure/vessel-visit/di/vesselVisitContainer';
 import { VesselVisit } from '@/domain/vessel-visit/entities/VesselVisit';
 
@@ -17,17 +17,22 @@ export function useVesselVisitList() {
     queryFn: () => vesselVisitContainer.getAllVesselVisitsUseCase().execute(),
   });
 
-  const filteredVesselVisits = vesselVisits.filter((visit) => {
+  const filteredVesselVisits = useMemo(() => {
+    if (!searchQuery) return vesselVisits;
+
     const query = searchQuery.toLowerCase();
-    return (
-      visit.imoNumber.toLowerCase().includes(query) ||
-      visit.status.toLowerCase().includes(query) ||
-      (visit.assignedDockId?.toString() || '').includes(query)
-    );
-  });
+    return vesselVisits.filter((visit) => {
+      return (
+        visit.imoNumber.toLowerCase().includes(query) ||
+        visit.status.toLowerCase().includes(query) ||
+        (visit.assignedDockId?.toString() || '').includes(query)
+      );
+    });
+  }, [vesselVisits, searchQuery]);
 
   return {
     vesselVisits: filteredVesselVisits,
+    allVesselVisits: vesselVisits,
     isLoading,
     isError,
     error,
