@@ -1,0 +1,33 @@
+```plantuml
+@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 2 - Process View: Update Staff Member
+
+actor "Logistics Operator" as User #7ACFF5
+participant "Frontend\n(SPA)" as SPA #7ACFF5
+participant "Backend\n(API)" as API #7ACFF5
+participant "Database" as DB #7ACFF5
+
+User -> SPA : Edits staff member details
+activate SPA #7ACFF5
+
+SPA -> API : PUT /api/StaffMember/{id}
+activate API #7ACFF5
+
+API -> API : Validate input
+
+API -> DB : Update record
+activate DB #7ACFF5
+DB --> API : Success
+deactivate DB
+
+API --> SPA : 200 OK
+deactivate API
+
+SPA --> User : Show success message
+deactivate SPA
+
+@enduml
+```

@@ -45,3 +45,4 @@ StaffMemberService --> IStaffMemberRepository : uses
 StaffMemberService --> StaffMember : manages
 StaffMemberService --> StaffMemberDto : maps to
 StaffMemberService --> CreateStaffMemberDto : maps from
+@enduml

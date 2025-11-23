@@ -1,0 +1,50 @@
+@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 3 - Process View: Search Storage Areas
+
+actor "Port Authority Officer" as User #7ACFF5
+participant "StorageAreasPage\n(View)" as View #7ACFF5
+participant "StorageAreaService\n(Frontend)" as FE_Service #7ACFF5
+participant "StorageAreaController\n(Backend)" as Controller #7ACFF5
+participant "StorageAreaService\n(Backend)" as BE_Service #7ACFF5
+participant "StorageAreaRepository" as Repo #7ACFF5
+participant "Database" as DB #7ACFF5
+
+User -> View : Loads page
+activate View #7ACFF5
+
+View -> FE_Service : getAll()
+activate FE_Service #7ACFF5
+
+FE_Service -> Controller : GET /api/storage-areas
+activate Controller #7ACFF5
+
+Controller -> BE_Service : GetAllStorageAreas()
+activate BE_Service #7ACFF5
+
+BE_Service -> Repo : GetAllAsync()
+activate Repo #7ACFF5
+
+Repo -> DB : SELECT *
+activate DB #7ACFF5
+DB --> Repo : List<Entity>
+deactivate DB
+
+Repo --> BE_Service : List<Entity>
+deactivate Repo
+
+BE_Service --> Controller : List<Dto>
+deactivate BE_Service
+
+Controller --> FE_Service : 200 OK
+deactivate Controller
+
+FE_Service --> View : List<Data>
+deactivate FE_Service
+
+View --> User : Displays table
+deactivate View
+
+@enduml

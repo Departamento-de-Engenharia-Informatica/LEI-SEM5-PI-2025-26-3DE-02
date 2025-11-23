@@ -1,0 +1,31 @@
+```plantuml
+@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 2 - Process View: Search Staff Members
+
+actor "Logistics Operator" as User #7ACFF5
+participant "Frontend\n(SPA)" as SPA #7ACFF5
+participant "Backend\n(API)" as API #7ACFF5
+participant "Database" as DB #7ACFF5
+
+User -> SPA : Views staff list / Applies filters
+activate SPA #7ACFF5
+
+SPA -> API : GET /api/StaffMember
+activate API #7ACFF5
+
+API -> DB : Fetch records
+activate DB #7ACFF5
+DB --> API : List of staff members
+deactivate DB
+
+API --> SPA : 200 OK (JSON List)
+deactivate API
+
+SPA --> User : Displays list
+deactivate SPA
+
+@enduml
+```

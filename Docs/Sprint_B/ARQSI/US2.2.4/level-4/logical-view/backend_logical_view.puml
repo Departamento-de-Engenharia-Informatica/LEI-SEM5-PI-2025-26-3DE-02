@@ -45,3 +45,4 @@ StorageAreaService --> IStorageAreaRepository : uses
 StorageAreaService --> StorageArea : manages
 StorageAreaService --> StorageAreaDto : maps to
 StorageAreaService --> CreateStorageAreaDto : maps from
+@enduml

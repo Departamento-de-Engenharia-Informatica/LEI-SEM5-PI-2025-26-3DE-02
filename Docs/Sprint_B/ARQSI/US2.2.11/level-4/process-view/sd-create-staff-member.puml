@@ -1,0 +1,81 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 4 - Process View (Sequence Diagram): Register Staff Member (US 2.2.11)
+
+participant "Browser" as Browser
+participant "StaffMemberFormDialog" as FormDialog
+participant "StaffMemberApiRepository" as ApiRepo
+participant "StaffMemberController" as Controller
+participant "StaffMemberService" as Service
+participant "StaffMemberRepository" as Repo
+participant "UnitOfWork" as UoW
+participant "Database" as DB
+
+-> Browser : User clicks "Register Staff Member"
+activate Browser
+
+Browser -> FormDialog : Open dialog
+activate FormDialog
+
+FormDialog -> FormDialog : Initialize form state
+
+FormDialog --> Browser : Display form
+deactivate FormDialog
+
+Browser -> FormDialog : User fills details and clicks "Register"
+activate FormDialog
+
+FormDialog -> FormDialog : Client-side validation
+
+FormDialog -> ApiRepo : register(formData)
+activate ApiRepo
+
+ApiRepo -> ApiRepo : Add Auth Headers
+
+ApiRepo -> Controller : POST /api/StaffMember
+activate Controller
+
+Controller -> Controller : Validate DTO
+
+Controller -> Service : RegisterStaffMemberAsync(dto)
+activate Service
+
+Service -> Service : Create domain entity
+
+Service -> Repo : AddAsync(staffMember)
+activate Repo
+
+Repo -> DB : Save changes
+activate DB
+DB --> Repo : Success
+deactivate DB
+
+Repo --> Service : staffMember
+deactivate Repo
+
+Service -> UoW : CommitAsync()
+activate UoW
+UoW -> DB : SaveChangesAsync()
+activate DB
+DB --> UoW : Success
+deactivate DB
+UoW --> Service : Success
+deactivate UoW
+
+Service --> Controller : staffMember
+deactivate Service
+
+Controller --> ApiRepo : 201 Created (staffMember)
+deactivate Controller
+
+ApiRepo --> FormDialog : Success
+deactivate ApiRepo
+
+FormDialog --> Browser : Success notification
+deactivate FormDialog
+deactivate Browser
+
+@enduml

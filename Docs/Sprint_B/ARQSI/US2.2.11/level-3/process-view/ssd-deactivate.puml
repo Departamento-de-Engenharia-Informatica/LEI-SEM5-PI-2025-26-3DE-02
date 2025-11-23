@@ -1,0 +1,59 @@
+```plantuml
+@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 3 - Process View: Deactivate Staff Member
+
+actor "Logistics Operator" as User #7ACFF5
+participant "StaffMembersPage\n(View)" as View #7ACFF5
+participant "StaffMemberService\n(Frontend)" as FE_Service #7ACFF5
+participant "StaffMemberController\n(Backend)" as Controller #7ACFF5
+participant "StaffMemberService\n(Backend)" as BE_Service #7ACFF5
+participant "StaffMemberRepository" as Repo #7ACFF5
+participant "Database" as DB #7ACFF5
+
+User -> View : Clicks deactivate
+activate View #7ACFF5
+
+View -> FE_Service : deactivate(id)
+activate FE_Service #7ACFF5
+
+FE_Service -> Controller : PATCH /api/StaffMember/{id}/deactivate
+activate Controller #7ACFF5
+
+Controller -> BE_Service : DeactivateStaffMemberAsync(id)
+activate BE_Service #7ACFF5
+
+BE_Service -> Repo : GetByIdAsync(id)
+activate Repo #7ACFF5
+Repo --> BE_Service : Entity
+deactivate Repo
+
+BE_Service -> BE_Service : entity.Deactivate()
+
+BE_Service -> Repo : UpdateAsync(entity)
+activate Repo #7ACFF5
+
+Repo -> DB : UPDATE
+activate DB #7ACFF5
+DB --> Repo : Success
+deactivate DB
+
+Repo --> BE_Service : Entity
+deactivate Repo
+
+BE_Service --> Controller : Dto
+deactivate BE_Service
+
+Controller --> FE_Service : 200 OK
+deactivate Controller
+
+FE_Service --> View : Result
+deactivate FE_Service
+
+View --> User : Show success toast
+deactivate View
+
+@enduml
+```
