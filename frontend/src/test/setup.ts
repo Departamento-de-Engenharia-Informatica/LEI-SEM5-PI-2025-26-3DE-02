@@ -31,3 +31,16 @@ global.ResizeObserver = class ResizeObserver {
   unobserve() {}
   disconnect() {}
 };
+
+// Polyfill PointerCapture for Radix UI
+window.HTMLElement.prototype.hasPointerCapture = vi.fn();
+window.HTMLElement.prototype.setPointerCapture = vi.fn();
+window.HTMLElement.prototype.releasePointerCapture = vi.fn();
+
+// Polyfill for PointerCapture (Radix UI requirement)
+window.Element.prototype.setPointerCapture = () => {};
+window.Element.prototype.releasePointerCapture = () => {};
+window.Element.prototype.hasPointerCapture = () => false;
+
+// Polyfill for scrollIntoView (Radix UI Select requirement)
+window.HTMLElement.prototype.scrollIntoView = () => {};

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { GetQualificationByIdUseCase } from '../GetQualificationById';
 import { CreateQualificationUseCase } from '../CreateQualification';
 import { GetAllQualificationsUseCase } from '../GetAllQualifications';
+import { UpdateQualificationUseCase } from '../UpdateQualification';
 import type { IQualificationRepository } from '@/domain/qualification/repositories/IQualificationRepository';
 import type { Qualification } from '@/domain/qualification/entities/Qualification';
 
@@ -75,5 +76,24 @@ describe('Qualification use cases (class-level black-box tests)', () => {
 
     expect(repository.findAll).toHaveBeenCalledTimes(1);
     expect(result).toEqual([qualification]);
+  });
+
+  it('updates a qualification when valid data is provided', async () => {
+    const updatedQual = { ...qualification, name: 'Updated Name' };
+    vi.mocked(repository.update).mockResolvedValue(updatedQual);
+    const sut = new UpdateQualificationUseCase(repository);
+
+    const result = await sut.execute(updatedQual);
+
+    expect(repository.update).toHaveBeenCalledWith(updatedQual);
+    expect(result).toEqual(updatedQual);
+  });
+
+  it('throws when updating a qualification without an id', async () => {
+    const invalidQual = { ...qualification, id: '' };
+    const sut = new UpdateQualificationUseCase(repository);
+
+    await expect(sut.execute(invalidQual)).rejects.toThrow('Qualification ID is required for update');
+    expect(repository.update).not.toHaveBeenCalled();
   });
 });

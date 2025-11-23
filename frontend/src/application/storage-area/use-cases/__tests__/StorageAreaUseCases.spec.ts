@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { GetStorageAreaByIdUseCase } from '../GetStorageAreaById';
 import { CreateStorageAreaUseCase } from '../CreateStorageArea';
 import { GetAllStorageAreasUseCase } from '../GetAllStorageAreas';
+import { UpdateStorageAreaUseCase } from '../UpdateStorageArea';
 import type { IStorageAreaRepository } from '@/domain/storage-area/repositories/IStorageAreaRepository';
 import type { StorageArea } from '@/domain/storage-area/entities/StorageArea';
 
@@ -87,5 +88,16 @@ describe('Storage area use cases (class-level black-box tests)', () => {
     const sut = new CreateStorageAreaUseCase(repository);
 
     await expect(sut.execute(dto)).rejects.toThrow('Database error');
+  });
+
+  it('updates a storage area', async () => {
+    const updatedStorageArea = { ...storageArea, maxCapacityTEU: 2000 };
+    vi.mocked(repository.update).mockResolvedValue(updatedStorageArea);
+    const sut = new UpdateStorageAreaUseCase(repository);
+
+    const result = await sut.execute(updatedStorageArea);
+
+    expect(repository.update).toHaveBeenCalledWith(updatedStorageArea);
+    expect(result).toEqual(updatedStorageArea);
   });
 });
