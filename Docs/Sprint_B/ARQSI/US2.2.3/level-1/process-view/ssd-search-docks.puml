@@ -1,0 +1,25 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 1 - Process View: Search and Filter Docks (US2.2.3)
+
+actor "System User" as User
+participant "Port Management\nSystem" as System
+participant "Database" as DB
+
+User -> System : Request to search docks\n(Name/Vessel Type/Location filter)
+activate System
+
+System -> DB : Query docks by filters
+activate DB
+DB --> System : Matching docks
+deactivate DB
+
+System --> User : Display docks list
+
+deactivate System
+
+@enduml
+

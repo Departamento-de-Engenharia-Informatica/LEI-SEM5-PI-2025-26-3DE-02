@@ -1,0 +1,75 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 2 - Process View: Search and Filter Vessel Types (US2.2.1)
+
+actor "System User" as User
+participant "SPA (Single Page App)" as SPA
+participant "Backend API" as Backend
+participant "Database" as DB
+
+activate User
+
+== Initial Load ==
+
+User -> SPA : Navigate to Vessel Types page
+    activate SPA
+    SPA -> Backend : GET /api/vessel-types
+        activate Backend
+        Backend -> DB : Query all vessel types
+        activate DB
+        DB --> Backend : Vessel types list
+        deactivate DB
+        Backend --> SPA : 200 OK\n[{ id, name, description, capacity, ... }]
+        deactivate Backend
+    SPA --> User : Display vessel types list with search bar
+    deactivate SPA
+
+== Search by Name or Description ==
+
+User -> SPA : Enter search keyword\n(e.g., "Container", "Cargo")
+    activate SPA
+    SPA -> SPA : Debounce input (300ms)
+    
+    SPA -> Backend : GET /api/vessel-types\n?search={keyword}
+        activate Backend
+        Backend -> DB : Query vessel types\nWHERE name LIKE '%keyword%'\n   OR description LIKE '%keyword%'
+        activate DB
+        DB --> Backend : Filtered vessel types
+        deactivate DB
+        Backend --> SPA : 200 OK\n[{ filtered results }]
+        deactivate Backend
+    
+    SPA -> SPA : Update displayed list
+    SPA --> User : Display filtered vessel types
+    deactivate SPA
+
+== Clear Search ==
+
+User -> SPA : Clear search field
+    activate SPA
+    SPA -> Backend : GET /api/vessel-types
+        activate Backend
+        Backend -> DB : Query all vessel types
+        activate DB
+        DB --> Backend : All vessel types
+        deactivate DB
+        Backend --> SPA : 200 OK\n[{ all results }]
+        deactivate Backend
+    SPA --> User : Display all vessel types
+    deactivate SPA
+
+deactivate User
+
+note right of Backend
+  Search capabilities:
+  - Case-insensitive search
+  - Partial match on name
+  - Partial match on description
+  - Results sorted by name
+end note
+
+@enduml
+

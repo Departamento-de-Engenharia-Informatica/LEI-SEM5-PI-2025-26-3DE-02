@@ -1,0 +1,156 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 3 - Process View: Update Vessel Type (US2.2.1)
+
+actor "Port Authority Officer" as User
+participant ":VesselTypePage" as Page
+participant ":VesselTypeForm" as Form
+participant ":VesselTypeApiRepository" as ApiRepo
+participant ":VesselTypeController" as Controller
+participant ":VesselTypeService" as Service
+participant ":VesselTypeRepository" as Repository
+participant ":ApplicationDbContext" as DbContext
+participant "SQL Server" as DB
+
+activate User
+
+User -> Page : View vessel types list
+    activate Page
+
+User -> Page : Click "Edit" on vessel type
+    Page -> ApiRepo : getVesselTypeById(id)
+    activate ApiRepo
+    ApiRepo -> Controller : GET /api/vessel-types/{id}
+    activate Controller
+    Controller -> Service : GetVesselTypeByIdAsync(id)
+    activate Service
+    Service -> Repository : GetByIdAsync(id)
+    activate Repository
+    Repository -> DbContext : VesselTypes.FindAsync(id)
+    activate DbContext
+    DbContext -> DB : SELECT * FROM VesselTypes WHERE Id = @id
+    activate DB
+    DB --> DbContext : Vessel type data
+    deactivate DB
+    DbContext --> Repository : VesselType entity
+    deactivate DbContext
+    Repository --> Service : VesselType
+    deactivate Repository
+    Service -> Service : Map to VesselTypeResponseDto
+    Service --> Controller : VesselTypeResponseDto
+    deactivate Service
+    Controller --> ApiRepo : 200 OK { vesselType }
+    deactivate Controller
+    ApiRepo --> Page : Vessel type data
+    deactivate ApiRepo
+    
+    Page -> Form : openEditDialog(vesselType)
+    activate Form
+    Form --> User : Display edit form with current data
+    deactivate Form
+    deactivate Page
+
+User -> Form : Modify fields:\n- Name, Description, Capacity\n- Dimensions, Configuration
+    activate Form
+
+User -> Form : Click "Save Changes" button
+
+Form -> Form : Validate input
+
+alt Validation fails
+    Form --> User : Display validation errors
+else Validation succeeds
+    Form -> ApiRepo : updateVesselType(id, dto)
+    activate ApiRepo
+    
+    ApiRepo -> Controller : PUT /api/vessel-types/{id}
+    activate Controller
+    
+    ref over Controller : \t\tlevel 4
+    
+    Controller -> Controller : Validate DTO
+    
+    alt Validation fails
+        Controller --> ApiRepo : 400 Bad Request
+        ApiRepo --> Form : Validation error
+        Form --> User : Display error messages
+    else Validation succeeds
+        Controller -> Service : UpdateVesselTypeAsync(id, dto)
+        activate Service
+        
+        Service -> Repository : GetByIdAsync(id)
+        activate Repository
+        Repository -> DbContext : VesselTypes.FindAsync(id)
+        activate DbContext
+        DbContext -> DB : SELECT * FROM VesselTypes WHERE Id = @id
+        activate DB
+        
+        alt Vessel type not found
+            DB --> DbContext : null
+            deactivate DB
+            DbContext --> Repository : null
+            deactivate DbContext
+            Repository --> Service : null
+            deactivate Repository
+            Service --> Controller : NotFoundException
+            deactivate Service
+            Controller --> ApiRepo : 404 Not Found
+            deactivate Controller
+            ApiRepo --> Form : Not found error
+            Form --> User : Display error message
+        else Vessel type found
+            DB --> DbContext : Vessel type data
+            deactivate DB
+            DbContext --> Repository : VesselType entity
+            deactivate DbContext
+            Repository --> Service : VesselType
+            deactivate Repository
+            
+            Service -> Service : Update entity:\nvesselType.UpdateDetails(\n  name, description,\n  capacity, dimensions, measurements)
+            
+            Service -> Repository : UpdateAsync(vesselType)
+            activate Repository
+            Repository -> DbContext : VesselTypes.Update(vesselType)
+            activate DbContext
+            deactivate DbContext
+            deactivate Repository
+            
+            Service -> Service : await unitOfWork.CommitAsync()
+            
+            Service -> Service : Map to VesselTypeResponseDto
+            
+            Service --> Controller : VesselTypeResponseDto
+            deactivate Service
+            
+            Controller --> ApiRepo : 200 OK\n{ updated vessel type }
+            deactivate Controller
+            
+            ApiRepo --> Form : Success
+            deactivate ApiRepo
+            
+            Form -> Form : closeDialog()
+            Form -> Page : refreshVesselTypesList()
+            activate Page
+            deactivate Page
+            
+            Form --> User : Display success toast\n"Vessel type updated successfully"
+        end
+    end
+end
+
+deactivate Form
+deactivate User
+
+note right of Service
+  Update business rules:
+  - Vessel type must exist
+  - Name uniqueness (if changed)
+  - Valid operational constraints
+  - Configuration consistency
+end note
+
+@enduml
+

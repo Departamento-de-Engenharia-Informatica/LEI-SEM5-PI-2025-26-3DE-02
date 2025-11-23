@@ -1,0 +1,36 @@
+﻿@startuml
+@enduml
+
+deactivate System
+
+end
+    System --> User : Vessel type created successfully
+
+    deactivate DB
+    DB --> System : Success
+    activate DB
+    System -> DB : Store vessel type
+else Vessel type does not exist
+    System --> User : Error: Vessel type already exists
+alt Vessel type with same name already exists
+
+deactivate DB
+DB --> System : Vessel type status
+activate DB
+System -> DB : Check if vessel type with name exists
+
+System -> System : Validate input data
+
+activate System
+User -> System : Request to create vessel type\n(Name, Description, Capacity,\nDimensions, Configuration)
+
+participant "Database" as DB
+participant "Port Management\nSystem" as System
+actor "Port Authority Officer" as User
+
+title Level 1 - Process View: Create Vessel Type (US2.2.1)
+
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam monochrome true
+

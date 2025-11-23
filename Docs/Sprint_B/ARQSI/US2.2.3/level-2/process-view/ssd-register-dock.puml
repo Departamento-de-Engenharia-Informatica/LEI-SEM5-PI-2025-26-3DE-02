@@ -1,0 +1,73 @@
+﻿@startuml
+@enduml
+
+end note
+  - Location format
+  - Valid vessel type references
+  - Positive numeric values
+  - Name uniqueness
+  Validation includes:
+note right of Backend
+
+deactivate User
+
+    deactivate SPA
+    end
+        end
+            SPA --> User : Display success message\nRedirect to docks list
+            SPA -> SPA : Update docks list
+            
+            deactivate Backend
+            Backend --> SPA : 201 Created\n{ id, name, location, ... }
+            
+            deactivate DB
+            DB --> Backend : Dock created
+            activate DB
+            Backend -> DB : INSERT dock record
+        else Success
+            SPA --> User : Display validation errors
+            Backend --> SPA : 400 Bad Request\n{ error: "Invalid data" }
+        else Validation fails
+            SPA --> User : Display error message
+            Backend --> SPA : 409 Conflict\n{ error: "Dock already exists" }
+        alt Name already exists
+        
+        Backend -> Backend : Validate input data\n(business rules)
+        
+        ref over Backend : \t\tlevel 3
+        
+        activate Backend
+        SPA -> Backend : POST /api/docks\n{\n  name, location,\n  length, depth, maxDraft,\n  allowedVesselTypeIds: []\n}
+    else Validation succeeds
+        SPA --> User : Display validation errors
+    alt Validation fails
+    
+    SPA -> SPA : Validate form input\n(required fields, numeric ranges)
+User -> SPA : Click "Register" button
+    
+    activate SPA
+User -> SPA : Fill in dock details:\n- Name/Number\n- Location\n- Physical Characteristics (Length, Depth, Max Draft)\n- Select Allowed Vessel Types
+
+    deactivate SPA
+    SPA --> User : Display dock registration form
+    activate SPA
+User -> SPA : Click "Register Dock" button
+
+    deactivate SPA
+    SPA --> User : Display docks management page
+    activate SPA
+User -> SPA : Navigate to Docks page
+
+activate User
+
+participant "Database" as DB
+participant "Backend API" as Backend
+participant "SPA (Single Page App)" as SPA
+actor "Port Authority Officer" as User
+
+title Level 2 - Process View: Register Dock (US2.2.3)
+
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam monochrome true
+

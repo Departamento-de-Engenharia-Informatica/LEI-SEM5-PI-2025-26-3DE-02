@@ -1,0 +1,78 @@
+@startuml
+
+skinparam component {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+() "User Interface" as UserInterface #00ddffff
+
+component "<<component>>\n<<C4 Container>>\nQualification Frontend" as QualificationFrontend {
+    folder "Presentation Layer (Frameworks & Drivers)" #0fffffff {
+        component "<<component>>\nQualificationsPage" as QualificationsPage #00c8ffff
+        component "<<component>>\nQualificationFormDialog" as QualificationFormDialog #00c8ffff
+        component "<<component>>\nQualificationFormFields" as QualificationFormFields #00c8ffff
+        component "<<component>>\nQualificationListHeader" as QualificationListHeader #00c8ffff
+        component "<<component>>\nQualificationLoadingState" as QualificationLoadingState #00c8ffff
+        component "<<component>>\nQualificationErrorState" as QualificationErrorState #00c8ffff
+        component "<<component>>\nuseQualificationList" as UseQualificationList #00c8ffff
+        component "<<component>>\nuseQualificationForm" as UseQualificationForm #00c8ffff
+    }
+    folder "Infrastructure Layer (Interface Adapters)" #0fffafff {
+        component "<<component>>\nQualificationApiRepository" as QualificationApiRepository #00c8ffff
+        component "<<component>>\nAPI Client (axios)" as ApiClient #00c8ffff
+        component "<<component>>\nqualificationContainer (DI)" as QualificationContainer #00c8ffff
+    }
+    folder "Application Layer (Use Cases)" #ff134eff {
+        component "<<component>>\nGetAllQualifications" as GetAllQualifications #00c8ffff
+        component "<<component>>\nGetQualificationById" as GetQualificationById #00c8ffff
+        component "<<component>>\nCreateQualification" as CreateQualification #00c8ffff
+        component "<<component>>\nUpdateQualification" as UpdateQualification #00c8ffff
+    }
+    folder "Domain Layer (Entities)" #ffc70fff {
+        component "<<component>>\nQualification (Entity)" as Qualification #00c8ffff
+        component "<<component>>\nIQualificationRepository (Interface)" as IQualificationRepository #00c8ffff
+        component "<<component>>\nQualificationValidation" as QualificationValidation #00c8ffff
+    }
+}
+
+interface "Backend API" as BackendAPI
+
+UserInterface -- QualificationsPage
+
+QualificationsPage --> UseQualificationList : uses
+QualificationsPage --> UseQualificationForm : uses
+QualificationsPage --> QualificationFormDialog : renders
+QualificationsPage --> QualificationListHeader : renders
+QualificationsPage --> QualificationLoadingState : renders
+QualificationsPage --> QualificationErrorState : renders
+
+QualificationFormDialog --> QualificationFormFields : renders
+
+UseQualificationList --> QualificationContainer : uses
+UseQualificationForm --> QualificationContainer : uses
+UseQualificationForm --> QualificationValidation : validates with
+
+QualificationContainer --> GetAllQualifications : creates
+QualificationContainer --> GetQualificationById : creates
+QualificationContainer --> CreateQualification : creates
+QualificationContainer --> UpdateQualification : creates
+QualificationContainer --> QualificationApiRepository : instantiates
+
+GetAllQualifications --> IQualificationRepository : uses
+GetQualificationById --> IQualificationRepository : uses
+CreateQualification --> IQualificationRepository : uses
+UpdateQualification --> IQualificationRepository : uses
+
+GetAllQualifications --> Qualification : returns
+GetQualificationById --> Qualification : returns
+CreateQualification --> Qualification : creates
+UpdateQualification --> Qualification : updates
+
+QualificationApiRepository ..|> IQualificationRepository : implements
+QualificationApiRepository --> ApiClient : uses
+QualificationApiRepository --> Qualification : returns/receives
+
+ApiClient --> BackendAPI : HTTP requests
+
+@enduml

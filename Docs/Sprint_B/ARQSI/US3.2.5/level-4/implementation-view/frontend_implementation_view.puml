@@ -1,0 +1,83 @@
+@startuml
+skinparam folder {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+folder "frontend/src" {
+    folder "presentation/" {
+        folder "pages/auth/" {
+            folder "UserManagementPage.tsx"
+        }
+        folder "components/auth/" {
+            folder "UserManagementDialog.tsx"
+            folder "UserManagementTable.tsx"
+            folder "UserManagementListHeader.tsx"
+            folder "UserManagementLoadingState.tsx"
+            folder "UserManagementErrorState.tsx"
+        }
+        folder "hooks/auth/" {
+            folder "useUserManagementList.ts"
+        }
+        folder "guards/" {
+            folder "RoleBasedGuard.tsx"
+        }
+    }
+    folder "application/auth/" {
+        folder "use-cases/" {
+            folder "GetAllUsers.ts"
+            folder "GetUserById.ts"
+            folder "UpdateUserRole.ts"
+        }
+    }
+    folder "infrastructure/auth/" {
+        folder "api/" {
+            folder "UserManagementApiRepository.ts"
+        }
+        folder "di/" {
+            folder "userManagementContainer.ts"
+        }
+    }
+    folder "domain/auth/" {
+        folder "entities/" {
+            folder "UserManagement.ts"
+            folder "Role.ts"
+        }
+        folder "repositories/" {
+            folder "IUserManagementRepository.ts"
+        }
+    }
+    folder "infrastructure/" {
+        folder "api.ts" as AxiosClient
+    }
+}
+
+UserManagementPage.tsx ..> RoleBasedGuard.tsx
+UserManagementPage.tsx ..> useUserManagementList.ts
+UserManagementPage.tsx ..> UserManagementDialog.tsx
+UserManagementPage.tsx ..> UserManagementTable.tsx
+UserManagementPage.tsx ..> UserManagementListHeader.tsx
+UserManagementPage.tsx ..> UserManagementLoadingState.tsx
+UserManagementPage.tsx ..> UserManagementErrorState.tsx
+
+UserManagementDialog.tsx ..> Role.ts
+
+useUserManagementList.ts ..> userManagementContainer.ts
+
+userManagementContainer.ts ..> GetAllUsers.ts
+userManagementContainer.ts ..> GetUserById.ts
+userManagementContainer.ts ..> UpdateUserRole.ts
+userManagementContainer.ts ..> UserManagementApiRepository.ts
+
+GetAllUsers.ts ..> IUserManagementRepository.ts
+GetUserById.ts ..> IUserManagementRepository.ts
+UpdateUserRole.ts ..> IUserManagementRepository.ts
+UpdateUserRole.ts ..> Role.ts
+
+UserManagementApiRepository.ts ..|> IUserManagementRepository.ts
+UserManagementApiRepository.ts ..> AxiosClient
+UserManagementApiRepository.ts ..> UserManagement.ts
+
+UserManagement.ts ..> Role.ts
+
+@enduml

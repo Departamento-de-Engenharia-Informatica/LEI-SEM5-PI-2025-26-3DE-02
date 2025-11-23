@@ -1,0 +1,86 @@
+@startuml
+
+skinparam component {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+() "User Interface" as UserInterface #00ddffff
+
+component "<<component>>\n<<C4 Container>>\nResource Frontend" as ResourceFrontend {
+    folder "Presentation Layer (Frameworks & Drivers)" #0fffffff {
+        component "<<component>>\nResourcesPage" as ResourcesPage #00c8ffff
+        component "<<component>>\nResourceFormDialog" as ResourceFormDialog #00c8ffff
+        component "<<component>>\nResourceFormFields" as ResourceFormFields #00c8ffff
+        component "<<component>>\nCapacitySection" as CapacitySection #00c8ffff
+        component "<<component>>\nQualificationSection" as QualificationSection #00c8ffff
+        component "<<component>>\nResourceListHeader" as ResourceListHeader #00c8ffff
+        component "<<component>>\nResourceLoadingState" as ResourceLoadingState #00c8ffff
+        component "<<component>>\nResourceErrorState" as ResourceErrorState #00c8ffff
+        component "<<component>>\nuseResourceList" as UseResourceList #00c8ffff
+        component "<<component>>\nuseResourceForm" as UseResourceForm #00c8ffff
+    }
+    folder "Infrastructure Layer (Interface Adapters)" #0fffafff {
+        component "<<component>>\nResourceApiRepository" as ResourceApiRepository #00c8ffff
+        component "<<component>>\nAPI Client (axios)" as ApiClient #00c8ffff
+        component "<<component>>\nresourceContainer (DI)" as ResourceContainer #00c8ffff
+    }
+    folder "Application Layer (Use Cases)" #ff134eff {
+        component "<<component>>\nGetAllResources" as GetAllResources #00c8ffff
+        component "<<component>>\nGetResourceById" as GetResourceById #00c8ffff
+        component "<<component>>\nCreateResource" as CreateResource #00c8ffff
+        component "<<component>>\nUpdateResource" as UpdateResource #00c8ffff
+        component "<<component>>\nDeactivateResource" as DeactivateResource #00c8ffff
+    }
+    folder "Domain Layer (Entities)" #ffc70fff {
+        component "<<component>>\nResource (Entity)" as Resource #00c8ffff
+        component "<<component>>\nIResourceRepository (Interface)" as IResourceRepository #00c8ffff
+        component "<<component>>\nResourceValidation" as ResourceValidation #00c8ffff
+    }
+}
+
+interface "Backend API" as BackendAPI
+
+UserInterface -- ResourcesPage
+
+ResourcesPage --> UseResourceList : uses
+ResourcesPage --> UseResourceForm : uses
+ResourcesPage --> ResourceFormDialog : renders
+ResourcesPage --> ResourceListHeader : renders
+ResourcesPage --> ResourceLoadingState : renders
+ResourcesPage --> ResourceErrorState : renders
+
+ResourceFormDialog --> ResourceFormFields : renders
+ResourceFormDialog --> CapacitySection : renders
+ResourceFormDialog --> QualificationSection : renders
+
+UseResourceList --> ResourceContainer : uses
+UseResourceForm --> ResourceContainer : uses
+UseResourceForm --> ResourceValidation : validates with
+
+ResourceContainer --> GetAllResources : creates
+ResourceContainer --> GetResourceById : creates
+ResourceContainer --> CreateResource : creates
+ResourceContainer --> UpdateResource : creates
+ResourceContainer --> DeactivateResource : creates
+ResourceContainer --> ResourceApiRepository : instantiates
+
+GetAllResources --> IResourceRepository : uses
+GetResourceById --> IResourceRepository : uses
+CreateResource --> IResourceRepository : uses
+UpdateResource --> IResourceRepository : uses
+DeactivateResource --> IResourceRepository : uses
+
+GetAllResources --> Resource : returns
+GetResourceById --> Resource : returns
+CreateResource --> Resource : creates
+UpdateResource --> Resource : updates
+DeactivateResource --> Resource : deactivates
+
+ResourceApiRepository ..|> IResourceRepository : implements
+ResourceApiRepository --> ApiClient : uses
+ResourceApiRepository --> Resource : returns/receives
+
+ApiClient --> BackendAPI : HTTP requests
+
+@enduml

@@ -1,0 +1,259 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 4 - Process View (Sequence Diagram): Update Vessel Type (US2.2.1)
+
+participant "Browser" as Browser
+participant "VesselTypePage.tsx" as Page
+participant "VesselTypeForm.tsx" as Form
+participant "useVesselTypes.ts" as Hook
+participant "vesselTypeApi.ts" as Api
+participant "VesselTypeController.cs" as Controller
+participant "IVesselTypeService" as IService
+participant "VesselTypeService.cs" as Service
+participant "IVesselTypeRepository" as IRepo
+participant "VesselTypeRepository.cs" as Repo
+participant "IUnitOfWork" as IUoW
+participant "UnitOfWork.cs" as UoW
+participant "ApplicationDbContext.cs" as DbContext
+participant "SQL Server" as DB
+
+-> Browser : User viewing vessel types list
+activate Browser
+
+Browser -> Page : User clicks "Edit" button on vessel type row
+activate Page
+
+Page -> Hook : const { updateVesselType } = useVesselTypes()
+activate Hook
+
+Page -> Api : const vesselType = await vesselTypeApi.getById(id)
+activate Api
+
+Api -> Controller : GET /api/vessel-types/{id}
+activate Controller
+
+Controller -> IService : GetVesselTypeByIdAsync(new VesselTypeId(id))
+activate IService
+
+Service -> IRepo : GetByIdAsync(vesselTypeId)
+activate IRepo
+
+Repo -> DbContext : await _context.VesselTypes\n  .Include(vt => vt.VesselDimensions)\n  .Include(vt => vt.VesselMeasurements)\n  .FirstOrDefaultAsync(vt => vt.Id == vesselTypeId)
+activate DbContext
+
+DbContext -> DB : SELECT vt.*, vd.*, vm.*\nFROM VesselTypes vt\nLEFT JOIN VesselDimensions vd ON vt.Id = vd.VesselTypeId\nLEFT JOIN VesselMeasurements vm ON vt.Id = vm.VesselTypeId\nWHERE vt.Id = @id
+activate DB
+DB --> DbContext : VesselType data
+deactivate DB
+
+DbContext --> Repo : VesselType entity
+deactivate DbContext
+Repo --> Service : VesselType
+deactivate IRepo
+
+Service -> Service : Map to VesselTypeResponseDto
+
+Service --> Controller : VesselTypeResponseDto
+deactivate IService
+
+Controller --> Api : HTTP 200 OK\n{ id, name, description, ... }
+deactivate Controller
+
+Api --> Hook : vesselType
+deactivate Api
+deactivate Hook
+
+Page -> Form : setIsEditDialogOpen(true)\nform.reset(vesselType)
+activate Form
+
+Form --> Browser : Display edit dialog pre-filled with current data
+deactivate Form
+deactivate Page
+
+== User Updates Vessel Type ==
+
+Browser -> Form : User modifies fields:\n- description: "Updated description"\n- capacity: 55000\n- beam: 45
+activate Form
+
+Browser -> Form : User clicks "Save Changes" button
+
+Form -> Form : const formData = form.getValues()\nconst validation = VesselTypeSchema.safeParse(formData)
+
+alt Validation fails
+    Form --> Browser : Display validation errors
+else Validation succeeds
+    Form -> Hook : await updateVesselType.mutateAsync({ id, data: formData })
+    activate Hook
+    
+    Hook -> Api : vesselTypeApi.update(id, dto)
+    activate Api
+    
+    Api -> Api : const url = `${API_BASE_URL}/vessel-types/${id}`\nconst response = await fetch(url, {\n  method: 'PUT',\n  headers: {\n    'Content-Type': 'application/json',\n    'Authorization': `Bearer ${token}`\n  },\n  body: JSON.stringify(dto)\n})
+    
+    Api -> Controller : PUT /api/vessel-types/{id}\nContent-Type: application/json\n{\n  "name": "Bulk Carrier",\n  "description": "Updated description",\n  "capacity": 55000,\n  "length": 250,\n  "beam": 45,\n  "draft": 14.5,\n  "numberOfRows": 10,\n  "numberOfBays": 20,\n  "numberOfTiers": 5\n}
+    activate Controller
+    
+    Controller -> Controller : if (!ModelState.IsValid)\n  return BadRequest(ModelState)
+    
+    alt Model validation fails
+        Controller --> Api : HTTP 400 Bad Request
+        Api --> Hook : Throw ValidationError
+        Hook --> Form : Error
+        Form --> Browser : Display validation errors
+    else Model validation succeeds
+        Controller -> IService : UpdateVesselTypeAsync(new VesselTypeId(id), dto)
+        activate IService
+        
+        Service -> IRepo : GetByIdAsync(vesselTypeId)
+        activate IRepo
+        
+        Repo -> DbContext : await _context.VesselTypes\n  .Include(vt => vt.VesselDimensions)\n  .Include(vt => vt.VesselMeasurements)\n  .FirstOrDefaultAsync(vt => vt.Id == vesselTypeId)
+        activate DbContext
+        
+        DbContext -> DB : SELECT vt.*, vd.*, vm.*\nFROM VesselTypes vt\nLEFT JOIN VesselDimensions vd ON vt.Id = vd.VesselTypeId\nLEFT JOIN VesselMeasurements vm ON vt.Id = vm.VesselTypeId\nWHERE vt.Id = @id
+        activate DB
+        
+        alt Vessel type not found
+            DB --> DbContext : null
+            deactivate DB
+            DbContext --> Repo : null
+            deactivate DbContext
+            Repo --> Service : null
+            deactivate IRepo
+            
+            Service --> Controller : throw new NotFoundException(\n  $"Vessel type with id {id} not found")
+            deactivate IService
+            
+            Controller --> Api : HTTP 404 Not Found\n{\n  "error": "Vessel type with id 15 not found"\n}
+            deactivate Controller
+            
+            Api --> Hook : Throw NotFoundError
+            deactivate Api
+            Hook --> Form : Error
+            deactivate Hook
+            Form --> Browser : toast.error("Vessel type not found")
+        else Vessel type found
+            DB --> DbContext : VesselType entity
+            deactivate DB
+            DbContext --> Repo : VesselType
+            deactivate DbContext
+            Repo --> Service : VesselType
+            deactivate IRepo
+            
+            Service -> Service : // Map DTO to domain objects\nvar name = new Name(dto.Name)\nvar description = new Description(dto.Description)\nvar dimensions = new VesselDimensions(\n  dto.Length,\n  dto.Beam,\n  dto.Draft\n)\nvar measurements = new VesselMeasurements(\n  dto.NumberOfRows,\n  dto.NumberOfBays,\n  dto.NumberOfTiers\n)
+            
+            note right of Service
+              Check if name changed and is unique
+            end note
+            
+            alt Name changed
+                Service -> IRepo : GetByNameAsync(name)
+                activate IRepo
+                Repo -> DbContext : await _context.VesselTypes\n  .FirstOrDefaultAsync(vt => \n    vt.Name == name && vt.Id != vesselTypeId)
+                activate DbContext
+                DbContext -> DB : SELECT * FROM VesselTypes\nWHERE Name = @name AND Id != @id
+                activate DB
+                
+                alt Another vessel type with same name exists
+                    DB --> DbContext : VesselType entity
+                    deactivate DB
+                    DbContext --> Repo : VesselType
+                    deactivate DbContext
+                    Repo --> Service : VesselType
+                    deactivate IRepo
+                    
+                    Service --> Controller : throw new BusinessRuleValidationException(\n  "Another vessel type with this name already exists")
+                    deactivate IService
+                    
+                    Controller --> Api : HTTP 409 Conflict\n{\n  "error": "Another vessel type with this name already exists"\n}
+                    deactivate Controller
+                    
+                    Api --> Hook : Throw ConflictError
+                    deactivate Api
+                    Hook --> Form : Error
+                    deactivate Hook
+                    Form --> Browser : toast.error("Vessel type name already exists")
+                else Name is unique
+                    DB --> DbContext : null
+                    deactivate DB
+                    DbContext --> Repo : null
+                    deactivate DbContext
+                    Repo --> Service : null
+                    deactivate IRepo
+                end
+            end
+            
+            Service -> Service : // Update entity\nvesselType.UpdateDetails(\n  name,\n  description,\n  dto.Capacity,\n  dimensions,\n  measurements\n)
+            
+            note right of Service
+              Domain method enforces:
+              - Valid name and description
+              - Positive capacity
+              - Valid dimensions
+              - Valid measurements
+              - Updated timestamp
+            end note
+            
+            Service -> IRepo : UpdateAsync(vesselType)
+            activate IRepo
+            
+            Repo -> DbContext : _context.VesselTypes.Update(vesselType)
+            activate DbContext
+            DbContext -> DbContext : ChangeTracker tracks entity\nState: Modified
+            DbContext --> Repo : EntityEntry<VesselType>
+            deactivate DbContext
+            deactivate IRepo
+            
+            Service -> IUoW : await _unitOfWork.CommitAsync()
+            activate IUoW
+            
+            UoW -> DbContext : await _context.SaveChangesAsync()
+            activate DbContext
+            
+            DbContext -> DB : BEGIN TRANSACTION\n\nUPDATE VesselTypes\nSET Name = @name,\n    Description = @description,\n    Capacity = @capacity,\n    UpdatedAt = @updatedAt\nWHERE Id = @id\n\nUPDATE VesselDimensions\nSET Length = @length,\n    Beam = @beam,\n    Draft = @draft\nWHERE VesselTypeId = @id\n\nUPDATE VesselMeasurements\nSET NumberOfRows = @rows,\n    NumberOfBays = @bays,\n    NumberOfTiers = @tiers\nWHERE VesselTypeId = @id\n\nCOMMIT TRANSACTION
+            activate DB
+            DB --> DbContext : 3 rows affected
+            deactivate DB
+            
+            DbContext --> UoW : Success
+            deactivate DbContext
+            deactivate IUoW
+            
+            Service -> Service : // Map to DTO\nvar responseDto = new VesselTypeResponseDto {\n  Id = vesselType.Id.Value,\n  Name = vesselType.Name.Value,\n  Description = vesselType.Description.Value,\n  Capacity = vesselType.Capacity,\n  Length = vesselType.VesselDimensions.Length,\n  Beam = vesselType.VesselDimensions.Beam,\n  Draft = vesselType.VesselDimensions.Draft,\n  NumberOfRows = vesselType.VesselMeasurements.NumberOfRows,\n  NumberOfBays = vesselType.VesselMeasurements.NumberOfBays,\n  NumberOfTiers = vesselType.VesselMeasurements.NumberOfTiers,\n  UpdatedAt = vesselType.UpdatedAt\n}
+            
+            Service --> Controller : VesselTypeResponseDto
+            deactivate IService
+            
+            Controller --> Api : HTTP 200 OK\n{\n  "id": 15,\n  "name": "Bulk Carrier",\n  "description": "Updated description",\n  "capacity": 55000,\n  "beam": 45,\n  ...\n}
+            deactivate Controller
+            
+            Api --> Hook : VesselTypeResponseDto
+            deactivate Api
+            
+            Hook -> Hook : queryClient.invalidateQueries(['vesselTypes'])\nqueryClient.invalidateQueries(['vesselType', id])
+            
+            Hook --> Form : Success
+            deactivate Hook
+            
+            Form -> Form : form.reset()\nsetIsEditDialogOpen(false)
+            
+            Form -> Form : toast.success("Vessel type updated successfully")
+            
+            Form --> Browser : Close dialog and show success message
+            deactivate Form
+            
+            Browser -> Page : Dialog closed, list automatically refreshes
+            activate Page
+            Page --> Browser : Display updated vessel types list
+            deactivate Page
+        end
+    end
+end
+
+deactivate Browser
+
+@enduml
+

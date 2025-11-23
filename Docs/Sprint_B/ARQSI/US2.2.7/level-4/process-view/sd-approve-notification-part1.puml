@@ -1,0 +1,160 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 4 - Process View (Sequence Diagram): Approve Vessel Visit Notification (US2.2.7) - Part 1
+
+participant "Browser" as Browser
+participant "NotificationsPage.tsx" as Page
+participant "NotificationReviewDialog.tsx" as Dialog
+participant "useNotifications.ts" as Hook
+participant "notificationApi.ts" as Api
+participant "VesselVisitNotificationController.cs" as Controller
+participant "IVesselVisitNotificationService" as IService
+participant "VesselVisitNotificationService.cs" as Service
+participant "IVesselVisitNotificationRepository" as INotifRepo
+participant "VesselVisitNotificationRepository.cs" as NotifRepo
+participant "IDockRepository" as IDockRepo
+participant "DockRepository.cs" as DockRepo
+participant "IDecisionLogRepository" as ILogRepo
+participant "DecisionLogRepository.cs" as LogRepo
+participant "IUnitOfWork" as IUoW
+participant "UnitOfWork.cs" as UoW
+participant "ApplicationDbContext.cs" as DbContext
+participant "SQL Server" as DB
+
+-> Browser : User navigates to /officer/vessel-visit-notifications
+activate Browser
+
+Browser -> Page : React Router renders component
+activate Page
+
+Page -> Hook : const { notifications, approveNotification } = useNotifications({ status: 'Pending' })
+activate Hook
+
+Hook -> Api : notificationApi.getAll({ status: 'Pending' })
+activate Api
+
+Api -> Api : const params = new URLSearchParams({ status: 'Pending' })\nconst url = `${API_BASE_URL}/vessel-visit-notifications?${params}`\nconst response = await fetch(url, {\n  headers: { 'Authorization': `Bearer ${token}` }\n})
+
+Api -> Controller : GET /api/vessel-visit-notifications?status=Pending
+activate Controller
+
+Controller -> IService : GetNotificationsAsync(new SearchCriteria { Status = Pending })
+activate IService
+
+Service -> INotifRepo : SearchAsync(criteria)
+activate INotifRepo
+
+NotifRepo -> DbContext : await _context.VesselVisitNotifications\n  .Include(n => n.VesselRecord)\n    .ThenInclude(v => v.VesselType)\n  .Include(n => n.ShippingAgent)\n  .Where(n => n.Status == NotificationStatus.Pending)\n  .OrderBy(n => n.SubmittedAt)\n  .ToListAsync()
+activate DbContext
+
+DbContext -> DB : SELECT n.*, v.*, vt.*, sa.*\nFROM VesselVisitNotifications n\nINNER JOIN VesselRecords v ON n.VesselRecordId = v.Id\nINNER JOIN VesselTypes vt ON v.VesselTypeId = vt.Id\nINNER JOIN ShippingAgents sa ON n.ShippingAgentId = sa.Id\nWHERE n.Status = 0 -- Pending enum value\nORDER BY n.SubmittedAt ASC
+activate DB
+DB --> DbContext : ResultSet with pending notifications
+deactivate DB
+
+DbContext --> NotifRepo : List<VesselVisitNotification>
+deactivate DbContext
+deactivate INotifRepo
+
+Service -> Service : var dtos = notifications.Select(n => new NotificationListDto {\n  Id = n.Id.Value,\n  VesselName = n.VesselRecord.Name,\n  VesselImo = n.VesselRecord.ImoNumber,\n  VesselType = n.VesselRecord.VesselType.Name,\n  ShippingAgent = n.ShippingAgent.Name,\n  EstimatedArrivalTime = n.EstimatedArrivalTime,\n  EstimatedDepartureTime = n.EstimatedDepartureTime,\n  Purpose = n.Purpose,\n  Status = n.Status.ToString(),\n  SubmittedAt = n.SubmittedAt\n}).ToList()
+
+Service --> Controller : List<NotificationListDto>
+deactivate IService
+
+Controller --> Api : HTTP 200 OK\nContent-Type: application/json\n[\n  {\n    "id": 42,\n    "vesselName": "MSC Orchestra",\n    "vesselImo": "IMO9320087",\n    "vesselType": "Container Ship",\n    "shippingAgent": "MSC Agency",\n    "estimatedArrivalTime": "2025-11-25T08:00:00Z",\n    "estimatedDepartureTime": "2025-11-26T18:00:00Z",\n    "purpose": "Container loading/unloading",\n    "status": "Pending",\n    "submittedAt": "2025-11-20T10:30:00Z"\n  },\n  ...\n]
+deactivate Controller
+
+Api --> Hook : notifications[]
+deactivate Api
+
+Hook --> Page : { notifications, isLoading: false }
+deactivate Hook
+
+Page --> Browser : Render notifications table
+deactivate Page
+
+== User Reviews and Approves Notification ==
+
+Browser -> Page : User clicks "Review" button on notification (ID: 42)
+activate Page
+
+Page -> Dialog : setSelectedNotificationId(42)\nsetIsReviewDialogOpen(true)
+activate Dialog
+
+Dialog -> Hook : const { data: notification } = useNotification(42)
+activate Hook
+
+Hook -> Api : notificationApi.getById(42)
+activate Api
+
+Api -> Controller : GET /api/vessel-visit-notifications/42
+activate Controller
+
+Controller -> IService : GetNotificationByIdAsync(new NotificationId(42))
+activate IService
+
+Service -> INotifRepo : GetByIdAsync(notificationId)
+activate INotifRepo
+
+NotifRepo -> DbContext : await _context.VesselVisitNotifications\n  .Include(n => n.VesselRecord)\n    .ThenInclude(v => v.VesselType)\n  .Include(n => n.ShippingAgent)\n  .Include(n => n.CargoManifest)\n  .Include(n => n.AssignedDock)\n  .FirstOrDefaultAsync(n => n.Id == notificationId)
+activate DbContext
+
+DbContext -> DB : SELECT with all relations
+activate DB
+DB --> DbContext : Notification entity
+deactivate DB
+
+DbContext --> NotifRepo : VesselVisitNotification
+deactivate DbContext
+NotifRepo --> Service : VesselVisitNotification
+deactivate INotifRepo
+
+Service -> Service : var dto = new NotificationDetailDto {\n  // Map all notification properties\n  Id, VesselRecord, ShippingAgent,\n  EstimatedArrivalTime, EstimatedDepartureTime,\n  Purpose, CargoDescription, Status, ...\n}
+
+Service --> Controller : NotificationDetailDto
+deactivate IService
+
+Controller --> Api : HTTP 200 OK { notification details }
+deactivate Controller
+
+Api --> Hook : notification
+deactivate Api
+
+Hook --> Dialog : notification data
+deactivate Hook
+
+Dialog -> Hook : const { data: availableDocks } = useDocks({\n  vesselTypeId: notification.vesselRecord.vesselTypeId,\n  etaFrom: notification.estimatedArrivalTime,\n  etaTo: notification.estimatedDepartureTime\n})
+activate Hook
+
+note right of Hook
+  Fetch docks that:
+  - Allow this vessel type
+  - Are available during ETA-ETD period
+end note
+
+Hook -> Api : dockApi.getAvailable(filters)
+activate Api
+Api -> Controller : GET /api/docks/available\n?vesselTypeId=5&etaFrom=...&etaTo=...
+activate Controller
+Controller --> Api : 200 OK [{ available docks }]
+deactivate Controller
+Api --> Hook : available docks
+deactivate Api
+
+Hook --> Dialog : available docks list
+deactivate Hook
+
+Dialog --> Browser : Display review dialog with:\n- Full notification details\n- Dock selector dropdown (available docks only)\n- Notes textarea\n- Approve/Reject buttons
+deactivate Dialog
+
+deactivate Page
+
+note over Browser, Dialog
+  See Part 2 for approval flow continuation
+end note
+
+@enduml
+

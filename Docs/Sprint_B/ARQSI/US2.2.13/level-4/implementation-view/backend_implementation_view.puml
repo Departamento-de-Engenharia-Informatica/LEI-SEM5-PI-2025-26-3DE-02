@@ -1,0 +1,64 @@
+@startuml
+skinparam folder {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+folder "Backend/" {
+    folder "WebApi/" {
+        folder "Controllers/" {
+            folder "QualificationsController.cs"
+        }
+    }
+    folder "Application/Staff/" {
+        folder "QualificationService.cs"
+        folder "Dtos/" {
+            folder "QualificationDto.cs"
+            folder "CreateQualificationDto.cs"
+            folder "UpdateQualificationDto.cs"
+        }
+    }
+    folder "Domain/Staff/" {
+        folder "IQualificationRepository.cs"
+        folder "Qualification.cs"
+        folder "QualificationId.cs"
+        folder "QualificationNotFoundException.cs"
+        folder "QualificationAlreadyExistsException.cs"
+    }
+    folder "Infrastructure/Staff/" {
+        folder "QualificationRepository.cs"
+        folder "QualificationConfiguration.cs"
+    }
+    folder "Infrastructure/" {
+        folder "ApplicationDbContext.cs"
+    }
+    folder "Database/" {
+        folder "Microsoft SQL Server"
+    }
+}
+
+QualificationsController.cs ..> QualificationService.cs
+QualificationsController.cs ..> QualificationDto.cs
+QualificationsController.cs ..> CreateQualificationDto.cs
+QualificationsController.cs ..> UpdateQualificationDto.cs
+
+QualificationService.cs ..> IQualificationRepository.cs
+QualificationService.cs ..> Qualification.cs
+QualificationService.cs ..> QualificationDto.cs
+QualificationService.cs ..> CreateQualificationDto.cs
+QualificationService.cs ..> UpdateQualificationDto.cs
+QualificationService.cs ..> QualificationNotFoundException.cs
+QualificationService.cs ..> QualificationAlreadyExistsException.cs
+
+QualificationRepository.cs ..|> IQualificationRepository.cs
+QualificationRepository.cs ..> ApplicationDbContext.cs
+QualificationRepository.cs ..> Qualification.cs
+QualificationRepository.cs ..> QualificationId.cs
+QualificationRepository.cs ..> QualificationConfiguration.cs
+
+ApplicationDbContext.cs ..> QualificationConfiguration.cs
+ApplicationDbContext.cs ..> "Microsoft SQL Server"
+
+Qualification.cs ..> QualificationId.cs
+
+@enduml

@@ -1,0 +1,280 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 4 - Process View (Sequence Diagram): Edit & Submit In-Progress Vessel Visit (US2.2.9)
+
+participant "Browser" as Browser
+participant "VesselVisitListPage.tsx" as ListPage
+participant "VesselVisitEditorPage.tsx" as EditorPage
+participant "VesselVisitForm.tsx" as Form
+participant "useVesselVisit.ts" as Hook
+participant "vesselVisitApi.ts" as Api
+participant "VesselVisitController.cs" as Controller
+participant "IVesselVisitService" as IService
+participant "VesselVisitService.cs" as Service
+participant "IVesselVisitRepository" as IRepo
+participant "VesselVisitRepository.cs" as Repo
+participant "IUnitOfWork" as IUoW
+participant "UnitOfWork.cs" as UoW
+participant "ApplicationDbContext.cs" as DbContext
+participant "SQL Server" as DB
+
+-> Browser : User navigates to /agent/vessel-visits?status=InProgress
+activate Browser
+Browser -> ListPage : Render component
+activate ListPage
+ListPage -> Hook : useVesselVisits({ status: 'InProgress' })
+activate Hook
+Hook -> Api : getVisits({ status: 'InProgress' })
+activate Api
+Api -> Api : const url = `${API_BASE_URL}/vessel-visits?status=InProgress`
+Api -> Controller : GET /api/vessel-visits?status=InProgress
+activate Controller
+Controller -> IService : GetVisitsByStatusAsync(InProgress, agentUserId)
+activate IService
+Service -> IRepo : GetByStatusAndCreatorAsync(InProgress, agentUserId)
+activate IRepo
+Repo -> DbContext : _context.VesselVisits.Where(Status=InProgress && CreatedBy=agent)
+activate DbContext
+DbContext -> DB : SELECT * FROM VesselVisit WHERE Status=0 AND CreatedBy=@agent ORDER BY CreatedAt DESC
+activate DB
+DB --> DbContext : rows
+deactivate DB
+DbContext --> Repo : List<VesselVisit>
+deactivate DbContext
+Repo --> Service : List<VesselVisit>
+deactivate IRepo
+Service -> Service : Map -> List<VesselVisitListDto>
+Service --> Controller : DTO list
+deactivate IService
+Controller --> Api : HTTP 200 OK [ {id, imo, eta, etd, status, updatedAt}, ... ]
+deactivate Controller
+Api --> Hook : visits[]
+deactivate Api
+Hook --> ListPage : data
+deactivate Hook
+ListPage --> Browser : Render table (Edit / Submit)
+deactivate ListPage
+
+Browser -> ListPage : Click Edit (id=123)
+activate ListPage
+ListPage -> EditorPage : navigate(/vessel-visits/123/edit)
+activate EditorPage
+EditorPage -> Hook : useVesselVisit(123)
+activate Hook
+Hook -> Api : getVisit(123)
+activate Api
+Api -> Controller : GET /api/vessel-visits/123
+activate Controller
+Controller -> IService : GetByIdForEditingAsync(123, agentUserId)
+activate IService
+Service -> IRepo : GetByIdAsync(123)
+activate IRepo
+Repo -> DbContext : _context.VesselVisits.Find(123)
+activate DbContext
+DbContext -> DB : SELECT * FROM VesselVisit WHERE Id=123
+activate DB
+DB --> DbContext : row
+deactivate DB
+DbContext --> Repo : VesselVisit
+deactivate DbContext
+Repo --> Service : entity
+deactivate IRepo
+Service -> Service : if (entity.Status != InProgress) throw
+Service -> Service : Map -> VesselVisitDetailDto
+Service --> Controller : DTO
+deactivate IService
+Controller --> Api : HTTP 200 OK {id, imoNumber, eta, etd, status: InProgress, crewMembers:[], cargoManifests:[]}
+deactivate Controller
+Api --> Hook : dto
+deactivate Api
+Hook --> EditorPage : dto
+deactivate Hook
+EditorPage -> Form : initialize(dto)
+activate Form
+Form --> Browser : Show editable form
+
+Browser -> Form : Change EstimatedArrival/Departure
+activate Form
+Form -> Hook : updateTimes(123, arrival, departure)
+activate Hook
+Hook -> Api : updateTimes(123, body)
+activate Api
+Api -> Controller : PUT /api/vessel-visits/123/times
+activate Controller
+Controller -> IService : UpdateTimesAsync(123, agentUserId, arrival, departure)
+activate IService
+Service -> IRepo : GetByIdAsync(123)
+activate IRepo
+Repo -> DbContext : Find(123)
+activate DbContext
+DbContext -> DB : SELECT * FROM VesselVisit WHERE Id=123
+activate DB
+DB --> DbContext : row
+deactivate DB
+DbContext --> Repo : entity
+deactivate DbContext
+Repo --> Service : entity
+deactivate IRepo
+Service -> Service : entity.UpdateEstimatedTimes(arrival, departure) (EnsureCanBeModified)
+Service -> IRepo : UpdateAsync(entity)
+activate IRepo
+Repo -> DbContext : UPDATE VesselVisit SET EstimatedArrival=..., EstimatedDeparture=..., UpdatedAt=...
+activate DbContext
+DbContext -> DB : UPDATE ...
+activate DB
+DB --> DbContext : 1 row
+Deactivate DB
+DbContext --> Repo : success
+deactivate DbContext
+Repo --> Service : success
+deactivate IRepo
+Service -> Service : Map -> VesselVisitDetailDto
+Service --> Controller : DTO
+deactivate IService
+Controller --> Api : HTTP 200 OK {updatedVisit}
+deactivate Controller
+Api --> Hook : updated dto
+deactivate Api
+Hook --> Form : replace dto
+deactivate Hook
+Form --> Browser : Show new times
+
+Browser -> Form : Add Cargo Manifest (Loading)
+activate Form
+Form -> Hook : addManifest(123, loadingManifest)
+activate Hook
+Hook -> Api : POST /api/vessel-visits/123/manifests
+activate Api
+Api -> Controller : POST /api/vessel-visits/123/manifests
+activate Controller
+Controller -> IService : AddManifestAsync(123, agentUserId, manifestDto)
+activate IService
+Service -> IRepo : GetByIdAsync(123)
+activate IRepo
+Repo -> DbContext : Find(123)
+activate DbContext
+DbContext -> DB : SELECT * FROM VesselVisit WHERE Id=123
+activate DB
+DB --> DbContext : row
+deactivate DB
+DbContext --> Repo : entity
+deactivate DbContext
+Repo --> Service : entity
+deactivate IRepo
+Service -> Service : entity.AddCargoManifest(manifest)
+Service -> IRepo : UpdateAsync(entity)
+activate IRepo
+Repo -> DbContext : INSERT CargoManifest; UPDATE VesselVisit UpdatedAt
+activate DbContext
+DbContext -> DB : INSERT ...; UPDATE ...
+activate DB
+DB --> DbContext : success
+deactivate DB
+DbContext --> Repo : success
+deactivate DbContext
+Repo --> Service : success
+deactivate IRepo
+Service -> Service : Map -> ManifestDto
+Service --> Controller : 201 Created {manifest}
+deactivate IService
+Controller --> Api : HTTP 201 Created
+Deactivate Controller
+Api --> Hook : manifest dto
+deactivate Api
+Hook --> Form : append manifest
+Deactivate Hook
+Form --> Browser : Show manifest
+
+Browser -> Form : Click Submit
+activate Form
+Form -> Hook : submitVisit(123)
+activate Hook
+Hook -> Api : POST /api/vessel-visits/123/submit
+activate Api
+Api -> Controller : POST /api/vessel-visits/123/submit
+activate Controller
+Controller -> IService : SubmitAsync(123, agentUserId)
+activate IService
+Service -> IRepo : GetByIdAsync(123)
+activate IRepo
+Repo -> DbContext : Find(123)
+activate DbContext
+DbContext -> DB : SELECT * FROM VesselVisit WHERE Id=123
+activate DB
+DB --> DbContext : row
+deactivate DB
+DbContext --> Repo : entity
+deactivate DbContext
+Repo --> Service : entity
+deactivate IRepo
+Service -> Service : entity.Submit() (checks hazardous cargo -> crew info present)
+alt Submit invalid
+  Service --> Controller : throw InvalidOperationException
+  Controller --> Api : HTTP 400 {error}
+  Api --> Hook : error
+  Hook --> Form : show error
+  Form --> Browser : Display error
+else Submit success
+  Service -> IRepo : UpdateAsync(entity Status=Submitted)
+  activate IRepo
+  Repo -> DbContext : UPDATE VesselVisit SET Status=Submitted, UpdatedAt=...
+  activate DbContext
+  DbContext -> DB : UPDATE ...
+  activate DB
+  DB --> DbContext : success
+  deactivate DB
+  DbContext --> Repo : success
+  deactivate DbContext
+  Repo --> Service : success
+  deactivate IRepo
+  Service -> Service : Map -> VesselVisitDetailDto
+  Service --> Controller : DTO
+  deactivate IService
+  Controller --> Api : HTTP 200 OK {status:Submitted}
+  deactivate Controller
+  Api --> Hook : dto
+  deactivate Api
+  Hook --> Form : set readOnly
+  deactivate Hook
+  Form --> Browser : Show submitted state
+end
+
+Browser -> Form : Attempt edit after submission
+activate Form
+Form -> Hook : updateTimes(123,...)
+activate Hook
+Hook -> Api : PUT /api/vessel-visits/123/times
+activate Api
+Api -> Controller : PUT /api/vessel-visits/123/times
+activate Controller
+Controller -> IService : UpdateTimesAsync(123,...)
+activate IService
+Service -> IRepo : GetByIdAsync(123)
+activate IRepo
+Repo -> DbContext : Find(123)
+activate DbContext
+DbContext -> DB : SELECT * FROM VesselVisit WHERE Id=123
+activate DB
+DB --> DbContext : row (Status=Submitted)
+deactivate DB
+DbContext --> Repo : entity
+deactivate DbContext
+Repo --> Service : entity
+deactivate IRepo
+Service -> Service : entity.UpdateEstimatedTimes(...) -> throws EnsureCanBeModified
+Service --> Controller : InvalidOperationException
+Deactivate IService
+Controller --> Api : HTTP 409 Conflict {error: Cannot modify after submission}
+Deactivate Controller
+Api --> Hook : error
+Deactivate Api
+Hook --> Form : show error toast
+Deactivate Hook
+Form --> Browser : Display locked state
+Deactivate Form
+Deactivate Browser
+
+@enduml

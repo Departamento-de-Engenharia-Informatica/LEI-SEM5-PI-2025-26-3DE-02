@@ -1,0 +1,25 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 1 - Process View: Search and Filter Vessel Types (US2.2.1)
+
+actor "System User" as User
+participant "Port Management\nSystem" as System
+participant "Database" as DB
+
+User -> System : Request to search vessel types\n(Name/Description keyword)
+activate System
+
+System -> DB : Query vessel types by keyword
+activate DB
+DB --> System : Matching vessel types
+deactivate DB
+
+System --> User : Display vessel types list
+
+deactivate System
+
+@enduml
+

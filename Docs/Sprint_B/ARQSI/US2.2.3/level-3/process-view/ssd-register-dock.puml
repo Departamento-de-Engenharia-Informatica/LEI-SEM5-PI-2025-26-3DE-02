@@ -1,0 +1,164 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 3 - Process View: Register Dock (US2.2.3)
+
+actor "Port Authority Officer" as User
+participant ":DocksPage" as Page
+participant ":DockForm" as Form
+participant ":useDocks" as Hook
+participant ":dockApi" as ApiRepo
+participant ":DockController" as Controller
+participant ":DockService" as Service
+participant ":DockRepository" as Repository
+participant ":VesselTypeRepository" as VesselTypeRepo
+participant ":ApplicationDbContext" as DbContext
+participant "SQL Server" as DB
+
+activate User
+
+User -> Page : Navigate to /officer/docks
+    activate Page
+    Page -> Page : Check authentication
+    Page --> User : Render docks page
+    deactivate Page
+
+User -> Page : Click "Register Dock" button
+    activate Page
+    Page -> Form : openCreateDialog()
+    activate Form
+    Form --> User : Display registration form with vessel type selector
+    deactivate Form
+    deactivate Page
+
+User -> Form : Fill in:\n- Name: "Dock A1"\n- Location: "North Terminal"\n- Length: 300m\n- Depth: 15m\n- Max Draft: 12m\n- Select Allowed Vessel Types
+    activate Form
+
+User -> Form : Click "Register" button
+
+Form -> Form : Validate input:\n- Required fields\n- Positive numbers\n- At least one vessel type selected
+
+alt Validation fails
+    Form --> User : Display validation errors
+else Validation succeeds
+    Form -> Hook : await createDock.mutateAsync(dto)
+    activate Hook
+    
+    Hook -> ApiRepo : createDock(dto)
+    activate ApiRepo
+    
+    ApiRepo -> ApiRepo : Prepare request:\nPOST /api/docks\nHeaders: { Authorization: Bearer {token} }\nBody: CreateDockDto
+    
+    ApiRepo -> Controller : POST /api/docks
+    activate Controller
+    
+    ref over Controller : \t\tlevel 4
+    
+    Controller -> Controller : Validate DTO:\n- [Required] Name\n- [Required] Location\n- [Range(0.1, 1000)] Length, Depth, MaxDraft\n- [MinLength(1)] AllowedVesselTypeIds
+    
+    alt Validation fails
+        Controller --> ApiRepo : 400 Bad Request\n{ errors: {...} }
+        ApiRepo --> Hook : Validation error
+        Hook --> Form : Error
+        Form --> User : Display error messages
+    else Validation succeeds
+        Controller -> Service : RegisterDockAsync(dto)
+        activate Service
+        
+        Service -> Service : Map DTO to domain:\nname = new DockName(dto.Name)\nlocation = new Location(dto.Location)\ncharacteristics = new DockCharacteristics(...)
+        
+        Service -> Repository : GetByNameAsync(name)
+        activate Repository
+        
+        Repository -> DbContext : Docks\n.FirstOrDefaultAsync(d => d.Name == name)
+        activate DbContext
+        DbContext -> DB : SELECT * FROM Docks\nWHERE Name = @name
+        activate DB
+        DB --> DbContext : null
+        deactivate DB
+        DbContext --> Repository : null
+        deactivate DbContext
+        deactivate Repository
+        
+        alt Dock exists
+            Service --> Controller : Conflict exception
+            Controller --> ApiRepo : 409 Conflict\n{ error: "Dock already exists" }
+            ApiRepo --> Hook : Conflict error
+            Hook --> Form : Error
+            Form --> User : Display error message
+        else Dock does not exist
+            Service -> Service : Validate vessel type IDs
+            
+            Service -> VesselTypeRepo : GetByIdsAsync(vesselTypeIds)
+            activate VesselTypeRepo
+            VesselTypeRepo -> DbContext : VesselTypes\n.Where(vt => ids.Contains(vt.Id))\n.ToListAsync()
+            activate DbContext
+            DbContext -> DB : SELECT * FROM VesselTypes\nWHERE Id IN (@ids)
+            activate DB
+            DB --> DbContext : Vessel types list
+            deactivate DB
+            DbContext --> VesselTypeRepo : List<VesselType>
+            deactivate DbContext
+            VesselTypeRepo --> Service : List<VesselType>
+            deactivate VesselTypeRepo
+            
+            alt Invalid vessel type IDs
+                Service --> Controller : ValidationException
+                Controller --> ApiRepo : 400 Bad Request\n{ error: "Invalid vessel type IDs" }
+                ApiRepo --> Hook : Validation error
+                Hook --> Form : Error
+                Form --> User : Display error message
+            else Valid vessel type IDs
+                Service -> Service : dock = new Dock(\n  DockId.Create(),\n  name, location,\n  characteristics,\n  allowedVesselTypes)
+                
+                Service -> Repository : AddAsync(dock)
+                activate Repository
+                Repository -> DbContext : Docks.AddAsync(dock)
+                activate DbContext
+                deactivate DbContext
+                deactivate Repository
+                
+                Service -> Service : await unitOfWork.CommitAsync()
+                
+                Service -> Service : Map to DockResponseDto
+                
+                Service --> Controller : DockResponseDto
+                deactivate Service
+                
+                Controller --> ApiRepo : 201 Created\n{ id, name, location, ... }\nLocation: /api/docks/{id}
+                deactivate Controller
+                
+                ApiRepo --> Hook : Success with dock data
+                deactivate ApiRepo
+                
+                Hook -> Hook : queryClient.invalidateQueries(['docks'])
+                
+                Hook --> Form : Success
+                deactivate Hook
+                
+                Form -> Form : closeDialog()
+                Form -> Page : refreshDocksList()
+                activate Page
+                deactivate Page
+                
+                Form --> User : Display success toast\n"Dock registered successfully"
+            end
+        end
+    end
+end
+
+deactivate Form
+deactivate User
+
+note right of Service
+  Business rules enforced:
+  - Name uniqueness
+  - Valid physical characteristics
+  - At least one allowed vessel type
+  - All dimensions must be positive
+end note
+
+@enduml
+

@@ -1,0 +1,267 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 4 - Process View (Sequence Diagram): Reject Vessel Visit Notification (US2.2.7)
+
+participant "Browser" as Browser
+participant "NotificationReviewDialog.tsx" as Dialog
+participant "RejectionDialog.tsx" as RejectDialog
+participant "useNotifications.ts" as Hook
+participant "notificationApi.ts" as Api
+participant "VesselVisitNotificationController.cs" as Controller
+participant "IVesselVisitNotificationService" as IService
+participant "VesselVisitNotificationService.cs" as Service
+participant "IVesselVisitNotificationRepository" as INotifRepo
+participant "VesselVisitNotificationRepository.cs" as NotifRepo
+participant "IDecisionLogRepository" as ILogRepo
+participant "DecisionLogRepository.cs" as LogRepo
+participant "INotificationService" as INotifService
+participant "NotificationService.cs" as NotifService
+participant "IUnitOfWork" as IUoW
+participant "UnitOfWork.cs" as UoW
+participant "ApplicationDbContext.cs" as DbContext
+participant "SQL Server" as DB
+
+note over Browser, Dialog
+  User is viewing the review dialog
+  for notification ID: 42
+end note
+
+-> Browser : User clicks "Reject" button
+activate Browser
+
+Browser -> Dialog : onClick Reject
+activate Dialog
+
+Dialog -> RejectDialog : setIsRejectionDialogOpen(true)
+activate RejectDialog
+
+RejectDialog --> Browser : Display rejection dialog with:\n- Reason templates dropdown\n- Reason textarea (required, min 10 chars)\n- "Allow revision" checkbox (default: checked)\n- Confirm/Cancel buttons
+deactivate RejectDialog
+deactivate Dialog
+
+Browser -> RejectDialog : User selects template: "Missing Information"\nAdds details: "Cargo manifest is incomplete. Please provide full cargo details."\nKeeps "Allow revision" checked\nClicks "Confirm Rejection"
+activate RejectDialog
+
+RejectDialog -> RejectDialog : const formData = form.getValues()\nconst validation = RejectionSchema.safeParse(formData)
+
+note right of RejectDialog
+  Zod validation schema:
+  - rejectionReason: string().min(10).max(1000)
+  - allowRevision: boolean()
+end note
+
+alt Validation fails
+    RejectDialog -> RejectDialog : form.setError('rejectionReason', {\n  message: 'Reason must be at least 10 characters'\n})
+    RejectDialog --> Browser : Display inline validation error
+else Validation succeeds
+    RejectDialog -> Hook : await rejectNotification.mutateAsync({\n  notificationId: 42,\n  rejectionReason: "Missing Information: Cargo manifest is incomplete...",\n  allowRevision: true\n})
+    activate Hook
+    
+    Hook -> Api : notificationApi.reject(42, dto)
+    activate Api
+    
+    Api -> Api : const url = `${API_BASE_URL}/vessel-visit-notifications/42/reject`\nconst response = await fetch(url, {\n  method: 'POST',\n  headers: {\n    'Content-Type': 'application/json',\n    'Authorization': `Bearer ${token}`\n  },\n  body: JSON.stringify({\n    rejectionReason: "Missing Information: ...",\n    allowRevision: true\n  })\n})
+    
+    Api -> Controller : POST /api/vessel-visit-notifications/42/reject\nContent-Type: application/json\n{\n  "rejectionReason": "Missing Information: Cargo manifest is incomplete...",\n  "allowRevision": true\n}
+    activate Controller
+    
+    Controller -> Controller : if (!ModelState.IsValid)\n  return BadRequest(ModelState)
+    
+    note right of Controller
+      Data Annotations validation:
+      [Required]
+      [MinLength(10)]
+      [MaxLength(1000)]
+      string RejectionReason
+      
+      bool AllowRevision (default: true)
+    end note
+    
+    alt Model validation fails
+        Controller --> Api : HTTP 400 Bad Request\n{\n  "errors": {\n    "rejectionReason": ["Rejection reason must be at least 10 characters"]\n  }\n}
+        Api --> Hook : Throw ValidationError
+        Hook --> RejectDialog : Error
+        RejectDialog --> Browser : Display validation errors
+    else Model validation succeeds
+        Controller -> Controller : // Get current officer from JWT\nvar officerId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value\nif (officerId == null)\n  return Unauthorized()
+        
+        Controller -> IService : RejectNotificationAsync(\n  new NotificationId(42),\n  dto,\n  new UserId(Guid.Parse(officerId)))
+        activate IService
+        
+        Service -> INotifRepo : GetByIdAsync(new NotificationId(42))
+        activate INotifRepo
+        
+        NotifRepo -> DbContext : await _context.VesselVisitNotifications\n  .Include(n => n.VesselRecord)\n  .Include(n => n.ShippingAgent)\n    .ThenInclude(sa => sa.User)\n  .FirstOrDefaultAsync(n => n.Id == notificationId)
+        activate DbContext
+        
+        DbContext -> DB : SELECT n.*, v.*, sa.*, u.*\nFROM VesselVisitNotifications n\nINNER JOIN VesselRecords v ON n.VesselRecordId = v.Id\nINNER JOIN ShippingAgents sa ON n.ShippingAgentId = sa.Id\nINNER JOIN Users u ON sa.UserId = u.Id\nWHERE n.Id = 42
+        activate DB
+        
+        alt Notification not found
+            DB --> DbContext : null
+            deactivate DB
+            DbContext --> NotifRepo : null
+            deactivate DbContext
+            NotifRepo --> Service : null
+            deactivate INotifRepo
+            
+            Service --> Controller : throw new NotFoundException(\n  "Vessel visit notification with id 42 not found")
+            deactivate IService
+            
+            Controller --> Api : HTTP 404 Not Found
+            deactivate Controller
+            Api --> Hook : Throw NotFoundError
+            deactivate Api
+            Hook --> RejectDialog : Error
+            deactivate Hook
+            RejectDialog --> Browser : toast.error("Notification not found")
+        else Notification found but not Pending
+            DB --> DbContext : Notification (Status != Pending)
+            deactivate DB
+            DbContext --> NotifRepo : VesselVisitNotification
+            deactivate DbContext
+            NotifRepo --> Service : notification
+            deactivate INotifRepo
+            
+            Service -> Service : if (notification.Status != NotificationStatus.Pending)\n  throw new BusinessRuleValidationException(\n    $"Cannot reject notification with status {notification.Status}")
+            
+            Service --> Controller : throw BusinessRuleValidationException
+            deactivate IService
+            
+            Controller --> Api : HTTP 400 Bad Request\n{\n  "error": "Only pending notifications can be rejected"\n}
+            deactivate Controller
+            Api --> Hook : Throw ValidationError
+            deactivate Api
+            Hook --> RejectDialog : Error
+            deactivate Hook
+            RejectDialog --> Browser : toast.error("Only pending notifications can be rejected")
+        else Notification is Pending - Proceed with rejection
+            DB --> DbContext : VesselVisitNotification (Pending)
+            deactivate DB
+            DbContext --> NotifRepo : VesselVisitNotification
+            deactivate DbContext
+            NotifRepo --> Service : notification
+            deactivate INotifRepo
+            
+            Service -> Service : // Call domain method to reject\nnotification.Reject(\n  officerId: officerId,\n  rejectionReason: dto.RejectionReason,\n  allowRevision: dto.AllowRevision\n)
+            
+            note right of Service
+              Domain method VesselVisitNotification.Reject():
+              - Validates state (must be Pending)
+              - Sets Status = Rejected
+              - Sets RejectionReason
+              - Sets RejectedBy = officerId
+              - Sets RejectedAt = DateTime.UtcNow
+              - Sets CanBeRevised = allowRevision
+              - Raises DomainEvent: NotificationRejected
+            end note
+            
+            Service -> INotifRepo : UpdateAsync(notification)
+            activate INotifRepo
+            NotifRepo -> DbContext : _context.VesselVisitNotifications.Update(notification)
+            activate DbContext
+            DbContext --> NotifRepo : EntityEntry
+            deactivate DbContext
+            deactivate INotifRepo
+            
+            Service -> Service : // Create decision log entry\nvar decisionLog = new DecisionLog(\n  id: DecisionLogId.Create(),\n  notificationId: notification.Id,\n  officerId: officerId,\n  decision: DecisionOutcome.Rejected,\n  timestamp: DateTime.UtcNow,\n  notes: dto.RejectionReason,\n  dockAssigned: null\n)
+            
+            Service -> ILogRepo : AddAsync(decisionLog)
+            activate ILogRepo
+            LogRepo -> DbContext : _context.DecisionLogs.AddAsync(decisionLog)
+            activate DbContext
+            DbContext --> LogRepo : EntityEntry
+            deactivate DbContext
+            deactivate ILogRepo
+            
+            Service -> Service : // Prepare agent notification message\nvar notificationMessage = dto.AllowRevision\n  ? $"Your vessel visit notification for {notification.VesselRecord.Name} has been rejected. You may revise and resubmit. Reason: {dto.RejectionReason}"\n  : $"Your vessel visit notification for {notification.VesselRecord.Name} has been rejected. Reason: {dto.RejectionReason}"
+            
+            Service -> INotifService : SendNotificationToUserAsync(\n  userId: notification.ShippingAgent.User.Id,\n  title: "Vessel Visit Notification Rejected",\n  message: notificationMessage,\n  type: NotificationType.Alert,\n  relatedEntityId: notification.Id,\n  relatedEntityType: "VesselVisitNotification"\n)
+            activate INotifService
+            
+            note right of NotifService
+              Creates in-app notification
+              for shipping agent user
+              May also send email notification
+            end note
+            
+            NotifService -> DbContext : _context.Notifications.AddAsync(new Notification {...})
+            activate DbContext
+            DbContext --> NotifService : EntityEntry
+            deactivate DbContext
+            
+            NotifService --> Service : Notification created
+            deactivate INotifService
+            
+            Service -> IUoW : await _unitOfWork.CommitAsync()
+            activate IUoW
+            
+            UoW -> DbContext : await _context.SaveChangesAsync()
+            activate DbContext
+            
+            DbContext -> DB : BEGIN TRANSACTION\n\nUPDATE VesselVisitNotifications\nSET \n  Status = 2, -- Rejected enum value\n  RejectedBy = '3fa85f64-5717-4562-b3fc-2c963f66afa6',\n  RejectedAt = '2025-11-23T14:45:00Z',\n  RejectionReason = 'Missing Information: Cargo manifest...',\n  CanBeRevised = 1, -- true\n  UpdatedAt = '2025-11-23T14:45:00Z'\nWHERE Id = 42;\n\nINSERT INTO DecisionLogs (\n  Id, NotificationId, OfficerId,\n  Decision, Timestamp, Notes, DockAssignedId\n)\nVALUES (\n  NEWID(), 42, '3fa85f64-5717-4562-b3fc-2c963f66afa6',\n  1, -- Rejected enum value\n  '2025-11-23T14:45:00Z',\n  'Missing Information: Cargo manifest...',\n  NULL\n);\n\nINSERT INTO Notifications (\n  Id, UserId, Title, Message, Type,\n  RelatedEntityId, RelatedEntityType,\n  IsRead, CreatedAt\n)\nVALUES (\n  NEWID(),\n  'agent-user-id',\n  'Vessel Visit Notification Rejected',\n  'Your vessel visit notification for MSC Orchestra...',\n  'Alert',\n  42,\n  'VesselVisitNotification',\n  0, -- false\n  '2025-11-23T14:45:00Z'\n);\n\nCOMMIT TRANSACTION
+            activate DB
+            DB --> DbContext : 3 rows affected
+            deactivate DB
+            
+            DbContext --> UoW : Success
+            deactivate DbContext
+            
+            deactivate IUoW
+            
+            Service -> Service : // Map to DTO\nvar responseDto = new NotificationResponseDto {\n  Id = notification.Id.Value,\n  // ... all notification properties ...\n  Status = "Rejected",\n  RejectedBy = officerId.Value,\n  RejectedAt = notification.RejectedAt,\n  RejectionReason = notification.RejectionReason,\n  CanBeRevised = notification.CanBeRevised\n}
+            
+            Service --> Controller : NotificationResponseDto
+            deactivate IService
+            
+            Controller --> Api : HTTP 200 OK\n{\n  "id": 42,\n  "status": "Rejected",\n  "rejectedBy": "3fa85f64-5717-4562-b3fc-2c963f66afa6",\n  "rejectedAt": "2025-11-23T14:45:00Z",\n  "rejectionReason": "Missing Information: Cargo manifest...",\n  "canBeRevised": true,\n  ...\n}
+            deactivate Controller
+            
+            Api --> Hook : NotificationResponseDto
+            deactivate Api
+            
+            Hook -> Hook : // Invalidate queries\nqueryClient.invalidateQueries(['notifications'])\nqueryClient.invalidateQueries(['notification', 42])\n\n// Remove from pending list\nqueryClient.setQueryData(['notifications', { status: 'Pending' }], (old) => \n  old.filter(n => n.id !== 42)\n)
+            
+            Hook --> RejectDialog : Success
+            deactivate Hook
+            
+            RejectDialog -> RejectDialog : form.reset()\nsetIsRejectionDialogOpen(false)
+            
+            RejectDialog -> Dialog : closeReviewDialog()
+            activate Dialog
+            deactivate Dialog
+            
+            RejectDialog -> RejectDialog : toast.success(\n  "Notification rejected",\n  {\n    description: "Shipping agent has been notified and can revise the notification"\n  }\n)
+            
+            RejectDialog --> Browser : Close dialogs and show success toast
+            deactivate RejectDialog
+            
+            Browser -> Page : Dialogs closed
+            activate Page
+            Page --> Browser : Updated notifications list (notification 42 removed from pending)
+            deactivate Page
+        end
+    end
+end
+
+deactivate Browser
+
+note over Service, DB
+  Audit Trail Created:
+  - DecisionLog entry with timestamp
+  - Officer ID recorded
+  - Decision outcome (Rejected)
+  - Rejection reason logged
+  - Revision flag captured
+  
+  Shipping Agent Notified:
+  - In-app notification created
+  - Email may be sent
+  - Can revise and resubmit if allowed
+end note
+
+@enduml
+

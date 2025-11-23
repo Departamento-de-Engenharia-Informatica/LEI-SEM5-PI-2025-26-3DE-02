@@ -1,0 +1,128 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 2 - Process View: Search and Filter Docks (US2.2.3)
+
+actor "System User" as User
+participant "SPA (Single Page App)" as SPA
+participant "Backend API" as Backend
+participant "Database" as DB
+
+activate User
+
+== Initial Load ==
+
+User -> SPA : Navigate to Docks page
+    activate SPA
+    SPA -> Backend : GET /api/docks
+        activate Backend
+        Backend -> DB : Query all docks with vessel types
+        activate DB
+        DB --> Backend : Docks list
+        deactivate DB
+        Backend --> SPA : 200 OK\n[{ id, name, location, allowedVesselTypes, ... }]
+        deactivate Backend
+    SPA --> User : Display docks list with search/filter controls
+    deactivate SPA
+
+== Search by Name ==
+
+User -> SPA : Enter search keyword in name field\n(e.g., "Dock A", "Terminal")
+    activate SPA
+    SPA -> SPA : Debounce input (300ms)
+    
+    SPA -> Backend : GET /api/docks\n?name={keyword}
+        activate Backend
+        Backend -> DB : Query docks\nWHERE name LIKE '%keyword%'
+        activate DB
+        DB --> Backend : Filtered docks
+        deactivate DB
+        Backend --> SPA : 200 OK\n[{ filtered results }]
+        deactivate Backend
+    
+    SPA -> SPA : Update displayed list
+    SPA --> User : Display filtered docks
+    deactivate SPA
+
+== Filter by Vessel Type ==
+
+User -> SPA : Select vessel type from dropdown\n(e.g., "Container Ship")
+    activate SPA
+    
+    SPA -> Backend : GET /api/docks\n?vesselTypeId={id}
+        activate Backend
+        Backend -> DB : Query docks\nJOIN dock_vessel_types\nWHERE vessel_type_id = {id}
+        activate DB
+        DB --> Backend : Filtered docks
+        deactivate DB
+        Backend --> SPA : 200 OK\n[{ filtered results }]
+        deactivate Backend
+    
+    SPA --> User : Display docks allowing selected vessel type
+    deactivate SPA
+
+== Filter by Location ==
+
+User -> SPA : Enter location filter\n(e.g., "North Port", "Terminal 2")
+    activate SPA
+    SPA -> SPA : Debounce input (300ms)
+    
+    SPA -> Backend : GET /api/docks\n?location={keyword}
+        activate Backend
+        Backend -> DB : Query docks\nWHERE location LIKE '%keyword%'
+        activate DB
+        DB --> Backend : Filtered docks
+        deactivate DB
+        Backend --> SPA : 200 OK\n[{ filtered results }]
+        deactivate Backend
+    
+    SPA --> User : Display docks in specified location
+    deactivate SPA
+
+== Combined Filters ==
+
+User -> SPA : Apply multiple filters\n(Name + Vessel Type + Location)
+    activate SPA
+    
+    SPA -> Backend : GET /api/docks\n?name={name}&vesselTypeId={id}&location={location}
+        activate Backend
+        Backend -> DB : Query docks with all filters
+        activate DB
+        DB --> Backend : Filtered docks
+        deactivate DB
+        Backend --> SPA : 200 OK\n[{ filtered results }]
+        deactivate Backend
+    
+    SPA --> User : Display docks matching all criteria
+    deactivate SPA
+
+== Clear Filters ==
+
+User -> SPA : Click "Clear Filters" button
+    activate SPA
+    SPA -> Backend : GET /api/docks
+        activate Backend
+        Backend -> DB : Query all docks
+        activate DB
+        DB --> Backend : All docks
+        deactivate DB
+        Backend --> SPA : 200 OK\n[{ all results }]
+        deactivate Backend
+    SPA --> User : Display all docks
+    deactivate SPA
+
+deactivate User
+
+note right of Backend
+  Search/Filter capabilities:
+  - Case-insensitive search
+  - Partial match on name/location
+  - Vessel type association filter
+  - Combined filter support
+  - Results sorted by name
+end note
+
+@enduml
+

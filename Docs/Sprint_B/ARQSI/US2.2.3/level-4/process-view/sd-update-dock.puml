@@ -1,0 +1,302 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 4 - Process View (Sequence Diagram): Update Dock (US2.2.3)
+
+participant "Browser" as Browser
+participant "DocksPage.tsx" as Page
+participant "DockForm.tsx" as Form
+participant "useDocks.ts" as Hook
+participant "dockApi.ts" as Api
+participant "DockController.cs" as Controller
+participant "IDockService" as IService
+participant "DockService.cs" as Service
+participant "IDockRepository" as IRepo
+participant "DockRepository.cs" as Repo
+participant "IVesselTypeRepository" as IVTRepo
+participant "VesselTypeRepository.cs" as VTRepo
+participant "IUnitOfWork" as IUoW
+participant "UnitOfWork.cs" as UoW
+participant "ApplicationDbContext.cs" as DbContext
+participant "SQL Server" as DB
+
+-> Browser : User viewing docks list
+activate Browser
+
+Browser -> Page : User clicks "Edit" button on dock row
+activate Page
+
+Page -> Hook : const { updateDock } = useDocks()
+activate Hook
+
+Page -> Api : const dock = await dockApi.getById(id)
+activate Api
+
+Api -> Controller : GET /api/docks/{id}
+activate Controller
+
+Controller -> IService : GetDockByIdAsync(new DockId(id))
+activate IService
+
+Service -> IRepo : GetByIdAsync(dockId)
+activate IRepo
+
+Repo -> DbContext : await _context.Docks\n  .Include(d => d.AllowedVesselTypes)\n  .Include(d => d.DockCharacteristics)\n  .FirstOrDefaultAsync(d => d.Id == dockId)
+activate DbContext
+
+DbContext -> DB : SELECT d.*, dc.*, vt.*\nFROM Docks d\nLEFT JOIN DockCharacteristics dc ON d.Id = dc.DockId\nLEFT JOIN DockVesselTypes dvt ON d.Id = dvt.DockId\nLEFT JOIN VesselTypes vt ON dvt.VesselTypeId = vt.Id\nWHERE d.Id = @id
+activate DB
+DB --> DbContext : Dock data with relationships
+deactivate DB
+
+DbContext --> Repo : Dock entity
+deactivate DbContext
+Repo --> Service : Dock
+deactivate IRepo
+
+Service -> Service : Map to DockResponseDto
+
+Service --> Controller : DockResponseDto
+deactivate IService
+
+Controller --> Api : HTTP 200 OK\n{ id, name, location, allowedVesselTypes: [...], ... }
+deactivate Controller
+
+Api --> Hook : dock
+deactivate Api
+deactivate Hook
+
+Page -> Form : setIsEditDialogOpen(true)\nform.reset(dock)
+activate Form
+
+Form --> Browser : Display edit dialog pre-filled with current data
+deactivate Form
+deactivate Page
+
+== User Updates Dock ==
+
+Browser -> Form : User modifies fields:\n- location: "South Terminal"\n- maxDraft: 13\n- allowedVesselTypeIds: [1, 2, 3, 5]
+activate Form
+
+Browser -> Form : User clicks "Save Changes" button
+
+Form -> Form : const formData = form.getValues()\nconst validation = DockSchema.safeParse(formData)
+
+alt Validation fails
+    Form --> Browser : Display validation errors
+else Validation succeeds
+    Form -> Hook : await updateDock.mutateAsync({ id, data: formData })
+    activate Hook
+    
+    Hook -> Api : dockApi.update(id, dto)
+    activate Api
+    
+    Api -> Api : const url = `${API_BASE_URL}/docks/${id}`\nconst response = await fetch(url, {\n  method: 'PUT',\n  headers: {\n    'Content-Type': 'application/json',\n    'Authorization': `Bearer ${token}`\n  },\n  body: JSON.stringify(dto)\n})
+    
+    Api -> Controller : PUT /api/docks/{id}\nContent-Type: application/json\n{\n  "name": "Dock A1",\n  "location": "South Terminal",\n  "length": 300,\n  "depth": 15,\n  "maxDraft": 13,\n  "allowedVesselTypeIds": [1, 2, 3, 5]\n}
+    activate Controller
+    
+    Controller -> Controller : if (!ModelState.IsValid)\n  return BadRequest(ModelState)
+    
+    alt Model validation fails
+        Controller --> Api : HTTP 400 Bad Request
+        Api --> Hook : Throw ValidationError
+        Hook --> Form : Error
+        Form --> Browser : Display validation errors
+    else Model validation succeeds
+        Controller -> IService : UpdateDockAsync(new DockId(id), dto)
+        activate IService
+        
+        Service -> IRepo : GetByIdAsync(dockId)
+        activate IRepo
+        
+        Repo -> DbContext : await _context.Docks\n  .Include(d => d.AllowedVesselTypes)\n  .Include(d => d.DockCharacteristics)\n  .FirstOrDefaultAsync(d => d.Id == dockId)
+        activate DbContext
+        
+        DbContext -> DB : SELECT d.*, dc.*, vt.*\nFROM Docks d\nLEFT JOIN DockCharacteristics dc ON d.Id = dc.DockId\nLEFT JOIN DockVesselTypes dvt ON d.Id = dvt.DockId\nLEFT JOIN VesselTypes vt ON dvt.VesselTypeId = vt.Id\nWHERE d.Id = @id
+        activate DB
+        
+        alt Dock not found
+            DB --> DbContext : null
+            deactivate DB
+            DbContext --> Repo : null
+            deactivate DbContext
+            Repo --> Service : null
+            deactivate IRepo
+            
+            Service --> Controller : throw new NotFoundException(\n  $"Dock with id {id} not found")
+            deactivate IService
+            
+            Controller --> Api : HTTP 404 Not Found\n{\n  "error": "Dock with id 15 not found"\n}
+            deactivate Controller
+            
+            Api --> Hook : Throw NotFoundError
+            deactivate Api
+            Hook --> Form : Error
+            deactivate Hook
+            Form --> Browser : toast.error("Dock not found")
+        else Dock found
+            DB --> DbContext : Dock entity
+            deactivate DB
+            DbContext --> Repo : Dock
+            deactivate DbContext
+            Repo --> Service : Dock
+            deactivate IRepo
+            
+            Service -> Service : // Map DTO to domain objects\nvar name = new DockName(dto.Name)\nvar location = new Location(dto.Location)\nvar characteristics = new DockCharacteristics(\n  dto.Length,\n  dto.Depth,\n  dto.MaxDraft\n)
+            
+            note right of Service
+              Check if name changed and is unique
+            end note
+            
+            alt Name changed
+                Service -> IRepo : GetByNameAsync(name)
+                activate IRepo
+                Repo -> DbContext : await _context.Docks\n  .FirstOrDefaultAsync(d => \n    d.Name == name && d.Id != dockId)
+                activate DbContext
+                DbContext -> DB : SELECT * FROM Docks\nWHERE Name = @name AND Id != @id
+                activate DB
+                
+                alt Another dock with same name exists
+                    DB --> DbContext : Dock entity
+                    deactivate DB
+                    DbContext --> Repo : Dock
+                    deactivate DbContext
+                    Repo --> Service : Dock
+                    deactivate IRepo
+                    
+                    Service --> Controller : throw new BusinessRuleValidationException(\n  "Another dock with this name already exists")
+                    deactivate IService
+                    
+                    Controller --> Api : HTTP 409 Conflict\n{\n  "error": "Another dock with this name already exists"\n}
+                    deactivate Controller
+                    
+                    Api --> Hook : Throw ConflictError
+                    deactivate Api
+                    Hook --> Form : Error
+                    deactivate Hook
+                    Form --> Browser : toast.error("Dock name already exists")
+                else Name is unique
+                    DB --> DbContext : null
+                    deactivate DB
+                    DbContext --> Repo : null
+                    deactivate DbContext
+                    Repo --> Service : null
+                    deactivate IRepo
+                end
+            end
+            
+            Service -> Service : // Validate vessel type IDs
+            
+            Service -> IVTRepo : GetByIdsAsync(dto.AllowedVesselTypeIds)
+            activate IVTRepo
+            
+            VTRepo -> DbContext : await _context.VesselTypes\n  .Where(vt => allowedIds.Contains(vt.Id))\n  .ToListAsync()
+            activate DbContext
+            
+            DbContext -> DB : SELECT * FROM VesselTypes\nWHERE Id IN (1, 2, 3, 5)
+            activate DB
+            
+            alt Invalid vessel type IDs
+                DB --> DbContext : Partial list
+                deactivate DB
+                DbContext --> VTRepo : List<VesselType>
+                deactivate DbContext
+                VTRepo --> Service : List<VesselType>
+                deactivate IVTRepo
+                
+                Service -> Service : if (vesselTypes.Count != dto.AllowedVesselTypeIds.Count)\n  throw ValidationException
+                
+                Service --> Controller : throw new BusinessRuleValidationException(\n  "One or more vessel type IDs are invalid")
+                deactivate IService
+                
+                Controller --> Api : HTTP 400 Bad Request
+                deactivate Controller
+                
+                Api --> Hook : Throw ValidationError
+                deactivate Api
+                Hook --> Form : Error
+                deactivate Hook
+                Form --> Browser : toast.error("Invalid vessel type selected")
+            else All vessel type IDs are valid
+                DB --> DbContext : List with all vessel types
+                deactivate DB
+                DbContext --> VTRepo : List<VesselType>
+                deactivate DbContext
+                VTRepo --> Service : List<VesselType>
+                deactivate IVTRepo
+                
+                Service -> Service : // Update entity\ndock.UpdateDetails(\n  name,\n  location,\n  characteristics\n)\n\ndock.UpdateAllowedVesselTypes(vesselTypes)
+                
+                note right of Service
+                  Domain methods enforce:
+                  - Valid name and location
+                  - Positive characteristics
+                  - MaxDraft <= Depth
+                  - At least one vessel type
+                  - Updated timestamp
+                end note
+                
+                Service -> IRepo : UpdateAsync(dock)
+                activate IRepo
+                
+                Repo -> DbContext : _context.Docks.Update(dock)
+                activate DbContext
+                DbContext -> DbContext : ChangeTracker tracks entity\nState: Modified
+                DbContext --> Repo : EntityEntry<Dock>
+                deactivate DbContext
+                deactivate IRepo
+                
+                Service -> IUoW : await _unitOfWork.CommitAsync()
+                activate IUoW
+                
+                UoW -> DbContext : await _context.SaveChangesAsync()
+                activate DbContext
+                
+                DbContext -> DB : BEGIN TRANSACTION\n\nUPDATE Docks\nSET Name = @name,\n    Location = @location,\n    UpdatedAt = @updatedAt\nWHERE Id = @id\n\nUPDATE DockCharacteristics\nSET Length = @length,\n    Depth = @depth,\n    MaxDraft = @maxDraft\nWHERE DockId = @id\n\nDELETE FROM DockVesselTypes\nWHERE DockId = @id\n\nINSERT INTO DockVesselTypes (DockId, VesselTypeId)\nVALUES (@dockId, 1), (@dockId, 2), (@dockId, 3), (@dockId, 5)\n\nCOMMIT TRANSACTION
+                activate DB
+                DB --> DbContext : Multiple rows affected
+                deactivate DB
+                
+                DbContext --> UoW : Success
+                deactivate DbContext
+                deactivate IUoW
+                
+                Service -> Service : // Map to DTO\nvar responseDto = new DockResponseDto {\n  Id = dock.Id.Value,\n  Name = dock.Name.Value,\n  Location = dock.Location.Value,\n  Length = dock.Characteristics.Length,\n  Depth = dock.Characteristics.Depth,\n  MaxDraft = dock.Characteristics.MaxDraft,\n  AllowedVesselTypes = dock.AllowedVesselTypes\n    .Select(vt => new VesselTypeDto {\n      Id = vt.Id.Value,\n      Name = vt.Name.Value\n    }).ToList(),\n  UpdatedAt = dock.UpdatedAt\n}
+                
+                Service --> Controller : DockResponseDto
+                deactivate IService
+                
+                Controller --> Api : HTTP 200 OK\n{\n  "id": 15,\n  "name": "Dock A1",\n  "location": "South Terminal",\n  "maxDraft": 13,\n  "allowedVesselTypes": [\n    { "id": 1, "name": "Container Ship" },\n    { "id": 2, "name": "Oil Tanker" },\n    { "id": 3, "name": "Bulk Carrier" },\n    { "id": 5, "name": "Tanker" }\n  ],\n  ...\n}
+                deactivate Controller
+                
+                Api --> Hook : DockResponseDto
+                deactivate Api
+                
+                Hook -> Hook : queryClient.invalidateQueries(['docks'])\nqueryClient.invalidateQueries(['dock', id])
+                
+                Hook --> Form : Success
+                deactivate Hook
+                
+                Form -> Form : form.reset()\nsetIsEditDialogOpen(false)
+                
+                Form -> Form : toast.success("Dock updated successfully")
+                
+                Form --> Browser : Close dialog and show success message
+                deactivate Form
+                
+                Browser -> Page : Dialog closed, list automatically refreshes
+                activate Page
+                Page --> Browser : Display updated docks list
+                deactivate Page
+            end
+        end
+    end
+end
+
+deactivate Browser
+
+@enduml
+

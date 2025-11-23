@@ -1,0 +1,71 @@
+@startuml
+skinparam folder {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+folder "frontend/src" {
+    folder "presentation/" {
+        folder "pages/" {
+            folder "ProtectedPages" as ProtectedPagesFolder
+            folder "UnauthorizedPage.tsx"
+        }
+        folder "hooks/auth/" {
+            folder "useAuth.ts"
+        }
+        folder "guards/" {
+            folder "RoleBasedGuard.tsx"
+        }
+    }
+    folder "application/auth/" {
+        folder "use-cases/" {
+            folder "LoginWithGoogle.ts"
+        }
+    }
+    folder "infrastructure/auth/" {
+        folder "api/" {
+            folder "AuthApiRepository.ts"
+        }
+        folder "di/" {
+            folder "authContainer.ts"
+        }
+    }
+    folder "domain/auth/" {
+        folder "entities/" {
+            folder "User.ts"
+            folder "Role.ts"
+        }
+        folder "repositories/" {
+            folder "IAuthRepository.ts"
+        }
+    }
+    folder "infrastructure/" {
+        folder "api.ts" as AxiosClient
+    }
+    folder "utils/" {
+        folder "tokenStorage.ts"
+    }
+}
+
+ProtectedPagesFolder ..> RoleBasedGuard.tsx
+RoleBasedGuard.tsx ..> useAuth.ts
+RoleBasedGuard.tsx ..> Role.ts
+RoleBasedGuard.tsx ..> UnauthorizedPage.tsx
+
+useAuth.ts ..> authContainer.ts
+useAuth.ts ..> tokenStorage.ts
+useAuth.ts ..> User.ts
+
+authContainer.ts ..> LoginWithGoogle.ts
+authContainer.ts ..> AuthApiRepository.ts
+
+LoginWithGoogle.ts ..> IAuthRepository.ts
+LoginWithGoogle.ts ..> User.ts
+
+AuthApiRepository.ts ..|> IAuthRepository.ts
+AuthApiRepository.ts ..> AxiosClient
+AuthApiRepository.ts ..> User.ts
+
+User.ts ..> Role.ts
+
+@enduml

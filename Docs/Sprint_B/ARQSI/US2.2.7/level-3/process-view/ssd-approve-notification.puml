@@ -1,0 +1,273 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 3 - Process View: Approve Vessel Visit Notification (US2.2.7)
+
+actor "Port Authority Officer" as User
+participant ":NotificationsPage" as Page
+participant ":NotificationReviewDialog" as Dialog
+participant ":useNotifications" as Hook
+participant ":notificationApi" as ApiRepo
+participant ":VesselVisitNotificationController" as Controller
+participant ":VesselVisitNotificationService" as Service
+participant ":VesselVisitNotificationRepository" as NotifRepo
+participant ":DockRepository" as DockRepo
+participant ":DecisionLogRepository" as LogRepo
+participant ":ApplicationDbContext" as DbContext
+participant "SQL Server" as DB
+
+activate User
+
+User -> Page : View pending notifications list
+    activate Page
+
+User -> Page : Click "Review" on notification
+    Page -> Dialog : openReviewDialog(notificationId)
+    activate Dialog
+    
+    Dialog -> Hook : const notification = useNotification(id)
+    activate Hook
+    Hook -> ApiRepo : getById(id)
+    activate ApiRepo
+    ApiRepo -> Controller : GET /api/vessel-visit-notifications/{id}
+    activate Controller
+    Controller -> Service : GetNotificationByIdAsync(id)
+    activate Service
+    Service -> NotifRepo : GetByIdAsync(id)
+    activate NotifRepo
+    NotifRepo -> DbContext : VesselVisitNotifications\n.Include(n => n.VesselRecord)\n.Include(n => n.ShippingAgent)\n.Include(n => n.AssignedDock)\n.FirstOrDefaultAsync(n => n.Id == id)
+    activate DbContext
+    DbContext -> DB : SELECT with joins
+    activate DB
+    DB --> DbContext : Notification data
+    deactivate DB
+    DbContext --> NotifRepo : Notification entity
+    deactivate DbContext
+    NotifRepo --> Service : Notification
+    deactivate NotifRepo
+    Service -> Service : Map to NotificationResponseDto
+    Service --> Controller : NotificationResponseDto
+    deactivate Service
+    Controller --> ApiRepo : 200 OK { notification }
+    deactivate Controller
+    ApiRepo --> Hook : Notification
+    deactivate ApiRepo
+    Hook --> Dialog : Notification data
+    deactivate Hook
+    
+    Dialog -> Hook : const { availableDocks } = useDocks({ vesselTypeId, eta, etd })
+    activate Hook
+    note right of Hook
+      Fetch docks compatible with vessel type
+      and available during ETA-ETD period
+    end note
+    Hook --> Dialog : Available docks list
+    deactivate Hook
+    
+    Dialog --> User : Display review form with:\n- Notification details\n- Dock selector (available docks)\n- Notes field\n- Approve/Reject buttons
+    deactivate Dialog
+    deactivate Page
+
+User -> Dialog : Select dock: "Dock A1"\nAdd notes: "Standard berthing"\nClick "Approve" button
+    activate Dialog
+    
+    Dialog -> Dialog : Validate:\n- Dock selected\n- User has authorization
+
+alt Validation fails
+    Dialog --> User : Display validation error
+else Validation succeeds
+    Dialog -> Hook : await approveNotification.mutateAsync({\n  id,\n  dockId,\n  notes\n})
+    activate Hook
+    
+    Hook -> ApiRepo : approve(id, { dockId, notes })
+    activate ApiRepo
+    
+    ApiRepo -> Controller : POST /api/vessel-visit-notifications/{id}/approve
+    activate Controller
+    
+    ref over Controller : \t\tlevel 4
+    
+    Controller -> Controller : Validate ApproveNotificationDto
+    
+    Controller -> Service : ApproveNotificationAsync(id, dto, officerId)
+    activate Service
+    
+    Service -> NotifRepo : GetByIdAsync(id)
+    activate NotifRepo
+    NotifRepo -> DbContext : VesselVisitNotifications\n.Include(n => n.VesselRecord)\n.FirstOrDefaultAsync(n => n.Id == id)
+    activate DbContext
+    DbContext -> DB : SELECT notification
+    activate DB
+    
+    alt Notification not found
+        DB --> DbContext : null
+        deactivate DB
+        DbContext --> NotifRepo : null
+        deactivate DbContext
+        NotifRepo --> Service : null
+        deactivate NotifRepo
+        Service --> Controller : NotFoundException
+        deactivate Service
+        Controller --> ApiRepo : 404 Not Found
+        deactivate Controller
+        ApiRepo --> Hook : Error
+        Hook --> Dialog : Error
+        Dialog --> User : Display error message
+    else Notification found but not Pending
+        DB --> DbContext : Notification with status != Pending
+        deactivate DB
+        DbContext --> NotifRepo : Notification
+        deactivate DbContext
+        NotifRepo --> Service : Notification
+        deactivate NotifRepo
+        Service -> Service : if (notification.Status != NotificationStatus.Pending)\n  throw BusinessRuleViolationException
+        Service --> Controller : BusinessRuleViolationException
+        deactivate Service
+        Controller --> ApiRepo : 400 Bad Request
+        deactivate Controller
+        ApiRepo --> Hook : Error
+        Hook --> Dialog : Error
+        Dialog --> User : Display error: "Only pending notifications can be approved"
+    else Notification is Pending
+        DB --> DbContext : Notification (Pending)
+        deactivate DB
+        DbContext --> NotifRepo : Notification
+        deactivate DbContext
+        NotifRepo --> Service : Notification
+        deactivate NotifRepo
+        
+        Service -> Service : Validate dock assignment
+        
+        Service -> DockRepo : GetByIdAsync(dockId)
+        activate DockRepo
+        DockRepo -> DbContext : Docks\n.Include(d => d.AllowedVesselTypes)\n.FirstOrDefaultAsync(d => d.Id == dockId)
+        activate DbContext
+        DbContext -> DB : SELECT dock with vessel types
+        activate DB
+        DB --> DbContext : Dock entity
+        deactivate DB
+        DbContext --> DockRepo : Dock
+        deactivate DbContext
+        DockRepo --> Service : Dock
+        deactivate DockRepo
+        
+        alt Dock not found
+            Service --> Controller : NotFoundException
+            deactivate Service
+            Controller --> ApiRepo : 404 Not Found
+            deactivate Controller
+            ApiRepo --> Hook : Error
+            Hook --> Dialog : Error
+            Dialog --> User : Display error: "Selected dock not found"
+        else Vessel type not compatible with dock
+            Service -> Service : if (!dock.AllowedVesselTypes\n  .Any(vt => vt.Id == notification.VesselRecord.VesselTypeId))\n  throw BusinessRuleViolationException
+            Service --> Controller : BusinessRuleViolationException
+            deactivate Service
+            Controller --> ApiRepo : 400 Bad Request
+            deactivate Controller
+            ApiRepo --> Hook : Error
+            Hook --> Dialog : Error
+            Dialog --> User : Display error: "Vessel type incompatible with selected dock"
+        else Check dock availability
+            Service -> DockRepo : CheckAvailabilityAsync(\n  dockId,\n  notification.EstimatedArrivalTime,\n  notification.EstimatedDepartureTime)
+            activate DockRepo
+            DockRepo -> DbContext : VesselVisitNotifications\n.Where(n => n.AssignedDockId == dockId\n  && n.Status == Approved\n  && date ranges overlap)\n.AnyAsync()
+            activate DbContext
+            DbContext -> DB : SELECT COUNT(*)\nFROM VesselVisitNotifications\nWHERE AssignedDockId = @dockId\n  AND Status = 'Approved'\n  AND (\n    (EstimatedArrivalTime <= @eta AND EstimatedDepartureTime >= @eta)\n    OR (EstimatedArrivalTime <= @etd AND EstimatedDepartureTime >= @etd)\n  )
+            activate DB
+            
+            alt Dock has conflict
+                DB --> DbContext : true (conflict exists)
+                deactivate DB
+                DbContext --> DockRepo : true
+                deactivate DbContext
+                DockRepo --> Service : false (not available)
+                deactivate DockRepo
+                Service --> Controller : ConflictException
+                deactivate Service
+                Controller --> ApiRepo : 409 Conflict
+                deactivate Controller
+                ApiRepo --> Hook : Error
+                Hook --> Dialog : Error
+                Dialog --> User : Display error: "Dock unavailable during requested period"
+            else Dock is available
+                DB --> DbContext : false (no conflict)
+                deactivate DB
+                DbContext --> DockRepo : false
+                deactivate DbContext
+                DockRepo --> Service : true (available)
+                deactivate DockRepo
+                
+                Service -> Service : // Approve notification\nnotification.Approve(officerId, dockId, notes)
+                
+                note right of Service
+                  Domain method updates:
+                  - Status to Approved
+                  - AssignedDockId
+                  - ApprovalNotes
+                  - ApprovedAt timestamp
+                  - ApprovedBy officer ID
+                end note
+                
+                Service -> NotifRepo : UpdateAsync(notification)
+                activate NotifRepo
+                NotifRepo -> DbContext : Update(notification)
+                activate DbContext
+                deactivate DbContext
+                deactivate NotifRepo
+                
+                Service -> Service : // Create decision log\nvar decisionLog = new DecisionLog(\n  DecisionLogId.Create(),\n  notification.Id,\n  officerId,\n  DecisionOutcome.Approved,\n  DateTime.UtcNow,\n  notes)
+                
+                Service -> LogRepo : AddAsync(decisionLog)
+                activate LogRepo
+                LogRepo -> DbContext : DecisionLogs.AddAsync(decisionLog)
+                activate DbContext
+                deactivate DbContext
+                deactivate LogRepo
+                
+                Service -> Service : await unitOfWork.CommitAsync()
+                
+                Service -> Service : Map to NotificationResponseDto
+                
+                Service --> Controller : NotificationResponseDto
+                deactivate Service
+                
+                Controller --> ApiRepo : 200 OK\n{ approvedNotification }
+                deactivate Controller
+                
+                ApiRepo --> Hook : Success
+                deactivate ApiRepo
+                
+                Hook -> Hook : queryClient.invalidateQueries(['notifications'])\nqueryClient.invalidateQueries(['notification', id])
+                
+                Hook --> Dialog : Success
+                deactivate Hook
+                
+                Dialog -> Dialog : closeDialog()
+                Dialog -> Page : refreshNotificationsList()
+                activate Page
+                deactivate Page
+                
+                Dialog --> User : Display success toast\n"Notification approved and dock assigned"
+            end
+        end
+    end
+end
+
+deactivate Dialog
+deactivate User
+
+note right of Service
+  Approval business rules:
+  - Notification must be Pending
+  - Dock must exist
+  - Vessel type must be compatible
+  - Dock must be available
+  - Decision must be logged
+  - Officer must be authorized
+end note
+
+@enduml
+

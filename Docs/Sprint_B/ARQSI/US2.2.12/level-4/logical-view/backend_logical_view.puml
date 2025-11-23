@@ -1,0 +1,78 @@
+@startuml
+
+skinparam component {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+() "HTTP/REST API" as RestAPI #00ddffff
+
+component "<<component>>\n<<C4 Container>>\nResource Backend" as ResourceBackend {
+    folder "WebApi Layer (Frameworks & Drivers)" #0fffffff {
+        component "<<component>>\nResourceController" as ResourceController #00c8ffff
+    }
+    folder "Application Layer (Use Cases)" #ff134eff {
+        component "<<component>>\nIResourceService (Interface)" as IResourceService #00c8ffff
+        component "<<component>>\nResourceService" as ResourceService #00c8ffff
+        component "<<component>>\nResourceDto" as ResourceDto #00c8ffff
+        component "<<component>>\nCreateResourceDto" as CreateResourceDto #00c8ffff
+        component "<<component>>\nUpdateResourceDto" as UpdateResourceDto #00c8ffff
+    }
+    folder "Domain Layer (Entities)" #ffc70fff {
+        component "<<component>>\nResource (Aggregate Root)" as Resource #00c8ffff
+        component "<<component>>\nResourceId (Value Object)" as ResourceId #00c8ffff
+        component "<<component>>\nResourceCode (Value Object)" as ResourceCode #00c8ffff
+        component "<<component>>\nResourceStatus (Enum)" as ResourceStatus #00c8ffff
+        component "<<component>>\nResourceKind (Enum)" as ResourceKind #00c8ffff
+        component "<<component>>\nOperationalCapacity (Interface)" as OperationalCapacity #00c8ffff
+        component "<<component>>\nCraneCapacity (Value Object)" as CraneCapacity #00c8ffff
+        component "<<component>>\nTruckCapacity (Value Object)" as TruckCapacity #00c8ffff
+        component "<<component>>\nGenericCapacity (Value Object)" as GenericCapacity #00c8ffff
+        component "<<component>>\nSetupTime (Value Object)" as SetupTime #00c8ffff
+        component "<<component>>\nIResourceRepository (Interface)" as IResourceRepository #00c8ffff
+    }
+    folder "Infrastructure Layer (Interface Adapters)" #0fffafff {
+        component "<<component>>\nResourceRepository" as ResourceRepository #00c8ffff
+        component "<<component>>\nResourceConfiguration (EF)" as ResourceConfiguration #00c8ffff
+        component "<<component>>\nApplicationDbContext" as ApplicationDbContext #00c8ffff
+    }
+    folder "Database (Frameworks & Drivers)" #0fffffff {
+        component "<<component>>\nMicrosoft SQL Server" as SQLServer #00c8ffff
+    }
+}
+
+RestAPI -- ResourceController
+
+ResourceController --> IResourceService : uses
+ResourceController --> ResourceDto : returns
+ResourceController --> CreateResourceDto : receives
+ResourceController --> UpdateResourceDto : receives
+
+ResourceService ..|> IResourceService : implements
+ResourceService --> IResourceRepository : uses
+ResourceService --> Resource : manages
+ResourceService --> ResourceDto : maps to
+ResourceService --> CreateResourceDto : maps from
+ResourceService --> UpdateResourceDto : maps from
+
+ResourceRepository ..|> IResourceRepository : implements
+ResourceRepository --> ApplicationDbContext : uses
+ResourceRepository --> Resource : persists
+ResourceRepository --> ResourceId : uses
+ResourceRepository --> ResourceCode : uses
+
+ApplicationDbContext --> ResourceConfiguration : uses
+ApplicationDbContext --> SQLServer : connects to
+
+Resource --> ResourceId : has
+Resource --> ResourceCode : has
+Resource --> ResourceStatus : has
+Resource --> ResourceKind : has
+Resource --> OperationalCapacity : has
+Resource --> SetupTime : has
+
+CraneCapacity ..|> OperationalCapacity : implements
+TruckCapacity ..|> OperationalCapacity : implements
+GenericCapacity ..|> OperationalCapacity : implements
+
+@enduml

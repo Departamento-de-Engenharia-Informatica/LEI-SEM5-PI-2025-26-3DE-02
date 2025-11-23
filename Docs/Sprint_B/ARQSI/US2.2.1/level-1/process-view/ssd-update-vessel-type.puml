@@ -1,0 +1,36 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 1 - Process View: Update Vessel Type (US2.2.1)
+
+actor "Port Authority Officer" as User
+participant "Port Management\nSystem" as System
+participant "Database" as DB
+
+User -> System : Request to update vessel type\n(Id, updated data)
+activate System
+
+System -> System : Validate input data
+
+System -> DB : Retrieve vessel type by ID
+activate DB
+DB --> System : Vessel type data
+deactivate DB
+
+alt Vessel type not found
+    System --> User : Error: Vessel type not found
+else Vessel type found
+    System -> DB : Update vessel type
+    activate DB
+    DB --> System : Success
+    deactivate DB
+
+    System --> User : Vessel type updated successfully
+end
+
+deactivate System
+
+@enduml
+

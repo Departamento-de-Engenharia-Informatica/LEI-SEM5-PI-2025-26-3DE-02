@@ -1,0 +1,36 @@
+﻿@startuml
+@enduml
+
+deactivate System
+
+end
+    System --> User : Dock registered successfully
+
+    deactivate DB
+    DB --> System : Success
+    activate DB
+    System -> DB : Store dock record
+else Dock does not exist
+    System --> User : Error: Dock already exists
+alt Dock with same name already exists
+
+deactivate DB
+DB --> System : Dock status
+activate DB
+System -> DB : Check if dock with name exists
+
+System -> System : Validate input data
+
+activate System
+User -> System : Request to register dock\n(Name, Location, Physical Characteristics,\nAllowed Vessel Types)
+
+participant "Database" as DB
+participant "Port Management\nSystem" as System
+actor "Port Authority Officer" as User
+
+title Level 1 - Process View: Register Dock (US2.2.3)
+
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam monochrome true
+

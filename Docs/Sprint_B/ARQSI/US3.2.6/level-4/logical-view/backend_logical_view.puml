@@ -1,0 +1,89 @@
+@startuml
+
+skinparam component {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+() "HTTP/REST API" as RestAPI #00ddffff
+
+component "<<component>>\n<<C4 Container>>\nActivation Backend" as ActivationBackend {
+    folder "WebApi Layer (Frameworks & Drivers)" #0fffffff {
+        component "<<component>>\nAuthController" as AuthController #00c8ffff
+    }
+    folder "Application Layer (Use Cases)" #ff134eff {
+        component "<<component>>\nIAuthenticationService (Interface)" as IAuthenticationService #00c8ffff
+        component "<<component>>\nAuthenticationService" as AuthenticationService #00c8ffff
+        component "<<component>>\nIEmailService (Interface)" as IEmailService #00c8ffff
+        component "<<component>>\nEmailService" as EmailService #00c8ffff
+        component "<<component>>\nActivateUserDto" as ActivateUserDto #00c8ffff
+        component "<<component>>\nAuthResponseDto" as AuthResponseDto #00c8ffff
+    }
+    folder "Domain Layer (Entities)" #ffc70fff {
+        component "<<component>>\nUser (Aggregate Root)" as User #00c8ffff
+        component "<<component>>\nUserId (Value Object)" as UserId #00c8ffff
+        component "<<component>>\nActivationToken (Aggregate Root)" as ActivationToken #00c8ffff
+        component "<<component>>\nActivationTokenId (Value Object)" as ActivationTokenId #00c8ffff
+        component "<<component>>\nIUserRepository (Interface)" as IUserRepository #00c8ffff
+        component "<<component>>\nIActivationTokenRepository (Interface)" as IActivationTokenRepository #00c8ffff
+        component "<<component>>\nUnauthorizedException" as UnauthorizedException #00c8ffff
+    }
+    folder "Infrastructure Layer (Interface Adapters)" #0fffafff {
+        component "<<component>>\nUserRepository" as UserRepository #00c8ffff
+        component "<<component>>\nUserConfiguration (EF)" as UserConfiguration #00c8ffff
+        component "<<component>>\nActivationTokenRepository" as ActivationTokenRepository #00c8ffff
+        component "<<component>>\nActivationTokenConfiguration (EF)" as ActivationTokenConfiguration #00c8ffff
+        component "<<component>>\nApplicationDbContext" as ApplicationDbContext #00c8ffff
+        component "<<component>>\nSMTP Client" as SMTPClient #00c8ffff
+    }
+    folder "Database (Frameworks & Drivers)" #0fffffff {
+        component "<<component>>\nMicrosoft SQL Server" as SQLServer #00c8ffff
+    }
+}
+
+interface "External IAM Provider (Google)" as GoogleIAM
+interface "Email Service Provider" as EmailProvider
+
+RestAPI -- AuthController
+
+AuthController --> IAuthenticationService : uses
+AuthController --> ActivateUserDto : receives
+AuthController --> AuthResponseDto : returns
+
+AuthenticationService ..|> IAuthenticationService : implements
+AuthenticationService --> IUserRepository : uses
+AuthenticationService --> IActivationTokenRepository : uses
+AuthenticationService --> IEmailService : uses
+AuthenticationService --> User : activates
+AuthenticationService --> ActivationToken : validates/creates
+AuthenticationService --> UnauthorizedException : throws
+AuthenticationService --> ActivateUserDto : maps from
+AuthenticationService --> AuthResponseDto : maps to
+
+EmailService ..|> IEmailService : implements
+EmailService --> SMTPClient : uses
+
+UserRepository ..|> IUserRepository : implements
+UserRepository --> ApplicationDbContext : uses
+UserRepository --> User : persists
+UserRepository --> UserId : uses
+
+ActivationTokenRepository ..|> IActivationTokenRepository : implements
+ActivationTokenRepository --> ApplicationDbContext : uses
+ActivationTokenRepository --> ActivationToken : persists
+ActivationTokenRepository --> ActivationTokenId : uses
+
+ApplicationDbContext --> UserConfiguration : uses
+ApplicationDbContext --> ActivationTokenConfiguration : uses
+ApplicationDbContext --> SQLServer : connects to
+
+ActivationToken --> ActivationTokenId : has
+ActivationToken --> UserId : references
+
+User --> UserId : has
+
+SMTPClient --> EmailProvider : sends email
+
+ActivationBackend -(0- GoogleIAM : validates provider
+
+@enduml

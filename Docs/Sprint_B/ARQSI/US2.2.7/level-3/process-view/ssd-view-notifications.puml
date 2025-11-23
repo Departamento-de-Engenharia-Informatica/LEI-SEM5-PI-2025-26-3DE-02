@@ -1,0 +1,233 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 3 - Process View: View Pending Notifications with Filters (US2.2.7)
+
+actor "Port Authority Officer" as User
+participant ":NotificationsPage" as Page
+participant ":NotificationFilters" as Filters
+participant ":DataTable" as Table
+participant ":useNotifications" as Hook
+participant ":notificationApi" as ApiRepo
+participant ":VesselVisitNotificationController" as Controller
+participant ":VesselVisitNotificationService" as Service
+participant ":VesselVisitNotificationRepository" as Repository
+participant ":ApplicationDbContext" as DbContext
+participant "SQL Server" as DB
+
+activate User
+
+== Initial Load ==
+
+User -> Page : Navigate to /officer/vessel-visit-notifications
+    activate Page
+    Page -> Hook : const { notifications, isLoading } = useNotifications({ status: 'Pending' })
+    activate Hook
+    Hook -> ApiRepo : getAll({ status: 'Pending' })
+    activate ApiRepo
+    ApiRepo -> Controller : GET /api/vessel-visit-notifications\n?status=Pending&sortBy=submittedAt&order=asc
+    activate Controller
+    Controller -> Service : GetNotificationsAsync(criteria)
+    activate Service
+    Service -> Repository : SearchAsync(criteria)
+    activate Repository
+    Repository -> DbContext : VesselVisitNotifications\n.Include(n => n.VesselRecord)\n  .ThenInclude(v => v.VesselType)\n.Include(n => n.ShippingAgent)\n.Include(n => n.AssignedDock)\n.Where(n => n.Status == NotificationStatus.Pending)\n.OrderBy(n => n.SubmittedAt)\n.ToListAsync()
+    activate DbContext
+    DbContext -> DB : SELECT n.*, v.*, vt.*, sa.*, d.*\nFROM VesselVisitNotifications n\nJOIN VesselRecords v ON n.VesselRecordId = v.Id\nJOIN VesselTypes vt ON v.VesselTypeId = vt.Id\nJOIN ShippingAgents sa ON n.ShippingAgentId = sa.Id\nLEFT JOIN Docks d ON n.AssignedDockId = d.Id\nWHERE n.Status = 'Pending'\nORDER BY n.SubmittedAt ASC
+    activate DB
+    DB --> DbContext : Pending notifications
+    deactivate DB
+    DbContext --> Repository : List<VesselVisitNotification>
+    deactivate DbContext
+    Repository --> Service : List<VesselVisitNotification>
+    deactivate Repository
+    Service -> Service : Map to List<NotificationListDto>
+    Service --> Controller : List<NotificationListDto>
+    deactivate Service
+    Controller --> ApiRepo : 200 OK\n[{ id, vessel, agent, eta, etd, status, ... }]
+    deactivate Controller
+    ApiRepo --> Hook : Notifications list
+    deactivate ApiRepo
+    Hook --> Page : { notifications, isLoading: false }
+    deactivate Hook
+    Page -> Table : setData(notifications)
+    activate Table
+    Page -> Filters : renderFilters({ status: 'Pending' })
+    activate Filters
+    Filters --> Page : Filter controls
+    deactivate Filters
+    Table --> User : Display pending notifications table
+    deactivate Table
+    deactivate Page
+
+== Filter by Status ==
+
+User -> Filters : Change status filter to "Approved"
+    activate Filters
+    Filters -> Hook : searchNotifications({ status: 'Approved' })
+    activate Hook
+    Hook -> ApiRepo : getAll({ status: 'Approved' })
+    activate ApiRepo
+    ApiRepo -> Controller : GET /api/vessel-visit-notifications?status=Approved
+    activate Controller
+    Controller -> Service : GetNotificationsAsync({ Status = Approved })
+    activate Service
+    Service -> Repository : SearchAsync(criteria)
+    activate Repository
+    Repository -> DbContext : Query with WHERE Status = 'Approved'
+    activate DbContext
+    DbContext -> DB : SELECT with approved filter
+    activate DB
+    DB --> DbContext : Approved notifications
+    deactivate DB
+    DbContext --> Repository : List<VesselVisitNotification>
+    deactivate DbContext
+    Repository --> Service : List<VesselVisitNotification>
+    deactivate Repository
+    Service --> Controller : List<NotificationListDto>
+    deactivate Service
+    Controller --> ApiRepo : 200 OK
+    deactivate Controller
+    ApiRepo --> Hook : Filtered notifications
+    deactivate ApiRepo
+    Hook --> Filters : Success
+    deactivate Hook
+    Filters -> Table : updateData(approvedNotifications)
+    activate Table
+    Table --> User : Display approved notifications
+    deactivate Table
+    deactivate Filters
+
+== Filter by Date Range ==
+
+User -> Filters : Select ETA date range:\nFrom: 2025-11-20, To: 2025-11-30
+    activate Filters
+    Filters -> Hook : searchNotifications({\n  status: 'Pending',\n  etaFrom: '2025-11-20',\n  etaTo: '2025-11-30'\n})
+    activate Hook
+    Hook -> ApiRepo : getAll(filters)
+    activate ApiRepo
+    ApiRepo -> Controller : GET /api/vessel-visit-notifications\n?status=Pending&etaFrom=2025-11-20&etaTo=2025-11-30
+    activate Controller
+    Controller -> Service : GetNotificationsAsync(criteria)
+    activate Service
+    Service -> Repository : SearchAsync(criteria)
+    activate Repository
+    Repository -> DbContext : VesselVisitNotifications\n.Where(n => n.Status == Pending\n  && n.EstimatedArrivalTime >= etaFrom\n  && n.EstimatedArrivalTime <= etaTo)
+    activate DbContext
+    DbContext -> DB : SELECT with date range filter
+    activate DB
+    DB --> DbContext : Filtered notifications
+    deactivate DB
+    DbContext --> Repository : List<VesselVisitNotification>
+    deactivate DbContext
+    Repository --> Service : List<VesselVisitNotification>
+    deactivate Repository
+    Service --> Controller : List<NotificationListDto>
+    deactivate Service
+    Controller --> ApiRepo : 200 OK
+    deactivate Controller
+    ApiRepo --> Hook : Filtered notifications
+    deactivate ApiRepo
+    Hook --> Filters : Success
+    deactivate Hook
+    Filters -> Table : updateData(filteredNotifications)
+    activate Table
+    Table --> User : Display notifications within date range
+    deactivate Table
+    deactivate Filters
+
+== Search by Vessel Name ==
+
+User -> Filters : Enter vessel name: "MSC"
+    activate Filters
+    Filters -> Filters : Debounce input (300ms)
+    Filters -> Hook : searchNotifications({\n  status: 'Pending',\n  vesselName: 'MSC'\n})
+    activate Hook
+    Hook -> ApiRepo : getAll(filters)
+    activate ApiRepo
+    ApiRepo -> Controller : GET /api/vessel-visit-notifications\n?status=Pending&vesselName=MSC
+    activate Controller
+    Controller -> Service : GetNotificationsAsync(criteria)
+    activate Service
+    Service -> Repository : SearchAsync(criteria)
+    activate Repository
+    Repository -> DbContext : VesselVisitNotifications\n.Include(n => n.VesselRecord)\n.Where(n => n.Status == Pending\n  && EF.Functions.Like(n.VesselRecord.Name, "%MSC%"))
+    activate DbContext
+    DbContext -> DB : SELECT n.*, v.*\nFROM VesselVisitNotifications n\nJOIN VesselRecords v ON n.VesselRecordId = v.Id\nWHERE n.Status = 'Pending'\n  AND v.Name LIKE '%MSC%'
+    activate DB
+    DB --> DbContext : Matching notifications
+    deactivate DB
+    DbContext --> Repository : List<VesselVisitNotification>
+    deactivate DbContext
+    Repository --> Service : List<VesselVisitNotification>
+    deactivate Repository
+    Service --> Controller : List<NotificationListDto>
+    deactivate Service
+    Controller --> ApiRepo : 200 OK
+    deactivate Controller
+    ApiRepo --> Hook : Filtered notifications
+    deactivate ApiRepo
+    Hook --> Filters : Success
+    deactivate Hook
+    Filters -> Table : updateData(filteredNotifications)
+    activate Table
+    Table --> User : Display MSC vessel notifications
+    deactivate Table
+    deactivate Filters
+
+== View Notification Details ==
+
+User -> Table : Click notification row
+    activate Table
+    Table -> Page : onNotificationClick(notificationId)
+    deactivate Table
+    activate Page
+    Page -> Hook : const notification = useNotification(id)
+    activate Hook
+    Hook -> ApiRepo : getById(id)
+    activate ApiRepo
+    ApiRepo -> Controller : GET /api/vessel-visit-notifications/{id}
+    activate Controller
+    Controller -> Service : GetNotificationByIdAsync(id)
+    activate Service
+    Service -> Repository : GetByIdAsync(id)
+    activate Repository
+    Repository -> DbContext : VesselVisitNotifications\n.Include(n => n.VesselRecord)\n  .ThenInclude(v => v.VesselType)\n.Include(n => n.ShippingAgent)\n.Include(n => n.AssignedDock)\n.Include(n => n.DecisionLogs)\n  .ThenInclude(dl => dl.Officer)\n.FirstOrDefaultAsync(n => n.Id == id)
+    activate DbContext
+    DbContext -> DB : SELECT with all relations including decision history
+    activate DB
+    DB --> DbContext : Complete notification data
+    deactivate DB
+    DbContext --> Repository : VesselVisitNotification
+    deactivate DbContext
+    Repository --> Service : VesselVisitNotification
+    deactivate Repository
+    Service -> Service : Map to NotificationDetailDto with decision history
+    Service --> Controller : NotificationDetailDto
+    deactivate Service
+    Controller --> ApiRepo : 200 OK\n{ full notification with history }
+    deactivate Controller
+    ApiRepo --> Hook : Notification details
+    deactivate ApiRepo
+    Hook --> Page : Notification with audit trail
+    deactivate Hook
+    Page --> User : Display detailed view with:\n- Vessel information\n- Visit details (ETA, ETD, purpose)\n- Assigned dock (if approved)\n- Decision history\n- Action buttons
+    deactivate Page
+
+deactivate User
+
+note right of Repository
+  Filtering capabilities:
+  - By status (Pending/Approved/Rejected)
+  - By ETA date range
+  - By vessel name (partial match)
+  - By shipping agent
+  - Sort by submission date
+  - Eager loading of relationships
+  - Pagination support
+end note
+
+@enduml
+

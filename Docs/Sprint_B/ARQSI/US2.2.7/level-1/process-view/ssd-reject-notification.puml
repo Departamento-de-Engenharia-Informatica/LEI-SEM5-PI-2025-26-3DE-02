@@ -1,0 +1,41 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 1 - Process View: Review and Reject Vessel Visit Notification (US2.2.7)
+
+actor "Port Authority Officer" as User
+participant "Port Management\nSystem" as System
+participant "Database" as DB
+
+User -> System : Request to view pending notifications
+activate System
+
+System -> DB : Query pending notifications
+activate DB
+DB --> System : Pending notifications list
+deactivate DB
+
+System --> User : Display pending notifications
+
+User -> System : Request to reject notification\n(Provide rejection reason)
+activate System
+
+System -> System : Validate rejection reason
+
+alt Rejection reason missing or invalid
+    System --> User : Error: Rejection reason required
+else Valid rejection reason
+    System -> DB : Update notification status to Rejected\nStore rejection reason\nLog decision with timestamp and officer ID
+    activate DB
+    DB --> System : Success
+    deactivate DB
+
+    System --> User : Notification rejected successfully\nShipping agent will be notified
+end
+
+deactivate System
+
+@enduml
+

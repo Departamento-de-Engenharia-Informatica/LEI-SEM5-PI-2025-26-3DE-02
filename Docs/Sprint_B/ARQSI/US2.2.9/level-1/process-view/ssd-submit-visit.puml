@@ -1,0 +1,32 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 1 - Process View: Submit Vessel Visit (US2.2.9)
+
+actor "Shipping Agent\nRepresentative" as Agent
+participant "Port Management\nSystem" as System
+participant "Database" as DB
+
+Agent -> System : Request to submit vessel visit
+activate System
+System -> DB : Load vessel visit
+activate DB
+DB --> System : Visit (Status = InProgress)
+deactivate DB
+System -> System : Check prerequisites\n- Departure after arrival\n- Hazardous cargo => crew info present\n- Max 2 cargo manifests (load/unload)
+
+alt Prerequisites not met
+  System --> Agent : Validation errors
+else Ready to submit
+  System -> DB : Update status to Submitted
+  activate DB
+  DB --> System : Success
+  deactivate DB
+  System --> Agent : Submission confirmed
+end
+
+deactivate System
+
+@enduml

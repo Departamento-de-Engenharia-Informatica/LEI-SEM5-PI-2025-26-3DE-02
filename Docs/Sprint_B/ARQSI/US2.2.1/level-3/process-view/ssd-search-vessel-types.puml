@@ -1,0 +1,125 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 3 - Process View: Search Vessel Types (US2.2.1)
+
+actor "System User" as User
+participant ":VesselTypePage" as Page
+participant ":DataTable" as Table
+participant ":VesselTypeApiRepository" as ApiRepo
+participant ":VesselTypeController" as Controller
+participant ":VesselTypeService" as Service
+participant ":VesselTypeRepository" as Repository
+participant ":ApplicationDbContext" as DbContext
+participant "SQL Server" as DB
+
+activate User
+
+== Initial Load ==
+
+User -> Page : Navigate to /officer/vessel-types
+    activate Page
+    Page -> ApiRepo : getVesselTypes()
+    activate ApiRepo
+    ApiRepo -> Controller : GET /api/vessel-types
+    activate Controller
+    Controller -> Service : GetVesselTypesAsync()
+    activate Service
+    Service -> Repository : GetAllAsync()
+    activate Repository
+    Repository -> DbContext : VesselTypes.ToListAsync()
+    activate DbContext
+    DbContext -> DB : SELECT * FROM VesselTypes\nORDER BY Name
+    activate DB
+    DB --> DbContext : All vessel types
+    deactivate DB
+    DbContext --> Repository : List<VesselType>
+    deactivate DbContext
+    Repository --> Service : List<VesselType>
+    deactivate Repository
+    Service -> Service : Map to List<VesselTypeResponseDto>
+    Service --> Controller : List<VesselTypeResponseDto>
+    deactivate Service
+    Controller --> ApiRepo : 200 OK [{ vessel types }]
+    deactivate Controller
+    ApiRepo --> Page : Vessel types list
+    deactivate ApiRepo
+    Page -> Table : setData(vesselTypes)
+    activate Table
+    Table --> User : Display vessel types in table
+    deactivate Table
+    deactivate Page
+
+== Search by Keyword ==
+
+User -> Table : Enter search keyword\nin search input
+    activate Table
+    Table -> Table : Debounce input (300ms)
+
+User -> Table : Type "Container"
+    Table -> Table : Filter local data:\nfilter((vt) => \n  vt.name.toLowerCase().includes('container') ||\n  vt.description.toLowerCase().includes('container'))
+    
+    Table -> Table : Update filtered rows
+    Table --> User : Display filtered results
+    deactivate Table
+
+== Alternative: Server-side Search ==
+
+User -> Page : Enter search keyword\n"Cargo"
+    activate Page
+    Page -> Page : Debounce input (300ms)
+    
+    Page -> ApiRepo : searchVesselTypes("Cargo")
+    activate ApiRepo
+    ApiRepo -> Controller : GET /api/vessel-types\n?search=Cargo
+    activate Controller
+    Controller -> Service : SearchVesselTypesAsync("Cargo")
+    activate Service
+    Service -> Repository : SearchAsync("Cargo")
+    activate Repository
+    Repository -> DbContext : VesselTypes\n.Where(vt => \n  EF.Functions.Like(vt.Name, "%Cargo%") ||\n  EF.Functions.Like(vt.Description, "%Cargo%"))\n.ToListAsync()
+    activate DbContext
+    DbContext -> DB : SELECT * FROM VesselTypes\nWHERE Name LIKE '%Cargo%'\n   OR Description LIKE '%Cargo%'\nORDER BY Name
+    activate DB
+    DB --> DbContext : Filtered vessel types
+    deactivate DB
+    DbContext --> Repository : List<VesselType>
+    deactivate DbContext
+    Repository --> Service : List<VesselType>
+    deactivate Repository
+    Service -> Service : Map to List<VesselTypeResponseDto>
+    Service --> Controller : List<VesselTypeResponseDto>
+    deactivate Service
+    Controller --> ApiRepo : 200 OK [{ filtered results }]
+    deactivate Controller
+    ApiRepo --> Page : Filtered vessel types
+    deactivate ApiRepo
+    Page -> Table : setData(filteredVesselTypes)
+    activate Table
+    Table --> User : Display search results
+    deactivate Table
+    deactivate Page
+
+== Clear Search ==
+
+User -> Table : Clear search input
+    activate Table
+    Table -> Table : Reset filter
+    Table --> User : Display all vessel types
+    deactivate Table
+
+deactivate User
+
+note right of Repository
+  Search implementation:
+  - Case-insensitive search
+  - Partial match on name
+  - Partial match on description
+  - Results sorted alphabetically
+  - Can be client-side or server-side
+end note
+
+@enduml
+

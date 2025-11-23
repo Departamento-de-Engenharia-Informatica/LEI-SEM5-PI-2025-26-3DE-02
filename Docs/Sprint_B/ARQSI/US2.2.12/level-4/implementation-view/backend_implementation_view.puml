@@ -1,0 +1,82 @@
+@startuml
+skinparam folder {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+folder "Backend/" {
+    folder "WebApi/" {
+        folder "Controllers/" {
+            folder "ResourceController.cs"
+        }
+    }
+    folder "Application/Resource/" {
+        folder "IResourceService.cs"
+        folder "ResourceService.cs"
+        folder "Dtos/" {
+            folder "ResourceDto.cs"
+            folder "CreateResourceDto.cs"
+            folder "UpdateResourceDto.cs"
+            folder "CapacityDto.cs"
+        }
+    }
+    folder "Domain/Resource/" {
+        folder "IResourceRepository.cs"
+        folder "Resource.cs"
+        folder "ResourceId.cs"
+        folder "ResourceCode.cs"
+        folder "ResourceStatus.cs"
+        folder "RecourseKind.cs"
+        folder "OperationalCapacity.cs"
+        folder "CraneCapacity.cs"
+        folder "TruckCapacity.cs"
+        folder "GenericCapacity.cs"
+        folder "SetupTime.cs"
+    }
+    folder "Infrastructure/Resource/" {
+        folder "ResourceRepository.cs"
+        folder "ResourceConfiguration.cs"
+    }
+    folder "Infrastructure/" {
+        folder "ApplicationDbContext.cs"
+    }
+    folder "Database/" {
+        folder "Microsoft SQL Server"
+    }
+}
+
+ResourceController.cs ..> IResourceService.cs
+ResourceController.cs ..> ResourceDto.cs
+ResourceController.cs ..> CreateResourceDto.cs
+ResourceController.cs ..> UpdateResourceDto.cs
+
+ResourceService.cs ..|> IResourceService.cs
+ResourceService.cs ..> IResourceRepository.cs
+ResourceService.cs ..> Resource.cs
+ResourceService.cs ..> ResourceDto.cs
+ResourceService.cs ..> CreateResourceDto.cs
+ResourceService.cs ..> UpdateResourceDto.cs
+ResourceService.cs ..> CapacityDto.cs
+
+ResourceRepository.cs ..|> IResourceRepository.cs
+ResourceRepository.cs ..> ApplicationDbContext.cs
+ResourceRepository.cs ..> Resource.cs
+ResourceRepository.cs ..> ResourceId.cs
+ResourceRepository.cs ..> ResourceCode.cs
+ResourceRepository.cs ..> ResourceConfiguration.cs
+
+ApplicationDbContext.cs ..> ResourceConfiguration.cs
+ApplicationDbContext.cs ..> "Microsoft SQL Server"
+
+Resource.cs ..> ResourceId.cs
+Resource.cs ..> ResourceCode.cs
+Resource.cs ..> ResourceStatus.cs
+Resource.cs ..> RecourseKind.cs
+Resource.cs ..> OperationalCapacity.cs
+Resource.cs ..> SetupTime.cs
+
+CraneCapacity.cs ..|> OperationalCapacity.cs
+TruckCapacity.cs ..|> OperationalCapacity.cs
+GenericCapacity.cs ..|> OperationalCapacity.cs
+
+@enduml

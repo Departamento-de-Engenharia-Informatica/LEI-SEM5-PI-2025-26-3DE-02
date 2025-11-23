@@ -1,0 +1,92 @@
+@startuml
+skinparam folder {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+folder "frontend/src" {
+    folder "presentation/" {
+        folder "pages/qualification/" {
+            folder "QualificationsPage.tsx"
+        }
+        folder "components/qualification/" {
+            folder "QualificationFormDialog.tsx"
+            folder "QualificationFormFields.tsx"
+            folder "QualificationListHeader.tsx"
+            folder "QualificationLoadingState.tsx"
+            folder "QualificationErrorState.tsx"
+        }
+        folder "hooks/qualification/" {
+            folder "useQualificationList.ts"
+            folder "useQualificationForm.ts"
+        }
+    }
+    folder "application/qualification/" {
+        folder "use-cases/" {
+            folder "GetAllQualifications.ts"
+            folder "GetQualificationById.ts"
+            folder "CreateQualification.ts"
+            folder "UpdateQualification.ts"
+        }
+    }
+    folder "infrastructure/qualification/" {
+        folder "api/" {
+            folder "QualificationApiRepository.ts"
+        }
+        folder "di/" {
+            folder "qualificationContainer.ts"
+        }
+    }
+    folder "domain/qualification/" {
+        folder "entities/" {
+            folder "Qualification.ts"
+        }
+        folder "repositories/" {
+            folder "IQualificationRepository.ts"
+        }
+        folder "validation/" {
+            folder "qualificationValidation.ts"
+        }
+    }
+    folder "modules/qualification/" {
+        folder "index.ts" as ModuleIndex
+    }
+    folder "infrastructure/" {
+        folder "api.ts" as AxiosClient
+    }
+}
+
+QualificationsPage.tsx ..> useQualificationList.ts
+QualificationsPage.tsx ..> useQualificationForm.ts
+QualificationsPage.tsx ..> QualificationFormDialog.tsx
+QualificationsPage.tsx ..> QualificationListHeader.tsx
+QualificationsPage.tsx ..> QualificationLoadingState.tsx
+QualificationsPage.tsx ..> QualificationErrorState.tsx
+
+QualificationFormDialog.tsx ..> QualificationFormFields.tsx
+
+useQualificationList.ts ..> qualificationContainer.ts
+useQualificationForm.ts ..> qualificationContainer.ts
+useQualificationForm.ts ..> qualificationValidation.ts
+
+qualificationContainer.ts ..> GetAllQualifications.ts
+qualificationContainer.ts ..> GetQualificationById.ts
+qualificationContainer.ts ..> CreateQualification.ts
+qualificationContainer.ts ..> UpdateQualification.ts
+qualificationContainer.ts ..> QualificationApiRepository.ts
+
+GetAllQualifications.ts ..> IQualificationRepository.ts
+GetQualificationById.ts ..> IQualificationRepository.ts
+CreateQualification.ts ..> IQualificationRepository.ts
+UpdateQualification.ts ..> IQualificationRepository.ts
+
+QualificationApiRepository.ts ..|> IQualificationRepository.ts
+QualificationApiRepository.ts ..> AxiosClient
+QualificationApiRepository.ts ..> Qualification.ts
+
+ModuleIndex ..> Qualification.ts
+ModuleIndex ..> IQualificationRepository.ts
+ModuleIndex ..> GetAllQualifications.ts
+ModuleIndex ..> QualificationApiRepository.ts
+
+@enduml

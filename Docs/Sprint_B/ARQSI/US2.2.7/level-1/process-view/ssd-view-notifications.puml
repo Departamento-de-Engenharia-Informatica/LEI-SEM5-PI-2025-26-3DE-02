@@ -1,0 +1,25 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 1 - Process View: View Pending Notifications (US2.2.7)
+
+actor "Port Authority Officer" as User
+participant "Port Management\nSystem" as System
+participant "Database" as DB
+
+User -> System : Request to view pending notifications\n(Filter by date, vessel, status)
+activate System
+
+System -> DB : Query notifications with filters
+activate DB
+DB --> System : Matching notifications
+deactivate DB
+
+System --> User : Display notifications list\nwith vessel details and submission date
+
+deactivate System
+
+@enduml
+

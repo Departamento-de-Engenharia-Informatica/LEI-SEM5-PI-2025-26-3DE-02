@@ -1,0 +1,43 @@
+﻿@startuml
+System --> Agent : Display editable visit details
+@enduml
+
+deactivate System
+
+end
+  System --> Agent : Visit submitted (approval pending)
+  deactivate DB
+  DB --> System : Success
+  activate DB
+  System -> DB : Update status -> Submitted\nLog submission timestamp
+else Validation succeeds
+  System --> Agent : Error message
+alt Validation fails
+
+System -> System : Validate submission rules\n- Status must be InProgress\n- Hazardous cargo requires crew info
+Agent -> System : Submit vessel visit
+
+System --> Agent : Changes saved
+deactivate DB
+DB --> System : Success
+activate DB
+System -> DB : Persist changes
+System -> System : Validate modifications
+Agent -> System : Make changes (ETA/ETD, Crew, Manifests)
+deactivate DB
+DB --> System : Vessel visit data
+activate DB
+System -> DB : Query vessel visit (status = InProgress)
+activate System
+Agent -> System : Request to view in-progress vessel visit
+
+participant "Database" as DB
+participant "Port Management\nSystem" as System
+actor "Shipping Agent\nRepresentative" as Agent
+
+title Level 1 - Process View: Edit In-Progress Vessel Visit (US2.2.9)
+
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam monochrome true
+

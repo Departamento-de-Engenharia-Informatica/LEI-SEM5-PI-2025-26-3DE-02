@@ -1,0 +1,86 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 4 - Process View (Sequence Diagram): Submit Vessel Visit (US2.2.9)
+
+participant "Browser" as Browser
+participant "VesselVisitEditorPage.tsx" as Editor
+participant "SubmitButton.tsx" as SubmitBtn
+participant "useVesselVisit.ts" as Hook
+participant "vesselVisitApi.ts" as Api
+participant "VesselVisitController.cs" as Controller
+participant "VesselVisitService.cs" as Service
+participant "VesselVisitRepository.cs" as Repo
+participant "UnitOfWork.cs" as UoW
+participant "ApplicationDbContext.cs" as DbContext
+participant "SQL Server" as DB
+
+-> Browser : User clicks Submit
+activate Browser
+Browser -> SubmitBtn : onClick()
+activate SubmitBtn
+SubmitBtn -> Hook : submitVisit(123)
+activate Hook
+Hook -> Api : POST /api/vessel-visits/123/submit
+activate Api
+Api -> Api : const url = `${API_BASE_URL}/vessel-visits/123/submit`
+Api -> Controller : POST /api/vessel-visits/123/submit
+activate Controller
+Controller -> Controller : if (!ModelState.IsValid) return 400
+Controller -> Service : SubmitAsync(123, agentUserId)
+activate Service
+Service -> Repo : GetByIdAsync(123)
+activate Repo
+Repo -> DbContext : _context.VesselVisits.FindAsync(123)
+activate DbContext
+DbContext -> DB : SELECT * FROM VesselVisit WHERE Id=123
+activate DB
+DB --> DbContext : row (Status=InProgress)
+deactivate DB
+DbContext --> Repo : entity
+deactivate DbContext
+Repo --> Service : vesselVisit
+deactivate Repo
+Service -> Service : vesselVisit.Submit() validations:
+Service -> Service : - Status == InProgress
+Service -> Service : - departure > arrival
+Service -> Service : - If hazardous cargo => crewMembers.Any()
+alt Validation fails
+  Service --> Controller : throw InvalidOperationException
+  Controller --> Api : HTTP 400 Bad Request {error}
+  Api --> Hook : Throw ValidationError
+  Hook --> SubmitBtn : error
+  SubmitBtn --> Browser : Show validation error toast
+else Validation ok
+  Service -> Repo : UpdateAsync(vesselVisit.Status=Submitted, UpdatedAt=UtcNow)
+  activate Repo
+  Repo -> DbContext : UPDATE VesselVisit SET Status=1, UpdatedAt=... WHERE Id=123
+  activate DbContext
+  DbContext -> DB : UPDATE ...
+  activate DB
+  DB --> DbContext : 1 row
+  deactivate DB
+  DbContext --> Repo : success
+  deactivate DbContext
+  Repo --> Service : success
+  deactivate Repo
+  Service -> Service : Map -> VesselVisitDetailDto
+  Service --> Controller : DTO
+  deactivate Service
+  Controller --> Api : HTTP 200 OK {status:"Submitted"}
+  deactivate Controller
+  Api --> Hook : dto
+  deactivate Api
+  Hook -> Hook : queryClient.invalidateQueries(['vesselVisits',{status:'InProgress'}])
+  Hook --> SubmitBtn : success
+  SubmitBtn -> Editor : setReadOnly(true)
+  Editor --> Browser : Show submitted banner
+end
+
+Deactivate Hook
+Deactivate SubmitBtn
+Deactivate Browser
+
+@enduml

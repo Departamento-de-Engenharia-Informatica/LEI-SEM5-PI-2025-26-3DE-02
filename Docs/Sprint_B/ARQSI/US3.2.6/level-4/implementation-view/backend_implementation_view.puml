@@ -1,0 +1,88 @@
+@startuml
+skinparam folder {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+folder "Backend/" {
+    folder "WebApi/" {
+        folder "Controllers/" {
+            folder "AuthController.cs"
+        }
+    }
+    folder "Application/Auth/" {
+        folder "IAuthenticationService.cs"
+        folder "AuthenticationService.cs"
+        folder "IEmailService.cs"
+        folder "EmailService.cs"
+        folder "AuthDtos.cs" {
+            note right
+              Contains:
+              - ActivateUserDto
+              - AuthResponseDto
+            end note
+        }
+    }
+    folder "Domain/Auth/" {
+        folder "IUserRepository.cs"
+        folder "User.cs"
+        folder "UserId.cs"
+        folder "IActivationTokenRepository.cs"
+        folder "ActivationToken.cs"
+        folder "ActivationTokenId.cs"
+        folder "UnauthorizedException.cs"
+    }
+    folder "Infrastructure/Auth/" {
+        folder "UserRepository.cs"
+        folder "UserConfiguration.cs"
+        folder "ActivationTokenRepository.cs"
+        folder "ActivationTokenConfiguration.cs"
+    }
+    folder "Infrastructure/" {
+        folder "ApplicationDbContext.cs"
+        folder "Email/" {
+            folder "SmtpClient.cs"
+        }
+    }
+    folder "Database/" {
+        folder "Microsoft SQL Server"
+    }
+}
+
+AuthController.cs ..> IAuthenticationService.cs
+AuthController.cs ..> AuthDtos.cs
+
+AuthenticationService.cs ..|> IAuthenticationService.cs
+AuthenticationService.cs ..> IUserRepository.cs
+AuthenticationService.cs ..> IActivationTokenRepository.cs
+AuthenticationService.cs ..> IEmailService.cs
+AuthenticationService.cs ..> User.cs
+AuthenticationService.cs ..> ActivationToken.cs
+AuthenticationService.cs ..> UnauthorizedException.cs
+AuthenticationService.cs ..> AuthDtos.cs
+
+EmailService.cs ..|> IEmailService.cs
+EmailService.cs ..> SmtpClient.cs
+
+UserRepository.cs ..|> IUserRepository.cs
+UserRepository.cs ..> ApplicationDbContext.cs
+UserRepository.cs ..> User.cs
+UserRepository.cs ..> UserId.cs
+UserRepository.cs ..> UserConfiguration.cs
+
+ActivationTokenRepository.cs ..|> IActivationTokenRepository.cs
+ActivationTokenRepository.cs ..> ApplicationDbContext.cs
+ActivationTokenRepository.cs ..> ActivationToken.cs
+ActivationTokenRepository.cs ..> ActivationTokenId.cs
+ActivationTokenRepository.cs ..> ActivationTokenConfiguration.cs
+
+ApplicationDbContext.cs ..> UserConfiguration.cs
+ApplicationDbContext.cs ..> ActivationTokenConfiguration.cs
+ApplicationDbContext.cs ..> "Microsoft SQL Server"
+
+ActivationToken.cs ..> ActivationTokenId.cs
+ActivationToken.cs ..> UserId.cs
+
+User.cs ..> UserId.cs
+
+@enduml

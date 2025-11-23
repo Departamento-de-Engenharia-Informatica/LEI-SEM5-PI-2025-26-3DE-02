@@ -1,0 +1,224 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 4 - Process View (Sequence Diagram): Approve Vessel Visit Notification (US2.2.7) - Part 2
+
+participant "Browser" as Browser
+participant "NotificationReviewDialog.tsx" as Dialog
+participant "useNotifications.ts" as Hook
+participant "notificationApi.ts" as Api
+participant "VesselVisitNotificationController.cs" as Controller
+participant "IVesselVisitNotificationService" as IService
+participant "VesselVisitNotificationService.cs" as Service
+participant "IVesselVisitNotificationRepository" as INotifRepo
+participant "VesselVisitNotificationRepository.cs" as NotifRepo
+participant "IDockRepository" as IDockRepo
+participant "DockRepository.cs" as DockRepo
+participant "IDecisionLogRepository" as ILogRepo
+participant "DecisionLogRepository.cs" as LogRepo
+participant "IUnitOfWork" as IUoW
+participant "UnitOfWork.cs" as UoW
+participant "ApplicationDbContext.cs" as DbContext
+participant "SQL Server" as DB
+
+note over Browser, Dialog
+  Continuation from Part 1
+  User is viewing the review dialog
+end note
+
+-> Browser : User interacts with review dialog
+activate Browser
+
+Browser -> Dialog : User selects dock: "Dock A1" (ID: 5)\nEnters notes: "Standard berthing procedure"\nClicks "Approve" button
+activate Dialog
+
+Dialog -> Dialog : const formData = form.getValues()\nconst validation = ApprovalSchema.safeParse(formData)
+
+alt Validation fails (Zod schema)
+    Dialog -> Dialog : form.setError('dockId', { message: 'Dock selection required' })
+    Dialog --> Browser : Display inline validation error
+else Validation succeeds
+    Dialog -> Hook : await approveNotification.mutateAsync({\n  notificationId: 42,\n  dockId: 5,\n  notes: "Standard berthing procedure"\n})
+    activate Hook
+    
+    Hook -> Api : notificationApi.approve(42, { dockId: 5, notes: "..." })
+    activate Api
+    
+    Api -> Api : const url = `${API_BASE_URL}/vessel-visit-notifications/42/approve`\nconst response = await fetch(url, {\n  method: 'POST',\n  headers: {\n    'Content-Type': 'application/json',\n    'Authorization': `Bearer ${token}`\n  },\n  body: JSON.stringify({ dockId: 5, notes: "Standard berthing procedure" })\n})
+    
+    Api -> Controller : POST /api/vessel-visit-notifications/42/approve\nContent-Type: application/json\n{\n  "dockId": 5,\n  "notes": "Standard berthing procedure"\n}
+activate Controller
+    
+    Controller -> Controller : if (!ModelState.IsValid)\n  return BadRequest(ModelState)
+    
+    note right of Controller
+      Data Annotations validation:
+      [Required] DockId
+      [MaxLength(500)] Notes
+    end note
+    
+    alt Model validation fails
+        Controller --> Api : HTTP 400 Bad Request\n{\n  "errors": {\n    "dockId": ["The DockId field is required."]\n  }\n}
+        Api --> Hook : Throw ValidationError
+        Hook --> Dialog : Error
+        Dialog --> Browser : Display validation errors
+    else Model validation succeeds
+        Controller -> Controller : // Get current user (officer) from JWT token\nvar officerId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value\nif (officerId == null)\n  return Unauthorized()
+        
+        Controller -> IService : ApproveNotificationAsync(\n  new NotificationId(42),\n  dto,\n  new UserId(Guid.Parse(officerId)))
+        activate IService
+        
+        Service -> INotifRepo : GetByIdAsync(new NotificationId(42))
+        activate INotifRepo
+        
+        NotifRepo -> DbContext : await _context.VesselVisitNotifications\n  .Include(n => n.VesselRecord)\n    .ThenInclude(v => v.VesselType)\n  .Include(n => n.AssignedDock)\n  .FirstOrDefaultAsync(n => n.Id == notificationId)
+        activate DbContext
+        
+        DbContext -> DB : SELECT n.*, v.*, vt.*, d.*\nFROM VesselVisitNotifications n\nINNER JOIN VesselRecords v ON n.VesselRecordId = v.Id\nINNER JOIN VesselTypes vt ON v.VesselTypeId = vt.Id\nLEFT JOIN Docks d ON n.AssignedDockId = d.Id\nWHERE n.Id = 42
+        activate DB
+        
+        alt Notification not found
+            DB --> DbContext : null (no rows)
+            deactivate DB
+            DbContext --> NotifRepo : null
+            deactivate DbContext
+            NotifRepo --> Service : null
+            deactivate INotifRepo
+            
+            Service --> Controller : throw new NotFoundException(\n  "Vessel visit notification with id 42 not found")
+            deactivate IService
+            
+            Controller --> Api : HTTP 404 Not Found\n{\n  "error": "Vessel visit notification with id 42 not found"\n}
+            deactivate Controller
+            
+            Api --> Hook : Throw NotFoundError
+            deactivate Api
+            Hook --> Dialog : Error
+            deactivate Hook
+            Dialog --> Browser : toast.error("Notification not found")
+        else Notification found
+            DB --> DbContext : VesselVisitNotification entity
+            deactivate DB
+            DbContext --> NotifRepo : VesselVisitNotification
+            deactivate DbContext
+            NotifRepo --> Service : notification
+            deactivate INotifRepo
+            
+            Service -> Service : // Business rule: Can only approve pending notifications\nif (notification.Status != NotificationStatus.Pending)\n  throw new BusinessRuleValidationException(\n    $"Cannot approve notification with status {notification.Status}")
+            
+            alt Status is not Pending
+                Service --> Controller : throw BusinessRuleValidationException
+                deactivate IService
+                Controller --> Api : HTTP 400 Bad Request\n{\n  "error": "Cannot approve notification with status Approved"\n}
+                deactivate Controller
+                Api --> Hook : Throw ValidationError
+                deactivate Api
+                Hook --> Dialog : Error
+                deactivate Hook
+                Dialog --> Browser : toast.error("Only pending notifications can be approved")
+            else Status is Pending - Continue
+                Service -> Service : // Validate and fetch dock
+                
+                Service -> IDockRepo : GetByIdAsync(new DockId(5))
+                activate IDockRepo
+                
+                DockRepo -> DbContext : await _context.Docks\n  .Include(d => d.AllowedVesselTypes)\n  .Include(d => d.DockCharacteristics)\n  .FirstOrDefaultAsync(d => d.Id == dockId)
+                activate DbContext
+                
+                DbContext -> DB : SELECT d.*, dc.*, vt.*\nFROM Docks d\nLEFT JOIN DockCharacteristics dc ON d.Id = dc.DockId\nLEFT JOIN DockVesselTypes dvt ON d.Id = dvt.DockId\nLEFT JOIN VesselTypes vt ON dvt.VesselTypeId = vt.Id\nWHERE d.Id = 5
+                activate DB
+                
+                alt Dock not found
+                    DB --> DbContext : null
+                    deactivate DB
+                    DbContext --> DockRepo : null
+                    deactivate DbContext
+                    DockRepo --> Service : null
+                    deactivate IDockRepo
+                    
+                    Service --> Controller : throw new NotFoundException(\n  "Dock with id 5 not found")
+                    deactivate IService
+                    Controller --> Api : HTTP 404 Not Found
+                    deactivate Controller
+                    Api --> Hook : Throw NotFoundError
+                    deactivate Api
+                    Hook --> Dialog : Error
+                    deactivate Hook
+                    Dialog --> Browser : toast.error("Selected dock not found")
+                else Dock found
+                    DB --> DbContext : Dock entity with vessel types
+                    deactivate DB
+                    DbContext --> DockRepo : Dock
+                    deactivate DbContext
+                    DockRepo --> Service : dock
+                    deactivate IDockRepo
+                    
+                    Service -> Service : // Business rule: Vessel type must be compatible\nvar vesselTypeId = notification.VesselRecord.VesselTypeId\nvar isCompatible = dock.AllowedVesselTypes\n  .Any(vt => vt.Id == vesselTypeId)
+                    
+                    alt Vessel type not compatible
+                        Service -> Service : if (!isCompatible)\n  throw new BusinessRuleValidationException(\n    "Vessel type incompatible with selected dock")
+                        
+                        Service --> Controller : throw BusinessRuleValidationException
+                        deactivate IService
+                        Controller --> Api : HTTP 400 Bad Request\n{\n  "error": "Container Ship vessels cannot berth at Dock A1"\n}
+                        deactivate Controller
+                        Api --> Hook : Throw ValidationError
+                        deactivate Api
+                        Hook --> Dialog : Error
+                        deactivate Hook
+                        Dialog --> Browser : toast.error("Vessel type incompatible with dock")
+                    else Vessel type compatible - Check availability
+                        Service -> Service : // Check dock availability for time period
+                        
+                        Service -> IDockRepo : CheckAvailabilityAsync(\n  dockId,\n  notification.EstimatedArrivalTime,\n  notification.EstimatedDepartureTime)
+                        activate IDockRepo
+                        
+                        DockRepo -> DbContext : await _context.VesselVisitNotifications\n  .Where(n => \n    n.AssignedDockId == dockId &&\n    n.Status == NotificationStatus.Approved &&\n    n.Id != notificationId && // Exclude current\n    (\n      (n.EstimatedArrivalTime < etd && n.EstimatedDepartureTime > eta)\n    )\n  )\n  .AnyAsync()
+                        activate DbContext
+                        
+                        DbContext -> DB : SELECT COUNT(*)\nFROM VesselVisitNotifications\nWHERE AssignedDockId = 5\n  AND Status = 1 -- Approved\n  AND Id != 42\n  AND (\n    (EstimatedArrivalTime < '2025-11-26T18:00:00Z'\n     AND EstimatedDepartureTime > '2025-11-25T08:00:00Z')\n  )
+                        activate DB
+                        
+                        alt Dock has scheduling conflict
+                            DB --> DbContext : true (conflict exists)
+                            deactivate DB
+                            DbContext --> DockRepo : true
+                            deactivate DbContext
+                            DockRepo --> Service : false (not available)
+                            deactivate IDockRepo
+                            
+                            Service --> Controller : throw new ConflictException(\n  "Dock is not available during the requested period")
+                            deactivate IService
+                            Controller --> Api : HTTP 409 Conflict\n{\n  "error": "Dock A1 is not available from 2025-11-25 to 2025-11-26",\n  "conflictingVisits": [...]\n}
+                            deactivate Controller
+                            Api --> Hook : Throw ConflictError
+                            deactivate Api
+                            Hook --> Dialog : Error with conflict details
+                            deactivate Hook
+                            Dialog --> Browser : toast.error("Dock unavailable during this period")\nShow conflicting schedules
+                        else Dock is available - Approve
+                            DB --> DbContext : false (no conflict)
+                            deactivate DB
+                            DbContext --> DockRepo : false
+                            deactivate DbContext
+                            DockRepo --> Service : true (available)
+                            deactivate IDockRepo
+                            
+                            note over Browser, DB
+                              Continue to Part 3 for approval completion
+                            end note
+                        end
+                    end
+                end
+            end
+        end
+    end
+end
+
+deactivate Dialog
+deactivate Browser
+
+@enduml
+

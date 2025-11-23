@@ -1,0 +1,93 @@
+@startuml
+skinparam folder {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+folder "Backend/" {
+    folder "WebApi/" {
+        folder "Controllers/" {
+            folder "VesselVisitController.cs"
+        }
+   }
+    folder "Application/VesselVisit/" {
+        folder "IVesselVisitService.cs"
+        folder "VesselVisitService.cs"
+        folder "Dtos/" {
+            folder "VesselVisitDto.cs"
+            folder "CreateVesselVisitDto.cs"
+            folder "UpdateVesselVisitDto.cs"
+            folder "CargoManifestDto.cs"
+            folder "CrewMemberDto.cs"
+            folder "ContainerDto.cs"
+        }
+    }
+    folder "Domain/VesselVisit/" {
+        folder "IVesselVisitRepository.cs"
+        folder "VesselVisit.cs"
+        folder "VesselVisitId.cs"
+        folder "VesselVisitStatus.cs"
+        folder "CargoManifest.cs"
+        folder "CargoManifestId.cs"
+        folder "ManifestType.cs"
+        folder "Container.cs"
+        folder "ContainerID.cs"
+        folder "CargoType.cs"
+        folder "CrewMember.cs"
+        folder "CitizenID.cs"
+    }
+    folder "Infrastructure/VesselVisit/" {
+        folder "VesselVisitRepository.cs"
+        folder "VesselVisitConfiguration.cs"
+        folder "CargoManifestConfiguration.cs"
+        folder "ContainerConfiguration.cs"
+    }
+    folder "Infrastructure/" {
+        folder "ApplicationDbContext.cs"
+    }
+    folder "Database/" {
+        folder "Microsoft SQL Server"
+    }
+}
+
+VesselVisitController.cs ..> IVesselVisitService.cs
+VesselVisitController.cs ..> VesselVisitDto.cs
+VesselVisitController.cs ..> CreateVesselVisitDto.cs
+VesselVisitController.cs ..> UpdateVesselVisitDto.cs
+
+VesselVisitService.cs ..|> IVesselVisitService.cs
+VesselVisitService.cs ..> IVesselVisitRepository.cs
+VesselVisitService.cs ..> VesselVisit.cs
+VesselVisitService.cs ..> VesselVisitDto.cs
+VesselVisitService.cs ..> CreateVesselVisitDto.cs
+VesselVisitService.cs ..> UpdateVesselVisitDto.cs
+VesselVisitService.cs ..> CargoManifestDto.cs
+VesselVisitService.cs ..> CrewMemberDto.cs
+VesselVisitService.cs ..> ContainerDto.cs
+
+VesselVisitRepository.cs ..|> IVesselVisitRepository.cs
+VesselVisitRepository.cs ..> ApplicationDbContext.cs
+VesselVisitRepository.cs ..> VesselVisit.cs
+VesselVisitRepository.cs ..> VesselVisitId.cs
+VesselVisitRepository.cs ..> VesselVisitConfiguration.cs
+
+ApplicationDbContext.cs ..> VesselVisitConfiguration.cs
+ApplicationDbContext.cs ..> CargoManifestConfiguration.cs
+ApplicationDbContext.cs ..> ContainerConfiguration.cs
+ApplicationDbContext.cs ..> "Microsoft SQL Server"
+
+VesselVisit.cs ..> VesselVisitId.cs
+VesselVisit.cs ..> VesselVisitStatus.cs
+VesselVisit.cs ..> CargoManifest.cs
+VesselVisit.cs ..> CrewMember.cs
+
+CargoManifest.cs ..> CargoManifestId.cs
+CargoManifest.cs ..> ManifestType.cs
+CargoManifest.cs ..> Container.cs
+
+Container.cs ..> ContainerID.cs
+Container.cs ..> CargoType.cs
+
+CrewMember.cs ..> CitizenID.cs
+
+@enduml

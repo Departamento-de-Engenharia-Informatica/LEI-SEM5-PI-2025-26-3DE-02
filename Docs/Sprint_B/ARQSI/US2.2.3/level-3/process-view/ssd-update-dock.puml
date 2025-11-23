@@ -1,0 +1,195 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 3 - Process View: Update Dock (US2.2.3)
+
+actor "Port Authority Officer" as User
+participant ":DocksPage" as Page
+participant ":DockForm" as Form
+participant ":useDocks" as Hook
+participant ":dockApi" as ApiRepo
+participant ":DockController" as Controller
+participant ":DockService" as Service
+participant ":DockRepository" as Repository
+participant ":VesselTypeRepository" as VesselTypeRepo
+participant ":ApplicationDbContext" as DbContext
+participant "SQL Server" as DB
+
+activate User
+
+User -> Page : View docks list
+    activate Page
+
+User -> Page : Click "Edit" on dock
+    Page -> Hook : const { updateDock } = useDocks()
+    activate Hook
+    
+    Page -> ApiRepo : getDockById(id)
+    activate ApiRepo
+    ApiRepo -> Controller : GET /api/docks/{id}
+    activate Controller
+    Controller -> Service : GetDockByIdAsync(id)
+    activate Service
+    Service -> Repository : GetByIdAsync(id)
+    activate Repository
+    Repository -> DbContext : Docks\n.Include(d => d.AllowedVesselTypes)\n.FirstOrDefaultAsync(d => d.Id == id)
+    activate DbContext
+    DbContext -> DB : SELECT d.*, vt.*\nFROM Docks d\nLEFT JOIN DockVesselTypes dvt ON d.Id = dvt.DockId\nLEFT JOIN VesselTypes vt ON dvt.VesselTypeId = vt.Id\nWHERE d.Id = @id
+    activate DB
+    DB --> DbContext : Dock with vessel types
+    deactivate DB
+    DbContext --> Repository : Dock entity
+    deactivate DbContext
+    Repository --> Service : Dock
+    deactivate Repository
+    Service -> Service : Map to DockResponseDto
+    Service --> Controller : DockResponseDto
+    deactivate Service
+    Controller --> ApiRepo : 200 OK { dock }
+    deactivate Controller
+    ApiRepo --> Page : Dock data
+    deactivate ApiRepo
+    deactivate Hook
+    
+    Page -> Form : openEditDialog(dock)
+    activate Form
+    Form --> User : Display edit form with current data
+    deactivate Form
+    deactivate Page
+
+User -> Form : Modify fields:\n- Location: "Updated location"\n- Max Draft: 13m\n- Update allowed vessel types
+    activate Form
+
+User -> Form : Click "Save Changes" button
+
+Form -> Form : Validate input
+
+alt Validation fails
+    Form --> User : Display validation errors
+else Validation succeeds
+    Form -> Hook : await updateDock.mutateAsync({ id, data: dto })
+    activate Hook
+    
+    Hook -> ApiRepo : updateDock(id, dto)
+    activate ApiRepo
+    
+    ApiRepo -> Controller : PUT /api/docks/{id}
+    activate Controller
+    
+    ref over Controller : \t\tlevel 4
+    
+    Controller -> Controller : Validate DTO
+    
+    alt Validation fails
+        Controller --> ApiRepo : 400 Bad Request
+        ApiRepo --> Hook : Validation error
+        Hook --> Form : Error
+        Form --> User : Display error messages
+    else Validation succeeds
+        Controller -> Service : UpdateDockAsync(id, dto)
+        activate Service
+        
+        Service -> Repository : GetByIdAsync(id)
+        activate Repository
+        Repository -> DbContext : Docks\n.Include(d => d.AllowedVesselTypes)\n.FirstOrDefaultAsync(d => d.Id == id)
+        activate DbContext
+        DbContext -> DB : SELECT d.*, vt.*\nFROM Docks d\nLEFT JOIN DockVesselTypes dvt ON d.Id = dvt.DockId\nLEFT JOIN VesselTypes vt ON dvt.VesselTypeId = vt.Id\nWHERE d.Id = @id
+        activate DB
+        
+        alt Dock not found
+            DB --> DbContext : null
+            deactivate DB
+            DbContext --> Repository : null
+            deactivate DbContext
+            Repository --> Service : null
+            deactivate Repository
+            Service --> Controller : NotFoundException
+            deactivate Service
+            Controller --> ApiRepo : 404 Not Found
+            deactivate Controller
+            ApiRepo --> Hook : Not found error
+            Hook --> Form : Error
+            Form --> User : Display error message
+        else Dock found
+            DB --> DbContext : Dock data
+            deactivate DB
+            DbContext --> Repository : Dock entity
+            deactivate DbContext
+            Repository --> Service : Dock
+            deactivate Repository
+            
+            Service -> Service : Validate vessel type IDs
+            
+            Service -> VesselTypeRepo : GetByIdsAsync(vesselTypeIds)
+            activate VesselTypeRepo
+            VesselTypeRepo -> DbContext : VesselTypes\n.Where(vt => ids.Contains(vt.Id))\n.ToListAsync()
+            activate DbContext
+            DbContext -> DB : SELECT * FROM VesselTypes\nWHERE Id IN (@ids)
+            activate DB
+            DB --> DbContext : Vessel types list
+            deactivate DB
+            DbContext --> VesselTypeRepo : List<VesselType>
+            deactivate DbContext
+            VesselTypeRepo --> Service : List<VesselType>
+            deactivate VesselTypeRepo
+            
+            alt Invalid vessel type IDs
+                Service --> Controller : ValidationException
+                Controller --> ApiRepo : 400 Bad Request
+                ApiRepo --> Hook : Validation error
+                Hook --> Form : Error
+                Form --> User : Display error message
+            else Valid vessel type IDs
+                Service -> Service : Update entity:\ndock.UpdateDetails(\n  name, location,\n  characteristics)\ndock.UpdateAllowedVesselTypes(\n  allowedVesselTypes)
+                
+                Service -> Repository : UpdateAsync(dock)
+                activate Repository
+                Repository -> DbContext : Docks.Update(dock)
+                activate DbContext
+                deactivate DbContext
+                deactivate Repository
+                
+                Service -> Service : await unitOfWork.CommitAsync()
+                
+                Service -> Service : Map to DockResponseDto
+                
+                Service --> Controller : DockResponseDto
+                deactivate Service
+                
+                Controller --> ApiRepo : 200 OK\n{ updated dock }
+                deactivate Controller
+                
+                ApiRepo --> Hook : Success
+                deactivate ApiRepo
+                
+                Hook -> Hook : queryClient.invalidateQueries(['docks'])\nqueryClient.invalidateQueries(['dock', id])
+                
+                Hook --> Form : Success
+                deactivate Hook
+                
+                Form -> Form : closeDialog()
+                Form -> Page : refreshDocksList()
+                activate Page
+                deactivate Page
+                
+                Form --> User : Display success toast\n"Dock updated successfully"
+            end
+        end
+    end
+end
+
+deactivate Form
+deactivate User
+
+note right of Service
+  Update business rules:
+  - Dock must exist
+  - Name uniqueness (if changed)
+  - Valid physical characteristics
+  - Valid vessel type references
+end note
+
+@enduml
+

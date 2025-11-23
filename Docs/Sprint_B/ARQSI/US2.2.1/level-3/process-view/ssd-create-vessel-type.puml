@@ -1,0 +1,129 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 3 - Process View: Create Vessel Type (US2.2.1)
+
+actor "Port Authority Officer" as User
+participant ":VesselTypePage" as Page
+participant ":VesselTypeForm" as Form
+participant ":VesselTypeApiRepository" as ApiRepo
+participant ":VesselTypeController" as Controller
+participant ":VesselTypeService" as Service
+participant ":VesselTypeRepository" as Repository
+participant ":ApplicationDbContext" as DbContext
+participant "SQL Server" as DB
+
+activate User
+
+User -> Page : Navigate to /officer/vessel-types
+    activate Page
+    Page -> Page : Check authentication
+    Page --> User : Render vessel types page
+    deactivate Page
+
+User -> Page : Click "Register Vessel Type" button
+    activate Page
+    Page -> Form : openCreateDialog()
+    activate Form
+    Form --> User : Display creation form
+    deactivate Form
+    deactivate Page
+
+User -> Form : Fill in:\n- Name\n- Description\n- Capacity (TEU)\n- Length, Beam, Draft (m)\n- Rows, Bays, Tiers
+    activate Form
+
+User -> Form : Click "Create" button
+
+Form -> Form : Validate input:\n- Required fields\n- Positive numbers\n- Length > 0, Beam > 0, Draft > 0\n- Rows > 0, Bays > 0, Tiers > 0
+
+alt Validation fails
+    Form --> User : Display validation errors
+else Validation succeeds
+    Form -> ApiRepo : createVesselType(dto)
+    activate ApiRepo
+    
+    ApiRepo -> ApiRepo : Prepare request:\nPOST /api/vessel-types\nHeaders: { Authorization: Bearer {token} }\nBody: CreateVesselTypeDto
+    
+    ApiRepo -> Controller : POST /api/vessel-types
+    activate Controller
+    
+    ref over Controller : \t\tlevel 4
+    
+    Controller -> Controller : Validate DTO:\n- [Required] Name\n- [Required] Description\n- [Range(1, 1000000)] Capacity\n- [Range(0.1, 500)] Dimensions\n- [Range(1, 100)] Configuration
+    
+    alt Validation fails
+        Controller --> ApiRepo : 400 Bad Request\n{ errors: {...} }
+        ApiRepo --> Form : Validation error
+        Form --> User : Display error messages
+    else Validation succeeds
+        Controller -> Service : RegisterVesselTypeAsync(dto)
+        activate Service
+        
+        Service -> Service : Map DTO to domain:\nname = new Name(dto.Name)\ndescription = new Description(dto.Description)\ndimensions = new VesselDimensions(...)\nmeasurements = new VesselMeasurements(...)
+        
+        Service -> Repository : GetByNameAsync(name)
+        activate Repository
+        
+        Repository -> DbContext : VesselTypes\n.FirstOrDefaultAsync(vt => vt.Name == name)
+        activate DbContext
+        DbContext -> DB : SELECT * FROM VesselTypes\nWHERE Name = @name
+        activate DB
+        DB --> DbContext : null
+        deactivate DB
+        DbContext --> Repository : null
+        deactivate DbContext
+        deactivate Repository
+        
+        alt Vessel type exists
+            Service --> Controller : Conflict exception
+            Controller --> ApiRepo : 409 Conflict\n{ error: "Vessel type already exists" }
+            ApiRepo --> Form : Conflict error
+            Form --> User : Display error message
+        else Vessel type does not exist
+            Service -> Service : vesselType = new VesselType(\n  VesselTypeId.Create(),\n  name, description,\n  capacity, dimensions, measurements)
+            
+            Service -> Repository : AddAsync(vesselType)
+            activate Repository
+            Repository -> DbContext : VesselTypes.AddAsync(vesselType)
+            activate DbContext
+            deactivate DbContext
+            deactivate Repository
+            
+            Service -> Service : await unitOfWork.CommitAsync()
+            
+            Service -> Service : Map to VesselTypeResponseDto
+            
+            Service --> Controller : VesselTypeResponseDto
+            deactivate Service
+            
+            Controller --> ApiRepo : 201 Created\n{ id, name, description, ... }\nLocation: /api/vessel-types/{id}
+            deactivate Controller
+            
+            ApiRepo --> Form : Success with vessel type data
+            deactivate ApiRepo
+            
+            Form -> Form : closeDialog()
+            Form -> Page : refreshVesselTypesList()
+            activate Page
+            deactivate Page
+            
+            Form --> User : Display success toast\n"Vessel type created successfully"
+        end
+    end
+end
+
+deactivate Form
+deactivate User
+
+note right of Service
+  Business rules enforced:
+  - Name uniqueness
+  - Valid operational constraints
+  - Capacity = Rows × Bays × Tiers
+  - All dimensions must be positive
+end note
+
+@enduml
+

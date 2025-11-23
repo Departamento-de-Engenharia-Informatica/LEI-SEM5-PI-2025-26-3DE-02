@@ -1,0 +1,237 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 4 - Process View (Sequence Diagram): Create Vessel Type (US2.2.1)
+
+participant "Browser" as Browser
+participant "VesselTypePage.tsx" as Page
+participant "VesselTypeForm.tsx" as Form
+participant "useVesselTypes.ts" as Hook
+participant "vesselTypeApi.ts" as Api
+participant "VesselTypeController.cs" as Controller
+participant "IVesselTypeService" as IService
+participant "VesselTypeService.cs" as Service
+participant "IVesselTypeRepository" as IRepo
+participant "VesselTypeRepository.cs" as Repo
+participant "IUnitOfWork" as IUoW
+participant "UnitOfWork.cs" as UoW
+participant "ApplicationDbContext.cs" as DbContext
+participant "SQL Server" as DB
+
+-> Browser : User navigates to /officer/vessel-types
+activate Browser
+
+Browser -> Page : React Router renders component
+activate Page
+
+Page -> Hook : const { vesselTypes, isLoading, createVesselType } = useVesselTypes()
+activate Hook
+
+Hook -> Api : vesselTypeApi.getAll()
+activate Api
+
+Api -> Api : const url = `${API_BASE_URL}/vessel-types`\nconst response = await fetch(url, {\n  headers: { 'Authorization': `Bearer ${token}` }\n})
+
+Api -> Controller : GET /api/vessel-types
+activate Controller
+
+Controller -> IService : GetVesselTypesAsync()
+activate IService
+
+Service -> IRepo : GetAllAsync()
+activate IRepo
+
+Repo -> DbContext : await _context.VesselTypes\n  .Include(vt => vt.VesselDimensions)\n  .Include(vt => vt.VesselMeasurements)\n  .ToListAsync()
+activate DbContext
+
+DbContext -> DB : SELECT vt.*, vd.*, vm.*\nFROM VesselTypes vt\nLEFT JOIN VesselDimensions vd ON vt.Id = vd.VesselTypeId\nLEFT JOIN VesselMeasurements vm ON vt.Id = vm.VesselTypeId\nORDER BY vt.Name
+activate DB
+DB --> DbContext : ResultSet
+deactivate DB
+
+DbContext --> Repo : List<VesselType>
+deactivate DbContext
+deactivate IRepo
+
+Service -> Service : var dtos = vesselTypes.Select(vt => new VesselTypeResponseDto {\n  Id = vt.Id.Value,\n  Name = vt.Name.Value,\n  Description = vt.Description.Value,\n  Capacity = vt.Capacity,\n  Length = vt.VesselDimensions.Length,\n  Beam = vt.VesselDimensions.Beam,\n  Draft = vt.VesselDimensions.Draft,\n  NumberOfRows = vt.VesselMeasurements.NumberOfRows,\n  NumberOfBays = vt.VesselMeasurements.NumberOfBays,\n  NumberOfTiers = vt.VesselMeasurements.NumberOfTiers\n}).ToList()
+
+Service --> Controller : List<VesselTypeResponseDto>
+deactivate IService
+
+Controller --> Api : HTTP 200 OK\nContent-Type: application/json\n[{ id: 1, name: "Container Ship", ... }]
+deactivate Controller
+
+Api --> Hook : vesselTypes[]
+deactivate Api
+
+Hook --> Page : { vesselTypes, isLoading: false }
+deactivate Hook
+
+Page --> Browser : Render vessel types table with "Register Vessel Type" button
+deactivate Page
+
+== User Creates New Vessel Type ==
+
+Browser -> Page : User clicks "Register Vessel Type"
+activate Page
+
+Page -> Form : setIsCreateDialogOpen(true)
+activate Form
+
+Form --> Browser : Display modal dialog with form
+deactivate Form
+deactivate Page
+
+Browser -> Form : User fills in form:\n- name: "Bulk Carrier"\n- description: "Large dry bulk cargo vessel"\n- capacity: 50000\n- length: 250, beam: 43, draft: 14.5\n- numberOfRows: 10, numberOfBays: 20, numberOfTiers: 5
+activate Form
+
+Browser -> Form : User clicks "Create" button
+
+Form -> Form : const formData = form.getValues()\nconst validation = VesselTypeSchema.safeParse(formData)
+
+alt Validation fails (Zod schema)
+    Form -> Form : form.setError(field, { message: error })
+    Form --> Browser : Display inline validation errors
+else Validation succeeds
+    Form -> Hook : await createVesselType.mutateAsync(formData)
+    activate Hook
+    
+    Hook -> Api : vesselTypeApi.create(dto)
+    activate Api
+    
+    Api -> Api : const url = `${API_BASE_URL}/vessel-types`\nconst response = await fetch(url, {\n  method: 'POST',\n  headers: {\n    'Content-Type': 'application/json',\n    'Authorization': `Bearer ${token}`\n  },\n  body: JSON.stringify(dto)\n})
+    
+    Api -> Controller : POST /api/vessel-types\nContent-Type: application/json\n{\n  "name": "Bulk Carrier",\n  "description": "Large dry bulk cargo vessel",\n  "capacity": 50000,\n  "length": 250,\n  "beam": 43,\n  "draft": 14.5,\n  "numberOfRows": 10,\n  "numberOfBays": 20,\n  "numberOfTiers": 5\n}
+    activate Controller
+    
+    Controller -> Controller : if (!ModelState.IsValid)\n  return BadRequest(ModelState)
+    
+    note right of Controller
+      Data Annotations validation:
+      [Required] Name
+      [Required] Description
+      [Range(1, 1000000)] Capacity
+      [Range(0.1, 500)] Length, Beam, Draft
+      [Range(1, 100)] Rows, Bays, Tiers
+    end note
+    
+    alt Model validation fails
+        Controller --> Api : HTTP 400 Bad Request\n{\n  "errors": {\n    "capacity": ["Must be between 1 and 1000000"]\n  }\n}
+        Api --> Hook : Throw ValidationError
+        Hook --> Form : Error
+        Form --> Browser : Display validation errors
+    else Model validation succeeds
+        Controller -> IService : RegisterVesselTypeAsync(dto)
+        activate IService
+        
+        Service -> Service : // Map DTO to domain objects\nvar name = new Name(dto.Name)\nvar description = new Description(dto.Description)\nvar dimensions = new VesselDimensions(\n  dto.Length,\n  dto.Beam,\n  dto.Draft\n)\nvar measurements = new VesselMeasurements(\n  dto.NumberOfRows,\n  dto.NumberOfBays,\n  dto.NumberOfTiers\n)
+        
+        Service -> IRepo : GetByNameAsync(name)
+        activate IRepo
+        
+        Repo -> DbContext : await _context.VesselTypes\n  .FirstOrDefaultAsync(vt => vt.Name == name)
+        activate DbContext
+        
+        DbContext -> DB : SELECT * FROM VesselTypes\nWHERE Name = @name
+        activate DB
+        
+        alt Vessel type with same name exists
+            DB --> DbContext : VesselType entity
+            deactivate DB
+            DbContext --> Repo : VesselType
+            deactivate DbContext
+            Repo --> Service : VesselType
+            deactivate IRepo
+            
+            Service --> Controller : throw new BusinessRuleValidationException(\n  "Vessel type with this name already exists")
+            deactivate IService
+            
+            Controller --> Api : HTTP 409 Conflict\n{\n  "error": "Vessel type with this name already exists"\n}
+            deactivate Controller
+            
+            Api --> Hook : Throw ConflictError
+            deactivate Api
+            Hook --> Form : Error
+            deactivate Hook
+            Form --> Browser : toast.error("Vessel type with this name already exists")
+        else Vessel type does not exist
+            DB --> DbContext : null
+            deactivate DB
+            DbContext --> Repo : null
+            deactivate DbContext
+            Repo --> Service : null
+            deactivate IRepo
+            
+            Service -> Service : // Create new vessel type entity\nvar vesselTypeId = VesselTypeId.Create()\nvar vesselType = new VesselType(\n  vesselTypeId,\n  name,\n  description,\n  dto.Capacity,\n  dimensions,\n  measurements\n)
+            
+            note right of Service
+              Domain invariants enforced in constructor:
+              - Name and Description not empty
+              - Capacity > 0
+              - All dimensions > 0
+              - All measurements > 0
+              - Capacity should match configuration
+            end note
+            
+            Service -> IRepo : AddAsync(vesselType)
+            activate IRepo
+            
+            Repo -> DbContext : await _context.VesselTypes.AddAsync(vesselType)
+            activate DbContext
+            DbContext -> DbContext : ChangeTracker tracks entity\nState: Added
+            DbContext --> Repo : EntityEntry<VesselType>
+            deactivate DbContext
+            deactivate IRepo
+            
+            Service -> IUoW : await _unitOfWork.CommitAsync()
+            activate IUoW
+            
+            UoW -> DbContext : await _context.SaveChangesAsync()
+            activate DbContext
+            
+            DbContext -> DB : BEGIN TRANSACTION\n\nINSERT INTO VesselTypes (Id, Name, Description, Capacity, CreatedAt)\nVALUES (@id, @name, @description, @capacity, @createdAt)\n\nINSERT INTO VesselDimensions (VesselTypeId, Length, Beam, Draft)\nVALUES (@vesselTypeId, @length, @beam, @draft)\n\nINSERT INTO VesselMeasurements (VesselTypeId, NumberOfRows, NumberOfBays, NumberOfTiers)\nVALUES (@vesselTypeId, @rows, @bays, @tiers)\n\nCOMMIT TRANSACTION
+            activate DB
+            DB --> DbContext : 3 rows affected
+            deactivate DB
+            
+            DbContext --> UoW : Success
+            deactivate DbContext
+            deactivate IUoW
+            
+            Service -> Service : // Map to DTO\nvar responseDto = new VesselTypeResponseDto {\n  Id = vesselType.Id.Value,\n  Name = vesselType.Name.Value,\n  Description = vesselType.Description.Value,\n  Capacity = vesselType.Capacity,\n  Length = vesselType.VesselDimensions.Length,\n  Beam = vesselType.VesselDimensions.Beam,\n  Draft = vesselType.VesselDimensions.Draft,\n  NumberOfRows = vesselType.VesselMeasurements.NumberOfRows,\n  NumberOfBays = vesselType.VesselMeasurements.NumberOfBays,\n  NumberOfTiers = vesselType.VesselMeasurements.NumberOfTiers,\n  CreatedAt = vesselType.CreatedAt\n}
+            
+            Service --> Controller : VesselTypeResponseDto
+            deactivate IService
+            
+            Controller --> Api : HTTP 201 Created\nLocation: /api/vessel-types/{id}\nContent-Type: application/json\n{\n  "id": 15,\n  "name": "Bulk Carrier",\n  "description": "Large dry bulk cargo vessel",\n  "capacity": 50000,\n  ...\n}
+            deactivate Controller
+            
+            Api --> Hook : VesselTypeResponseDto
+            deactivate Api
+            
+            Hook -> Hook : queryClient.invalidateQueries(['vesselTypes'])\n// This will trigger a refetch of the vessel types list
+            
+            Hook --> Form : Success
+            deactivate Hook
+            
+            Form -> Form : form.reset()\nsetIsCreateDialogOpen(false)
+            
+            Form -> Form : toast.success("Vessel type created successfully", {\n  description: "Bulk Carrier has been registered"\n})
+            
+            Form --> Browser : Close dialog and show success message
+            deactivate Form
+            
+            Browser -> Page : Dialog closed, list automatically refreshes
+            activate Page
+            Page --> Browser : Display updated vessel types list
+            deactivate Page
+        end
+    end
+end
+
+deactivate Browser
+
+@enduml
+

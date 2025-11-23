@@ -1,0 +1,46 @@
+﻿@startuml
+@enduml
+
+deactivate System
+
+end
+    System --> User : Notification approved successfully\nDock assigned
+
+    deactivate DB
+    DB --> System : Success
+    activate DB
+    System -> DB : Update notification status to Approved\nAssign dock\nLog decision with timestamp and officer ID
+else Dock available
+    System --> User : Error: Dock not available for requested period
+alt Dock not available
+
+deactivate DB
+DB --> System : Dock availability status
+activate DB
+System -> DB : Check dock availability
+
+System -> System : Validate dock assignment
+
+activate System
+User -> System : Request to approve notification\n(Select dock for berthing)
+
+System --> User : Display pending notifications
+
+deactivate DB
+DB --> System : Pending notifications list
+activate DB
+System -> DB : Query pending notifications
+
+activate System
+User -> System : Request to view pending notifications
+
+participant "Database" as DB
+participant "Port Management\nSystem" as System
+actor "Port Authority Officer" as User
+
+title Level 1 - Process View: Review and Approve Vessel Visit Notification (US2.2.7)
+
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam monochrome true
+
