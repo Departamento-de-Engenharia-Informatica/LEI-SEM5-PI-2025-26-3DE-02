@@ -34,7 +34,37 @@
     "viewFullscreen": "Open in fullscreen"
   },
   "port3d": {
-    "description": "Interactive 3D visualization of the port terminal with docks, warehouses and vessels"
+    "description": "Interactive 3D visualization of the port terminal with docks, warehouses and vessels",
+    "overview": {
+      "title": "Port Overview",
+      "docks": "Docks",
+      "storageAreas": "Storage Areas",
+      "resources": "Resources",
+      "activeVessels": "Active Vessels"
+    },
+    "controls": {
+      "rotate": "Right-click to rotate",
+      "zoom": "Scroll to zoom"
+    },
+    "vessel": {
+      "title": "Vessel Visit #{{id}}",
+      "imo": "IMO",
+      "dock": "Dock",
+      "arrival": "Arrival",
+      "departure": "Departure",
+      "crew": "Crew",
+      "crewMembers": "{{count}} member",
+      "crewMembers_other": "{{count}} members",
+      "cargo": "Cargo",
+      "cargoManifests": "{{count}} manifest",
+      "cargoManifests_other": "{{count}} manifests",
+      "status": {
+        "Approved": "Approved",
+        "Pending": "Pending",
+        "Rejected": "Rejected"
+      }
+    },
+    "loading": "Loading 3D port view..."
   },
   "forbidden": {
     "title": "Access denied",
