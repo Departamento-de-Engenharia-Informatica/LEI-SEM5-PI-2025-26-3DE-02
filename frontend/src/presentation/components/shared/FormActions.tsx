@@ -1,5 +1,6 @@
 ﻿import { Button } from '@/presentation/components/ui/button';
 import { LoadingSpinner } from '@/presentation/components/ui/loading-spinner';
+import { useTranslation } from 'react-i18next';
 
 interface FormActionsProps {
   isSubmitting: boolean;
@@ -12,10 +13,16 @@ interface FormActionsProps {
 export function FormActions({
   isSubmitting,
   onCancel,
-  submitText = 'Submit',
-  cancelText = 'Cancel',
+  submitText,
+  cancelText,
   disabled = false,
 }: FormActionsProps) {
+  const { t } = useTranslation();
+  
+  const defaultSubmitText = submitText || t('common.create');
+  const defaultCancelText = cancelText || t('common.cancel');
+  const savingText = t('common.saving', 'Saving...');
+  
   return (
     <div className="flex justify-end gap-3 pt-4 border-t">
       {onCancel && (
@@ -25,7 +32,7 @@ export function FormActions({
           onClick={onCancel}
           disabled={isSubmitting}
         >
-          {cancelText}
+          {defaultCancelText}
         </Button>
       )}
       <Button
@@ -36,10 +43,10 @@ export function FormActions({
         {isSubmitting ? (
           <>
             <LoadingSpinner/>
-            Saving...
+            {savingText}
           </>
         ) : (
-          submitText
+          defaultSubmitText
         )}
       </Button>
     </div>

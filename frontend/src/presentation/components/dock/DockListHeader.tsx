@@ -1,5 +1,6 @@
 ﻿import { Anchor } from 'lucide-react';
 import { EntityListHeader } from '@/presentation/components/shared/EntityListHeader';
+import { useTranslation } from 'react-i18next';
 
 interface DockListHeaderProps {
     searchQuery: string;
@@ -12,15 +13,17 @@ export function DockListHeader({
                                    onSearchChange,
                                    onAdd,
                                }: DockListHeaderProps) {
+    const { t } = useTranslation();
+    
     return (
         <EntityListHeader
-            title="Dock Management"
-            description="Monitor and manage all docks operations"
+            title={t('dock.title')}
+            description={t('dock.description')}
             searchQuery={searchQuery}
             onSearchChange={onSearchChange}
             onAdd={onAdd}
-            addButtonText="Register Dock"
-            searchPlaceholder="Search by name, terminal, or berth..."
+            addButtonText={t('dock.add')}
+            searchPlaceholder={t('dock.searchPlaceholder')}
             icon={Anchor}
         />
     );

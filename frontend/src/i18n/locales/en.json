@@ -386,6 +386,7 @@
     "saveChanges": "Save Changes",
     "cancel": "Cancel",
     "create": "Create",
+    "saving": "Saving...",
     "na": "N/A",
     "yes": "Yes",
     "no": "No",
@@ -733,6 +734,50 @@
       "roleUpdatedDesc": "{{email}} role has been updated to {{role}}.",
       "activationCancelledTitle": "✅ Activation Cancelled",
       "activationCancelledDesc": "Registration for {{email}} has been cancelled."
+    }
+  },
+  "dock": {
+    "title": "Dock Management",
+    "description": "Monitor and manage all docks operations",
+    "add": "Register Dock",
+    "searchPlaceholder": "Search by name, terminal, or berth...",
+    "noRecords": "No docks found",
+    "editTitle": "Edit Dock",
+    "createTitle": "Create Dock",
+    "editDescription": "Update dock details",
+    "createDescription": "Enter details to register a new dock",
+    "sections": {
+      "location": "Location",
+      "specifications": "Specifications",
+      "allowedVesselTypes": "Allowed Vessel Types"
+    },
+    "fields": {
+      "name": "Name",
+      "terminal": "Terminal",
+      "berth": "Berth",
+      "x": "X Coordinate",
+      "y": "Y Coordinate",
+      "z": "Z Coordinate",
+      "length": "Length (m)",
+      "depth": "Depth (m)",
+      "maxDraft": "Max Draft (m)",
+      "numberOfSTSCranes": "Number Of STS Cranes"
+    },
+    "table": {
+      "name": "Name",
+      "location": "Location",
+      "length": "Length (m)",
+      "depth": "Depth (m)",
+      "maxDraft": "Max Draft (m)",
+      "numberOfSTSCranes": "Number of STS Cranes",
+      "allowedVesselTypes": "Allowed Vessel Types"
+    },
+    "vesselTypes": {
+      "loading": "Loading vessel types...",
+      "allSelected": "All vessel types selected",
+      "select": "Select vessel types",
+      "searchPlaceholder": "Search vessel types...",
+      "noFound": "No vessel types found."
     }
   }
 }

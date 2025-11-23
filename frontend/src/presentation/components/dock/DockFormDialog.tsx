@@ -1,6 +1,7 @@
 ﻿import { EntityDialog } from '@/presentation/components/shared/EntityDialog';
 import { useDockForm, Dock, DockFormFields } from "@/modules/dock";
 import { FormActions } from '@/presentation/components/shared/FormActions';
+import { useTranslation } from 'react-i18next';
 
 interface DockFormDialogProps {
   open: boolean;
@@ -13,6 +14,7 @@ export function DockFormDialog({
   onOpenChange,
   dock,
 }: DockFormDialogProps) {
+  const { t } = useTranslation();
   const { form, handleSubmit, isSubmitting } = useDockForm({
     dock,
     onSuccess: () => onOpenChange(false),
@@ -25,9 +27,9 @@ export function DockFormDialog({
     <EntityDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={isEditing ? 'Edit Dock' : 'Create Dock'}
+      title={isEditing ? t('dock.editTitle') : t('dock.createTitle')}
       description={
-        isEditing ? 'Update dock details' : 'Enter details to register a new dock'
+        isEditing ? t('dock.editDescription') : t('dock.createDescription')
       }
       form={form}
       onSubmit={handleSubmit}
@@ -37,7 +39,7 @@ export function DockFormDialog({
       <FormActions
         isSubmitting={isSubmitting}
         onCancel={() => onOpenChange(false)}
-        submitText={dock ? 'Save Changes' : 'Create Dock'}
+        submitText={dock ? t('common.saveChanges') : t('dock.createTitle')}
       />
     </EntityDialog>
   );

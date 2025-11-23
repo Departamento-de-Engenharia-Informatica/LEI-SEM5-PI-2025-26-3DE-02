@@ -16,6 +16,7 @@ import {
 import { Badge } from '@/presentation/components/ui/badge';
 import { Button } from '@/presentation/components/ui/button';
 import { Check, ChevronsUpDown, X } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 interface DockFormFieldsProps {
   form: UseFormReturn<DockValidationData>;
@@ -34,11 +35,13 @@ export function DockFormFields({ form, isSubmitting }: DockFormFieldsProps) {
 }
 
 function DockBasicFields({ form, isSubmitting }: DockFormFieldsProps) {
+  const { t } = useTranslation();
+  
   return (
     <FormInputField
       control={form.control}
       name="name"
-      label="Name"
+      label={t('dock.fields.name')}
       required
       disabled={isSubmitting}
     />
@@ -46,20 +49,22 @@ function DockBasicFields({ form, isSubmitting }: DockFormFieldsProps) {
 }
 
 function DockLocationFields({ form, isSubmitting }: DockFormFieldsProps) {
+  const { t } = useTranslation();
+  
   return (
-    <FormFieldSet legend="Location" className="bg-gray-50">
+    <FormFieldSet legend={t('dock.sections.location')} className="bg-gray-50">
       <div className="grid grid-cols-2 gap-4">
         <FormInputField
           control={form.control}
           name="terminal"
-          label="Terminal"
+          label={t('dock.fields.terminal')}
           required
           disabled={isSubmitting}
         />
         <FormInputField
           control={form.control}
           name="berth"
-          label="Berth"
+          label={t('dock.fields.berth')}
           required
           disabled={isSubmitting}
         />
@@ -69,7 +74,7 @@ function DockLocationFields({ form, isSubmitting }: DockFormFieldsProps) {
         <FormInputField
           control={form.control}
           name="x"
-          label="X Coordinate"
+          label={t('dock.fields.x')}
           type="number"
           step="0"
           required
@@ -78,7 +83,7 @@ function DockLocationFields({ form, isSubmitting }: DockFormFieldsProps) {
         <FormInputField
           control={form.control}
           name="y"
-          label="Y Coordinate"
+          label={t('dock.fields.y')}
           type="number"
           step="0"
           required
@@ -87,7 +92,7 @@ function DockLocationFields({ form, isSubmitting }: DockFormFieldsProps) {
         <FormInputField
           control={form.control}
           name="z"
-          label="Z Coordinate"
+          label={t('dock.fields.z')}
           type="number"
           step="0"
           required
@@ -99,13 +104,15 @@ function DockLocationFields({ form, isSubmitting }: DockFormFieldsProps) {
 }
 
 function DockSpecificationsFields({ form, isSubmitting }: DockFormFieldsProps) {
+  const { t } = useTranslation();
+  
   return (
-    <FormFieldSet legend="Specifications">
+    <FormFieldSet legend={t('dock.sections.specifications')}>
       <div className="grid grid-cols-3 gap-4">
         <FormInputField
           control={form.control}
           name="length"
-          label="Length (m)"
+          label={t('dock.fields.length')}
           type="number"
           step="0.01"
           required
@@ -114,7 +121,7 @@ function DockSpecificationsFields({ form, isSubmitting }: DockFormFieldsProps) {
         <FormInputField
           control={form.control}
           name="depth"
-          label="Depth (m)"
+          label={t('dock.fields.depth')}
           type="number"
           step="0.01"
           required
@@ -123,7 +130,7 @@ function DockSpecificationsFields({ form, isSubmitting }: DockFormFieldsProps) {
         <FormInputField
           control={form.control}
           name="maxDraft"
-          label="Max Draft (m)"
+          label={t('dock.fields.maxDraft')}
           type="number"
           step="0.01"
           required
@@ -134,7 +141,7 @@ function DockSpecificationsFields({ form, isSubmitting }: DockFormFieldsProps) {
       <FormInputField
         control={form.control}
         name="numberOfSTSCranes"
-        label="Number Of STS Cranes"
+        label={t('dock.fields.numberOfSTSCranes')}
         type="number"
         step="1"
         required
@@ -189,8 +196,10 @@ function DockVesselTypesFields({ form, isSubmitting }: DockFormFieldsProps) {
     );
   };
 
+  const { t } = useTranslation();
+  
   return (
-    <FormFieldSet legend="Allowed Vessel Types">
+    <FormFieldSet legend={t('dock.sections.allowedVesselTypes')}>
       <div className="space-y-3">
         <div className="flex gap-2">
           <Popover>
@@ -201,18 +210,18 @@ function DockVesselTypesFields({ form, isSubmitting }: DockFormFieldsProps) {
                 disabled={isLoadingVesselTypes || availableVesselTypes.length === 0}
               >
                 {isLoadingVesselTypes
-                  ? 'Loading vessel types...'
+                  ? t('dock.vesselTypes.loading')
                   : availableVesselTypes.length === 0
-                  ? 'All vessel types selected'
-                  : 'Select vessel types'}
+                  ? t('dock.vesselTypes.allSelected')
+                  : t('dock.vesselTypes.select')}
                 <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-[400px] p-0 bg-white">
               <Command>
-                <CommandInput placeholder="Search vessel types..." />
+                <CommandInput placeholder={t('dock.vesselTypes.searchPlaceholder')} />
                 <CommandList>
-                  <CommandEmpty>No vessel types found.</CommandEmpty>
+                  <CommandEmpty>{t('dock.vesselTypes.noFound')}</CommandEmpty>
                   <CommandGroup>
                     {availableVesselTypes.map((vt) => (
                       <CommandItem

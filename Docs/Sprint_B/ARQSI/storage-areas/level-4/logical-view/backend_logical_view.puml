@@ -1,0 +1,47 @@
+@startuml
+
+skinparam component {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+() "HTTP/REST API" as RestAPI #00ddffff
+
+component "<<component>>\n<<C4 Container>>\nStorage Area Backend" as StorageAreaBackend {
+    folder "WebApi Layer (Frameworks & Drivers)" #0fffffff {
+        component "<<component>>\nStorageAreaController" as StorageAreaController #00c8ffff
+    }
+    folder "Application Layer (Use Cases)" #ff134eff {
+        component "<<component>>\nIStorageAreaService (Interface)" as IStorageAreaService #00c8ffff
+        component "<<component>>\nStorageAreaService" as StorageAreaService #00c8ffff
+        component "<<component>>\nStorageAreaDto" as StorageAreaDto #00c8ffff
+        component "<<component>>\nCreateStorageAreaDto" as CreateStorageAreaDto #00c8ffff
+        component "<<component>>\nUpdateStorageAreaDto" as UpdateStorageAreaDto #00c8ffff
+    }
+    folder "Domain Layer (Entities)" #ffc70fff {
+        component "<<component>>\nStorageArea (Aggregate Root)" as StorageArea #00c8ffff
+        component "<<component>>\nStorageAreaId (Value Object)" as StorageAreaId #00c8ffff
+        component "<<component>>\nIStorageAreaRepository (Interface)" as IStorageAreaRepository #00c8ffff
+    }
+    folder "Infrastructure Layer (Interface Adapters)" #0fffafff {
+        component "<<component>>\nStorageAreaRepository" as StorageAreaRepository #00c8ffff
+        component "<<component>>\nStorageAreaConfiguration (EF)" as StorageAreaConfiguration #00c8ffff
+        component "<<component>>\nApplicationDbContext" as ApplicationDbContext #00c8ffff
+    }
+    folder "Database (Frameworks & Drivers)" #0fffffff {
+        component "<<component>>\nMicrosoft SQL Server" as SQLServer #00c8ffff
+    }
+}
+
+RestAPI -- StorageAreaController
+
+StorageAreaController --> IStorageAreaService : uses
+StorageAreaController --> StorageAreaDto : returns
+StorageAreaController --> CreateStorageAreaDto : receives
+StorageAreaController --> UpdateStorageAreaDto : receives
+
+StorageAreaService ..|> IStorageAreaService : implements
+StorageAreaService --> IStorageAreaRepository : uses
+StorageAreaService --> StorageArea : manages
+StorageAreaService --> StorageAreaDto : maps to
+StorageAreaService --> CreateStorageAreaDto : maps from

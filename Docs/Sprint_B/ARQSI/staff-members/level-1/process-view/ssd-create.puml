@@ -1,0 +1,34 @@
+@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 1 - Process View: Register Staff Member
+
+actor "Administrator" as User #7ACFF5
+participant "Port Management\nSystem" as System #7ACFF5
+participant "Database" as DB #7ACFF5
+
+User -> System : Request to register staff member\n(Name, Email, Operation Window, etc.)
+activate System #7ACFF5
+
+System -> System : Validate input data\n(Email format, Required fields)
+
+System -> DB : Check if staff member exists\n(by Email)
+activate DB #7ACFF5
+DB --> System : Staff member status
+deactivate DB
+
+alt Staff member already exists
+    System --> User : Error: Staff member already exists
+else Staff member does not exist
+    System -> DB : Store staff member
+    activate DB #7ACFF5
+    DB --> System : Success
+    deactivate DB
+
+    System --> User : Staff member registered successfully
+end
+
+deactivate System
+
+@enduml

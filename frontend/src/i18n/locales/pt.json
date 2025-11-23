@@ -479,9 +479,54 @@
     "saveChanges": "Guardar alterações",
     "cancel": "Cancelar",
     "create": "Criar",
+    "saving": "A guardar...",
     "na": "N/D",
     "yes": "Sim",
     "no": "Não"
+  },
+  "dock": {
+    "title": "Gestão de Docas",
+    "description": "Monitorizar e gerir todas as operações de docas",
+    "add": "Registar Doca",
+    "searchPlaceholder": "Pesquisar por nome, terminal ou berço...",
+    "noRecords": "Nenhuma doca encontrada",
+    "editTitle": "Editar Doca",
+    "createTitle": "Criar Doca",
+    "editDescription": "Atualizar detalhes da doca",
+    "createDescription": "Introduza os detalhes para registar uma nova doca",
+    "sections": {
+      "location": "Localização",
+      "specifications": "Especificações",
+      "allowedVesselTypes": "Tipos de Embarcações Permitidos"
+    },
+    "fields": {
+      "name": "Nome",
+      "terminal": "Terminal",
+      "berth": "Berço",
+      "x": "Coordenada X",
+      "y": "Coordenada Y",
+      "z": "Coordenada Z",
+      "length": "Comprimento (m)",
+      "depth": "Profundidade (m)",
+      "maxDraft": "Calado Máximo (m)",
+      "numberOfSTSCranes": "Número de Gruas STS"
+    },
+    "table": {
+      "name": "Nome",
+      "location": "Localização",
+      "length": "Comprimento (m)",
+      "depth": "Profundidade (m)",
+      "maxDraft": "Calado Máximo (m)",
+      "numberOfSTSCranes": "Número de Gruas STS",
+      "allowedVesselTypes": "Tipos de Embarcações Permitidos"
+    },
+    "vesselTypes": {
+      "loading": "A carregar tipos de embarcações...",
+      "allSelected": "Todos os tipos de embarcações selecionados",
+      "select": "Selecionar tipos de embarcações",
+      "searchPlaceholder": "Pesquisar tipos de embarcações...",
+      "noFound": "Nenhum tipo de embarcação encontrado."
+    }
   }
 }
 

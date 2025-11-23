@@ -2,6 +2,7 @@
 import { Dock } from '@/domain/dock/entities/Dock';
 import { useQuery } from '@tanstack/react-query';
 import { vesselTypeContainer } from '@/infrastructure/vessel-type/di/vesselTypeContainer';
+import { useTranslation } from 'react-i18next';
 
 interface DockTableProps {
   docks: Dock[];
@@ -9,6 +10,7 @@ interface DockTableProps {
 }
 
 export function DockTable({ docks, onRowClick }: DockTableProps) {
+  const { t } = useTranslation();
   const { data: vesselTypes = [] } = useQuery({
     queryKey: ['vesselTypes'],
     queryFn: () => vesselTypeContainer.getAllVesselTypesUseCase().execute(),
@@ -32,7 +34,7 @@ export function DockTable({ docks, onRowClick }: DockTableProps) {
           <TableBody>
             <TableRow>
               <TableCell colSpan={7} className="text-center text-muted-foreground">
-                No docks found
+                {t('dock.noRecords')}
               </TableCell>
             </TableRow>
           </TableBody>
@@ -61,16 +63,18 @@ export function DockTable({ docks, onRowClick }: DockTableProps) {
 }
 
 function DockTableHeader() {
+  const { t } = useTranslation();
+  
   return (
     <TableHeader>
       <TableRow>
-        <TableHead>Name</TableHead>
-        <TableHead>Location</TableHead>
-        <TableHead>Length (m)</TableHead>
-        <TableHead>Depth (m)</TableHead>
-        <TableHead>Max Draft (m)</TableHead>
-        <TableHead>Number of STS Cranes</TableHead>
-        <TableHead>Allowed Vessel Types</TableHead>
+        <TableHead>{t('dock.table.name')}</TableHead>
+        <TableHead>{t('dock.table.location')}</TableHead>
+        <TableHead>{t('dock.table.length')}</TableHead>
+        <TableHead>{t('dock.table.depth')}</TableHead>
+        <TableHead>{t('dock.table.maxDraft')}</TableHead>
+        <TableHead>{t('dock.table.numberOfSTSCranes')}</TableHead>
+        <TableHead>{t('dock.table.allowedVesselTypes')}</TableHead>
       </TableRow>
     </TableHeader>
   );
