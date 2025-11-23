@@ -1,0 +1,140 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 3 - Process View: Update Vessel Record
+
+actor "Port Authority\\nOfficer" as User
+participant ":VesselRecordFormDialog\\n(React Component)" as FormDialog
+participant ":VesselRecordApiRepository\\n(Frontend)" as FrontendRepo
+participant ":VesselRecordController" as Controller
+participant ":VesselRecordService\\n(Backend)" as BackendService
+participant ":VesselTypeRepository" as VesselTypeRepo
+participant ":VesselRecordRepository" as VesselRecordRepo
+participant "Database" as DB
+
+activate User
+
+== Form Display ==
+User -> FormDialog : Open "Edit Vessel Record" dialog
+    activate FormDialog
+    FormDialog -> FormDialog : Load existing vessel record data\\ninto form fields
+    FormDialog --> User : Display pre-filled form with:\\n- IMO Number (readonly)\\n- Name\\n- Vessel Type (select)\\n- Owner\\n- Operator\\n- Measurements (length, beam, draft)
+    deactivate FormDialog
+
+== Form Submission ==
+User -> FormDialog : Modify details and click "Update"
+    activate FormDialog
+    FormDialog -> FormDialog : Validate required fields
+    
+    FormDialog -> FrontendRepo : update(vesselRecordData)
+    activate FrontendRepo
+    
+    FrontendRepo -> Controller : PUT /api/vessel-record/{imo}\\nAuthorization: Bearer {token}\\n{ name, vesselTypeId,\\n  vesselOwner, vesselOperator,\\n  length, beam, draft }
+        activate Controller
+        ref over Controller : \t\tlevel 4 (backend)
+        
+        Controller -> Controller : Extract user ID from JWT claims
+        
+        Controller -> BackendService : UpdateVesselRecord(imo, dto)
+        activate BackendService
+        
+        BackendService -> VesselRecordRepo : GetByIdAsync(imo)
+        activate VesselRecordRepo
+        VesselRecordRepo -> DB : SELECT FROM VesselRecords\\nWHERE ImoNumber = ?
+        activate DB
+        DB --> VesselRecordRepo : vesselRecord or null
+        deactivate DB
+        
+        alt Vessel Record Not Found
+            VesselRecordRepo --> BackendService : null
+            deactivate VesselRecordRepo
+            BackendService --> Controller : throw NotFoundHttpException\\n"Vessel record not found"
+            Controller --> FrontendRepo : 404 Not Found
+            FrontendRepo --> FormDialog : Error
+            FormDialog --> User : Error toast:\\n"Vessel record not found"
+        else Vessel Record Found
+            VesselRecordRepo --> BackendService : vesselRecord
+            deactivate VesselRecordRepo
+            
+            BackendService -> VesselRecordRepo : VesselRecordExists(imo, name, existingImo)
+            activate VesselRecordRepo
+            VesselRecordRepo -> DB : SELECT FROM VesselRecords\\nWHERE ImoNumber != ? AND\\n(ImoNumber = ? OR Name = ?)
+            activate DB
+            DB --> VesselRecordRepo : existing or null
+            deactivate DB
+            
+            alt Duplicate Name
+                VesselRecordRepo --> BackendService : true
+                deactivate VesselRecordRepo
+                BackendService --> Controller : throw ConflictHttpException\\n"Vessel record with the same\\nIMO or name already exists"
+                Controller --> FrontendRepo : 409 Conflict
+                FrontendRepo --> FormDialog : Error
+                FormDialog --> User : Error toast:\\n"Name already in use"
+            else No Conflict
+                VesselRecordRepo --> BackendService : false
+                deactivate VesselRecordRepo
+                
+                BackendService -> VesselTypeRepo : GetByIdAsync(vesselTypeId)
+                activate VesselTypeRepo
+                VesselTypeRepo -> DB : SELECT FROM VesselTypes\\nWHERE Id = ?
+                activate DB
+                DB --> VesselTypeRepo : vesselType or null
+                deactivate DB
+                
+                alt Vessel Type Not Found
+                    VesselTypeRepo --> BackendService : null
+                    deactivate VesselTypeRepo
+                    BackendService --> Controller : throw NotFoundHttpException\\n"Vessel type not found"
+                    Controller --> FrontendRepo : 404 Not Found
+                    FrontendRepo --> FormDialog : Error
+                    FormDialog --> User : Error toast:\\n"Vessel type not found"
+                else Vessel Type Found
+                    VesselTypeRepo --> BackendService : vesselType
+                    deactivate VesselTypeRepo
+                    
+                    BackendService -> BackendService : Validate measurements\\nlength <= vesselType.length\\nbeam <= vesselType.beam\\ndraft <= vesselType.draft
+                    
+                    alt Measurements Exceed Limits
+                        BackendService --> Controller : throw ConflictHttpException\\n"Vessel measurements exceed\\nmaximum allowed for vessel type"
+                        Controller --> FrontendRepo : 409 Conflict
+                        FrontendRepo --> FormDialog : Error
+                        FormDialog --> User : Error toast:\\n"Measurements exceed vessel type limits"
+                    else Measurements Valid
+                        BackendService -> BackendService : new VesselMeasurements(\\n  length, beam, draft)
+                        
+                        BackendService -> BackendService : vesselRecord.Update(\\n  name, vesselTypeId,\\n  owner, operator, measurements)
+                        
+                        BackendService -> BackendService : UnitOfWork.CommitAsync()
+                        BackendService --> Controller : VesselRecordDto
+                        deactivate BackendService
+                        
+                        Controller --> FrontendRepo : 204 No Content
+                        deactivate Controller
+                        
+                        FrontendRepo --> FormDialog : success
+                        deactivate FrontendRepo
+                        
+                        FormDialog -> FormDialog : Close dialog\\nRefresh vessel record list
+                        FormDialog --> User : Success toast:\\n"Vessel Record updated successfully"
+                        deactivate FormDialog
+                    end
+                end
+            end
+        end
+deactivate User
+
+note right of BackendService
+  Domain validation in Update method:
+  - Name must not be empty
+  - Vessel type must exist
+  - Measurements must not exceed
+    vessel type's maximum values
+  - Measurements object required
+  
+  Duplicate check excludes current IMO
+  IMO cannot be changed (identifier)
+end note
+
+@enduml

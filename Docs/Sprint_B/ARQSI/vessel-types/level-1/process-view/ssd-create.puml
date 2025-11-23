@@ -4,32 +4,18 @@ skinparam sequenceMessageAlign center
 
 title Level 1 - Process View: Create Vessel Type
 
-actor "Port Authority Officer"  as User #7ACFF5
+actor "Port Authority Officer" as officer #7ACFF5
 participant "Port Management\nSystem" as System #7ACFF5
-participant "Database" as DB #7ACFF5
 
-User -> System : Request to create vessel type\n(Name, Description, etc.)
+officer -> System : Create Vessel Type with vessel type details (name, description, capacity, dimensions,\n and measurements)
 activate System #7ACFF5
 
-System -> System : Validate input data
-
-System -> DB : Check if vessel type exists
-activate DB #7ACFF5
-DB --> System : Vessel type status
-deactivate DB
-
-alt Vessel type already exists
-    System --> User : Error: Vessel type already exists
-else Vessel type does not exist
-    System -> DB : Store vessel type
-    activate DB #7ACFF5
-    DB --> System : Success
-    deactivate DB
-
-    System --> User : Vessel type created successfully
+alt Success
+    System --> officer : Confirmation message (Vessel Type created)
+else Validation Error
+    System --> officer : Error message (invalid data)
 end
 
 deactivate System
 
 @enduml
-

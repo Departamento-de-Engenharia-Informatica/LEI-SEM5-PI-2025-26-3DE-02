@@ -1,0 +1,113 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 3 - Process View: Update Vessel Type
+
+actor "Port Authority\\nOfficer" as User
+participant ":VesselTypeFormDialog\\n(React Component)" as FormDialog
+participant ":VesselTypeApiRepository\\n(Frontend)" as FrontendRepo
+participant ":VesselTypeController" as Controller
+participant ":VesselTypeService\\n(Backend)" as BackendService
+participant ":VesselTypeRepository" as VesselTypeRepo
+participant "Database" as DB
+
+activate User
+
+== Form Display ==
+User -> FormDialog : Open "Edit Vessel Type" dialog
+    activate FormDialog
+    FormDialog -> FormDialog : Load existing vessel type data\\ninto form fields
+    FormDialog --> User : Display pre-filled form with:\\n- Name\\n- Description\\n- Capacity\\n- Dimensions (rows, bays, tiers)\\n- Measurements (length, beam, draft)
+    deactivate FormDialog
+
+== Form Submission ==
+User -> FormDialog : Modify details and click "Update"
+    activate FormDialog
+    FormDialog -> FormDialog : Validate required fields
+    
+    FormDialog -> FrontendRepo : update(vesselTypeData)
+    activate FrontendRepo
+    
+    FrontendRepo -> Controller : PUT /api/vessel-type/{id}\\nAuthorization: Bearer {token}\\n{ name, description, capacity,\\n  maxNumberOfRows, maxNumberOfBays,\\n  maxNumberOfTiers, length, beam, draft }
+        activate Controller
+        ref over Controller : \t\tlevel 4 (backend)
+        
+        Controller -> Controller : Extract user ID from JWT claims
+        
+        Controller -> BackendService : UpdateVesselType(id, dto)
+        activate BackendService
+        
+        BackendService -> VesselTypeRepo : GetByIdAsync(id)
+        activate VesselTypeRepo
+        VesselTypeRepo -> DB : SELECT FROM VesselTypes\\nWHERE Id = ?
+        activate DB
+        DB --> VesselTypeRepo : vesselType or null
+        deactivate DB
+        
+        alt Vessel Type Not Found
+            VesselTypeRepo --> BackendService : null
+            deactivate VesselTypeRepo
+            BackendService --> Controller : throw NotFoundHttpException\\n"Vessel type not found"
+            Controller --> FrontendRepo : 404 Not Found
+            FrontendRepo --> FormDialog : Error
+            FormDialog --> User : Error toast:\\n"Vessel type not found"
+        else Vessel Type Found
+            VesselTypeRepo --> BackendService : vesselType
+            deactivate VesselTypeRepo
+            
+            BackendService -> VesselTypeRepo : VesselTypeExists(id, name, description)
+            activate VesselTypeRepo
+            VesselTypeRepo -> DB : SELECT FROM VesselTypes\\nWHERE Id != ? AND\\n(Name = ? OR Description = ?)
+            activate DB
+            DB --> VesselTypeRepo : existing or null
+            deactivate DB
+            
+            alt Duplicate Name or Description
+                VesselTypeRepo --> BackendService : true
+                deactivate VesselTypeRepo
+                BackendService --> Controller : throw ConflictHttpException\\n"Vessel type with the same name\\nor description already exists"
+                Controller --> FrontendRepo : 409 Conflict
+                FrontendRepo --> FormDialog : Error
+                FormDialog --> User : Error toast:\\n"Name or description already in use"
+            else No Conflict
+                VesselTypeRepo --> BackendService : false
+                deactivate VesselTypeRepo
+                
+                BackendService -> BackendService : new VesselDimensions(\\n  maxRows, maxBays, maxTiers)
+                
+                BackendService -> BackendService : new VesselMeasurements(\\n  length, beam, draft)
+                
+                BackendService -> BackendService : vesselType.Update(\\n  name, description, capacity,\\n  dimensions, measurements)
+                
+                BackendService -> BackendService : UnitOfWork.CommitAsync()
+                BackendService --> Controller : VesselTypeResponseDto
+                deactivate BackendService
+                
+                Controller --> FrontendRepo : 204 No Content
+                deactivate Controller
+                
+                FrontendRepo --> FormDialog : success
+                deactivate FrontendRepo
+                
+                FormDialog -> FormDialog : Close dialog\\nRefresh vessel type list
+                FormDialog --> User : Success toast:\\n"Vessel Type updated successfully"
+                deactivate FormDialog
+            end
+        end
+deactivate User
+
+note right of BackendService
+  Domain validation in Update method:
+  - Name must not be empty
+  - Description must not be empty
+  - Capacity must be positive
+  - Capacity cannot exceed possible slots
+    (rows × bays × tiers)
+  - Dimensions and measurements required
+  
+  Duplicate check excludes current ID
+end note
+
+@enduml

@@ -1,0 +1,125 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 4 - Process View (Sequence Diagram): Create Vessel Type - Backend
+
+participant "VesselTypeController" as Controller
+participant "VesselTypeService" as Service
+participant "VesselTypeRepository" as VesselTypeRepo
+participant "UnitOfWork" as UoW
+participant "Database" as DB
+
+-> Controller : POST /api/vessel-type\\nHeaders: { Authorization: Bearer {token} }\\nBody: {\\n  name, description, capacity,\\n  maxNumberOfRows, maxNumberOfBays,\\n  maxNumberOfTiers, length, beam, draft\\n}
+activate Controller
+
+Controller -> Controller : Validate DTO:\\nif (!ModelState.IsValid)\\n  return BadRequest(ModelState)\\n\\nvar dto = await Request.ReadFromJsonAsync<CreateVesselTypeDto>()
+
+Controller -> Service : RegisterVesselType(dto)
+activate Service
+
+Service -> VesselTypeRepo : VesselTypeExists(dto.Name, dto.Description)
+activate VesselTypeRepo
+
+VesselTypeRepo -> DB : await context.VesselTypes\\n  .AsNoTracking()\\n  .AnyAsync(vt => vt.Name == name ||\\n            vt.Description == description)
+activate DB
+DB --> VesselTypeRepo : true or false
+deactivate DB
+
+alt Vessel Type Already Exists
+    VesselTypeRepo --> Service : true
+    deactivate VesselTypeRepo
+    
+    Service --> Controller : throw ConflictHttpException(\\n  "Vessel type with the same name or description already exists")
+    deactivate Service
+    
+    Controller --> : 409 Conflict\\n{ error: "Vessel type with the same name or\\n  description already exists" }
+    deactivate Controller
+    
+else Vessel Type Is Unique
+    VesselTypeRepo --> Service : false
+    deactivate VesselTypeRepo
+    
+    Service -> Service : Create value objects:\\nvar dimensions = new VesselDimensions(\\n  dto.MaxNumberOfRows,\\n  dto.MaxNumberOfBays,\\n  dto.MaxNumberOfTiers)\\n\\nvar measurements = new VesselMeasurements(\\n  dto.Length,\\n  dto.Beam,\\n  dto.Draft)
+    
+    Service -> Service : Create domain aggregate:\\nvar vesselType = new VesselType(\\n  dto.Name,\\n  dto.Description,\\n  dto.Capacity,\\n  dimensions,\\n  measurements)
+    
+    note over Service
+      VesselType constructor calls Update method:
+      - Validates name is not empty
+      - Validates description is not empty
+      - Validates capacity > 0
+      - Validates capacity <= (rows × bays × tiers)
+      - Validates dimensions not null
+      - Validates measurements not null
+    end note
+    
+    Service -> VesselTypeRepo : AddAsync(vesselType)
+    activate VesselTypeRepo
+    
+    VesselTypeRepo -> VesselTypeRepo : await context.VesselTypes.AddAsync(vesselType)
+    
+    note over VesselTypeRepo
+      EF Core configuration:
+      - VesselType is aggregate root
+      - VesselDimensions is owned entity
+      - VesselMeasurements is owned entity
+      - VesselTypeId is value object (converted)
+    end note
+    
+    VesselTypeRepo --> Service : vesselType
+    deactivate VesselTypeRepo
+    
+    Service -> UoW : CommitAsync()
+    activate UoW
+    
+    UoW -> DB : await context.SaveChangesAsync()
+    activate DB
+    
+    DB -> DB : BEGIN TRANSACTION\\nINSERT INTO VesselTypes\\n  (Id, Name, Description, Capacity,\\n   MaxNumberOfRows, MaxNumberOfBays,\\n   MaxNumberOfTiers, Length, Beam, Draft)\\nVALUES (...)\\nCOMMIT TRANSACTION
+    
+    DB --> UoW : 1 row inserted
+    deactivate DB
+    
+    UoW --> Service : void
+    deactivate UoW
+    
+    Service -> Service : Map to DTO:\\nvar result = new VesselTypeResponseDto(\\n  vesselType.Id.AsInt(),\\n  vesselType.Name,\\n  vesselType.Description,\\n  vesselType.Capacity,\\n  vesselType.Dimensions.MaxNumberOfRows,\\n  vesselType.Dimensions.MaxNumberOfBays,\\n  vesselType.Dimensions.MaxNumberOfTiers,\\n  vesselType.Measurements.Length,\\n  vesselType.Measurements.Beam,\\n  vesselType.Measurements.Draft)
+    
+    Service --> Controller : VesselTypeResponseDto
+    deactivate Service
+    
+    Controller --> : 201 Created\\nLocation: /api/vessel-type/{id}\\nBody: {\\n  id, name, description, capacity,\\n  maxNumberOfRows, maxNumberOfBays,\\n  maxNumberOfTiers, length, beam, draft\\n}
+    deactivate Controller
+end
+
+note right of Service
+  **Domain Validation:**
+  - Name must not be empty/whitespace
+  - Description must not be empty/whitespace
+  - Capacity must be positive (> 0)
+  - Capacity cannot exceed max possible slots:
+    capacity <= (maxRows × maxBays × maxTiers)
+  - Dimensions and measurements required (not null)
+  
+  **Uniqueness Check:**
+  - Name OR description must be unique
+  
+  **Transaction:**
+  - All changes committed atomically via UnitOfWork
+end note
+
+note right of VesselTypeRepo
+  **Repository Pattern:**
+  - IVesselTypeRepository (domain layer)
+  - VesselTypeRepository (infrastructure layer)
+  - Abstracts EF Core persistence
+  
+  **Value Object Storage:**
+  - VesselTypeId stored as int
+  - VesselDimensions as owned entity
+  - VesselMeasurements as owned entity
+end note
+
+@enduml

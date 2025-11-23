@@ -1,0 +1,142 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 4 - Process View (Sequence Diagram): Update Vessel Type - Backend
+
+participant "VesselTypeController" as Controller
+participant "VesselTypeService" as Service
+participant "VesselTypeRepository" as VesselTypeRepo
+participant "UnitOfWork" as UoW
+participant "Database" as DB
+
+-> Controller : PUT /api/vessel-type/{id}\\nHeaders: { Authorization: Bearer {token} }\\nBody: {\\n  name, description, capacity,\\n  maxNumberOfRows, maxNumberOfBays,\\n  maxNumberOfTiers, length, beam, draft\\n}
+activate Controller
+
+Controller -> Controller : Validate DTO:\\nif (!ModelState.IsValid)\\n  return BadRequest(ModelState)\\n\\nvar dto = await Request.ReadFromJsonAsync<UpdateVesselTypeDto>()
+
+Controller -> Service : UpdateVesselType(new VesselTypeId(id), dto)
+activate Service
+
+Service -> VesselTypeRepo : GetByIdAsync(id)
+activate VesselTypeRepo
+
+VesselTypeRepo -> DB : await context.VesselTypes\\n  .Include(vt => vt.Dimensions)\\n  .Include(vt => vt.Measurements)\\n  .FirstOrDefaultAsync(vt => vt.Id == id)
+activate DB
+DB --> VesselTypeRepo : vesselType or null
+deactivate DB
+
+alt Vessel Type Not Found
+    VesselTypeRepo --> Service : null
+    deactivate VesselTypeRepo
+    
+    Service --> Controller : throw NotFoundHttpException(\\n  "Vessel type not found")
+    deactivate Service
+    
+    Controller --> : 404 Not Found\\n{ error: "Vessel type not found" }
+    deactivate Controller
+    
+else Vessel Type Found
+    VesselTypeRepo --> Service : vesselType
+    deactivate VesselTypeRepo
+    
+    Service -> VesselTypeRepo : VesselTypeExists(id, dto.Name, dto.Description)
+    activate VesselTypeRepo
+    
+    VesselTypeRepo -> DB : await context.VesselTypes\\n  .AsNoTracking()\\n  .AnyAsync(vt => vt.Id != id &&\\n            (vt.Name == name ||\\n             vt.Description == description))
+    activate DB
+    DB --> VesselTypeRepo : true or false
+    deactivate DB
+    
+    alt Duplicate Name or Description
+        VesselTypeRepo --> Service : true
+        deactivate VesselTypeRepo
+        
+        Service --> Controller : throw ConflictHttpException(\\n  "Vessel type with the same name or\\n   description already exists")
+        deactivate Service
+        
+        Controller --> : 409 Conflict\\n{ error: "Vessel type with the same name or\\n  description already exists" }
+        deactivate Controller
+        
+    else No Conflict
+        VesselTypeRepo --> Service : false
+        deactivate VesselTypeRepo
+        
+        Service -> Service : Create value objects:\\nvar dimensions = new VesselDimensions(\\n  dto.MaxNumberOfRows,\\n  dto.MaxNumberOfBays,\\n  dto.MaxNumberOfTiers)\\n\\nvar measurements = new VesselMeasurements(\\n  dto.Length,\\n  dto.Beam,\\n  dto.Draft)
+        
+        Service -> Service : vesselType.Update(\\n  dto.Name,\\n  dto.Description,\\n  dto.Capacity,\\n  dimensions,\\n  measurements)
+        
+        note over Service
+          VesselType.Update method:
+          - Validates name is not empty
+          - Validates description is not empty
+          - Validates capacity > 0
+          - Validates capacity <= (rows × bays × tiers)
+          - Validates dimensions not null
+          - Validates measurements not null
+          - Updates all properties
+        end note
+        
+        note over VesselTypeRepo
+          EF Core change tracking:
+          - VesselType entity is already tracked
+          - Update method modifies properties
+          - Changes detected automatically
+          - No explicit repository update needed
+        end note
+        
+        Service -> UoW : CommitAsync()
+        activate UoW
+        
+        UoW -> DB : await context.SaveChangesAsync()
+        activate DB
+        
+        DB -> DB : BEGIN TRANSACTION\\nUPDATE VesselTypes\\nSET Name = ?,\\n    Description = ?,\\n    Capacity = ?,\\n    MaxNumberOfRows = ?,\\n    MaxNumberOfBays = ?,\\n    MaxNumberOfTiers = ?,\\n    Length = ?,\\n    Beam = ?,\\n    Draft = ?\\nWHERE Id = ?\\nCOMMIT TRANSACTION
+        
+        DB --> UoW : 1 row updated
+        deactivate DB
+        
+        UoW --> Service : void
+        deactivate UoW
+        
+        Service -> Service : Map to DTO:\\nvar result = new VesselTypeResponseDto(\\n  vesselType.Id.AsInt(),\\n  vesselType.Name,\\n  vesselType.Description,\\n  vesselType.Capacity,\\n  vesselType.Dimensions.MaxNumberOfRows,\\n  vesselType.Dimensions.MaxNumberOfBays,\\n  vesselType.Dimensions.MaxNumberOfTiers,\\n  vesselType.Measurements.Length,\\n  vesselType.Measurements.Beam,\\n  vesselType.Measurements.Draft)
+        
+        Service --> Controller : VesselTypeResponseDto
+        deactivate Service
+        
+        Controller --> : 204 No Content
+        deactivate Controller
+    end
+end
+
+note right of Service
+  **Domain Validation in Update:**
+  - Same validations as Create:
+    * Name not empty/whitespace
+    * Description not empty/whitespace
+    * Capacity > 0
+    * Capacity <= (maxRows × maxBays × maxTiers)
+    * Dimensions and measurements not null
+  
+  **Uniqueness Check:**
+  - Excludes current vessel type ID
+  - Name OR description must be unique among others
+  
+  **Transaction:**
+  - All changes committed atomically via UnitOfWork
+  - EF Core tracks changes automatically
+end note
+
+note right of VesselTypeRepo
+  **Change Tracking:**
+  - Entity retrieved with tracking enabled
+  - Update method modifies properties
+  - SaveChangesAsync detects and persists changes
+  
+  **Owned Entities:**
+  - VesselDimensions updated inline
+  - VesselMeasurements updated inline
+end note
+
+@enduml

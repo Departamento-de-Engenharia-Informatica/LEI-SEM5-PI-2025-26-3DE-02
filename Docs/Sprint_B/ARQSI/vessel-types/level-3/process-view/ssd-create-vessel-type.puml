@@ -1,0 +1,103 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 3 - Process View: Create Vessel Type
+
+actor "Port Authority\\nOfficer" as User
+participant ":VesselTypeFormDialog\\n(React Component)" as FormDialog
+participant ":VesselTypeApiRepository\\n(Frontend)" as FrontendRepo
+participant ":VesselTypeController" as Controller
+participant ":VesselTypeService\\n(Backend)" as BackendService
+participant ":VesselTypeRepository" as VesselTypeRepo
+participant "Database" as DB
+
+activate User
+
+== Form Display ==
+User -> FormDialog : Open "Create Vessel Type" dialog
+    activate FormDialog
+    FormDialog -> FormDialog : Initialize form state
+    FormDialog --> User : Display form with fields:\\n- Name\\n- Description\\n- Capacity\\n- Dimensions (rows, bays, tiers)\\n- Measurements (length, beam, draft)
+    deactivate FormDialog
+
+== Form Submission ==
+User -> FormDialog : Fill in details and click "Create"
+    activate FormDialog
+    FormDialog -> FormDialog : Validate required fields
+    
+    FormDialog -> FrontendRepo : create(vesselTypeData)
+    activate FrontendRepo
+    
+    FrontendRepo -> Controller : POST /api/vessel-type\\nAuthorization: Bearer {token}\\n{ name, description, capacity,\\n  maxNumberOfRows, maxNumberOfBays,\\n  maxNumberOfTiers, length, beam, draft }
+        activate Controller
+        ref over Controller : \t\tlevel 4 (backend)
+        
+        Controller -> Controller : Extract user ID from JWT claims
+        
+        Controller -> BackendService : RegisterVesselType(dto)
+        activate BackendService
+        
+        BackendService -> VesselTypeRepo : VesselTypeExists(name, description)
+        activate VesselTypeRepo
+        VesselTypeRepo -> DB : SELECT FROM VesselTypes\\nWHERE Name = ? OR Description = ?
+        activate DB
+        DB --> VesselTypeRepo : existing or null
+        deactivate DB
+        
+        alt Vessel Type Already Exists
+            VesselTypeRepo --> BackendService : true
+            deactivate VesselTypeRepo
+            BackendService --> Controller : throw ConflictHttpException\\n"Vessel type with the same name\\nor description already exists"
+            Controller --> FrontendRepo : 409 Conflict
+            FrontendRepo --> FormDialog : Error
+            FormDialog --> User : Error toast:\\n"Vessel type already exists"
+        else Vessel Type Is Unique
+            VesselTypeRepo --> BackendService : false
+            deactivate VesselTypeRepo
+            
+            BackendService -> BackendService : new VesselDimensions(\\n  maxRows, maxBays, maxTiers)
+            
+            BackendService -> BackendService : new VesselMeasurements(\\n  length, beam, draft)
+            
+            BackendService -> BackendService : new VesselType(\\n  name, description, capacity,\\n  dimensions, measurements)
+            
+            BackendService -> VesselTypeRepo : AddAsync(vesselType)
+            activate VesselTypeRepo
+            VesselTypeRepo -> DB : INSERT INTO VesselTypes
+            activate DB
+            DB --> VesselTypeRepo : success
+            deactivate DB
+            VesselTypeRepo --> BackendService : vesselType
+            deactivate VesselTypeRepo
+            
+            BackendService -> BackendService : UnitOfWork.CommitAsync()
+            BackendService --> Controller : VesselTypeResponseDto
+            deactivate BackendService
+            
+            Controller --> FrontendRepo : 201 Created\\nLocation: /api/vessel-type/{id}\\n{ id, name, description, ... }
+            deactivate Controller
+            
+            FrontendRepo --> FormDialog : success with vessel type data
+            deactivate FrontendRepo
+            
+            FormDialog -> FormDialog : Close dialog\\nRefresh vessel type list
+            FormDialog --> User : Success toast:\\n"Vessel Type created successfully"
+            deactivate FormDialog
+        end
+deactivate User
+
+note right of BackendService
+  Domain validation enforced:
+  - Name must not be empty
+  - Description must not be empty
+  - Capacity must be positive
+  - Capacity cannot exceed possible slots
+    (rows × bays × tiers)
+  - All measurements must be valid
+  
+  Duplicate check: name OR description
+end note
+
+@enduml

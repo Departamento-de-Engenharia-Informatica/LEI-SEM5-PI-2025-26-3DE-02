@@ -1,0 +1,31 @@
+﻿@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 2 - Process View: Register Vessel Record
+
+ actor "Port Authority Officer" as Officer #7ACFF5
+ participant "Web Application" as WebApp #7ACFF5
+ participant "API Application" as API #7ACFF5
+ participant "Database" as DB #7ACFF5
+
+ Officer -> WebApp : Fill Vessel Record form with vessel record details (IMO, Name, Type, Owner, Operator, Measurements)
+ activate WebApp #7ACFF5
+
+ WebApp -> API : POST /api/vessel-record\n(Vessel Record data)
+ activate API #7ACFF5
+
+ API -> API : Create Vessel Record entity
+
+ API -> DB : Store Vessel Record
+ activate DB #7ACFF5
+ DB --> API : Confirm
+ deactivate DB
+
+ API --> WebApp : 201 Created\n (Vessel Record created)
+ deactivate API
+
+ WebApp --> Officer : Display success\n (Shows created Vessel Record data)
+ deactivate WebApp
+
+ @enduml
