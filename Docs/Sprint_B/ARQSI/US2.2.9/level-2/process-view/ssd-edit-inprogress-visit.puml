@@ -1,0 +1,104 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 2 - Process View: Edit and Submit In-Progress Vessel Visit (US2.2.9)
+
+actor "Shipping Agent Representative" as Agent
+participant "SPA" as SPA
+participant "Backend API" as Backend
+participant "Database" as DB
+
+activate Agent
+
+Agent -> SPA : Navigate to /agent/vessel-visits?status=InProgress
+activate SPA
+SPA -> Backend : GET /api/vessel-visits?status=InProgress
+activate Backend
+Backend -> DB : Query in-progress visits (CreatedBy = user)
+activate DB
+DB --> Backend : Visits list
+deactivate DB
+Backend --> SPA : 200 OK [visits]
+deactivate Backend
+SPA --> Agent : Display list with Edit/Submit
+
+Agent -> SPA : Click Edit on visit (id=123)
+SPA -> Backend : GET /api/vessel-visits/123
+activate Backend
+Backend -> DB : Load visit 123
+activate DB
+DB --> Backend : Visit (Status=InProgress)
+deactivate DB
+Backend --> SPA : 200 OK {visit}
+deactivate Backend
+SPA --> Agent : Show edit form
+
+Agent -> SPA : Change EstimatedArrival/Departure
+SPA -> SPA : Client-side field validation
+SPA -> Backend : PUT /api/vessel-visits/123/times {arrival, departure}
+activate Backend
+Backend -> DB : Load visit 123
+activate DB
+DB --> Backend : Visit entity
+deactivate DB
+Backend -> Backend : Domain method UpdateEstimatedTimes
+Backend -> DB : Persist changes (UpdatedAt)
+activate DB
+DB --> Backend : Success
+deactivate DB
+Backend --> SPA : 200 OK {updatedVisit}
+SPA --> Agent : Update form
+
+Agent -> SPA : Add Loading Manifest
+SPA -> Backend : POST /api/vessel-visits/123/manifests {type: Loading, containers:[...]}
+activate Backend
+Backend -> DB : Load visit 123
+activate DB
+DB --> Backend : Visit entity
+deactivate DB
+Backend -> Backend : Domain method AddCargoManifest (enforces max 2, unique type)
+Backend -> DB : Save manifest + visit UpdatedAt
+activate DB
+DB --> Backend : Success
+deactivate DB
+Backend --> SPA : 201 Created {manifest}
+SPA --> Agent : Show manifest
+
+Agent -> SPA : Submit visit
+SPA -> Backend : POST /api/vessel-visits/123/submit
+activate Backend
+Backend -> DB : Load visit 123
+activate DB
+DB --> Backend : Visit entity (Status=InProgress)
+deactivate DB
+Backend -> Backend : Domain method Submit() checks hazardous cargo crew info
+alt Validation fails
+  Backend --> SPA : 400 Bad Request {errors}
+  SPA --> Agent : Show errors
+else Submission ok
+  Backend -> DB : Update status -> Submitted, UpdatedAt
+  activate DB
+  DB --> Backend : Success
+  deactivate DB
+  Backend --> SPA : 200 OK {status: Submitted}
+  SPA --> Agent : Show success / disable editing
+end
+
+activate DB
+DB --> Backend : (optional decision log insert?)
+deactivate DB
+
+Agent -> SPA : Attempt further edit after submission
+SPA -> Backend : PUT /api/vessel-visits/123/times {...}
+activate Backend
+Backend -> DB : Load visit 123
+activate DB
+DB --> Backend : Visit (Status=Submitted)
+deactivate DB
+Backend -> Backend : EnsureCanBeModified throws
+Backend --> SPA : 409 Conflict {error: "Cannot modify after submission"}
+SPA --> Agent : Display read-only state
+
+@enduml

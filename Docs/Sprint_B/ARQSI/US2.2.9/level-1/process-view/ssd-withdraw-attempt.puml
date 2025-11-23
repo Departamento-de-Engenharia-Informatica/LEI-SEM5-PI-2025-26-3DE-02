@@ -1,0 +1,25 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 1 - Process View: Attempt to Withdraw After Submission (US2.2.9)
+
+actor "Shipping Agent\nRepresentative" as Agent
+participant "Port Management\nSystem" as System
+participant "Database" as DB
+
+Agent -> System : Request to modify submitted vessel visit
+activate System
+System -> DB : Load vessel visit (Status=Submitted)
+activate DB
+DB --> System : Visit data
+deactivate DB
+System -> System : Check modification permission (Status must be InProgress)
+System --> Agent : Error: Cannot modify a submitted vessel visit
+
+Agent -> System : Attempt to revert status to InProgress
+System --> Agent : Error: Status cannot revert after submission
+
+deactivate System
+@enduml
