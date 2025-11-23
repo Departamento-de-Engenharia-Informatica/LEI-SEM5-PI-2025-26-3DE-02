@@ -4,38 +4,16 @@ skinparam sequenceMessageAlign center
 
 title Level 1 - Process View: Update Vessel Record
 
-actor "Port Authority Officer" as User #7ACFF5
+actor "Port Authority Officer" as Agent #7ACFF5
 participant "Port Management\nSystem" as System #7ACFF5
-participant "Database" as DB #7ACFF5
 
-User -> System : Request to update vessel record\n(IMO Number, updated data)
+Agent -> System : Update Vessel Record with vessel record details (Name, Type, Owner, Operator, Measurements)
 activate System #7ACFF5
 
-System -> System : Validate input data
-
-System -> DB : Retrieve vessel record by IMO
-activate DB #7ACFF5
-DB --> System : Vessel record data
-deactivate DB
-
-alt Vessel record not found
-    System --> User : Error: Vessel record not found
-else Vessel record found
-    System -> DB : Check if vessel type exists
-    activate DB #7ACFF5
-    DB --> System : Vessel type status
-    deactivate DB
-
-    alt Vessel type not found
-        System --> User : Error: Vessel type not found
-    else Vessel type found
-        System -> DB : Update vessel record
-        activate DB #7ACFF5
-        DB --> System : Success
-        deactivate DB
-
-        System --> User : Vessel record updated successfully
-    end
+alt Success
+    System --> Agent : Confirmation message\n(Vessel Record updated)
+else Validation Error
+    System --> Agent : Error message\n(cannot update with invalid data)
 end
 
 deactivate System

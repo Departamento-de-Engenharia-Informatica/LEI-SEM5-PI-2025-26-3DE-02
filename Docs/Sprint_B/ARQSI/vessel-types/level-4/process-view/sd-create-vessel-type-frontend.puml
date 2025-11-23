@@ -1,0 +1,150 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 4 - Process View (Sequence Diagram): Create Vessel Type - Frontend
+
+participant "Browser" as Browser
+participant "VesselTypeFormDialog" as FormDialog
+participant "useVesselTypeForm\\n(Hook)" as FormHook
+participant "CreateVesselTypeUseCase" as CreateUseCase
+participant "VesselTypeApiRepository" as ApiRepo
+participant "Backend API" as API
+
+-> Browser : User clicks "Create Vessel Type"
+activate Browser
+
+Browser -> FormDialog : Open dialog
+activate FormDialog
+
+FormDialog -> FormDialog : Initialize component:\\nconst { form, handleSubmit, isSubmitting } =\\n  useVesselTypeForm({ onSuccess: handleClose })
+
+FormDialog -> FormHook : useVesselTypeForm({ onSuccess })
+activate FormHook
+
+FormHook -> FormHook : Initialize form:\\nconst form = useForm<VesselTypeValidationData>({\\n  resolver: zodResolver(vesselTypeValidationSchema),\\n  defaultValues: vesselTypeDefaultValues\\n})\\n\\ndefaultValues: {\\n  name: '',\\n  description: '',\\n  capacity: 0,\\n  maxNumberOfRows: 0,\\n  maxNumberOfBays: 0,\\n  maxNumberOfTiers: 0,\\n  length: 0,\\n  beam: 0,\\n  draft: 0\\n}
+
+FormHook --> FormDialog : { form, handleSubmit, isSubmitting, isEditing: false }
+deactivate FormHook
+
+FormDialog --> Browser : Display empty form with fields
+deactivate FormDialog
+
+Browser -> FormDialog : User fills in vessel type details and clicks "Create"
+activate FormDialog
+
+FormDialog -> FormHook : handleSubmit(formData)
+activate FormHook
+
+FormHook -> FormHook : Client-side validation (Zod):\\nvesselTypeValidationSchema.parse(formData)\\n- name: string, min 1 char\\n- description: string, min 1 char\\n- capacity: positive integer\\n- dimensions: positive integers\\n- measurements: positive numbers
+
+FormHook -> CreateUseCase : execute(formData)
+activate CreateUseCase
+
+note over CreateUseCase
+  CreateVesselTypeUseCase:
+  - Receives validated data
+  - Delegates to repository
+end note
+
+CreateUseCase -> ApiRepo : create(vesselType)
+activate ApiRepo
+
+ApiRepo -> ApiRepo : const token = localStorage.getItem('auth_tokens')?.accessToken\\nconst headers = {\\n  'Authorization': `Bearer ${token}`,\\n  'Content-Type': 'application/json'\\n}
+
+ApiRepo -> API : POST /api/vessel-type\\nHeaders: { Authorization: Bearer {token} }\\nBody: {\\n  name, description, capacity,\\n  maxNumberOfRows, maxNumberOfBays,\\n  maxNumberOfTiers, length, beam, draft\\n}
+activate API
+ref over API : \t\tlevel 4 (backend)
+
+alt Success Response
+    API --> ApiRepo : 201 Created\\nLocation: /api/vessel-type/{id}\\nBody: { id, name, description, ... }
+    deactivate API
+    
+    ApiRepo --> CreateUseCase : VesselType (created)
+    deactivate ApiRepo
+    
+    CreateUseCase --> FormHook : VesselType
+    deactivate CreateUseCase
+    
+    FormHook -> FormHook : handleSuccess('created', name):\\n- queryClient.invalidateQueries(['vesselTypes'])\\n- toast.success('Vessel Type created successfully')\\n- form.reset(defaultValues)\\n- onSuccess()
+    
+    FormHook --> FormDialog : Success
+    deactivate FormHook
+    
+    FormDialog -> FormDialog : closeDialog()\\nrefreshList()
+    
+    FormDialog --> Browser : Close dialog and show success toast
+    deactivate FormDialog
+
+else Conflict Error (409)
+    API --> ApiRepo : 409 Conflict\\n{ error: "Vessel type with the same name or\\n  description already exists" }
+    deactivate API
+    
+    ApiRepo --> CreateUseCase : Promise rejection (409)
+    deactivate ApiRepo
+    
+    CreateUseCase --> FormHook : Error (409)
+    deactivate CreateUseCase
+    
+    FormHook -> FormHook : handleError(error):\\nif (error.status === 409)\\n  toast.error('Vessel type with same name\\n    or description already exists')
+    
+    FormHook --> FormDialog : Error
+    deactivate FormHook
+    
+    FormDialog --> Browser : Show error toast
+    deactivate FormDialog
+
+else Validation Error (400)
+    API --> ApiRepo : 400 Bad Request\\n{ errors: { ... } }
+    deactivate API
+    
+    ApiRepo --> CreateUseCase : Promise rejection (400)
+    deactivate ApiRepo
+    
+    CreateUseCase --> FormHook : Error (400)
+    deactivate CreateUseCase
+    
+    FormHook -> FormHook : handleError(error):\\ntoast.error('Validation failed')
+    
+    FormHook --> FormDialog : Error
+    deactivate FormHook
+    
+    FormDialog --> Browser : Show error toast
+    deactivate FormDialog
+end
+
+deactivate Browser
+
+note right of FormHook
+  **React Hook Form + Zod Validation:**
+  - Client-side validation before API call
+  - Real-time field validation
+  - Error messages displayed inline
+  
+  **State Management:**
+  - Form state managed by react-hook-form
+  - Submission state tracked via useMutation
+  - Loading states prevent double submission
+  
+  **Query Invalidation:**
+  - On success, invalidates 'vesselTypes' cache
+  - Causes automatic refetch of vessel types list
+end note
+
+note right of ApiRepo
+  **Repository Pattern:**
+  - IVesselTypeRepository interface (domain)
+  - VesselTypeApiRepository implementation
+  - Abstracts HTTP communication
+  
+  **Authentication:**
+  - JWT token from localStorage
+  - Sent in Authorization header
+  
+  **Error Handling:**
+  - HTTP errors converted to domain errors
+  - Status codes mapped to user messages
+end note
+
+@enduml

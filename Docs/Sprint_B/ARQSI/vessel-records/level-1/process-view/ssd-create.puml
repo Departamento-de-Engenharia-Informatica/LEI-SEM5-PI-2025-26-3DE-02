@@ -4,40 +4,19 @@ skinparam sequenceMessageAlign center
 
 title Level 1 - Process View: Register Vessel Record
 
-actor "Port Authority Officer"  as User #7ACFF5
+actor "Port Authority Officer" as officer #7ACFF5
 participant "Port Management\nSystem" as System #7ACFF5
-participant "Database" as DB #7ACFF5
 
-User -> System : Request to register vessel record\n(IMO Number, Name, Type, etc.)
+officer -> System : Create Vessel Record with vessel record details (IMO, Name, Type, Owner, Operator, Measurements)
 activate System #7ACFF5
 
-System -> System : Validate input data\n(IMO format, measurements)
-
-System -> DB : Check if vessel record exists\n(by IMO Number)
-activate DB #7ACFF5
-DB --> System : Vessel record status
-deactivate DB
-
-alt Vessel record already exists
-    System --> User : Error: Vessel record already exists
-else Vessel record does not exist
-    System -> DB : Check if vessel type exists
-    activate DB #7ACFF5
-    DB --> System : Vessel type status
-    deactivate DB
-
-    alt Vessel type not found
-        System --> User : Error: Vessel type not found
-    else Vessel type found
-        System -> DB : Store vessel record
-        activate DB #7ACFF5
-        DB --> System : Success
-        deactivate DB
-
-        System --> User : Vessel record registered successfully
-    end
+alt Success
+    System --> officer : Confirmation message (Vessel Record created)
+else Validation Error
+    System --> officer : Error message (invalid data)
 end
 
 deactivate System
+
 
 @enduml

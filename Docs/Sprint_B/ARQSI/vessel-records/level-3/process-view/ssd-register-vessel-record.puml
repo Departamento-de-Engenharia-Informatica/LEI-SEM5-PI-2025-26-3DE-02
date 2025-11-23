@@ -1,0 +1,132 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 3 - Process View: Register Vessel Record
+
+actor "Port Authority\\nOfficer" as User
+participant ":VesselRecordFormDialog\\n(React Component)" as FormDialog
+participant ":VesselRecordApiRepository\\n(Frontend)" as FrontendRepo
+participant ":VesselRecordController" as Controller
+participant ":VesselRecordService\\n(Backend)" as BackendService
+participant ":VesselTypeRepository" as VesselTypeRepo
+participant ":VesselRecordRepository" as VesselRecordRepo
+participant "Database" as DB
+
+activate User
+
+== Form Display ==
+User -> FormDialog : Open "Register Vessel Record" dialog
+    activate FormDialog
+    FormDialog -> FormDialog : Initialize form state
+    FormDialog --> User : Display form with fields:\\n- IMO Number\\n- Name\\n- Vessel Type (select)\\n- Owner\\n- Operator\\n- Measurements (length, beam, draft)
+    deactivate FormDialog
+
+== Form Submission ==
+User -> FormDialog : Fill in details and click "Register"
+    activate FormDialog
+    FormDialog -> FormDialog : Validate required fields
+    
+    FormDialog -> FrontendRepo : create(vesselRecordData)
+    activate FrontendRepo
+    
+    FrontendRepo -> Controller : POST /api/vessel-record\\nAuthorization: Bearer {token}\\n{ imoNumber, name, vesselTypeId,\\n  vesselOwner, vesselOperator,\\n  length, beam, draft }
+        activate Controller
+        ref over Controller : \t\tlevel 4 (backend)
+        
+        Controller -> Controller : Extract user ID from JWT claims
+        
+        Controller -> BackendService : RegisterVesselRecord(dto)
+        activate BackendService
+        
+        BackendService -> VesselTypeRepo : GetByIdAsync(vesselTypeId)
+        activate VesselTypeRepo
+        VesselTypeRepo -> DB : SELECT FROM VesselTypes\\nWHERE Id = ?
+        activate DB
+        DB --> VesselTypeRepo : vesselType or null
+        deactivate DB
+        
+        alt Vessel Type Not Found
+            VesselTypeRepo --> BackendService : null
+            deactivate VesselTypeRepo
+            BackendService --> Controller : throw NotFoundHttpException\\n"Vessel type not found"
+            Controller --> FrontendRepo : 404 Not Found
+            FrontendRepo --> FormDialog : Error
+            FormDialog --> User : Error toast:\\n"Vessel type not found"
+        else Vessel Type Found
+            VesselTypeRepo --> BackendService : vesselType
+            deactivate VesselTypeRepo
+            
+            BackendService -> VesselRecordRepo : VesselRecordExists(imo, name)
+            activate VesselRecordRepo
+            VesselRecordRepo -> DB : SELECT FROM VesselRecords\\nWHERE ImoNumber = ? OR Name = ?
+            activate DB
+            DB --> VesselRecordRepo : existing or null
+            deactivate DB
+            
+            alt Vessel Record Already Exists
+                VesselRecordRepo --> BackendService : true
+                deactivate VesselRecordRepo
+                BackendService --> Controller : throw ConflictHttpException\\n"Vessel record with the same IMO\\nor name already exists"
+                Controller --> FrontendRepo : 409 Conflict
+                FrontendRepo --> FormDialog : Error
+                FormDialog --> User : Error toast:\\n"Vessel record already exists"
+            else Vessel Record Is Unique
+                VesselRecordRepo --> BackendService : false
+                deactivate VesselRecordRepo
+                
+                BackendService -> BackendService : Validate measurements\\nlength <= vesselType.length\\nbeam <= vesselType.beam\\ndraft <= vesselType.draft
+                
+                alt Measurements Exceed Limits
+                    BackendService --> Controller : throw ConflictHttpException\\n"Vessel measurements exceed\\nmaximum allowed for vessel type"
+                    Controller --> FrontendRepo : 409 Conflict
+                    FrontendRepo --> FormDialog : Error
+                    FormDialog --> User : Error toast:\\n"Measurements exceed vessel type limits"
+                else Measurements Valid
+                    BackendService -> BackendService : new Imo(imoNumber)
+                    
+                    BackendService -> BackendService : new VesselMeasurements(\\n  length, beam, draft)
+                    
+                    BackendService -> BackendService : new VesselRecord(\\n  imo, name, vesselTypeId,\\n  owner, operator, measurements)
+                    
+                    BackendService -> VesselRecordRepo : AddAsync(vesselRecord)
+                    activate VesselRecordRepo
+                    VesselRecordRepo -> DB : INSERT INTO VesselRecords
+                    activate DB
+                    DB --> VesselRecordRepo : success
+                    deactivate DB
+                    VesselRecordRepo --> BackendService : vesselRecord
+                    deactivate VesselRecordRepo
+                    
+                    BackendService -> BackendService : UnitOfWork.CommitAsync()
+                    BackendService --> Controller : VesselRecordDto
+                    deactivate BackendService
+                    
+                    Controller --> FrontendRepo : 201 Created\\nLocation: /api/vessel-record/{imo}\\n{ imoNumber, name, vesselType, ... }
+                    deactivate Controller
+                    
+                    FrontendRepo --> FormDialog : success with vessel record data
+                    deactivate FrontendRepo
+                    
+                    FormDialog -> FormDialog : Close dialog\\nRefresh vessel record list
+                    FormDialog --> User : Success toast:\\n"Vessel Record registered successfully"
+                    deactivate FormDialog
+                end
+            end
+        end
+deactivate User
+
+note right of BackendService
+  Domain validation enforced:
+  - IMO must be valid format
+  - Name must not be empty
+  - Vessel type must exist
+  - Measurements must not exceed
+    vessel type's maximum values
+  - Owner and operator required
+  
+  Duplicate check: IMO OR name
+end note
+
+@enduml

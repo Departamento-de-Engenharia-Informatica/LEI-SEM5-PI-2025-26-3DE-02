@@ -1,0 +1,189 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 4 - Process View (Sequence Diagram): Register Vessel Record - Frontend
+
+participant "Browser" as Browser
+participant "VesselRecordFormDialog" as FormDialog
+participant "useVesselRecordForm\\n(Hook)" as FormHook
+participant "CreateVesselRecordUseCase" as CreateUseCase
+participant "VesselRecordApiRepository" as ApiRepo
+participant "Backend API" as API
+
+-> Browser : User clicks "Register Vessel Record"
+activate Browser
+
+Browser -> FormDialog : Open dialog
+activate FormDialog
+
+FormDialog -> FormDialog : Initialize component:\\nconst { form, handleSubmit, isSubmitting } =\\n  useVesselRecordForm({ onSuccess: handleClose })
+
+FormDialog -> FormHook : useVesselRecordForm({ onSuccess })
+activate FormHook
+
+FormHook -> FormHook : Initialize form:\\nconst form = useForm<VesselRecordValidationData>({\\n  resolver: zodResolver(vesselRecordValidationSchema),\\n  defaultValues: vesselRecordDefaultValues\\n})\\n\\ndefaultValues: {\\n  imoNumber: '',\\n  name: '',\\n  vesselTypeId: 0,\\n  vesselOwner: '',\\n  vesselOperator: '',\\n  length: 0,\\n  beam: 0,\\n  draft: 0\\n}
+
+FormHook --> FormDialog : { form, handleSubmit, isSubmitting, isEditing: false }
+deactivate FormHook
+
+FormDialog --> Browser : Display empty form with fields\\n(including vessel type dropdown)
+deactivate FormDialog
+
+Browser -> FormDialog : User fills in vessel record details and clicks "Register"
+activate FormDialog
+
+FormDialog -> FormHook : handleSubmit(formData)
+activate FormHook
+
+FormHook -> FormHook : Client-side validation (Zod):\\nvesselRecordValidationSchema.parse(formData)\\n- imoNumber: string, valid IMO format\\n- name: string, min 1 char\\n- vesselTypeId: positive integer\\n- vesselOwner: string\\n- vesselOperator: string\\n- measurements: positive numbers
+
+FormHook -> CreateUseCase : execute(formData)
+activate CreateUseCase
+
+note over CreateUseCase
+  CreateVesselRecordUseCase:
+  - Receives validated data
+  - Delegates to repository
+end note
+
+CreateUseCase -> ApiRepo : create(vesselRecord)
+activate ApiRepo
+
+ApiRepo -> ApiRepo : const token = localStorage.getItem('auth_tokens')?.accessToken\\nconst headers = {\\n  'Authorization': `Bearer ${token}`,\\n  'Content-Type': 'application/json'\\n}
+
+ApiRepo -> API : POST /api/vessel-record\\nHeaders: { Authorization: Bearer {token} }\\nBody: {\\n  imoNumber, name, vesselTypeId,\\n  vesselOwner, vesselOperator,\\n  length, beam, draft\\n}
+activate API
+ref over API : \t\tlevel 4 (backend)
+
+alt Success Response
+    API --> ApiRepo : 201 Created\\nLocation: /api/vessel-record/{imo}\\nBody: { imoNumber, name, vesselType, ... }
+    deactivate API
+    
+    ApiRepo --> CreateUseCase : VesselRecord (created)
+    deactivate ApiRepo
+    
+    CreateUseCase --> FormHook : VesselRecord
+    deactivate CreateUseCase
+    
+    FormHook -> FormHook : handleSuccess('registered', name):\\n- queryClient.invalidateQueries(['vesselRecords'])\\n- toast.success('Vessel Record registered successfully')\\n- form.reset(defaultValues)\\n- onSuccess()
+    
+    FormHook --> FormDialog : Success
+    deactivate FormHook
+    
+    FormDialog -> FormDialog : closeDialog()\\nrefreshList()
+    
+    FormDialog --> Browser : Close dialog and show success toast
+    deactivate FormDialog
+
+else Vessel Type Not Found (404)
+    API --> ApiRepo : 404 Not Found\\n{ error: "Vessel type not found" }
+    deactivate API
+    
+    ApiRepo --> CreateUseCase : Promise rejection (404)
+    deactivate ApiRepo
+    
+    CreateUseCase --> FormHook : Error (404)
+    deactivate CreateUseCase
+    
+    FormHook -> FormHook : handleError(error):\\nif (error.status === 404)\\n  toast.error('Vessel type not found')
+    
+    FormHook --> FormDialog : Error
+    deactivate FormHook
+    
+    FormDialog --> Browser : Show error toast
+    deactivate FormDialog
+
+else Conflict Error - Duplicate (409)
+    API --> ApiRepo : 409 Conflict\\n{ error: "Vessel record with the same IMO\\n  Number or name already exists" }
+    deactivate API
+    
+    ApiRepo --> CreateUseCase : Promise rejection (409)
+    deactivate ApiRepo
+    
+    CreateUseCase --> FormHook : Error (409)
+    deactivate CreateUseCase
+    
+    FormHook -> FormHook : handleError(error):\\nif (error.status === 409)\\n  toast.error('Vessel record already exists')
+    
+    FormHook --> FormDialog : Error
+    deactivate FormHook
+    
+    FormDialog --> Browser : Show error toast
+    deactivate FormDialog
+
+else Conflict Error - Measurements Exceed (409)
+    API --> ApiRepo : 409 Conflict\\n{ error: "Vessel measurements exceed\\n  the maximum allowed..." }
+    deactivate API
+    
+    ApiRepo --> CreateUseCase : Promise rejection (409)
+    deactivate ApiRepo
+    
+    CreateUseCase --> FormHook : Error (409)
+    deactivate CreateUseCase
+    
+    FormHook -> FormHook : handleError(error):\\nif (error.status === 409)\\n  toast.error('Measurements exceed vessel type limits')
+    
+    FormHook --> FormDialog : Error
+    deactivate FormHook
+    
+    FormDialog --> Browser : Show error toast
+    deactivate FormDialog
+
+else Validation Error (400)
+    API --> ApiRepo : 400 Bad Request\\n{ errors: { ... } }
+    deactivate API
+    
+    ApiRepo --> CreateUseCase : Promise rejection (400)
+    deactivate ApiRepo
+    
+    CreateUseCase --> FormHook : Error (400)
+    deactivate CreateUseCase
+    
+    FormHook -> FormHook : handleError(error):\\ntoast.error('Validation failed')
+    
+    FormHook --> FormDialog : Error
+    deactivate FormHook
+    
+    FormDialog --> Browser : Show error toast
+    deactivate FormDialog
+end
+
+deactivate Browser
+
+note right of FormHook
+  **React Hook Form + Zod Validation:**
+  - Client-side validation before API call
+  - Real-time field validation
+  - IMO format validation
+  - Vessel type selection required
+  
+  **State Management:**
+  - Form state managed by react-hook-form
+  - Submission state tracked via useMutation
+  - Loading states prevent double submission
+  
+  **Query Invalidation:**
+  - On success, invalidates 'vesselRecords' cache
+  - Causes automatic refetch of vessel records list
+end note
+
+note right of ApiRepo
+  **Repository Pattern:**
+  - IVesselRecordRepository interface (domain)
+  - VesselRecordApiRepository implementation
+  - Abstracts HTTP communication
+  
+  **Authentication:**
+  - JWT token from localStorage
+  - Sent in Authorization header
+  
+  **Error Handling:**
+  - 404: Vessel type not found
+  - 409 (duplicate): IMO or name already exists
+  - 409 (measurements): Exceed vessel type limits
+  - 400: Validation errors
+end note
+
+@enduml

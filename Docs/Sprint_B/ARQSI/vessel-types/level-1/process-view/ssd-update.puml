@@ -6,30 +6,16 @@ title Level 1 - Process View: Update Vessel Type
 
 actor "Port Authority Officer" as User #7ACFF5
 participant "Port Management\nSystem" as System #7ACFF5
-participant "Database" as DB #7ACFF5
 
-User -> System : Request to update vessel type\n(Id, updated data)
+User -> System : Update Vessel Type with new vessel type details (name, description, capacity, dimensions,\n and measurements)
 activate System #7ACFF5
 
-System -> System : Validate input data
-
-System -> DB : Retrieve vessel type by ID
-activate DB #7ACFF5
-DB --> System : Vessel type data
-deactivate DB
-
-alt Vessel type not found
-    System --> User : Error: Vessel type not found
-else Vessel type found
-    System -> DB : Update vessel type
-    activate DB #7ACFF5
-    DB --> System : Success
-    deactivate DB
-
-    System --> User : Vessel type updated successfully
+alt Success
+    System --> User : Confirmation message\n(Vessel Type updated)
+else Validation Error
+    System --> User : Error message\n(cannot update with invalid data)
 end
 
 deactivate System
-
 @enduml
 

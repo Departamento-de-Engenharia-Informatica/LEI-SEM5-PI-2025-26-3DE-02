@@ -1,0 +1,180 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 4 - Process View (Sequence Diagram): Register Vessel Record - Backend
+
+participant "VesselRecordController" as Controller
+participant "VesselRecordService" as Service
+participant "VesselTypeRepository" as VesselTypeRepo
+participant "VesselRecordRepository" as VesselRecordRepo
+participant "UnitOfWork" as UoW
+participant "Database" as DB
+
+-> Controller : POST /api/vessel-record\\nHeaders: { Authorization: Bearer {token} }\\nBody: {\\n  imoNumber, name, vesselTypeId,\\n  vesselOwner, vesselOperator,\\n  length, beam, draft\\n}
+activate Controller
+
+Controller -> Controller : Validate DTO:\\nif (!ModelState.IsValid)\\n  return BadRequest(ModelState)\\n\\nvar dto = await Request.ReadFromJsonAsync<CreateVesselRecordDto>()
+
+Controller -> Service : RegisterVesselRecord(dto)
+activate Service
+
+Service -> VesselTypeRepo : GetByIdAsync(new VesselTypeId(dto.VesselTypeId))
+activate VesselTypeRepo
+
+VesselTypeRepo -> DB : await context.VesselTypes\\n  .Include(vt => vt.Measurements)\\n  .FirstOrDefaultAsync(vt => vt.Id == vesselTypeId)
+activate DB
+DB --> VesselTypeRepo : vesselType or null
+deactivate DB
+
+alt Vessel Type Not Found
+    VesselTypeRepo --> Service : null
+    deactivate VesselTypeRepo
+    
+    Service --> Controller : throw NotFoundHttpException(\\n  "Vessel type not found")
+    deactivate Service
+    
+    Controller --> : 404 Not Found\\n{ error: "Vessel type not found" }
+    deactivate Controller
+    
+else Vessel Type Found
+    VesselTypeRepo --> Service : vesselType
+    deactivate VesselTypeRepo
+    
+    Service -> Service : Create IMO value object:\\nvar imo = new Imo(dto.ImoNumber)
+    
+    note over Service
+      Imo constructor validation:
+      - Must be 7 digits
+      - Must start with IMO prefix
+      - Valid checksum digit
+    end note
+    
+    Service -> VesselRecordRepo : VesselRecordExists(imo, dto.Name, null)
+    activate VesselRecordRepo
+    
+    VesselRecordRepo -> DB : await context.VesselRecords\\n  .AsNoTracking()\\n  .AnyAsync(vr => vr.Id == imo ||\\n            vr.Name == name)
+    activate DB
+    DB --> VesselRecordRepo : true or false
+    deactivate DB
+    
+    alt Vessel Record Already Exists
+        VesselRecordRepo --> Service : true
+        deactivate VesselRecordRepo
+        
+        Service --> Controller : throw ConflictHttpException(\\n  "Vessel record with the same IMO Number\\n   or name already exists")
+        deactivate Service
+        
+        Controller --> : 409 Conflict\\n{ error: "Vessel record with the same IMO\\n  Number or name already exists" }
+        deactivate Controller
+        
+    else Vessel Record Is Unique
+        VesselRecordRepo --> Service : false
+        deactivate VesselRecordRepo
+        
+        Service -> Service : Validate measurements against vessel type:\\nif (dto.Length > vesselType.Measurements.Length ||\\n    dto.Beam > vesselType.Measurements.Beam ||\\n    dto.Draft > vesselType.Measurements.Draft) {\\n  throw ConflictHttpException(...)\\n}
+        
+        alt Measurements Exceed Vessel Type Limits
+            Service --> Controller : throw ConflictHttpException(\\n  "Vessel measurements exceed the maximum\\n   allowed for the selected vessel type")
+            deactivate Service
+            
+            Controller --> : 409 Conflict\\n{ error: "Vessel measurements exceed\\n  the maximum allowed..." }
+            deactivate Controller
+            
+        else Measurements Valid
+            Service -> Service : Create value objects:\\nvar measurements = new VesselMeasurements(\\n  dto.Length,\\n  dto.Beam,\\n  dto.Draft)
+            
+            Service -> Service : Create domain aggregate:\\nvar vesselRecord = new VesselRecord(\\n  imo,\\n  dto.Name,\\n  new VesselTypeId(dto.VesselTypeId),\\n  dto.VesselOwner,\\n  dto.VesselOperator,\\n  measurements)
+            
+            note over Service
+              VesselRecord constructor calls Update method:
+              - Validates name is not empty
+              - Validates measurements not null
+              - Sets VesselTypeId
+              - Sets owner and operator
+            end note
+            
+            Service -> VesselRecordRepo : AddAsync(vesselRecord)
+            activate VesselRecordRepo
+            
+            VesselRecordRepo -> VesselRecordRepo : await context.VesselRecords.AddAsync(vesselRecord)
+            
+            note over VesselRecordRepo
+              EF Core configuration:
+              - VesselRecord is aggregate root
+              - Imo is value object (converted to string)
+              - VesselMeasurements is owned entity
+              - VesselType is navigation property
+            end note
+            
+            VesselRecordRepo --> Service : vesselRecord
+            deactivate VesselRecordRepo
+            
+            Service -> UoW : CommitAsync()
+            activate UoW
+            
+            UoW -> DB : await context.SaveChangesAsync()
+            activate DB
+            
+            DB -> DB : BEGIN TRANSACTION\\nINSERT INTO VesselRecords\\n  (ImoNumber, Name, VesselTypeId,\\n   VesselOwner, VesselOperator,\\n   Length, Beam, Draft)\\nVALUES (...)\\nCOMMIT TRANSACTION
+            
+            DB --> UoW : 1 row inserted
+            deactivate DB
+            
+            UoW --> Service : void
+            deactivate UoW
+            
+            Service -> VesselRecordRepo : GetByIdAsync(imo)
+            activate VesselRecordRepo
+            
+            VesselRecordRepo -> DB : await context.VesselRecords\\n  .Include(vr => vr.VesselType)\\n  .ThenInclude(vt => vt.Dimensions)\\n  .FirstOrDefaultAsync(vr => vr.Id == imo)
+            activate DB
+            DB --> VesselRecordRepo : vesselRecord with VesselType
+            deactivate DB
+            
+            VesselRecordRepo --> Service : vesselRecord
+            deactivate VesselRecordRepo
+            
+            Service -> Service : Map to DTO:\\nvar result = new VesselRecordDto(\\n  vesselRecord.Id.Value,\\n  vesselRecord.Name,\\n  vesselRecord.VesselOwner,\\n  vesselRecord.VesselOperator,\\n  vesselRecord.Measurements.Length,\\n  vesselRecord.Measurements.Beam,\\n  vesselRecord.Measurements.Draft,\\n  new VesselTypeDto(vesselRecord.VesselType))
+            
+            Service --> Controller : VesselRecordDto
+            deactivate Service
+            
+            Controller --> : 201 Created\\nLocation: /api/vessel-record/{imo}\\nBody: {\\n  imoNumber, name, vesselOwner,\\n  vesselOperator, measurements,\\n  vesselType: { ... }\\n}
+            deactivate Controller
+        end
+    end
+end
+
+note right of Service
+  **Domain Validation:**
+  - IMO must be valid format (7 digits + checksum)
+  - Name must not be empty/whitespace
+  - Vessel type must exist in database
+  - Measurements must not exceed vessel type limits:
+    * length <= vesselType.length
+    * beam <= vesselType.beam
+    * draft <= vesselType.draft
+  - Owner and operator required
+  
+  **Uniqueness Check:**
+  - IMO OR name must be unique
+  
+  **Transaction:**
+  - All changes committed atomically via UnitOfWork
+end note
+
+note right of VesselRecordRepo
+  **Repository Pattern:**
+  - IVesselRecordRepository (domain layer)
+  - VesselRecordRepository (infrastructure layer)
+  - Abstracts EF Core persistence
+  
+  **Value Object Storage:**
+  - Imo stored as string (PK)
+  - VesselMeasurements as owned entity
+  - VesselType loaded via Include for DTO mapping
+end note
+
+@enduml
