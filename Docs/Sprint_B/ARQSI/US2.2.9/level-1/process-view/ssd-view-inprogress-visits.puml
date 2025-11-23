@@ -1,0 +1,22 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 1 - Process View: View In-Progress Vessel Visits (US2.2.9)
+
+actor "Shipping Agent\nRepresentative" as Agent
+participant "Port Management\nSystem" as System
+participant "Database" as DB
+
+Agent -> System : Request list of vessel visits (filter InProgress)
+activate System
+System -> DB : SELECT visits WHERE Status = InProgress AND CreatedBy = AgentId
+activate DB
+DB --> System : List of in-progress visits
+deactivate DB
+System --> Agent : Show visits list with edit / submit actions
+
+deactivate System
+
+@enduml

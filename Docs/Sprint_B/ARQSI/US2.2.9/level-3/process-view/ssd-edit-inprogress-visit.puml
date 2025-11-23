@@ -1,0 +1,119 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 3 - Process View: Component Interaction Editing In-Progress Vessel Visit (US2.2.9)
+
+actor "Agent" as Agent
+participant ":VesselVisitListPage" as ListPage
+participant ":VesselVisitEditorPage" as EditorPage
+participant ":VesselVisitForm" as Form
+participant ":useVesselVisit" as Hook
+participant ":vesselVisitApi" as ApiRepo
+participant ":VesselVisitController" as Controller
+participant ":VesselVisitService" as Service
+participant ":VesselVisitRepository" as Repository
+participant ":ApplicationDbContext" as DbContext
+participant "SQL Server" as DB
+
+activate Agent
+Agent -> ListPage : Open list (status=InProgress)
+ListPage -> Hook : useVesselVisits(status)
+Hook -> ApiRepo : getVisits({status:InProgress})
+ApiRepo -> Controller : GET /api/vessel-visits?status=InProgress
+Controller -> Service : GetInProgressVisitsAsync(agentId)
+Service -> Repository : GetByStatusAndCreatorAsync(InProgress, agentId)
+Repository -> DbContext : Query EF
+DbContext -> DB : SELECT ... Status=InProgress AND CreatedBy=agentId
+DB --> DbContext : rows
+DbContext --> Repository : List<VesselVisit>
+Repository --> Service : List<VesselVisit>
+Service -> Service : Map -> List<VesselVisitListDto>
+Service --> Controller : DTO list
+Controller --> ApiRepo : 200 OK
+ApiRepo --> Hook : data
+Hook --> ListPage : visits
+ListPage --> Agent : Render list
+
+Agent -> ListPage : Click Edit (visitId=123)
+ListPage -> EditorPage : navigate(/vessel-visits/123/edit)
+EditorPage -> Hook : useVesselVisit(123)
+Hook -> ApiRepo : getVisit(123)
+ApiRepo -> Controller : GET /api/vessel-visits/123
+Controller -> Service : GetByIdForEditingAsync(123, agentId)
+Service -> Repository : GetByIdAsync(123)
+Repository -> DbContext : Find visit
+DbContext -> DB : SELECT * FROM VesselVisit WHERE Id=123
+DB --> DbContext : row
+DbContext --> Repository : VesselVisit
+Repository --> Service : VesselVisit
+Service -> Service : Ensure Status = InProgress else throw
+Service -> Service : Map -> VesselVisitDetailDto
+Service --> Controller : DTO
+Controller --> ApiRepo : 200 OK
+ApiRepo --> Hook : visit dto
+Hook --> EditorPage : Provide dto
+EditorPage -> Form : init(dto)
+Form --> Agent : Show editable fields
+
+Agent -> Form : Change EstimatedArrival
+Form -> Hook : updateTimes(123, newArrival, newDeparture)
+Hook -> ApiRepo : updateTimes(123, body)
+ApiRepo -> Controller : PUT /api/vessel-visits/123/times
+Controller -> Service : UpdateTimesAsync(123, agentId, arrival, departure)
+Service -> Repository : GetByIdAsync(123)
+Repository -> DbContext : SELECT visit
+DbContext -> DB : SELECT ...
+DB --> DbContext : row
+DbContext --> Repository : entity
+Repository --> Service : VesselVisit
+Service -> Service : entity.UpdateEstimatedTimes(arrival, departure) (EnsureCanBeModified)
+Service -> Repository : UpdateAsync(entity)
+Repository -> DbContext : track changes
+DbContext -> DB : UPDATE VesselVisit SET EstimatedArrival=..., EstimatedDeparture=..., UpdatedAt=...
+DB --> DbContext : affected=1
+DbContext --> Repository : success
+Repository --> Service : success
+Service -> Service : Map -> VesselVisitDetailDto
+Service --> Controller : DTO
+Controller --> ApiRepo : 200 OK
+ApiRepo --> Hook : updated dto
+Hook --> Form : replace dto
+Form --> Agent : Updated
+
+Agent -> Form : Click Submit
+Form -> Hook : submit(123)
+Hook -> ApiRepo : submitVisit(123)
+ApiRepo -> Controller : POST /api/vessel-visits/123/submit
+Controller -> Service : SubmitAsync(123, agentId)
+Service -> Repository : GetByIdAsync(123)
+Repository -> DbContext : SELECT visit
+DbContext -> DB : SELECT ...
+DB --> DbContext : row
+DbContext --> Repository : entity
+Repository --> Service : VesselVisit
+Service -> Service : entity.Submit() (checks hazardous cargo crew info)
+Service -> Repository : UpdateAsync(entity)
+Repository -> DbContext : UPDATE status -> Submitted
+DbContext -> DB : UPDATE VesselVisit SET Status=Submitted, UpdatedAt=...
+DB --> DbContext : success
+DbContext --> Repository : success
+Repository --> Service : success
+Service -> Service : Map -> VesselVisitDetailDto
+Service --> Controller : DTO
+Controller --> ApiRepo : 200 OK {status:Submitted}
+ApiRepo --> Hook : dto
+Hook --> Form : set readOnly
+Form --> Agent : Show submitted state
+
+Agent -> Form : Try add manifest after submission
+Form -> Hook : addManifest(...)
+Hook -> ApiRepo : POST /api/vessel-visits/123/manifests
+ApiRepo -> Controller : 409 Conflict {error: Cannot modify after submission}
+Controller --> ApiRepo : 409
+ApiRepo --> Hook : error
+Hook --> Form : show error toast
+Form --> Agent : Modification blocked
+
+@enduml

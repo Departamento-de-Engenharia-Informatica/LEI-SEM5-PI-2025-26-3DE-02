@@ -1,0 +1,51 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 2 - Process View: Withdraw Attempt (Not Supported) (US2.2.9)
+
+actor "Shipping Agent Representative" as Agent
+participant "SPA" as SPA
+participant "Backend API" as Backend
+participant "Database" as DB
+
+Agent -> SPA : Open submitted visit /vessel-visits/123
+SPA -> Backend : GET /api/vessel-visits/123
+activate Backend
+Backend -> DB : SELECT visit 123
+activate DB
+DB --> Backend : Status=Submitted
+deactivate DB
+Backend --> SPA : 200 OK {status:Submitted}
+SPA --> Agent : Display read-only view (no edit buttons)
+
+Agent -> SPA : Tries hidden route /edit
+SPA -> Backend : GET /api/vessel-visits/123
+activate Backend
+Backend -> DB : SELECT visit 123
+activate DB
+DB --> Backend : Status=Submitted
+deactivate DB
+Backend -> Backend : Reject editing (EnsureCanBeModified fails)
+Backend --> SPA : 409 Conflict {error:"Cannot modify after submission"}
+SPA --> Agent : Show toast "Visit locked after submission"
+
+Agent -> SPA : Tries API PUT /api/vessel-visits/123/times
+SPA -> Backend : PUT /api/vessel-visits/123/times {...}
+activate Backend
+Backend -> DB : SELECT visit 123
+activate DB
+DB --> Backend : Status=Submitted
+deactivate DB
+Backend -> Backend : Throws InvalidOperationException
+Backend --> SPA : 409 Conflict {error}
+SPA --> Agent : Display lock message
+
+Agent -> SPA : Tries POST /api/vessel-visits/123/revert
+SPA -> Backend : POST /api/vessel-visits/123/revert
+activate Backend
+Backend --> SPA : 400 Bad Request {error:"Revert not allowed"}
+SPA --> Agent : Inform revert unsupported
+
+@enduml

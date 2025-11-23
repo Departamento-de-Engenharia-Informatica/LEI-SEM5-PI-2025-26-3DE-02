@@ -1,0 +1,52 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 3 - Process View: Submit Vessel Visit (US2.2.9)
+
+actor "Agent" as Agent
+participant ":VesselVisitEditorPage" as Editor
+participant ":SubmitButton" as SubmitBtn
+participant ":useVesselVisit" as Hook
+participant ":vesselVisitApi" as ApiRepo
+participant ":VesselVisitController" as Controller
+participant ":VesselVisitService" as Service
+participant ":VesselVisitRepository" as Repository
+participant ":ApplicationDbContext" as DbContext
+participant "SQL Server" as DB
+
+Agent -> SubmitBtn : Click Submit
+SubmitBtn -> Hook : submitVisit(id=123)
+Hook -> ApiRepo : submitVisit(123)
+ApiRepo -> Controller : POST /api/vessel-visits/123/submit
+Controller -> Service : SubmitAsync(123, agentId)
+Service -> Repository : GetByIdAsync(123)
+Repository -> DbContext : SELECT visit
+DbContext -> DB : SELECT * FROM VesselVisit WHERE Id=123
+DB --> DbContext : row
+DbContext --> Repository : entity
+Repository --> Service : VesselVisit
+Service -> Service : entity.Submit() checks:\n- Status == InProgress\n- If hazardous cargo => crewMembers.Count > 0\n- departure > arrival
+alt Validation error
+  Service --> Controller : throws InvalidOperationException
+  Controller --> ApiRepo : 400 Bad Request {error}
+  ApiRepo --> Hook : error
+  Hook --> SubmitBtn : error state
+  SubmitBtn --> Agent : Show validation messages
+else Success
+  Service -> Repository : UpdateAsync(entity Status=Submitted)
+  Repository -> DbContext : UPDATE VesselVisit SET Status=Submitted, UpdatedAt=...
+  DbContext -> DB : UPDATE ...
+  DB --> DbContext : success
+  DbContext --> Repository : success
+  Repository --> Service : success
+  Service -> Service : Map -> VesselVisitDetailDto
+  Service --> Controller : DTO
+  Controller --> ApiRepo : 200 OK {status:Submitted}
+  ApiRepo --> Hook : dto
+  Hook --> Editor : mark read-only
+  Editor --> Agent : Display submitted state
+end
+
+@enduml

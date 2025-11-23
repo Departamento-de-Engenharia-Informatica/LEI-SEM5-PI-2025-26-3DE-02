@@ -1,0 +1,56 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 2 - Process View: List and Filter In-Progress Vessel Visits (US2.2.9)
+
+actor "Shipping Agent Representative" as Agent
+participant "SPA" as SPA
+participant "Backend API" as Backend
+participant "Database" as DB
+
+activate Agent
+Agent -> SPA : Navigate to /agent/vessel-visits
+activate SPA
+SPA -> Backend : GET /api/vessel-visits?status=InProgress&page=1&pageSize=20
+activate Backend
+Backend -> DB : SELECT visits WHERE Status=InProgress AND CreatedBy=Agent ORDER BY CreatedAt DESC LIMIT/OFFSET
+activate DB
+DB --> Backend : Paged visit list + total count
+deactivate DB
+Backend --> SPA : 200 OK {items:[...], total: N}
+deactivate Backend
+SPA --> Agent : Render table with Edit / Submit actions
+
+Agent -> SPA : Filter by IMO "9320087"
+SPA -> Backend : GET /api/vessel-visits?status=InProgress&imo=9320087
+activate Backend
+Backend -> DB : Query with IMO filter
+activate DB
+DB --> Backend : Filtered items
+deactivate DB
+Backend --> SPA : 200 OK [filtered]
+SPA --> Agent : Update list
+
+Agent -> SPA : Sort by EstimatedArrival asc
+SPA -> Backend : GET /api/vessel-visits?status=InProgress&sort=ETA_ASC
+activate Backend
+Backend -> DB : ORDER BY EstimatedArrival ASC
+activate DB
+DB --> Backend : Sorted list
+deactivate DB
+Backend --> SPA : 200 OK [sorted]
+SPA --> Agent : Show sorted list
+
+Agent -> SPA : Clear filters
+SPA -> Backend : GET /api/vessel-visits?status=InProgress
+activate Backend
+Backend -> DB : Base query
+activate DB
+DB --> Backend : List
+deactivate DB
+Backend --> SPA : 200 OK [list]
+SPA --> Agent : Show original list
+
+@enduml
