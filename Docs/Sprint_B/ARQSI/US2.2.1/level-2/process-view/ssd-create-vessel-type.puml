@@ -1,0 +1,73 @@
+﻿@startuml
+@enduml
+
+end note
+  - Capacity calculation
+  - Configuration consistency
+  - Positive numeric values
+  - Name uniqueness
+  Operational constraints validated:
+note right of Backend
+
+deactivate User
+
+    deactivate SPA
+    end
+        end
+            SPA --> User : Display success message\nRedirect to vessel types list
+            SPA -> SPA : Update vessel types list
+            
+            deactivate Backend
+            Backend --> SPA : 201 Created\n{ id, name, description, ... }
+            
+            deactivate DB
+            DB --> Backend : Vessel type created
+            activate DB
+            Backend -> DB : INSERT vessel type
+        else Success
+            SPA --> User : Display validation errors
+            Backend --> SPA : 400 Bad Request\n{ error: "Invalid data" }
+        else Validation fails
+            SPA --> User : Display error message
+            Backend --> SPA : 409 Conflict\n{ error: "Vessel type already exists" }
+        alt Name already exists
+        
+        Backend -> Backend : Validate input data\n(business rules)
+        
+        ref over Backend : \t\tlevel 3
+        
+        activate Backend
+        SPA -> Backend : POST /api/vessel-types\n{\n  name, description, capacity,\n  length, beam, draft,\n  numberOfRows, numberOfBays, numberOfTiers\n}
+    else Validation succeeds
+        SPA --> User : Display validation errors
+    alt Validation fails
+    
+    SPA -> SPA : Validate form input\n(required fields, numeric ranges)
+User -> SPA : Click "Create" button
+    
+    activate SPA
+User -> SPA : Fill in vessel type details:\n- Name\n- Description\n- Capacity (TEU)\n- Dimensions (Length, Beam, Draft)\n- Configuration (Rows, Bays, Tiers)
+
+    deactivate SPA
+    SPA --> User : Display vessel type creation form
+    activate SPA
+User -> SPA : Click "Create Vessel Type" button
+
+    deactivate SPA
+    SPA --> User : Display vessel types management page
+    activate SPA
+User -> SPA : Navigate to Vessel Types page
+
+activate User
+
+participant "Database" as DB
+participant "Backend API" as Backend
+participant "SPA (Single Page App)" as SPA
+actor "Port Authority Officer" as User
+
+title Level 2 - Process View: Create Vessel Type (US2.2.1)
+
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam monochrome true
+

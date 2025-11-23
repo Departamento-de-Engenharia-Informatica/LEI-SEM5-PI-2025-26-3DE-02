@@ -1,0 +1,229 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 3 - Process View: Reject Vessel Visit Notification (US2.2.7)
+
+actor "Port Authority Officer" as User
+participant ":NotificationsPage" as Page
+participant ":NotificationReviewDialog" as Dialog
+participant ":RejectionDialog" as RejectDialog
+participant ":useNotifications" as Hook
+participant ":notificationApi" as ApiRepo
+participant ":VesselVisitNotificationController" as Controller
+participant ":VesselVisitNotificationService" as Service
+participant ":VesselVisitNotificationRepository" as NotifRepo
+participant ":DecisionLogRepository" as LogRepo
+participant ":NotificationService" as NotifService
+participant ":ApplicationDbContext" as DbContext
+participant "SQL Server" as DB
+
+activate User
+
+User -> Page : View pending notifications list
+    activate Page
+
+User -> Page : Click "Review" on notification
+    Page -> Dialog : openReviewDialog(notificationId)
+    activate Dialog
+    
+    Dialog -> Hook : const notification = useNotification(id)
+    activate Hook
+    Hook -> ApiRepo : getById(id)
+    activate ApiRepo
+    ApiRepo -> Controller : GET /api/vessel-visit-notifications/{id}
+    activate Controller
+    Controller -> Service : GetNotificationByIdAsync(id)
+    activate Service
+    Service -> NotifRepo : GetByIdAsync(id)
+    activate NotifRepo
+    NotifRepo -> DbContext : Load notification with relations
+    activate DbContext
+    DbContext -> DB : SELECT notification
+    activate DB
+    DB --> DbContext : Notification data
+    deactivate DB
+    DbContext --> NotifRepo : Notification entity
+    deactivate DbContext
+    NotifRepo --> Service : Notification
+    deactivate NotifRepo
+    Service --> Controller : NotificationResponseDto
+    deactivate Service
+    Controller --> ApiRepo : 200 OK
+    deactivate Controller
+    ApiRepo --> Hook : Notification
+    deactivate ApiRepo
+    Hook --> Dialog : Notification data
+    deactivate Hook
+    
+    Dialog --> User : Display review form with Approve/Reject buttons
+    deactivate Dialog
+    deactivate Page
+
+User -> Dialog : Click "Reject" button
+    activate Dialog
+    Dialog -> RejectDialog : openRejectionDialog()
+    activate RejectDialog
+    RejectDialog --> User : Display rejection reason form with:\n- Reason textarea (required)\n- "Allow revision" checkbox\n- Predefined reason templates
+    deactivate RejectDialog
+    deactivate Dialog
+
+User -> RejectDialog : Select reason template: "Missing Information"\nAdd details: "Cargo manifest incomplete"\nCheck "Allow revision"\nClick "Confirm Rejection"
+    activate RejectDialog
+    
+    RejectDialog -> RejectDialog : Validate:\n- Reason not empty\n- Reason min length (10 chars)
+
+alt Validation fails
+    RejectDialog --> User : Display validation error
+else Validation succeeds
+    RejectDialog -> Hook : await rejectNotification.mutateAsync({\n  id,\n  rejectionReason: "Missing Information: Cargo manifest incomplete",\n  allowRevision: true\n})
+    activate Hook
+    
+    Hook -> ApiRepo : reject(id, { rejectionReason, allowRevision })
+    activate ApiRepo
+    
+    ApiRepo -> Controller : POST /api/vessel-visit-notifications/{id}/reject
+    activate Controller
+    
+    ref over Controller : \t\tlevel 4
+    
+    Controller -> Controller : Validate RejectNotificationDto:\n- [Required] RejectionReason\n- [MinLength(10)] RejectionReason
+    
+    alt Validation fails
+        Controller --> ApiRepo : 400 Bad Request
+        ApiRepo --> Hook : Error
+        Hook --> RejectDialog : Error
+        RejectDialog --> User : Display validation errors
+    else Validation succeeds
+        Controller -> Service : RejectNotificationAsync(id, dto, officerId)
+        activate Service
+        
+        Service -> NotifRepo : GetByIdAsync(id)
+        activate NotifRepo
+        NotifRepo -> DbContext : VesselVisitNotifications\n.Include(n => n.ShippingAgent)\n.FirstOrDefaultAsync(n => n.Id == id)
+        activate DbContext
+        DbContext -> DB : SELECT notification with agent
+        activate DB
+        
+        alt Notification not found
+            DB --> DbContext : null
+            deactivate DB
+            DbContext --> NotifRepo : null
+            deactivate DbContext
+            NotifRepo --> Service : null
+            deactivate NotifRepo
+            Service --> Controller : NotFoundException
+            deactivate Service
+            Controller --> ApiRepo : 404 Not Found
+            deactivate Controller
+            ApiRepo --> Hook : Error
+            Hook --> RejectDialog : Error
+            RejectDialog --> User : Display error: "Notification not found"
+        else Notification not Pending
+            DB --> DbContext : Notification (not Pending)
+            deactivate DB
+            DbContext --> NotifRepo : Notification
+            deactivate DbContext
+            NotifRepo --> Service : Notification
+            deactivate NotifRepo
+            Service -> Service : if (notification.Status != NotificationStatus.Pending)\n  throw BusinessRuleViolationException
+            Service --> Controller : BusinessRuleViolationException
+            deactivate Service
+            Controller --> ApiRepo : 400 Bad Request
+            deactivate Controller
+            ApiRepo --> Hook : Error
+            Hook --> RejectDialog : Error
+            RejectDialog --> User : Display error: "Only pending notifications can be rejected"
+        else Notification is Pending
+            DB --> DbContext : Notification (Pending)
+            deactivate DB
+            DbContext --> NotifRepo : Notification
+            deactivate DbContext
+            NotifRepo --> Service : Notification
+            deactivate NotifRepo
+            
+            Service -> Service : // Reject notification\nnotification.Reject(\n  officerId,\n  dto.RejectionReason,\n  dto.AllowRevision)
+            
+            note right of Service
+              Domain method updates:
+              - Status to Rejected
+              - RejectionReason
+              - RejectedAt timestamp
+              - RejectedBy officer ID
+              - CanBeRevised flag
+            end note
+            
+            Service -> NotifRepo : UpdateAsync(notification)
+            activate NotifRepo
+            NotifRepo -> DbContext : Update(notification)
+            activate DbContext
+            deactivate DbContext
+            deactivate NotifRepo
+            
+            Service -> Service : // Create decision log\nvar decisionLog = new DecisionLog(\n  DecisionLogId.Create(),\n  notification.Id,\n  officerId,\n  DecisionOutcome.Rejected,\n  DateTime.UtcNow,\n  dto.RejectionReason)
+            
+            Service -> LogRepo : AddAsync(decisionLog)
+            activate LogRepo
+            LogRepo -> DbContext : DecisionLogs.AddAsync(decisionLog)
+            activate DbContext
+            deactivate DbContext
+            deactivate LogRepo
+            
+            Service -> Service : // Notify shipping agent\nif (dto.AllowRevision)\n  message = "Your notification was rejected. You can revise and resubmit."\nelse\n  message = "Your notification was rejected."
+            
+            Service -> NotifService : SendNotificationToAgent(\n  notification.ShippingAgent,\n  "Vessel Visit Notification Rejected",\n  message,\n  dto.RejectionReason)
+            activate NotifService
+            note right of NotifService
+              Creates in-app notification
+              and/or sends email to agent
+            end note
+            NotifService --> Service : Success
+            deactivate NotifService
+            
+            Service -> Service : await unitOfWork.CommitAsync()
+            
+            Service -> Service : Map to NotificationResponseDto
+            
+            Service --> Controller : NotificationResponseDto
+            deactivate Service
+            
+            Controller --> ApiRepo : 200 OK\n{ rejectedNotification, canBeRevised: true }
+            deactivate Controller
+            
+            ApiRepo --> Hook : Success
+            deactivate ApiRepo
+            
+            Hook -> Hook : queryClient.invalidateQueries(['notifications'])\nqueryClient.invalidateQueries(['notification', id])
+            
+            Hook --> RejectDialog : Success
+            deactivate Hook
+            
+            RejectDialog -> RejectDialog : closeDialog()
+            RejectDialog -> Dialog : closeReviewDialog()
+            activate Dialog
+            Dialog -> Page : refreshNotificationsList()
+            activate Page
+            deactivate Page
+            deactivate Dialog
+            
+            RejectDialog --> User : Display success toast\n"Notification rejected. Shipping agent will be notified."
+        end
+    end
+end
+
+deactivate RejectDialog
+deactivate User
+
+note right of Service
+  Rejection business rules:
+  - Notification must be Pending
+  - Rejection reason required (min 10 chars)
+  - Decision must be logged with timestamp
+  - Officer ID must be recorded
+  - Shipping agent must be notified
+  - Revision flag determines if resubmission allowed
+end note
+
+@enduml
+

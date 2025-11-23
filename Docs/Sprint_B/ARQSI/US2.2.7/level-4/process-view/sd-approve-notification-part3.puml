@@ -1,0 +1,143 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 4 - Process View (Sequence Diagram): Approve Vessel Visit Notification (US2.2.7) - Part 3
+
+participant "Browser" as Browser
+participant "NotificationReviewDialog.tsx" as Dialog
+participant "useNotifications.ts" as Hook
+participant "notificationApi.ts" as Api
+participant "VesselVisitNotificationController.cs" as Controller
+participant "VesselVisitNotificationService.cs" as Service
+participant "VesselVisitNotificationRepository.cs" as NotifRepo
+participant "DecisionLogRepository.cs" as LogRepo
+participant "UnitOfWork.cs" as UoW
+participant "ApplicationDbContext.cs" as DbContext
+participant "SQL Server" as DB
+
+note over Service
+  Continuation from Part 2
+  All validations passed, dock is available
+  Ready to approve notification
+end note
+
+activate Service
+
+Service -> Service : // Call domain method to approve\nnotification.Approve(\n  officerId: new UserId(officerGuid),\n  dockId: new DockId(5),\n  notes: "Standard berthing procedure"\n)
+
+note right of Service
+  Domain method VesselVisitNotification.Approve():
+  - Validates state (must be Pending)
+  - Sets Status = Approved
+  - Sets AssignedDockId = dockId
+  - Sets ApprovedBy = officerId
+  - Sets ApprovedAt = DateTime.UtcNow
+  - Sets ApprovalNotes = notes
+  - Raises DomainEvent: NotificationApproved
+end note
+
+Service -> Service : // Update notification in repository\nawait _notificationRepository.UpdateAsync(notification)
+
+activate NotifRepo
+
+NotifRepo -> DbContext : _context.VesselVisitNotifications.Update(notification)
+activate DbContext
+
+DbContext -> DbContext : ChangeTracker.DetectChanges()\nEntityState = Modified
+
+DbContext --> NotifRepo : EntityEntry<VesselVisitNotification>
+deactivate DbContext
+
+deactivate NotifRepo
+
+Service -> Service : // Create decision log entry\nvar decisionLog = new DecisionLog(\n  id: DecisionLogId.Create(),\n  notificationId: notification.Id,\n  officerId: officerId,\n  decision: DecisionOutcome.Approved,\n  timestamp: DateTime.UtcNow,\n  notes: dto.Notes,\n  dockAssigned: new DockId(5)\n)
+
+Service -> LogRepo : await _decisionLogRepository.AddAsync(decisionLog)
+activate LogRepo
+
+LogRepo -> DbContext : await _context.DecisionLogs.AddAsync(decisionLog)
+activate DbContext
+
+DbContext -> DbContext : ChangeTracker tracks new entity\nEntityState = Added
+
+DbContext --> LogRepo : EntityEntry<DecisionLog>
+deactivate DbContext
+
+deactivate LogRepo
+
+Service -> Service : // Commit all changes in transaction\nawait _unitOfWork.CommitAsync()
+
+activate UoW
+
+UoW -> DbContext : await _context.SaveChangesAsync()
+activate DbContext
+
+DbContext -> DB : BEGIN TRANSACTION\n\nUPDATE VesselVisitNotifications\nSET \n  Status = 1, -- Approved enum value\n  AssignedDockId = 5,\n  ApprovedBy = '3fa85f64-5717-4562-b3fc-2c963f66afa6',\n  ApprovedAt = '2025-11-23T14:30:00Z',\n  ApprovalNotes = 'Standard berthing procedure',\n  UpdatedAt = '2025-11-23T14:30:00Z'\nWHERE Id = 42;\n\nINSERT INTO DecisionLogs (\n  Id, NotificationId, OfficerId,\n  Decision, Timestamp, Notes, DockAssignedId\n)\nVALUES (\n  NEWID(),\n  42,\n  '3fa85f64-5717-4562-b3fc-2c963f66afa6',\n  0, -- Approved enum value\n  '2025-11-23T14:30:00Z',\n  'Standard berthing procedure',\n  5\n);\n\nCOMMIT TRANSACTION
+activate DB
+
+DB --> DbContext : 2 rows affected
+deactivate DB
+
+DbContext --> UoW : Success
+deactivate DbContext
+
+deactivate UoW
+
+Service -> Service : // Map approved notification to DTO\nvar responseDto = new NotificationResponseDto {\n  Id = notification.Id.Value,\n  VesselRecord = new VesselRecordDto {\n    Id = notification.VesselRecord.Id.Value,\n    Name = notification.VesselRecord.Name,\n    ImoNumber = notification.VesselRecord.ImoNumber,\n    VesselType = notification.VesselRecord.VesselType.Name\n  },\n  ShippingAgent = new ShippingAgentDto {\n    Id = notification.ShippingAgent.Id.Value,\n    Name = notification.ShippingAgent.Name\n  },\n  EstimatedArrivalTime = notification.EstimatedArrivalTime,\n  EstimatedDepartureTime = notification.EstimatedDepartureTime,\n  Purpose = notification.Purpose,\n  CargoDescription = notification.CargoDescription,\n  Status = notification.Status.ToString(), // "Approved"\n  AssignedDock = new DockDto {\n    Id = notification.AssignedDockId.Value,\n    Name = dock.Name.Value\n  },\n  ApprovedBy = officerId.Value,\n  ApprovedAt = notification.ApprovedAt,\n  ApprovalNotes = notification.ApprovalNotes,\n  SubmittedAt = notification.SubmittedAt,\n  UpdatedAt = notification.UpdatedAt\n}
+
+Service --> Controller : NotificationResponseDto
+deactivate Service
+
+activate Controller
+
+Controller --> Api : HTTP 200 OK\nContent-Type: application/json\n{\n  "id": 42,\n  "vesselRecord": {\n    "id": 15,\n    "name": "MSC Orchestra",\n    "imoNumber": "IMO9320087",\n    "vesselType": "Container Ship"\n  },\n  "shippingAgent": {\n    "id": 8,\n    "name": "MSC Agency"\n  },\n  "estimatedArrivalTime": "2025-11-25T08:00:00Z",\n  "estimatedDepartureTime": "2025-11-26T18:00:00Z",\n  "purpose": "Container loading/unloading",\n  "cargoDescription": "Mixed containerized cargo",\n  "status": "Approved",\n  "assignedDock": {\n    "id": 5,\n    "name": "Dock A1"\n  },\n  "approvedBy": "3fa85f64-5717-4562-b3fc-2c963f66afa6",\n  "approvedAt": "2025-11-23T14:30:00Z",\n  "approvalNotes": "Standard berthing procedure",\n  "submittedAt": "2025-11-20T10:30:00Z",\n  "updatedAt": "2025-11-23T14:30:00Z"\n}
+deactivate Controller
+
+activate Api
+
+Api --> Hook : NotificationResponseDto
+deactivate Api
+
+activate Hook
+
+Hook -> Hook : // Invalidate and refetch queries\nqueryClient.invalidateQueries(['notifications'])\nqueryClient.invalidateQueries(['notification', 42])\nqueryClient.invalidateQueries(['pendingNotifications'])\n\n// Optimistic update: Remove from pending list\nqueryClient.setQueryData(['notifications', { status: 'Pending' }], (old) => \n  old.filter(n => n.id !== 42)\n)
+
+Hook --> Dialog : Success
+deactivate Hook
+
+activate Dialog
+
+Dialog -> Dialog : form.reset()\nsetIsReviewDialogOpen(false)
+
+Dialog -> Dialog : toast.success(\n  "Notification approved successfully",\n  {\n    description: "MSC Orchestra assigned to Dock A1",\n    action: {\n      label: "View Details",\n      onClick: () => navigate(`/notifications/${42}`)\n    }\n  }\n)
+
+Dialog --> Browser : Close dialog and show success toast
+deactivate Dialog
+
+activate Browser
+
+Browser -> Page : Dialog closed
+activate Page
+
+Page -> Page : // React Query automatically refetches\n// Pending notifications list updated\n// Notification removed from pending view
+
+Page --> Browser : Updated notifications list (notification 42 removed)
+deactivate Page
+
+deactivate Browser
+
+note over Service, DB
+  Audit Trail Created:
+  - DecisionLog entry with timestamp
+  - Officer ID recorded
+  - Decision outcome (Approved)
+  - Dock assignment logged
+  - Notes captured
+  
+  All logged for compliance and auditing
+end note
+
+@enduml
+

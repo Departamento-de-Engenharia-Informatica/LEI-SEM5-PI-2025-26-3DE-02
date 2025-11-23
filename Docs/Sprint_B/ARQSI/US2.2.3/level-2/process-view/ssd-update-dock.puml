@@ -1,0 +1,95 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 2 - Process View: Update Dock (US2.2.3)
+
+actor "Port Authority Officer" as User
+participant "SPA (Single Page App)" as SPA
+participant "Backend API" as Backend
+participant "Database" as DB
+
+activate User
+
+User -> SPA : Navigate to Docks page
+    activate SPA
+    SPA -> Backend : GET /api/docks
+        activate Backend
+        Backend -> DB : Query all docks
+        activate DB
+        DB --> Backend : Docks list
+        deactivate DB
+        Backend --> SPA : 200 OK\n[{ id, name, location, ... }]
+        deactivate Backend
+    SPA --> User : Display docks list
+    deactivate SPA
+
+User -> SPA : Click "Edit" on dock
+    activate SPA
+    SPA -> Backend : GET /api/docks/{id}
+        activate Backend
+        Backend -> DB : Query dock by ID\nwith allowed vessel types
+        activate DB
+        DB --> Backend : Dock data
+        deactivate DB
+        Backend --> SPA : 200 OK\n{ id, name, location, allowedVesselTypes: [...] }
+        deactivate Backend
+    SPA --> User : Display edit form with current data
+    deactivate SPA
+
+User -> SPA : Modify dock details\n(Location, Characteristics, Allowed Vessel Types)
+    activate SPA
+    
+User -> SPA : Click "Save Changes" button
+    SPA -> SPA : Validate form input
+    
+    alt Validation fails
+        SPA --> User : Display validation errors
+    else Validation succeeds
+        SPA -> Backend : PUT /api/docks/{id}\n{\n  name, location,\n  length, depth, maxDraft,\n  allowedVesselTypeIds: []\n}
+        activate Backend
+        
+        ref over Backend : \t\tlevel 3
+        
+        Backend -> Backend : Validate input data
+        
+        Backend -> DB : Query dock by ID
+        activate DB
+        
+        alt Dock not found
+            DB --> Backend : null
+            Backend --> SPA : 404 Not Found
+            SPA --> User : Display error message
+        else Dock found
+            DB --> Backend : Dock entity
+            deactivate DB
+            
+            Backend -> Backend : Apply updates to entity
+            
+            Backend -> DB : UPDATE dock record
+            activate DB
+            DB --> Backend : Success
+            deactivate DB
+            
+            Backend --> SPA : 200 OK\n{ id, name, location, ... }
+            deactivate Backend
+            
+            SPA -> SPA : Update docks list
+            SPA --> User : Display success message\nShow updated dock
+        end
+    end
+    deactivate SPA
+
+deactivate User
+
+note right of Backend
+  Update validation:
+  - Dock existence
+  - Name uniqueness (if changed)
+  - Valid numeric values
+  - Valid vessel type references
+end note
+
+@enduml
+

@@ -1,0 +1,36 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 1 - Process View: Update Dock (US2.2.3)
+
+actor "Port Authority Officer" as User
+participant "Port Management\nSystem" as System
+participant "Database" as DB
+
+User -> System : Request to update dock\n(Id, updated data)
+activate System
+
+System -> System : Validate input data
+
+System -> DB : Retrieve dock by ID
+activate DB
+DB --> System : Dock data
+deactivate DB
+
+alt Dock not found
+    System --> User : Error: Dock not found
+else Dock found
+    System -> DB : Update dock record
+    activate DB
+    DB --> System : Success
+    deactivate DB
+
+    System --> User : Dock updated successfully
+end
+
+deactivate System
+
+@enduml
+

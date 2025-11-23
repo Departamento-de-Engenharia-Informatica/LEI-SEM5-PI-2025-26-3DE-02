@@ -1,0 +1,95 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 2 - Process View: Update Vessel Type (US2.2.1)
+
+actor "Port Authority Officer" as User
+participant "SPA (Single Page App)" as SPA
+participant "Backend API" as Backend
+participant "Database" as DB
+
+activate User
+
+User -> SPA : Navigate to Vessel Types page
+    activate SPA
+    SPA -> Backend : GET /api/vessel-types
+        activate Backend
+        Backend -> DB : Query all vessel types
+        activate DB
+        DB --> Backend : Vessel types list
+        deactivate DB
+        Backend --> SPA : 200 OK\n[{ id, name, description, ... }]
+        deactivate Backend
+    SPA --> User : Display vessel types list
+    deactivate SPA
+
+User -> SPA : Click "Edit" on vessel type
+    activate SPA
+    SPA -> Backend : GET /api/vessel-types/{id}
+        activate Backend
+        Backend -> DB : Query vessel type by ID
+        activate DB
+        DB --> Backend : Vessel type data
+        deactivate DB
+        Backend --> SPA : 200 OK\n{ id, name, description, ... }
+        deactivate Backend
+    SPA --> User : Display edit form with current data
+    deactivate SPA
+
+User -> SPA : Modify vessel type details\n(Name, Description, Capacity, etc.)
+    activate SPA
+    
+User -> SPA : Click "Save Changes" button
+    SPA -> SPA : Validate form input
+    
+    alt Validation fails
+        SPA --> User : Display validation errors
+    else Validation succeeds
+        SPA -> Backend : PUT /api/vessel-types/{id}\n{\n  name, description, capacity,\n  length, beam, draft,\n  numberOfRows, numberOfBays, numberOfTiers\n}
+        activate Backend
+        
+        ref over Backend : \t\tlevel 3
+        
+        Backend -> Backend : Validate input data
+        
+        Backend -> DB : Query vessel type by ID
+        activate DB
+        
+        alt Vessel type not found
+            DB --> Backend : null
+            Backend --> SPA : 404 Not Found
+            SPA --> User : Display error message
+        else Vessel type found
+            DB --> Backend : Vessel type entity
+            deactivate DB
+            
+            Backend -> Backend : Apply updates to entity
+            
+            Backend -> DB : UPDATE vessel type
+            activate DB
+            DB --> Backend : Success
+            deactivate DB
+            
+            Backend --> SPA : 200 OK\n{ id, name, description, ... }
+            deactivate Backend
+            
+            SPA -> SPA : Update vessel types list
+            SPA --> User : Display success message\nShow updated vessel type
+        end
+    end
+    deactivate SPA
+
+deactivate User
+
+note right of Backend
+  Update validation:
+  - Vessel type existence
+  - Name uniqueness (if changed)
+  - Valid numeric values
+  - Configuration constraints
+end note
+
+@enduml
+

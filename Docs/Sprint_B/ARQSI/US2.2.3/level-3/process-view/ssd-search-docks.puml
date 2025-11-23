@@ -1,0 +1,275 @@
+﻿@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 3 - Process View: Search and Filter Docks (US2.2.3)
+
+actor "System User" as User
+participant ":DocksPage" as Page
+participant ":DataTable" as Table
+participant ":FilterPanel" as Filters
+participant ":useDocks" as Hook
+participant ":dockApi" as ApiRepo
+participant ":DockController" as Controller
+participant ":DockService" as Service
+participant ":DockRepository" as Repository
+participant ":ApplicationDbContext" as DbContext
+participant "SQL Server" as DB
+
+activate User
+
+== Initial Load ==
+
+User -> Page : Navigate to /officer/docks
+    activate Page
+    Page -> Hook : const { docks, isLoading } = useDocks()
+    activate Hook
+    Hook -> ApiRepo : getAll()
+    activate ApiRepo
+    ApiRepo -> Controller : GET /api/docks
+    activate Controller
+    Controller -> Service : GetDocksAsync()
+    activate Service
+    Service -> Repository : GetAllAsync()
+    activate Repository
+    Repository -> DbContext : Docks\n.Include(d => d.AllowedVesselTypes)\n.ToListAsync()
+    activate DbContext
+    DbContext -> DB : SELECT d.*, vt.*\nFROM Docks d\nLEFT JOIN DockVesselTypes dvt ON d.Id = dvt.DockId\nLEFT JOIN VesselTypes vt ON dvt.VesselTypeId = vt.Id\nORDER BY d.Name
+    activate DB
+    DB --> DbContext : All docks with vessel types
+    deactivate DB
+    DbContext --> Repository : List<Dock>
+    deactivate DbContext
+    Repository --> Service : List<Dock>
+    deactivate Repository
+    Service -> Service : Map to List<DockResponseDto>
+    Service --> Controller : List<DockResponseDto>
+    deactivate Service
+    Controller --> ApiRepo : 200 OK [{ docks }]
+    deactivate Controller
+    ApiRepo --> Hook : Docks list
+    deactivate ApiRepo
+    Hook --> Page : { docks, isLoading: false }
+    deactivate Hook
+    Page -> Table : setData(docks)
+    activate Table
+    Page -> Filters : renderFilters()
+    activate Filters
+    Filters --> Page : Filter controls
+    deactivate Filters
+    Table --> User : Display docks table with filters
+    deactivate Table
+    deactivate Page
+
+== Search by Name ==
+
+User -> Filters : Enter name filter: "Terminal"
+    activate Filters
+    Filters -> Filters : Debounce input (300ms)
+    
+    Filters -> Hook : searchDocks({ name: "Terminal" })
+    activate Hook
+    Hook -> ApiRepo : search({ name: "Terminal" })
+    activate ApiRepo
+    ApiRepo -> Controller : GET /api/docks?name=Terminal
+    activate Controller
+    Controller -> Service : SearchDocksAsync(new SearchCriteria { Name = "Terminal" })
+    activate Service
+    Service -> Repository : SearchAsync(criteria)
+    activate Repository
+    Repository -> DbContext : Docks\n.Include(d => d.AllowedVesselTypes)\n.Where(d => EF.Functions.Like(d.Name, "%Terminal%"))\n.ToListAsync()
+    activate DbContext
+    DbContext -> DB : SELECT d.*, vt.*\nFROM Docks d\nLEFT JOIN DockVesselTypes dvt ON d.Id = dvt.DockId\nLEFT JOIN VesselTypes vt ON dvt.VesselTypeId = vt.Id\nWHERE d.Name LIKE '%Terminal%'\nORDER BY d.Name
+    activate DB
+    DB --> DbContext : Filtered docks
+    deactivate DB
+    DbContext --> Repository : List<Dock>
+    deactivate DbContext
+    Repository --> Service : List<Dock>
+    deactivate Repository
+    Service -> Service : Map to List<DockResponseDto>
+    Service --> Controller : List<DockResponseDto>
+    deactivate Service
+    Controller --> ApiRepo : 200 OK [{ filtered results }]
+    deactivate Controller
+    ApiRepo --> Hook : Filtered docks
+    deactivate ApiRepo
+    Hook --> Filters : Success
+    deactivate Hook
+    Filters -> Table : updateData(filteredDocks)
+    activate Table
+    Table --> User : Display filtered docks
+    deactivate Table
+    deactivate Filters
+
+== Filter by Vessel Type ==
+
+User -> Filters : Select vessel type: "Container Ship"
+    activate Filters
+    
+    Filters -> Hook : searchDocks({ vesselTypeId: 5 })
+    activate Hook
+    Hook -> ApiRepo : search({ vesselTypeId: 5 })
+    activate ApiRepo
+    ApiRepo -> Controller : GET /api/docks?vesselTypeId=5
+    activate Controller
+    Controller -> Service : SearchDocksAsync(new SearchCriteria { VesselTypeId = 5 })
+    activate Service
+    Service -> Repository : SearchAsync(criteria)
+    activate Repository
+    Repository -> DbContext : Docks\n.Include(d => d.AllowedVesselTypes)\n.Where(d => d.AllowedVesselTypes\n  .Any(vt => vt.Id == vesselTypeId))\n.ToListAsync()
+    activate DbContext
+    DbContext -> DB : SELECT d.*, vt.*\nFROM Docks d\nLEFT JOIN DockVesselTypes dvt ON d.Id = dvt.DockId\nLEFT JOIN VesselTypes vt ON dvt.VesselTypeId = vt.Id\nWHERE EXISTS (\n  SELECT 1 FROM DockVesselTypes\n  WHERE DockId = d.Id AND VesselTypeId = 5\n)\nORDER BY d.Name
+    activate DB
+    DB --> DbContext : Filtered docks
+    deactivate DB
+    DbContext --> Repository : List<Dock>
+    deactivate DbContext
+    Repository --> Service : List<Dock>
+    deactivate Repository
+    Service --> Controller : List<DockResponseDto>
+    deactivate Service
+    Controller --> ApiRepo : 200 OK [{ filtered results }]
+    deactivate Controller
+    ApiRepo --> Hook : Filtered docks
+    deactivate ApiRepo
+    Hook --> Filters : Success
+    deactivate Hook
+    Filters -> Table : updateData(filteredDocks)
+    activate Table
+    Table --> User : Display docks allowing container ships
+    deactivate Table
+    deactivate Filters
+
+== Filter by Location ==
+
+User -> Filters : Enter location filter: "North"
+    activate Filters
+    Filters -> Filters : Debounce input (300ms)
+    
+    Filters -> Hook : searchDocks({ location: "North" })
+    activate Hook
+    Hook -> ApiRepo : search({ location: "North" })
+    activate ApiRepo
+    ApiRepo -> Controller : GET /api/docks?location=North
+    activate Controller
+    Controller -> Service : SearchDocksAsync(new SearchCriteria { Location = "North" })
+    activate Service
+    Service -> Repository : SearchAsync(criteria)
+    activate Repository
+    Repository -> DbContext : Docks\n.Include(d => d.AllowedVesselTypes)\n.Where(d => EF.Functions.Like(d.Location, "%North%"))\n.ToListAsync()
+    activate DbContext
+    DbContext -> DB : SELECT d.*, vt.*\nFROM Docks d\nLEFT JOIN DockVesselTypes dvt ON d.Id = dvt.DockId\nLEFT JOIN VesselTypes vt ON dvt.VesselTypeId = vt.Id\nWHERE d.Location LIKE '%North%'\nORDER BY d.Name
+    activate DB
+    DB --> DbContext : Filtered docks
+    deactivate DB
+    DbContext --> Repository : List<Dock>
+    deactivate DbContext
+    Repository --> Service : List<Dock>
+    deactivate Repository
+    Service --> Controller : List<DockResponseDto>
+    deactivate Service
+    Controller --> ApiRepo : 200 OK [{ filtered results }]
+    deactivate Controller
+    ApiRepo --> Hook : Filtered docks
+    deactivate ApiRepo
+    Hook --> Filters : Success
+    deactivate Hook
+    Filters -> Table : updateData(filteredDocks)
+    activate Table
+    Table --> User : Display docks in North location
+    deactivate Table
+    deactivate Filters
+
+== Combined Filters ==
+
+User -> Filters : Apply multiple filters:\nName="A", VesselType="Container Ship", Location="North"
+    activate Filters
+    
+    Filters -> Hook : searchDocks({\n  name: "A",\n  vesselTypeId: 5,\n  location: "North"\n})
+    activate Hook
+    Hook -> ApiRepo : search({ name, vesselTypeId, location })
+    activate ApiRepo
+    ApiRepo -> Controller : GET /api/docks\n?name=A&vesselTypeId=5&location=North
+    activate Controller
+    Controller -> Service : SearchDocksAsync(criteria with all filters)
+    activate Service
+    Service -> Repository : SearchAsync(criteria)
+    activate Repository
+    Repository -> DbContext : Docks with all WHERE conditions
+    activate DbContext
+    DbContext -> DB : SELECT with all filters combined
+    activate DB
+    DB --> DbContext : Filtered docks
+    deactivate DB
+    DbContext --> Repository : List<Dock>
+    deactivate DbContext
+    Repository --> Service : List<Dock>
+    deactivate Repository
+    Service --> Controller : List<DockResponseDto>
+    deactivate Service
+    Controller --> ApiRepo : 200 OK [{ filtered results }]
+    deactivate Controller
+    ApiRepo --> Hook : Filtered docks
+    deactivate ApiRepo
+    Hook --> Filters : Success
+    deactivate Hook
+    Filters -> Table : updateData(filteredDocks)
+    activate Table
+    Table --> User : Display docks matching all criteria
+    deactivate Table
+    deactivate Filters
+
+== Clear Filters ==
+
+User -> Filters : Click "Clear All Filters"
+    activate Filters
+    Filters -> Filters : Reset all filter values
+    Filters -> Hook : searchDocks({})
+    activate Hook
+    Hook -> ApiRepo : getAll()
+    activate ApiRepo
+    ApiRepo -> Controller : GET /api/docks
+    activate Controller
+    Controller -> Service : GetDocksAsync()
+    activate Service
+    Service -> Repository : GetAllAsync()
+    activate Repository
+    Repository -> DbContext : Get all docks
+    activate DbContext
+    DbContext -> DB : SELECT all docks
+    activate DB
+    DB --> DbContext : All docks
+    deactivate DB
+    DbContext --> Repository : List<Dock>
+    deactivate DbContext
+    Repository --> Service : List<Dock>
+    deactivate Repository
+    Service --> Controller : List<DockResponseDto>
+    deactivate Service
+    Controller --> ApiRepo : 200 OK [{ all docks }]
+    deactivate Controller
+    ApiRepo --> Hook : All docks
+    deactivate ApiRepo
+    Hook --> Filters : Success
+    deactivate Hook
+    Filters -> Table : updateData(allDocks)
+    activate Table
+    Table --> User : Display all docks
+    deactivate Table
+    deactivate Filters
+
+deactivate User
+
+note right of Repository
+  Search implementation supports:
+  - Case-insensitive search
+  - Partial match on name/location
+  - Many-to-many vessel type filtering
+  - Combined filter conditions
+  - Eager loading of relationships
+end note
+
+@enduml
+
