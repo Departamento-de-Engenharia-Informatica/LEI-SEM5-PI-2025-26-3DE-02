@@ -1,16 +1,18 @@
 ﻿import { useState } from 'react';
-import { VesselVisit } from '@/domain/vessel-visit/entities/VesselVisit';
-import { useVesselVisitList } from '@/presentation/hooks/vessel-visit/useVesselVisitList';
-import { VesselVisitErrorState } from '@/presentation/components/vessel-visit/VesselVisitErrorState';
-import { VesselVisitLoadingState } from '@/presentation/components/vessel-visit/VesselVisitLoadingState';
-import { VesselVisitListHeader } from '@/presentation/components/vessel-visit/VesselVisitListHeader';
-import { VesselVisitTable } from '@/presentation/components/vessel-visit/VesselVisitTable';
-import { VesselVisitFormDialog } from '@/presentation/components/vessel-visit/VesselVisitFormDialog';
-import { ManageCrewMembersDialog } from '@/presentation/components/vessel-visit/ManageCrewMembersDialog';
-import { ManageCargoManifestsDialog } from '@/presentation/components/vessel-visit/ManageCargoManifestsDialog';
-import { VesselVisitDecisionDialog } from '@/presentation/components/vessel-visit/VesselVisitDecisionDialog';
+import {
+  VesselVisit,
+  useVesselVisitList,
+  VesselVisitErrorState,
+  VesselVisitLoadingState,
+  VesselVisitListHeader,
+  VesselVisitTable,
+  VesselVisitFormDialog,
+  ManageCrewMembersDialog,
+  ManageCargoManifestsDialog,
+  VesselVisitDecisionDialog,
+  vesselVisitContainer,
+} from '@/modules/vessel-visit';
 import { useAuth } from '@/contexts/AuthContext';
-import { vesselVisitContainer } from '@/infrastructure/vessel-visit/di/vesselVisitContainer';
 import { toast } from '@/presentation/hooks/use-toast';
 import { displayImo } from '@/presentation/utils/format';
 import { useQueryClient } from '@tanstack/react-query';
