@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls'
 import { Sky } from 'three/examples/jsm/objects/Sky'
+import { useTranslation } from 'react-i18next'
 import createDockModel, { DockModelInstance } from './DockModel'
 import createWarehouseModel, { WarehouseModelInstance } from './WarehouseModel'
 import createVesselModel, { VesselModelInstance } from './VesselModel'
@@ -23,14 +24,17 @@ import { PortData } from '@/types/port3d'
 import { fetchPortData } from '@/data/portDataService'
 import { visualizationService } from '@/infrastructure/visualization/visualizationService'
 
-const LoadingFallback = () => (
-  <div className="flex items-center justify-center h-full bg-gray-900 text-white">
-    <div className="text-center">
-      <div className="animate-spin rounded-full h-16 w-16 border-t-2 border-b-2 border-blue-500 mx-auto mb-4"></div>
-      <p>Loading 3D Port View...</p>
+const LoadingFallback = () => {
+  const { t } = useTranslation()
+  return (
+    <div className="flex items-center justify-center h-full bg-gray-900 text-white">
+      <div className="text-center">
+        <div className="animate-spin rounded-full h-16 w-16 border-t-2 border-b-2 border-blue-500 mx-auto mb-4"></div>
+        <p>{t('port3d.loading')}</p>
+      </div>
     </div>
-  </div>
-)
+  )
+}
 
 type HoverInfo = {
   title: string
@@ -45,6 +49,7 @@ type InteractionData = {
 
 
 const Port3DView = () => {
+  const { t } = useTranslation()
   const containerRef = useRef<HTMLDivElement>(null)
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null)
   const [portData, setPortData] = useState<PortData | null>(null)
@@ -79,8 +84,8 @@ const Port3DView = () => {
     const container = containerRef.current
     const { clientWidth, clientHeight } = container
 
-    const renderer = new THREE.WebGLRenderer({ 
-      antialias: true, 
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
       alpha: false,
       powerPreference: 'high-performance',
       logarithmicDepthBuffer: true // Helps reduce z-fighting
@@ -89,12 +94,12 @@ const Port3DView = () => {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = THREE.PCFSoftShadowMap
-    
+
     // Tone mapping realista para melhor contraste e cores
     renderer.toneMapping = THREE.ACESFilmicToneMapping
     renderer.toneMappingExposure = 1.2
     renderer.outputColorSpace = THREE.SRGBColorSpace
-    
+
     container.appendChild(renderer.domElement)
     rendererRef.current = renderer
 
@@ -187,12 +192,12 @@ const Port3DView = () => {
         console.log('[Port3DView] Visualization settings received:', vizSettings)
         const waterConfig = vizSettings.elements['water']
         console.log('[Port3DView] Water config:', waterConfig)
-        
+
         if (waterConfig) {
           const useThreeJsWater = waterConfig.material.colorMap === 'threejs:water'
           console.log('[Port3DView] Water geometry:', waterConfig.geometry)
           console.log('[Port3DView] Water position Y:', waterConfig.geometry?.positionY)
-          
+
           seaPlane = createSeaPlane({
             width: waterConfig.geometry?.width,
             depth: waterConfig.geometry?.height,
@@ -200,7 +205,7 @@ const Port3DView = () => {
             waterColor: waterConfig.material.baseColor,
             geometry: waterConfig.geometry
           })
-          
+
           scene.add(seaPlane.mesh)
           console.log('[Port3DView] Water mesh position:', seaPlane.mesh.position)
           if (seaPlane.update) {
@@ -211,8 +216,8 @@ const Port3DView = () => {
       } catch (error) {
         console.error('[Port3DView] Failed to load water visualization settings:', error)
         // Fallback: add basic water plane at correct position
-        seaPlane = createSeaPlane({ 
-          width: 10000, 
+        seaPlane = createSeaPlane({
+          width: 10000,
           depth: 10000,
           geometry: { positionX: 0, positionY: -1, positionZ: 0, rotationX: -Math.PI/2, rotationY: 0, rotationZ: 0 }
         })
@@ -229,13 +234,13 @@ const Port3DView = () => {
     const roads = (portInfrastructure as any).roads || []
 
     const isOnRoad = (x: number, z: number, margin = 0) => {
-      for (const r of roads) {
-        if (x >= r.cx - r.halfWidth - margin && x <= r.cx + r.halfWidth + margin && z >= r.cz - r.halfDepth - margin && z <= r.cz + r.halfDepth + margin) return true
+        for (const r of roads) {
+          if (x >= r.cx - r.halfWidth - margin && x <= r.cx + r.halfWidth + margin && z >= r.cz - r.halfDepth - margin && z <= r.cz + r.halfDepth + margin) return true
+        }
+        return false
       }
-      return false
-    }
 
-    // Fetch resources (cranes, trucks, etc.) from backend and render them as perimeter placeholders.
+      // Fetch resources (cranes, trucks, etc.) from backend and render them as perimeter placeholders.
     ;(async () => {
       try {
         const resources: Resource[] = await resourceContainer.getAllResourcesUseCase().execute()
@@ -325,7 +330,7 @@ const Port3DView = () => {
                 angle += (Math.random() - 0.5) * 0.4
                 radius = platformHalf + perimeterOffset + Math.random() * jitter
                 attemptsP++
-                } while ((isInsideAnyWarehouse(x, z, 0.5) || isOnRoad(x, z, 0.5)) && attemptsP < maxAttemptsP)
+              } while ((isInsideAnyWarehouse(x, z, 0.5) || isOnRoad(x, z, 0.5)) && attemptsP < maxAttemptsP)
               model.position.set(x, platformY + 0.5, z)
               model.lookAt(new THREE.Vector3(0, platformY + 0.5, 0))
               console.debug('[Port3DView] place perimeter resource', { id: res.id, kind: t, x, z })
@@ -565,10 +570,43 @@ const Port3DView = () => {
         scene.add(vesselModel.object)
         console.debug('[Port3DView] added vessel model to scene', vesselModel.object.name, vesselPos)
         if (vesselModel.update) updatables.push(vesselModel.update)
+
+        // Format dates for display
+        const formatDate = (dateStr: string) => {
+          try {
+            const date = new Date(dateStr)
+            const currentLang = t('language.en') === 'English' ? 'en-US' : 'pt-PT'
+            return date.toLocaleString(currentLang, {
+              day: '2-digit',
+              month: '2-digit',
+              year: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit'
+            })
+          } catch {
+            return dateStr
+          }
+        }
+
+        // Build detailed info with translations
+        const crewCount = visit.crewMembers?.length || 0
+        const cargoCount = visit.cargoManifests?.length || 0
+        const arrivalDate = formatDate(visit.estimatedArrival)
+        const departureDate = formatDate(visit.estimatedDeparture)
+
+        let detailsText = `${t('port3d.vessel.imo')}: ${visit.imoNumber}\n`
+        detailsText += `${t('port3d.vessel.dock')}: ${dock.name}\n`
+        detailsText += `${t('port3d.vessel.arrival')}: ${arrivalDate}\n`
+        detailsText += `${t('port3d.vessel.departure')}: ${departureDate}\n`
+        detailsText += `${t('port3d.vessel.crew')}: ${t('port3d.vessel.crewMembers', { count: crewCount })}\n`
+        detailsText += `${t('port3d.vessel.cargo')}: ${t('port3d.vessel.cargoManifests', { count: cargoCount })}`
+
+        const translatedStatus = t(`port3d.vessel.status.${visit.status}`, visit.status)
+
         registerInteractive(vesselModel.object, {
-          title: vesselModel.object.name || `Vessel ${visit.id}`,
-          subtitle: 'Vessel (approved visit)',
-          details: `Visit: ${visit.id} – Dock ${dock.id}`,
+          title: t('port3d.vessel.title', { id: visit.id }),
+          subtitle: `${visit.imoNumber} • ${translatedStatus}`,
+          details: detailsText,
         }, vesselModel.onHover)
       }
 
@@ -624,17 +662,24 @@ const Port3DView = () => {
       setHoverInfo(null)
     }
 
-    const handleResize = () => {
-      if (!containerRef.current || !rendererRef.current) return
-      const { clientWidth: w, clientHeight: h } = containerRef.current
-      camera.aspect = w / h
-      camera.updateProjectionMatrix()
-      rendererRef.current.setSize(w, h)
-    }
+    // Use ResizeObserver to handle container size changes (sidebar open/close)
+    const resizeObserver = new ResizeObserver((entries) => {
+      if (!rendererRef.current) return
+
+      for (const entry of entries) {
+        const { width, height } = entry.contentRect
+        if (width === 0 || height === 0) continue
+
+        camera.aspect = width / height
+        camera.updateProjectionMatrix()
+        rendererRef.current.setSize(width, height)
+      }
+    })
+
+    resizeObserver.observe(container)
 
     renderer.domElement.addEventListener('pointermove', handlePointerMove)
     renderer.domElement.addEventListener('pointerleave', handlePointerLeave)
-    window.addEventListener('resize', handleResize)
 
     const clock = new THREE.Clock()
     let frameId = 0
@@ -653,7 +698,7 @@ const Port3DView = () => {
       cancelAnimationFrame(frameId)
       renderer.domElement.removeEventListener('pointermove', handlePointerMove)
       renderer.domElement.removeEventListener('pointerleave', handlePointerLeave)
-      window.removeEventListener('resize', handleResize)
+      resizeObserver.disconnect()
       controls.dispose()
       renderer.dispose()
       if (renderer.domElement.parentElement === container) {
@@ -684,36 +729,44 @@ const Port3DView = () => {
 
       {/* Compact overview panel with port statistics */}
       <div className="absolute top-4 right-4 w-[220px] bg-slate-900/90 backdrop-blur-sm border border-slate-700/50 rounded-lg shadow-2xl text-white p-3" role="region" aria-label="Port overview panel">
-        <h2 className="text-sm font-bold mb-2 text-sky-300 uppercase tracking-wide">Port Overview</h2>
+        <h2 className="text-sm font-bold mb-2 text-sky-300 uppercase tracking-wide">{t('port3d.overview.title')}</h2>
         <div className="space-y-1.5 text-xs">
           <div className="flex justify-between items-center py-1">
-            <span className="text-slate-300">🚢 Docks</span>
+            <span className="text-slate-300">🚢 {t('port3d.overview.docks')}</span>
             <span className="font-bold text-white bg-slate-700/50 px-2 py-0.5 rounded">{portData.docks.length}</span>
           </div>
           <div className="flex justify-between items-center py-1">
-            <span className="text-slate-300">🏭 Storage Areas</span>
+            <span className="text-slate-300">🏭 {t('port3d.overview.storageAreas')}</span>
             <span className="font-bold text-white bg-slate-700/50 px-2 py-0.5 rounded">{portData.warehouses.length}</span>
           </div>
           <div className="flex justify-between items-center py-1">
-            <span className="text-slate-300">⚙️ Resources</span>
+            <span className="text-slate-300">⚙️ {t('port3d.overview.resources')}</span>
             <span className="font-bold text-white bg-slate-700/50 px-2 py-0.5 rounded">{resourcesCount}</span>
           </div>
           <div className="flex justify-between items-center py-1">
-            <span className="text-slate-300">⛴️ Active Vessels</span>
+            <span className="text-slate-300">⛴️ {t('port3d.overview.activeVessels')}</span>
             <span className="font-bold text-white bg-slate-700/50 px-2 py-0.5 rounded">{approvedVesselsCount}</span>
           </div>
         </div>
         <div className="mt-3 pt-2 border-t border-slate-700/50 text-[10px] text-slate-400 space-y-0.5">
-          <p>🖱️ Right-click to rotate</p>
-          <p>🔍 Scroll to zoom</p>
+          <p>🖱️ {t('port3d.controls.rotate')}</p>
+          <p>🔍 {t('port3d.controls.zoom')}</p>
         </div>
       </div>
 
       {hoverInfo && (
-        <div className="absolute bottom-6 left-6 bg-slate-900/80 text-white px-4 py-3 rounded-xl border border-white/10 shadow-lg backdrop-blur">
-          <p className="text-sm uppercase tracking-wide text-sky-300">{hoverInfo.subtitle}</p>
-          <p className="text-lg font-semibold">{hoverInfo.title}</p>
-          {hoverInfo.details && <p className="text-sm text-gray-200">{hoverInfo.details}</p>}
+        <div className="absolute bottom-6 left-6 bg-slate-900/95 text-white px-5 py-4 rounded-xl border border-sky-500/30 shadow-2xl backdrop-blur-sm max-w-md">
+          <div className="flex items-center gap-2 mb-2">
+            <span className="text-xs uppercase tracking-wider font-semibold text-sky-400 bg-sky-900/40 px-2 py-1 rounded">
+              {hoverInfo.subtitle}
+            </span>
+          </div>
+          <p className="text-xl font-bold mb-3 text-white">{hoverInfo.title}</p>
+          {hoverInfo.details && (
+            <div className="text-sm text-slate-200 space-y-1 font-mono whitespace-pre-line leading-relaxed border-t border-slate-700/50 pt-3">
+              {hoverInfo.details}
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -721,3 +774,4 @@ const Port3DView = () => {
 }
 
 export default Port3DView
+

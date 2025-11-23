@@ -35,7 +35,37 @@
     "viewFullscreen": "Abrir em ecrã completo"
   },
   "port3d": {
-    "description": "Visualização 3D interativa do terminal portuário com docas, armazéns e embarcações"
+    "description": "Visualização 3D interativa do terminal portuário com docas, armazéns e embarcações",
+    "overview": {
+      "title": "Visão Geral do Porto",
+      "docks": "Docas",
+      "storageAreas": "Áreas de Armazenamento",
+      "resources": "Recursos",
+      "activeVessels": "Embarcações Ativas"
+    },
+    "controls": {
+      "rotate": "Clique direito para rodar",
+      "zoom": "Scroll para zoom"
+    },
+    "vessel": {
+      "title": "Visita de Embarcação #{{id}}",
+      "imo": "IMO",
+      "dock": "Doca",
+      "arrival": "Chegada",
+      "departure": "Partida",
+      "crew": "Tripulação",
+      "crewMembers": "{{count}} membro",
+      "crewMembers_other": "{{count}} membros",
+      "cargo": "Cargas",
+      "cargoManifests": "{{count}} manifesto",
+      "cargoManifests_other": "{{count}} manifestos",
+      "status": {
+        "Approved": "Aprovada",
+        "Pending": "Pendente",
+        "Rejected": "Rejeitada"
+      }
+    },
+    "loading": "A carregar vista 3D do porto..."
   },
   "forbidden": {
     "title": "Acesso negado",
@@ -228,19 +258,6 @@
       "TUG": "Rebocador",
       "PILOT_BOAT": "Barco Piloto"
     }
-  }
-  ,
-  "storageArea": {
-    "title": "Gestão de Áreas de Armazenamento",
-    "description": "Monitorizar e gerir todas as operações de áreas de armazenamento",
-    "add": "Registar Área de Armazenamento",
-    "searchPlaceholder": "Pesquisar por tipo ou localização..."
-  },
-  "staffMember": {
-    "title": "Gestão de Membros da Equipa",
-    "description": "Monitorizar e gerir todas as operações dos membros da equipa",
-    "add": "Registar Membro da Equipa",
-    "searchPlaceholder": "Pesquisar por id, nome, estado e qualificações..."
   },
   "qualification": {
     "title": "Gestão de Qualificações",

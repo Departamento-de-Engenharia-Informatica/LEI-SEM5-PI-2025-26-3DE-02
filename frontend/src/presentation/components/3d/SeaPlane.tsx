@@ -63,12 +63,12 @@ const createSeaPlane = ({
     
     // Use Three.js Water shader for realistic animated water
     // Create the geometry WITHOUT pre-rotation - Water handles orientation internally
-    // Higher subdivision (512x512) provides smoother wave animation
-    const waterGeometry = new THREE.PlaneGeometry(cappedWidth, cappedDepth, 512, 512)
-    
+    // Reduced subdivision (128x128) for better performance - still smooth enough
+    const waterGeometry = new THREE.PlaneGeometry(cappedWidth, cappedDepth, 128, 128)
+
     const water = new Water(waterGeometry, {
-      textureWidth: 2048,
-      textureHeight: 2048,
+      textureWidth: 1024, // Reduced from 2048 for performance
+      textureHeight: 1024,
       waterNormals: new THREE.TextureLoader().load(
         'https://threejs.org/examples/textures/waternormals.jpg',
         (texture) => {

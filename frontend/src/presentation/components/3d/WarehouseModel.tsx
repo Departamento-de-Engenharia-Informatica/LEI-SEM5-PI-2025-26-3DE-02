@@ -62,8 +62,8 @@ const createWarehouseModel = ({
     const cols = Math.max(1, Math.floor((dimensions[0] - 1) / (contW + gap)))
     const rows = Math.max(1, Math.floor((dimensions[2] - 1) / (contD + gap)))
 
-    // layers: map loadPercentage to up to 6 layers
-    const maxLayers = 6
+    // layers: map loadPercentage to up to 4 layers (reduced from 6 for performance)
+    const maxLayers = 4
     const layers = Math.max(1, Math.round((loadPercentage / 100) * maxLayers))
 
     const startX = -((cols - 1) * (contW + gap)) / 2
@@ -73,45 +73,24 @@ const createWarehouseModel = ({
     const containerColors = ['#E74C3C', '#F39C12', '#27AE60', '#3498DB', '#8E44AD', '#95A5A6']
 
     // Procedural container & truck creation (no external GLTF required)
+    // Performance: Simplified container with minimal details
     const createContainerMesh = (w: number, h: number, d: number, hex: string) => {
       const g = new THREE.Group()
-      const bodyMat = new THREE.MeshStandardMaterial({ color: hex, metalness: 0.05, roughness: 0.85, emissive: new THREE.Color(hex), emissiveIntensity: 0.04 })
+      const bodyMat = new THREE.MeshStandardMaterial({
+        color: hex,
+        metalness: 0.05,
+        roughness: 0.85,
+        emissive: new THREE.Color(hex),
+        emissiveIntensity: 0.04
+      })
       const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), bodyMat)
       body.castShadow = true
       body.receiveShadow = true
       g.add(body)
 
-      // Add simple ribbing on container sides for detail
-      const ribMat = new THREE.MeshStandardMaterial({ color: 0x222222, metalness: 0.2, roughness: 0.7 })
-      const ribCount = 6
-      for (let r = 0; r < ribCount; r++) {
-        const rx = -w / 2 + (r + 0.5) * (w / ribCount)
-        const rib = new THREE.Mesh(new THREE.BoxGeometry(w / ribCount * 0.85, h * 0.97, 0.02), ribMat)
-        rib.position.set(0, 0, d / 2 + 0.011)
-        rib.rotation.y = 0
-        rib.position.x = rx
-        rib.castShadow = false
-        rib.receiveShadow = false
-        g.add(rib)
-      }
+      // Simplified: Remove ribs and corner posts for performance
+      // The container is still recognizable without fine details
 
-      // corner posts
-      const postMat = new THREE.MeshStandardMaterial({ color: 0x111111, metalness: 0.3, roughness: 0.6 })
-      const postGeo = new THREE.CylinderGeometry(0.06, 0.06, h * 1.05, 6)
-      const corners = [
-        [-w / 2 + 0.06, 0, -d / 2 + 0.06],
-        [w / 2 - 0.06, 0, -d / 2 + 0.06],
-        [-w / 2 + 0.06, 0, d / 2 - 0.06],
-        [w / 2 - 0.06, 0, d / 2 - 0.06],
-      ]
-      corners.forEach(([cx, cy, cz]) => {
-        const p = new THREE.Mesh(postGeo, postMat)
-        p.position.set(cx, cy, cz)
-        p.castShadow = true
-        g.add(p)
-      })
-
-      // Tag for debugging/selection
       g.userData = { type: 'container', width: w, height: h, depth: d }
       return g
     }

@@ -98,20 +98,19 @@ const createPortInfrastructureModel = (): PortInfrastructureInstance => {
   baseAsphaltNormal.wrapS = baseAsphaltNormal.wrapT = THREE.RepeatWrapping
   baseAsphaltColor.colorSpace = THREE.SRGBColorSpace
 
-  const makeAsphaltMaterial = (width: number, depth: number) => {
-    // Clone textures to allow independent repeat scaling per road
-    const colorMap = baseAsphaltColor.clone(); colorMap.repeat.set(Math.max(1, width / 80), Math.max(1, depth / 20)); colorMap.needsUpdate = true
-    const roughnessMap = baseAsphaltRoughness.clone(); roughnessMap.repeat.copy(colorMap.repeat); roughnessMap.needsUpdate = true
-    const normalMap = baseAsphaltNormal.clone(); normalMap.repeat.copy(colorMap.repeat); normalMap.needsUpdate = true
-    return new THREE.MeshStandardMaterial({
-      color: '#ffffff', // let texture define color
-      map: colorMap,
-      roughnessMap,
-      normalMap,
-      metalness: 0.05,
-      roughness: 0.95,
-    })
-  }
+  // Performance: Reuse single material for all roads instead of cloning
+  baseAsphaltColor.repeat.set(4, 2)
+  baseAsphaltRoughness.repeat.set(4, 2)
+  baseAsphaltNormal.repeat.set(4, 2)
+
+  const sharedAsphaltMaterial = new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    map: baseAsphaltColor,
+    roughnessMap: baseAsphaltRoughness,
+    normalMap: baseAsphaltNormal,
+    metalness: 0.05,
+    roughness: 0.95,
+  })
 
   const mainRoadWidth = platformSize * 0.08
   const perpRoadWidth = platformSize * 0.06
@@ -121,8 +120,7 @@ const createPortInfrastructureModel = (): PortInfrastructureInstance => {
   const innerSize = Math.max(10, platformSize - (curbThickness + innerMargin) * 2)
 
   // central longitudinal road (asphalt strip inside platform bounds)
-  const mainRoadMat = makeAsphaltMaterial(innerSize, mainRoadWidth)
-  const mainRoad = new THREE.Mesh(new THREE.BoxGeometry(innerSize, 0.04, mainRoadWidth), mainRoadMat)
+  const mainRoad = new THREE.Mesh(new THREE.BoxGeometry(innerSize, 0.04, mainRoadWidth), sharedAsphaltMaterial)
   mainRoad.position.set(0, platformHeight + 0.05, 0)
   mainRoad.receiveShadow = true
   group.add(mainRoad)
@@ -134,8 +132,7 @@ const createPortInfrastructureModel = (): PortInfrastructureInstance => {
     const offset = -platformHalf + (i + 1) * (platformSize / (perpCount + 1))
     const maxOffset = (innerSize / 2) - 4
     const clampedOffset = Math.max(-maxOffset, Math.min(maxOffset, offset))
-    const perpMat = makeAsphaltMaterial(innerSize, perpRoadWidth)
-    const perp = new THREE.Mesh(new THREE.BoxGeometry(innerSize, 0.04, perpRoadWidth), perpMat)
+    const perp = new THREE.Mesh(new THREE.BoxGeometry(innerSize, 0.04, perpRoadWidth), sharedAsphaltMaterial)
     perp.rotation.y = Math.PI / 2
     perp.position.set(clampedOffset, platformHeight + 0.05, 0)
     perp.receiveShadow = true
@@ -181,28 +178,31 @@ const createPortInfrastructureModel = (): PortInfrastructureInstance => {
   group.add(curbSide2)
 
   // Bollards along the edge (spaced) for visual detail
+  // Performance: Reuse geometry and increase spacing to reduce draw calls
   const bollardMat = new THREE.MeshStandardMaterial({ color: '#1A1A1A', metalness: 0.8, roughness: 0.25 })
-  const bollardSpacing = 12
+  const bollardGeo = new THREE.CylinderGeometry(0.4, 0.6, 2.2, 8) // Reduced from 12 to 8 segments
+  const bollardSpacing = 18 // Increased from 12 for fewer bollards
+
   for (let x = -platformHalf + 6; x <= platformHalf - 6; x += bollardSpacing) {
-    const bollard = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.6, 2.2, 12), bollardMat)
+    const bollard = new THREE.Mesh(bollardGeo, bollardMat)
     bollard.position.set(x, platformHeight + 1.1, -platformHalf - curbThickness)
     bollard.castShadow = true
     group.add(bollard)
   }
   for (let x = -platformHalf + 6; x <= platformHalf - 6; x += bollardSpacing) {
-    const bollard = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.6, 2.2, 12), bollardMat)
+    const bollard = new THREE.Mesh(bollardGeo, bollardMat)
     bollard.position.set(x, platformHeight + 1.1, platformHalf + curbThickness)
     bollard.castShadow = true
     group.add(bollard)
   }
   for (let z = -platformHalf + 6; z <= platformHalf - 6; z += bollardSpacing) {
-    const bollard = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.6, 2.2, 12), bollardMat)
+    const bollard = new THREE.Mesh(bollardGeo, bollardMat)
     bollard.position.set(-platformHalf - curbThickness, platformHeight + 1.1, z)
     bollard.castShadow = true
     group.add(bollard)
   }
   for (let z = -platformHalf + 6; z <= platformHalf - 6; z += bollardSpacing) {
-    const bollard = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.6, 2.2, 12), bollardMat)
+    const bollard = new THREE.Mesh(bollardGeo, bollardMat)
     bollard.position.set(platformHalf + curbThickness, platformHeight + 1.1, z)
     bollard.castShadow = true
     group.add(bollard)
