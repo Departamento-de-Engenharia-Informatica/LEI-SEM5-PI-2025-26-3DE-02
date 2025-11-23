@@ -1,0 +1,78 @@
+@startuml
+skinparam folder {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+folder "frontend/src" {
+    folder "presentation/" {
+        folder "pages/auth/" {
+            folder "LoginPage.tsx"
+            folder "GoogleCallbackPage.tsx"
+        }
+        folder "hooks/auth/" {
+            folder "useAuth.ts"
+        }
+    }
+    folder "application/auth/" {
+        folder "use-cases/" {
+            folder "LoginWithGoogle.ts"
+            folder "RefreshToken.ts"
+            folder "Logout.ts"
+            folder "RevokeAllTokens.ts"
+        }
+    }
+    folder "infrastructure/auth/" {
+        folder "api/" {
+            folder "AuthApiRepository.ts"
+        }
+        folder "di/" {
+            folder "authContainer.ts"
+        }
+    }
+    folder "domain/auth/" {
+        folder "entities/" {
+            folder "User.ts"
+        }
+        folder "repositories/" {
+            folder "IAuthRepository.ts"
+        }
+    }
+    folder "infrastructure/" {
+        folder "api.ts" as AxiosClient
+        folder "interceptors/" {
+            folder "authInterceptor.ts"
+        }
+    }
+    folder "utils/" {
+        folder "tokenStorage.ts"
+    }
+}
+
+LoginPage.tsx ..> useAuth.ts
+GoogleCallbackPage.tsx ..> useAuth.ts
+
+useAuth.ts ..> authContainer.ts
+useAuth.ts ..> tokenStorage.ts
+
+authContainer.ts ..> LoginWithGoogle.ts
+authContainer.ts ..> RefreshToken.ts
+authContainer.ts ..> Logout.ts
+authContainer.ts ..> RevokeAllTokens.ts
+authContainer.ts ..> AuthApiRepository.ts
+
+LoginWithGoogle.ts ..> IAuthRepository.ts
+RefreshToken.ts ..> IAuthRepository.ts
+Logout.ts ..> IAuthRepository.ts
+RevokeAllTokens.ts ..> IAuthRepository.ts
+
+AuthApiRepository.ts ..|> IAuthRepository.ts
+AuthApiRepository.ts ..> AxiosClient
+AuthApiRepository.ts ..> User.ts
+
+AxiosClient ..> authInterceptor.ts
+
+authInterceptor.ts ..> RefreshToken.ts
+authInterceptor.ts ..> tokenStorage.ts
+
+@enduml

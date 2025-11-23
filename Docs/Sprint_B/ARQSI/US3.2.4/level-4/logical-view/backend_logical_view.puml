@@ -1,0 +1,72 @@
+@startuml
+
+skinparam component {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+() "HTTP/REST API" as RestAPI #00ddffff
+
+component "<<component>>\n<<C4 Container>>\nAuth Backend (RBAC)" as AuthBackend {
+    folder "WebApi Layer (Frameworks & Drivers)" #0fffffff {
+        component "<<component>>\nAuthController" as AuthController #00c8ffff
+        component "<<component>>\nResourceController" as ResourceController #00c8ffff
+        component "<<component>>\nRoleAuthorizationFilter" as RoleAuthorizationFilter #00c8ffff
+    }
+    folder "Application Layer (Use Cases)" #ff134eff {
+        component "<<component>>\nIAuthenticationService (Interface)" as IAuthenticationService #00c8ffff
+        component "<<component>>\nAuthenticationService" as AuthenticationService #00c8ffff
+        component "<<component>>\nITokenService (Interface)" as ITokenService #00c8ffff
+        component "<<component>>\nTokenService" as TokenService #00c8ffff
+    }
+    folder "Domain Layer (Entities)" #ffc70fff {
+        component "<<component>>\nUser (Aggregate Root)" as User #00c8ffff
+        component "<<component>>\nUserId (Value Object)" as UserId #00c8ffff
+        component "<<component>>\nRole (Enum)" as Role #00c8ffff
+        component "<<component>>\nIUserRepository (Interface)" as IUserRepository #00c8ffff
+        component "<<component>>\nForbiddenException" as ForbiddenException #00c8ffff
+        component "<<component>>\nUnauthorizedException" as UnauthorizedException #00c8ffff
+    }
+    folder "Infrastructure Layer (Interface Adapters)" #0fffafff {
+        component "<<component>>\nUserRepository" as UserRepository #00c8ffff
+        component "<<component>>\nUserConfiguration (EF)" as UserConfiguration #00c8ffff
+        component "<<component>>\nApplicationDbContext" as ApplicationDbContext #00c8ffff
+    }
+    folder "Database (Frameworks & Drivers)" #0fffffff {
+        component "<<component>>\nMicrosoft SQL Server" as SQLServer #00c8ffff
+    }
+}
+
+RestAPI -- AuthController
+RestAPI -- ResourceController
+
+AuthController --> IAuthenticationService : uses
+ResourceController --> RoleAuthorizationFilter : protected by
+
+RoleAuthorizationFilter --> ITokenService : validates token
+RoleAuthorizationFilter --> Role : checks required roles
+RoleAuthorizationFilter --> ForbiddenException : throws
+RoleAuthorizationFilter --> UnauthorizedException : throws
+
+AuthenticationService ..|> IAuthenticationService : implements
+AuthenticationService --> IUserRepository : uses
+AuthenticationService --> User : validates
+AuthenticationService --> Role : checks
+
+TokenService ..|> ITokenService : implements
+TokenService --> User : extracts from token
+TokenService --> Role : retrieves
+TokenService --> UserId : uses
+
+UserRepository ..|> IUserRepository : implements
+UserRepository --> ApplicationDbContext : uses
+UserRepository --> User : persists
+UserRepository --> UserId : uses
+
+ApplicationDbContext --> UserConfiguration : uses
+ApplicationDbContext --> SQLServer : connects to
+
+User --> UserId : has
+User --> Role : has
+
+@enduml

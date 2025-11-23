@@ -1,0 +1,91 @@
+@startuml
+
+skinparam component {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+() "User Interface" as UserInterface #00ddffff
+
+component "<<component>>\n<<C4 Container>>\nVessel Visit Frontend" as VesselVisitFrontend {
+    folder "Presentation Layer (Frameworks & Drivers)" #0fffffff {
+        component "<<component>>\nVesselVisitsPage" as VesselVisitsPage #00c8ffff
+        component "<<component>>\nVesselVisitDetailsPage" as VesselVisitDetailsPage #00c8ffff
+        component "<<component>>\nVesselVisitFormDialog" as VesselVisitFormDialog #00c8ffff
+        component "<<component>>\nVesselVisitFormFields" as VesselVisitFormFields #00c8ffff
+        component "<<component>>\nCargoManifestSection" as CargoManifestSection #00c8ffff
+        component "<<component>>\nCrewMemberSection" as CrewMemberSection #00c8ffff
+        component "<<component>>\nVesselVisitListHeader" as VesselVisitListHeader #00c8ffff
+        component "<<component>>\nVesselVisitLoadingState" as VesselVisitLoadingState #00c8ffff
+        component "<<component>>\nVesselVisitErrorState" as VesselVisitErrorState #00c8ffff
+        component "<<component>>\nuseVesselVisitList" as UseVesselVisitList #00c8ffff
+        component "<<component>>\nuseVesselVisitForm" as UseVesselVisitForm #00c8ffff
+    }
+    folder "Infrastructure Layer (Interface Adapters)" #0fffafff {
+        component "<<component>>\nVesselVisitApiRepository" as VesselVisitApiRepository #00c8ffff
+        component "<<component>>\nAPI Client (axios)" as ApiClient #00c8ffff
+        component "<<component>>\nvesselVisitContainer (DI)" as VesselVisitContainer #00c8ffff
+    }
+    folder "Application Layer (Use Cases)" #ff134eff {
+        component "<<component>>\nGetAllVesselVisits" as GetAllVesselVisits #00c8ffff
+        component "<<component>>\nGetVesselVisitById" as GetVesselVisitById #00c8ffff
+        component "<<component>>\nCreateVesselVisit" as CreateVesselVisit #00c8ffff
+        component "<<component>>\nUpdateVesselVisit" as UpdateVesselVisit #00c8ffff
+        component "<<component>>\nSubmitVesselVisit" as SubmitVesselVisit #00c8ffff
+    }
+    folder "Domain Layer (Entities)" #ffc70fff {
+        component "<<component>>\nVesselVisit (Entity)" as VesselVisit #00c8ffff
+        component "<<component>>\nIVesselVisitRepository (Interface)" as IVesselVisitRepository #00c8ffff
+        component "<<component>>\nVesselVisitValidation" as VesselVisitValidation #00c8ffff
+    }
+}
+
+interface "Backend API" as BackendAPI
+
+UserInterface -- VesselVisitsPage
+UserInterface -- VesselVisitDetailsPage
+
+VesselVisitsPage --> UseVesselVisitList : uses
+VesselVisitsPage --> VesselVisitFormDialog : renders
+VesselVisitsPage --> VesselVisitListHeader : renders
+VesselVisitsPage --> VesselVisitLoadingState : renders
+VesselVisitsPage --> VesselVisitErrorState : renders
+
+VesselVisitDetailsPage --> UseVesselVisitForm : uses
+VesselVisitDetailsPage --> CargoManifestSection : renders
+VesselVisitDetailsPage --> CrewMemberSection : renders
+
+VesselVisitFormDialog --> VesselVisitFormFields : renders
+VesselVisitFormDialog --> CargoManifestSection : renders
+VesselVisitFormDialog --> CrewMemberSection : renders
+
+UseVesselVisitList --> VesselVisitContainer : uses
+UseVesselVisitForm --> VesselVisitContainer : uses
+UseVesselVisitForm --> VesselVisitValidation : validates with
+
+VesselVisitContainer --> GetAllVesselVisits : creates
+VesselVisitContainer --> GetVesselVisitById : creates
+VesselVisitContainer --> CreateVesselVisit : creates
+VesselVisitContainer --> UpdateVesselVisit : creates
+VesselVisitContainer --> SubmitVesselVisit : creates
+VesselVisitContainer --> VesselVisitApiRepository : instantiates
+
+GetAllVesselVisits --> IVesselVisitRepository : uses
+GetVesselVisitById --> IVesselVisitRepository : uses
+CreateVesselVisit --> IVesselVisitRepository : uses
+UpdateVesselVisit --> IVesselVisitRepository : uses
+SubmitVesselVisit --> IVesselVisitRepository : uses
+
+GetAllVesselVisits --> VesselVisit : returns
+GetVesselVisitById --> VesselVisit : returns
+CreateVesselVisit --> VesselVisit : creates
+UpdateVesselVisit --> VesselVisit : updates
+SubmitVesselVisit --> VesselVisit : submits
+
+VesselVisitApiRepository ..|> IVesselVisitRepository : implements
+VesselVisitApiRepository --> ApiClient : uses
+VesselVisitApiRepository --> VesselVisit : returns/receives
+
+ApiClient --> BackendAPI : HTTP requests
+
+@enduml

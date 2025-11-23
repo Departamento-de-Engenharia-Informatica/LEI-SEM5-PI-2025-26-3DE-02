@@ -1,0 +1,82 @@
+@startuml
+
+skinparam component {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+() "HTTP/REST API" as RestAPI #00ddffff
+
+component "<<component>>\n<<C4 Container>>\nAuth Backend" as AuthBackend {
+    folder "WebApi Layer (Frameworks & Drivers)" #0fffffff {
+        component "<<component>>\nAuthController" as AuthController #00c8ffff
+    }
+    folder "Application Layer (Use Cases)" #ff134eff {
+        component "<<component>>\nIAuthenticationService (Interface)" as IAuthenticationService #00c8ffff
+        component "<<component>>\nAuthenticationService" as AuthenticationService #00c8ffff
+        component "<<component>>\nITokenService (Interface)" as ITokenService #00c8ffff
+        component "<<component>>\nTokenService" as TokenService #00c8ffff
+        component "<<component>>\nAuthDtos" as AuthDtos #00c8ffff
+    }
+    folder "Domain Layer (Entities)" #ffc70fff {
+        component "<<component>>\nRefreshToken (Aggregate Root)" as RefreshToken #00c8ffff
+        component "<<component>>\nRefreshTokenId (Value Object)" as RefreshTokenId #00c8ffff
+        component "<<component>>\nUser (Aggregate Root)" as User #00c8ffff
+        component "<<component>>\nUserId (Value Object)" as UserId #00c8ffff
+        component "<<component>>\nIRefreshTokenRepository (Interface)" as IRefreshTokenRepository #00c8ffff
+        component "<<component>>\nIUserRepository (Interface)" as IUserRepository #00c8ffff
+    }
+    folder "Infrastructure Layer (Interface Adapters)" #0fffafff {
+        component "<<component>>\nRefreshTokenRepository" as RefreshTokenRepository #00c8ffff
+        component "<<component>>\nRefreshTokenConfiguration (EF)" as RefreshTokenConfiguration #00c8ffff
+        component "<<component>>\nUserRepository" as UserRepository #00c8ffff
+        component "<<component>>\nUserConfiguration (EF)" as UserConfiguration #00c8ffff
+        component "<<component>>\nApplicationDbContext" as ApplicationDbContext #00c8ffff
+    }
+    folder "Database (Frameworks & Drivers)" #0fffffff {
+        component "<<component>>\nMicrosoft SQL Server" as SQLServer #00c8ffff
+    }
+}
+
+interface "External IAM Provider (Google)" as GoogleIAM
+
+RestAPI -- AuthController
+
+AuthController --> IAuthenticationService : uses
+AuthController --> AuthDtos : receives/returns
+
+AuthenticationService ..|> IAuthenticationService : implements
+AuthenticationService --> ITokenService : uses
+AuthenticationService --> IRefreshTokenRepository : uses
+AuthenticationService --> IUserRepository : uses
+AuthenticationService --> RefreshToken : manages
+AuthenticationService --> User : validates
+AuthenticationService --> AuthDtos : maps to/from
+
+TokenService ..|> ITokenService : implements
+TokenService --> RefreshToken : creates
+TokenService --> RefreshTokenId : uses
+TokenService --> UserId : uses
+
+RefreshTokenRepository ..|> IRefreshTokenRepository : implements
+RefreshTokenRepository --> ApplicationDbContext : uses
+RefreshTokenRepository --> RefreshToken : persists
+RefreshTokenRepository --> RefreshTokenId : uses
+
+UserRepository ..|> IUserRepository : implements
+UserRepository --> ApplicationDbContext : uses
+UserRepository --> User : persists
+UserRepository --> UserId : uses
+
+ApplicationDbContext --> RefreshTokenConfiguration : uses
+ApplicationDbContext --> UserConfiguration : uses
+ApplicationDbContext --> SQLServer : connects to
+
+RefreshToken --> RefreshTokenId : has
+RefreshToken --> UserId : references
+
+User --> UserId : has
+
+AuthBackend -(0- GoogleIAM : authenticates with
+
+@enduml

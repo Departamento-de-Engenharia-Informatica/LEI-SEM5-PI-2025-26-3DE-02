@@ -1,0 +1,76 @@
+@startuml
+
+skinparam component {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+() "User Interface" as UserInterface #00ddffff
+
+component "<<component>>\n<<C4 Container>>\nUser Management Frontend" as UserManagementFrontend {
+    folder "Presentation Layer (Frameworks & Drivers)" #0fffffff {
+        component "<<component>>\nUserManagementPage" as UserManagementPage #00c8ffff
+        component "<<component>>\nUserManagementDialog" as UserManagementDialog #00c8ffff
+        component "<<component>>\nUserManagementTable" as UserManagementTable #00c8ffff
+        component "<<component>>\nUserManagementListHeader" as UserManagementListHeader #00c8ffff
+        component "<<component>>\nUserManagementLoadingState" as UserManagementLoadingState #00c8ffff
+        component "<<component>>\nUserManagementErrorState" as UserManagementErrorState #00c8ffff
+        component "<<component>>\nuseUserManagementList" as UseUserManagementList #00c8ffff
+        component "<<component>>\nRoleBasedGuard" as RoleBasedGuard #00c8ffff
+    }
+    folder "Infrastructure Layer (Interface Adapters)" #0fffafff {
+        component "<<component>>\nUserManagementApiRepository" as UserManagementApiRepository #00c8ffff
+        component "<<component>>\nAPI Client (axios)" as ApiClient #00c8ffff
+        component "<<component>>\nuserManagementContainer (DI)" as UserManagementContainer #00c8ffff
+    }
+    folder "Application Layer (Use Cases)" #ff134eff {
+        component "<<component>>\nGetAllUsers" as GetAllUsers #00c8ffff
+        component "<<component>>\nGetUserById" as GetUserById #00c8ffff
+        component "<<component>>\nUpdateUserRole" as UpdateUserRole #00c8ffff
+    }
+    folder "Domain Layer (Entities)" #ffc70fff {
+        component "<<component>>\nUserManagement (Entity)" as UserManagement #00c8ffff
+        component "<<component>>\nRole (Enum)" as Role #00c8ffff
+        component "<<component>>\nIUserManagementRepository (Interface)" as IUserManagementRepository #00c8ffff
+    }
+}
+
+interface "Backend API" as BackendAPI
+
+UserInterface -- UserManagementPage
+
+UserManagementPage --> RoleBasedGuard : protected by Admin role
+UserManagementPage --> UseUserManagementList : uses
+UserManagementPage --> UserManagementDialog : renders
+UserManagementPage --> UserManagementTable : renders
+UserManagementPage --> UserManagementListHeader : renders
+UserManagementPage --> UserManagementLoadingState : renders
+UserManagementPage --> UserManagementErrorState : renders
+
+UserManagementDialog --> Role : manages role selection
+
+UseUserManagementList --> UserManagementContainer : uses
+
+UserManagementContainer --> GetAllUsers : creates
+UserManagementContainer --> GetUserById : creates
+UserManagementContainer --> UpdateUserRole : creates
+UserManagementContainer --> UserManagementApiRepository : instantiates
+
+GetAllUsers --> IUserManagementRepository : uses
+GetUserById --> IUserManagementRepository : uses
+UpdateUserRole --> IUserManagementRepository : uses
+
+GetAllUsers --> UserManagement : returns
+GetUserById --> UserManagement : returns
+UpdateUserRole --> UserManagement : updates
+UpdateUserRole --> Role : assigns
+
+UserManagementApiRepository ..|> IUserManagementRepository : implements
+UserManagementApiRepository --> ApiClient : uses
+UserManagementApiRepository --> UserManagement : returns/receives
+
+ApiClient --> BackendAPI : HTTP requests
+
+UserManagement --> Role : has
+
+@enduml

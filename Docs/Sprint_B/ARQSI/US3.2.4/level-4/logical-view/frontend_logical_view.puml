@@ -1,0 +1,60 @@
+@startuml
+
+skinparam component {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+() "User Interface" as UserInterface #00ddffff
+
+component "<<component>>\n<<C4 Container>>\nAuth Frontend (RBAC)" as AuthFrontend {
+    folder "Presentation Layer (Frameworks & Drivers)" #0fffffff {
+        component "<<component>>\nProtected Pages" as ProtectedPages #00c8ffff
+        component "<<component>>\nRoleBasedGuard" as RoleBasedGuard #00c8ffff
+        component "<<component>>\nuseAuth" as UseAuth #00c8ffff
+        component "<<component>>\nUnauthorizedPage" as UnauthorizedPage #00c8ffff
+    }
+    folder "Infrastructure Layer (Interface Adapters)" #0fffafff {
+        component "<<component>>\nAuthApiRepository" as AuthApiRepository #00c8ffff
+        component "<<component>>\nAPI Client (axios)" as ApiClient #00c8ffff
+        component "<<component>>\nauthContainer (DI)" as AuthContainer #00c8ffff
+        component "<<component>>\nToken Storage (localStorage)" as TokenStorage #00c8ffff
+    }
+    folder "Application Layer (Use Cases)" #ff134eff {
+        component "<<component>>\nLoginWithGoogle" as LoginWithGoogle #00c8ffff
+    }
+    folder "Domain Layer (Entities)" #ffc70fff {
+        component "<<component>>\nUser (Entity)" as User #00c8ffff
+        component "<<component>>\nRole (Enum)" as Role #00c8ffff
+        component "<<component>>\nIAuthRepository (Interface)" as IAuthRepository #00c8ffff
+    }
+}
+
+interface "Backend API" as BackendAPI
+
+UserInterface -- ProtectedPages
+
+ProtectedPages --> RoleBasedGuard : protected by
+RoleBasedGuard --> UseAuth : uses
+RoleBasedGuard --> Role : checks required roles
+RoleBasedGuard --> UnauthorizedPage : redirects to
+
+UseAuth --> AuthContainer : uses
+UseAuth --> TokenStorage : retrieves user/token
+UseAuth --> User : returns current user
+
+AuthContainer --> LoginWithGoogle : creates
+AuthContainer --> AuthApiRepository : instantiates
+
+LoginWithGoogle --> IAuthRepository : uses
+LoginWithGoogle --> User : returns
+
+AuthApiRepository ..|> IAuthRepository : implements
+AuthApiRepository --> ApiClient : uses
+AuthApiRepository --> User : returns/receives
+
+ApiClient --> BackendAPI : HTTP requests
+
+User --> Role : has
+
+@enduml

@@ -1,0 +1,79 @@
+@startuml
+skinparam folder {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+folder "Backend/" {
+    folder "WebApi/" {
+        folder "Controllers/" {
+            folder "AuthController.cs"
+        }
+    }
+    folder "Application/Auth/" {
+        folder "IAuthenticationService.cs"
+        folder "AuthenticationService.cs"
+        folder "ITokenService.cs"
+        folder "TokenService.cs"
+        folder "AuthDtos.cs"
+    }
+    folder "Domain/Auth/" {
+        folder "IRefreshTokenRepository.cs"
+        folder "RefreshToken.cs"
+        folder "RefreshTokenId.cs"
+        folder "IUserRepository.cs"
+        folder "User.cs"
+        folder "UserId.cs"
+    }
+    folder "Infrastructure/Auth/" {
+        folder "RefreshTokenRepository.cs"
+        folder "RefreshTokenConfiguration.cs"
+        folder "UserRepository.cs"
+        folder "UserConfiguration.cs"
+    }
+    folder "Infrastructure/" {
+        folder "ApplicationDbContext.cs"
+    }
+    folder "Database/" {
+        folder "Microsoft SQL Server"
+    }
+}
+
+AuthController.cs ..> IAuthenticationService.cs
+AuthController.cs ..> AuthDtos.cs
+
+AuthenticationService.cs ..|> IAuthenticationService.cs
+AuthenticationService.cs ..> ITokenService.cs
+AuthenticationService.cs ..> IRefreshTokenRepository.cs
+AuthenticationService.cs ..> IUserRepository.cs
+AuthenticationService.cs ..> RefreshToken.cs
+AuthenticationService.cs ..> User.cs
+AuthenticationService.cs ..> AuthDtos.cs
+
+TokenService.cs ..|> ITokenService.cs
+TokenService.cs ..> RefreshToken.cs
+TokenService.cs ..> RefreshTokenId.cs
+TokenService.cs ..> UserId.cs
+
+RefreshTokenRepository.cs ..|> IRefreshTokenRepository.cs
+RefreshTokenRepository.cs ..> ApplicationDbContext.cs
+RefreshTokenRepository.cs ..> RefreshToken.cs
+RefreshTokenRepository.cs ..> RefreshTokenId.cs
+RefreshTokenRepository.cs ..> RefreshTokenConfiguration.cs
+
+UserRepository.cs ..|> IUserRepository.cs
+UserRepository.cs ..> ApplicationDbContext.cs
+UserRepository.cs ..> User.cs
+UserRepository.cs ..> UserId.cs
+UserRepository.cs ..> UserConfiguration.cs
+
+ApplicationDbContext.cs ..> RefreshTokenConfiguration.cs
+ApplicationDbContext.cs ..> UserConfiguration.cs
+ApplicationDbContext.cs ..> "Microsoft SQL Server"
+
+RefreshToken.cs ..> RefreshTokenId.cs
+RefreshToken.cs ..> UserId.cs
+
+User.cs ..> UserId.cs
+
+@enduml

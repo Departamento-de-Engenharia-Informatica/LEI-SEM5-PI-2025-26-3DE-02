@@ -1,0 +1,73 @@
+@startuml
+skinparam folder {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+folder "Backend/" {
+    folder "WebApi/" {
+        folder "Controllers/" {
+            folder "AuthController.cs"
+            folder "ResourceController.cs"
+        }
+        folder "Filters/" {
+            folder "RoleAuthorizationFilter.cs"
+        }
+    }
+    folder "Application/Auth/" {
+        folder "IAuthenticationService.cs"
+        folder "AuthenticationService.cs"
+        folder "ITokenService.cs"
+        folder "TokenService.cs"
+    }
+    folder "Domain/Auth/" {
+        folder "IUserRepository.cs"
+        folder "User.cs"
+        folder "UserId.cs"
+        folder "Role.cs"
+        folder "ForbiddenException.cs"
+        folder "UnauthorizedException.cs"
+    }
+    folder "Infrastructure/Auth/" {
+        folder "UserRepository.cs"
+        folder "UserConfiguration.cs"
+    }
+    folder "Infrastructure/" {
+        folder "ApplicationDbContext.cs"
+    }
+    folder "Database/" {
+        folder "Microsoft SQL Server"
+    }
+}
+
+AuthController.cs ..> IAuthenticationService.cs
+ResourceController.cs ..> RoleAuthorizationFilter.cs
+
+RoleAuthorizationFilter.cs ..> ITokenService.cs
+RoleAuthorizationFilter.cs ..> Role.cs
+RoleAuthorizationFilter.cs ..> ForbiddenException.cs
+RoleAuthorizationFilter.cs ..> UnauthorizedException.cs
+
+AuthenticationService.cs ..|> IAuthenticationService.cs
+AuthenticationService.cs ..> IUserRepository.cs
+AuthenticationService.cs ..> User.cs
+AuthenticationService.cs ..> Role.cs
+
+TokenService.cs ..|> ITokenService.cs
+TokenService.cs ..> User.cs
+TokenService.cs ..> Role.cs
+TokenService.cs ..> UserId.cs
+
+UserRepository.cs ..|> IUserRepository.cs
+UserRepository.cs ..> ApplicationDbContext.cs
+UserRepository.cs ..> User.cs
+UserRepository.cs ..> UserId.cs
+UserRepository.cs ..> UserConfiguration.cs
+
+ApplicationDbContext.cs ..> UserConfiguration.cs
+ApplicationDbContext.cs ..> "Microsoft SQL Server"
+
+User.cs ..> UserId.cs
+User.cs ..> Role.cs
+
+@enduml

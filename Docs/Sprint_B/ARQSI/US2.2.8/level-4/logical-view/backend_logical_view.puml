@@ -1,0 +1,83 @@
+@startuml
+
+skinparam component {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+() "HTTP/REST API" as RestAPI #00ddffff
+
+component "<<component>>\n<<C4 Container>>\nVessel Visit Backend" as VesselVisitBackend {
+    folder "WebApi Layer (Frameworks & Drivers)" #0fffffff {
+        component "<<component>>\nVesselVisitController" as VesselVisitController #00c8ffff
+    }
+    folder "Application Layer (Use Cases)" #ff134eff {
+        component "<<component>>\nIVesselVisitService (Interface)" as IVesselVisitService #00c8ffff
+        component "<<component>>\nVesselVisitService" as VesselVisitService #00c8ffff
+        component "<<component>>\nVesselVisitDto" as VesselVisitDto #00c8ffff
+        component "<<component>>\nCreateVesselVisitDto" as CreateVesselVisitDto #00c8ffff
+        component "<<component>>\nUpdateVesselVisitDto" as UpdateVesselVisitDto #00c8ffff
+        component "<<component>>\nCargoManifestDto" as CargoManifestDto #00c8ffff
+        component "<<component>>\nCrewMemberDto" as CrewMemberDto #00c8ffff
+    }
+    folder "Domain Layer (Entities)" #ffc70fff {
+        component "<<component>>\nVesselVisit (Aggregate Root)" as VesselVisit #00c8ffff
+        component "<<component>>\nVesselVisitId (Value Object)" as VesselVisitId #00c8ffff
+        component "<<component>>\nCargoManifest (Entity)" as CargoManifest #00c8ffff
+        component "<<component>>\nContainer (Entity)" as Container #00c8ffff
+        component "<<component>>\nCrewMember (Value Object)" as CrewMember #00c8ffff
+        component "<<component>>\nContainerID (Value Object)" as ContainerID #00c8ffff
+        component "<<component>>\nCitizenID (Value Object)" as CitizenID #00c8ffff
+        component "<<component>>\nVesselVisitStatus (Enum)" as VesselVisitStatus #00c8ffff
+        component "<<component>>\nManifestType (Enum)" as ManifestType #00c8ffff
+        component "<<component>>\nCargoType (Enum)" as CargoType #00c8ffff
+        component "<<component>>\nIVesselVisitRepository (Interface)" as IVesselVisitRepository #00c8ffff
+    }
+    folder "Infrastructure Layer (Interface Adapters)" #0fffafff {
+        component "<<component>>\nVesselVisitRepository" as VesselVisitRepository #00c8ffff
+        component "<<component>>\nVesselVisitConfiguration (EF)" as VesselVisitConfiguration #00c8ffff
+        component "<<component>>\nApplicationDbContext" as ApplicationDbContext #00c8ffff
+    }
+    folder "Database (Frameworks & Drivers)" #0fffffff {
+        component "<<component>>\nMicrosoft SQL Server" as SQLServer #00c8ffff
+    }
+}
+
+RestAPI -- VesselVisitController
+
+VesselVisitController --> IVesselVisitService : uses
+VesselVisitController --> VesselVisitDto : returns
+VesselVisitController --> CreateVesselVisitDto : receives
+VesselVisitController --> UpdateVesselVisitDto : receives
+
+VesselVisitService ..|> IVesselVisitService : implements
+VesselVisitService --> IVesselVisitRepository : uses
+VesselVisitService --> VesselVisit : manages
+VesselVisitService --> VesselVisitDto : maps to
+VesselVisitService --> CreateVesselVisitDto : maps from
+VesselVisitService --> UpdateVesselVisitDto : maps from
+VesselVisitService --> CargoManifestDto : uses
+VesselVisitService --> CrewMemberDto : uses
+
+VesselVisitRepository ..|> IVesselVisitRepository : implements
+VesselVisitRepository --> ApplicationDbContext : uses
+VesselVisitRepository --> VesselVisit : persists
+VesselVisitRepository --> VesselVisitId : uses
+
+ApplicationDbContext --> VesselVisitConfiguration : uses
+ApplicationDbContext --> SQLServer : connects to
+
+VesselVisit --> VesselVisitId : has
+VesselVisit --> CargoManifest : contains
+VesselVisit --> CrewMember : has
+VesselVisit --> VesselVisitStatus : has
+
+CargoManifest --> Container : contains
+CargoManifest --> ManifestType : has
+
+Container --> ContainerID : has
+Container --> CargoType : has
+
+CrewMember --> CitizenID : has
+
+@enduml

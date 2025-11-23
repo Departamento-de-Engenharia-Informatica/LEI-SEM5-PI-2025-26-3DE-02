@@ -1,0 +1,63 @@
+@startuml
+
+skinparam component {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+() "User Interface" as UserInterface #00ddffff
+
+component "<<component>>\n<<C4 Container>>\nActivation Frontend" as ActivationFrontend {
+    folder "Presentation Layer (Frameworks & Drivers)" #0fffffff {
+        component "<<component>>\nActivationPage" as ActivationPage #00c8ffff
+        component "<<component>>\nGoogleCallbackPage" as GoogleCallbackPage #00c8ffff
+        component "<<component>>\nuseAuth" as UseAuth #00c8ffff
+    }
+    folder "Infrastructure Layer (Interface Adapters)" #0fffafff {
+        component "<<component>>\nAuthApiRepository" as AuthApiRepository #00c8ffff
+        component "<<component>>\nAPI Client (axios)" as ApiClient #00c8ffff
+        component "<<component>>\nauthContainer (DI)" as AuthContainer #00c8ffff
+        component "<<component>>\nToken Storage (localStorage)" as TokenStorage #00c8ffff
+        component "<<component>>\nURL Parameter Parser" as URLParser #00c8ffff
+    }
+    folder "Application Layer (Use Cases)" #ff134eff {
+        component "<<component>>\nLoginWithGoogle" as LoginWithGoogle #00c8ffff
+        component "<<component>>\nCancelActivation" as CancelActivation #00c8ffff
+    }
+    folder "Domain Layer (Entities)" #ffc70fff {
+        component "<<component>>\nUser (Entity)" as User #00c8ffff
+        component "<<component>>\nIAuthRepository (Interface)" as IAuthRepository #00c8ffff
+    }
+}
+
+interface "Backend API" as BackendAPI
+interface "IAM Provider (Google)" as GoogleIAM
+interface "Email Client" as EmailClient
+
+UserInterface -- ActivationPage
+UserInterface -- GoogleCallbackPage
+ActivationFrontend -(0- GoogleIAM : authenticates with
+ActivationFrontend -(0- EmailClient : receives activation link
+
+ActivationPage --> UseAuth : uses
+ActivationPage --> URLParser : extracts token
+GoogleCallbackPage --> UseAuth : uses
+
+UseAuth --> AuthContainer : uses
+UseAuth --> TokenStorage : stores/retrieves tokens
+
+AuthContainer --> LoginWithGoogle : creates
+AuthContainer --> CancelActivation : creates
+AuthContainer --> AuthApiRepository : instantiates
+
+LoginWithGoogle --> IAuthRepository : uses
+LoginWithGoogle --> User : returns
+CancelActivation --> IAuthRepository : uses
+
+AuthApiRepository ..|> IAuthRepository : implements
+AuthApiRepository --> ApiClient : uses
+AuthApiRepository --> User : returns/receives
+
+ApiClient --> BackendAPI : HTTP requests
+
+@enduml

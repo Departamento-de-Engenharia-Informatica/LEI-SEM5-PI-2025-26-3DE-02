@@ -1,0 +1,103 @@
+@startuml
+skinparam folder {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+folder "frontend/src" {
+    folder "presentation/" {
+        folder "pages/vessel-visit/" {
+            folder "VesselVisitsPage.tsx"
+            folder "VesselVisitDetailsPage.tsx"
+        }
+        folder "components/vessel-visit/" {
+            folder "VesselVisitFormDialog.tsx"
+            folder "VesselVisitFormFields.tsx"
+            folder "CargoManifestSection.tsx"
+            folder "CrewMemberSection.tsx"
+            folder "VesselVisitListHeader.tsx"
+            folder "VesselVisitLoadingState.tsx"
+            folder "VesselVisitErrorState.tsx"
+        }
+        folder "hooks/vessel-visit/" {
+            folder "useVesselVisitList.ts"
+            folder "useVesselVisitForm.ts"
+        }
+    }
+    folder "application/vessel-visit/" {
+        folder "use-cases/" {
+            folder "GetAllVesselVisits.ts"
+            folder "GetVesselVisitById.ts"
+            folder "CreateVesselVisit.ts"
+            folder "UpdateVesselVisit.ts"
+            folder "SubmitVesselVisit.ts"
+        }
+    }
+    folder "infrastructure/vessel-visit/" {
+        folder "api/" {
+            folder "VesselVisitApiRepository.ts"
+        }
+        folder "di/" {
+            folder "vesselVisitContainer.ts"
+        }
+    }
+    folder "domain/vessel-visit/" {
+        folder "entities/" {
+            folder "VesselVisit.ts"
+        }
+        folder "repositories/" {
+            folder "IVesselVisitRepository.ts"
+        }
+        folder "validation/" {
+            folder "vesselVisitValidation.ts"
+        }
+    }
+    folder "modules/vessel-visit/" {
+        folder "index.ts" as ModuleIndex
+    }
+    folder "infrastructure/" {
+        folder "api.ts" as AxiosClient
+    }
+}
+
+VesselVisitsPage.tsx ..> useVesselVisitList.ts
+VesselVisitsPage.tsx ..> VesselVisitFormDialog.tsx
+VesselVisitsPage.tsx ..> VesselVisitListHeader.tsx
+VesselVisitsPage.tsx ..> VesselVisitLoadingState.tsx
+VesselVisitsPage.tsx ..> VesselVisitErrorState.tsx
+
+VesselVisitDetailsPage.tsx ..> useVesselVisitForm.ts
+VesselVisitDetailsPage.tsx ..> CargoManifestSection.tsx
+VesselVisitDetailsPage.tsx ..> CrewMemberSection.tsx
+
+VesselVisitFormDialog.tsx ..> VesselVisitFormFields.tsx
+VesselVisitFormDialog.tsx ..> CargoManifestSection.tsx
+VesselVisitFormDialog.tsx ..> CrewMemberSection.tsx
+
+useVesselVisitList.ts ..> vesselVisitContainer.ts
+useVesselVisitForm.ts ..> vesselVisitContainer.ts
+useVesselVisitForm.ts ..> vesselVisitValidation.ts
+
+vesselVisitContainer.ts ..> GetAllVesselVisits.ts
+vesselVisitContainer.ts ..> GetVesselVisitById.ts
+vesselVisitContainer.ts ..> CreateVesselVisit.ts
+vesselVisitContainer.ts ..> UpdateVesselVisit.ts
+vesselVisitContainer.ts ..> SubmitVesselVisit.ts
+vesselVisitContainer.ts ..> VesselVisitApiRepository.ts
+
+GetAllVesselVisits.ts ..> IVesselVisitRepository.ts
+GetVesselVisitById.ts ..> IVesselVisitRepository.ts
+CreateVesselVisit.ts ..> IVesselVisitRepository.ts
+UpdateVesselVisit.ts ..> IVesselVisitRepository.ts
+SubmitVesselVisit.ts ..> IVesselVisitRepository.ts
+
+VesselVisitApiRepository.ts ..|> IVesselVisitRepository.ts
+VesselVisitApiRepository.ts ..> AxiosClient
+VesselVisitApiRepository.ts ..> VesselVisit.ts
+
+ModuleIndex ..> VesselVisit.ts
+ModuleIndex ..> IVesselVisitRepository.ts
+ModuleIndex ..> GetAllVesselVisits.ts
+ModuleIndex ..> VesselVisitApiRepository.ts
+
+@enduml
