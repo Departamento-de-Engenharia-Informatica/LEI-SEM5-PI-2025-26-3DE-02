@@ -60,10 +60,12 @@
 :- consult('scheduler_common.pl').
 :- consult('heuristic_scheduler.pl').
 :- consult('scheduler_legacy.pl').
+:- consult('genetic_scheduler.pl').
 
 % HTTP handlers
 :- http_handler(root('schedule/heuristic'), handle_schedule_heuristic, []).
 :- http_handler(root('schedule/optimal'), handle_schedule_optimal, []).
+:- http_handler(root('schedule/genetic'), handle_schedule_genetic, []).
 :- http_handler(root(health), handle_health, [method(get)]).
 
 server(Port) :-
@@ -97,6 +99,23 @@ handle_schedule_optimal(Request) :-
     cors_enable(Request, [methods([post])]),
     catch(
         handle_schedule_impl(Request, optimal),
+        Error,
+        (   format(user_error, '[ERROR] Unhandled exception: ~w~n', [Error]),
+            reply_json(_{status: "error", message: "Internal server error. Check logs for details."},
+                       [status(500), content_type('application/json; charset=utf-8')])
+        )
+    ).
+
+handle_schedule_genetic(Request) :-
+    memberchk(method(options), Request),
+    !,
+    cors_enable(Request, [methods([post, options])]),
+    reply_json(_{status:"ok"}, [status(204), content_type('application/json; charset=utf-8')]).
+
+handle_schedule_genetic(Request) :-
+    cors_enable(Request, [methods([post])]),
+    catch(
+        handle_schedule_impl(Request, genetic),
         Error,
         (   format(user_error, '[ERROR] Unhandled exception: ~w~n', [Error]),
             reply_json(_{status: "error", message: "Internal server error. Check logs for details."},
@@ -150,12 +169,15 @@ handle_schedule_impl(Request, Algorithm) :-
            [VesselCount, DockCount, CraneCount, StaffCount, StorageCount]),
     collect_blockers(VesselCount, DockCount, CraneCount, StaffCount, StorageCount, Blockers),
     
-    (   Algorithm == heuristic
-    ->  build_heuristic_response(DateStr, VesselCount, DockCount, CraneCount, StaffCount, StorageCount,
-                               Blockers, ReplyBody)
-    ;   build_optimal_response(DateStr, VesselCount, DockCount, CraneCount, StaffCount, StorageCount,
-                               Blockers, ReplyBody)
-    ),
+        dispatch_algorithm(Algorithm, DateStr, VesselCount, DockCount, CraneCount, StaffCount, StorageCount,
+                  Blockers, ReplyBody),
+
+        % Log what will be returned (helps when frontend reports empty responses)
+        (   get_dict(result, ReplyBody, Tasks0) -> length(Tasks0, TaskLen) ; TaskLen = 0 ),
+        (   get_dict(status, ReplyBody, Status0) -> StatusLog = Status0 ; StatusLog = unknown ),
+        (   get_dict(message, ReplyBody, Msg0)   -> MsgLog = Msg0   ; MsgLog = '' ),
+        format(user_error, '[INFO] Reply (~w): status=~w tasks=~w message="~w"~n',
+            [Algorithm, StatusLog, TaskLen, MsgLog]),
 
     % Determine if any fallback/mock data was used and include marker
     findall(S, fallback_used(S), FallbacksRaw),
@@ -173,7 +195,8 @@ handle_schedule_impl(Request, Algorithm) :-
     retractall(available_dock(_,_)),
     retractall(available_crane(_,_,_,_)),
     retractall(available_staff(_,_,_,_)),
-    retractall(available_storage(_,_)).
+    retractall(available_storage(_,_)),
+    retractall(navio(_,_,_,_,_)).
 
 collect_blockers(VesselCount, DockCount, CraneCount, StaffCount, StorageCount, Blockers) :-
     findall(Reason, (
@@ -183,6 +206,13 @@ collect_blockers(VesselCount, DockCount, CraneCount, StaffCount, StorageCount, B
         (StaffCount =:= 0, Reason = 'nao existe equipa qualificada disponivel');
         (StorageCount =:= 0, Reason = 'nao existem areas de armazenamento disponiveis')
     ), Blockers).
+
+dispatch_algorithm(heuristic, DateStr, V, D, C, S, St, Blockers, Reply) :-
+    build_heuristic_response(DateStr, V, D, C, S, St, Blockers, Reply).
+dispatch_algorithm(optimal, DateStr, V, D, C, S, St, Blockers, Reply) :-
+    build_optimal_response(DateStr, V, D, C, S, St, Blockers, Reply).
+dispatch_algorithm(genetic, DateStr, V, D, C, S, St, Blockers, Reply) :-
+    build_genetic_response(DateStr, V, D, C, S, St, Blockers, Reply).
 
 join_reasons(List, Joined) :-
     atomic_list_concat(List, '; ', Joined).
@@ -345,6 +375,58 @@ build_optimal_response(DateStr, VesselCount, _DockCount, _CraneCount, _StaffCoun
     ;   RespStatus = Status
     ),
     Reply = _{status: RespStatus, message: Message, result: Tasks}.
+
+build_genetic_response(DateStr, VesselCount, _DockCount, CraneCount, _StaffCount, _StorageCount,
+                       Blockers, Reply) :-
+    (   VesselCount =:= 0
+    ->  empty_schedule_message(Blockers, [], Message),
+        Tasks = [],
+        Status = warning
+    ;   format(user_error, '[INFO] Running genetic scheduling algorithm (GA)...~n', []),
+        % Prepare navio/5 facts from vessel/8
+        assert_navios_from_vessels,
+        % Mirror crane availability into GA parameter
+        set_num_cranes(CraneCount),
+        (   run_genetic_best(BestSeq, BestVal)
+        ->  sequence_allocations(BestSeq, Allocations),
+            findall(Task, (member(Alloc, Allocations), result_to_task(DateStr, Alloc, Task)), Tasks),
+            length(Tasks, TaskCount),
+            round(BestVal, TotalDelay),
+            format(atom(BaseMessage), 'Genetic plan generated with ~w operations. Total weighted delay: ~w.', [TaskCount, TotalDelay]),
+            append_message_notes(BaseMessage, Blockers, [], Message)
+        ;   Message = 'Genetic algorithm could not find a feasible schedule.',
+            Tasks = []
+        )
+    ),
+    (   var(Status)
+    ->  (   Tasks = [] -> RespStatus = warning ; RespStatus = ok )
+    ;   RespStatus = Status
+    ),
+    Reply = _{status: RespStatus, message: Message, result: Tasks}.
+
+assert_navios_from_vessels :-
+    retractall(navio(_,_,_,_,_)),
+    findall(_, (
+        vessel(Id, Arr, Dep, UC, LC, UH, LH, _Dock),
+        priority_weight(UC, LC, Priority),
+        base_operation_hours(UH, LH, UC, LC, BaseOp),
+        asserta(navio(Id, Arr, Dep, Priority, BaseOp))
+    ), _).
+
+priority_weight(UC, LC, Priority) :-
+    W is UC + LC,
+    W > 0,
+    Priority is W,
+    !.
+priority_weight(_, _, 1).
+
+base_operation_hours(UH, LH, _UC, _LC, Hours) :-
+    H is UH + LH,
+    H > 0,
+    Hours is H,
+    !.
+base_operation_hours(_UH, _LH, UC, LC, Hours) :-
+    Hours is max(1, UC + LC).
 
 append_message_notes(Base, Blockers, Issues, Message) :-
     note_text('Recursos limitados', Blockers, BlockerText),
@@ -956,18 +1038,31 @@ fetch_and_assert_storage(Count) :-
     length(AllStorage, Count).
 
 visit_identifier(VisitDict, IdAtom) :-
-    ( get_dict(id, VisitDict, IdVal)
-    ; get_dict('Id', VisitDict, IdVal)
-    ; get_dict('ID', VisitDict, IdVal)
-    ; IdVal = 0
-    ),
-    ( get_dict(imoNumber, VisitDict, Imo)
-    ; get_dict('ImoNumber', VisitDict, Imo)
-    ; get_dict(imo_number, VisitDict, Imo)
-    ; Imo = ""
-    ),
-    % Use visit ID as primary identifier to handle multiple visits for same vessel
-    ( IdVal \= 0 -> format(atom(IdAtom), '~w', [Imo]) ; IdAtom = Imo ).
+        ( get_dict(id, VisitDict, IdVal)
+        ; get_dict('Id', VisitDict, IdVal)
+        ; get_dict('ID', VisitDict, IdVal)
+        ; IdVal = 0
+        ),
+        ( get_dict(imoNumber, VisitDict, Imo)
+        ; get_dict('ImoNumber', VisitDict, Imo)
+        ; get_dict(imo_number, VisitDict, Imo)
+        ; Imo = ""
+        ),
+        % Use visit ID as the stable identifier to keep multiple visits with the same IMO distinct.
+        % If the visit ID is missing, fall back to a composite of IMO and arrival timestamp.
+        ( IdVal \= 0
+        -> format(atom(IdAtom), 'VV-~w', [IdVal])
+        ; ( get_dict(estimatedArrival, VisitDict, EA)
+            ; get_dict('EstimatedArrival', VisitDict, EA)
+            ; get_dict(estimated_arrival, VisitDict, EA)
+            ; EA = ''
+            ),
+            ( EA \= ''
+            -> ( parse_datetime_to_stamp(EA, Stamp) -> format_time(atom(DatePart), '%s', Stamp) ; DatePart = 'NA' )
+            ; DatePart = 'NA'
+            ),
+            format(atom(IdAtom), 'VV-~w-~w', [Imo, DatePart])
+        ).
 
 visit_to_vessel_fact(VisitDict, DateStr, vessel(IdAtom, ArrivalH, DepartureH, UnloadContainers, LoadContainers, UnloadHours, LoadHours, AssignedDockId)) :-
     % extract fields with tolerant key names (try várias variantes comuns)

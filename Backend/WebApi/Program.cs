@@ -55,7 +55,9 @@ builder.Configuration.AddJsonFile("visualization.json", optional: true, reloadOn
     builder.Services.AddOpenApi();
     
     builder.Services.AddDbContext<ApplicationDbContext>(options =>
-        options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+        options.UseSqlServer(
+            builder.Configuration.GetConnectionString("DefaultConnection"),
+            sqlOptions => sqlOptions.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
 
     var appUrlSettings = builder.Configuration.GetSection(AppUrlSettings.SectionName).Get<AppUrlSettings>();
     if (appUrlSettings != null)

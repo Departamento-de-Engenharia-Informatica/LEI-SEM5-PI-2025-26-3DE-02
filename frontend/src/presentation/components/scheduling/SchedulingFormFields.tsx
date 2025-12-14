@@ -14,6 +14,7 @@ export function SchedulingFormFields({ form, isSubmitting }: SchedulingFormField
   const algorithmOptions = [
     { value: 'heuristic', label: t('scheduling.form.heuristic') },
     { value: 'optimal', label: t('scheduling.form.optimal') },
+    { value: 'genetic', label: t('scheduling.form.genetic') },
   ];
 
   return (

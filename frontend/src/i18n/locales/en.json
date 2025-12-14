@@ -322,7 +322,8 @@
       "algorithm": "Scheduling Algorithm",
       "selectAlgorithm": "Select an algorithm",
       "heuristic": "Heuristic - Finds a good schedule efficiently",
-      "optimal": "Optimal - Finds the best possible schedule (slower)"
+      "optimal": "Optimal - Finds the best possible schedule (slower)",
+      "genetic": "Genetic - Balances exploration with GA heuristics"
     },
     "status": {
       "success": "Schedule Calculated Successfully",

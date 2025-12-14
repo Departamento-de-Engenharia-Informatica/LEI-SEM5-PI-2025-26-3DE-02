@@ -5,7 +5,7 @@
  */
 export const schedulingValidationSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format. Use YYYY-MM-DD'),
-  algorithm: z.enum(['heuristic', 'optimal']).default('heuristic'),
+  algorithm: z.enum(['heuristic', 'optimal', 'genetic']).default('heuristic'),
 });
 
 /**

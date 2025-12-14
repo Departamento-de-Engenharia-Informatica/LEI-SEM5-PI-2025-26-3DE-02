@@ -415,7 +415,8 @@
       "algorithm": "Algoritmo de Agendamento",
       "selectAlgorithm": "Selecionar um algoritmo",
       "heuristic": "Heurístico - Encontra um bom agendamento de forma eficiente",
-      "optimal": "Ótimo - Encontra o melhor agendamento possível (mais lento)"
+      "optimal": "Ótimo - Encontra o melhor agendamento possível (mais lento)",
+      "genetic": "Genético - Explora soluções com AG para equilibrar rapidez/qualidade"
     },
     "status": {
       "success": "Agendamento Calculado com Sucesso",
