@@ -388,12 +388,13 @@ build_genetic_response(DateStr, VesselCount, _DockCount, CraneCount, _StaffCount
         % Mirror crane availability into GA parameter
         set_num_cranes(CraneCount),
         (   run_genetic_best(BestSeq, BestVal)
-        ->  sequence_allocations(BestSeq, Allocations),
+        ->  sequence_allocations(BestSeq, RawAllocations),
+            decorate_genetic_allocations(DateStr, RawAllocations, Allocations, ResourceNotes),
             findall(Task, (member(Alloc, Allocations), result_to_task(DateStr, Alloc, Task)), Tasks),
             length(Tasks, TaskCount),
             round(BestVal, TotalDelay),
             format(atom(BaseMessage), 'Genetic plan generated with ~w operations. Total weighted delay: ~w.', [TaskCount, TotalDelay]),
-            append_message_notes(BaseMessage, Blockers, [], Message)
+            append_message_notes(BaseMessage, Blockers, ResourceNotes, Message)
         ;   Message = 'Genetic algorithm could not find a feasible schedule.',
             Tasks = []
         )
@@ -412,6 +413,97 @@ assert_navios_from_vessels :-
         base_operation_hours(UH, LH, UC, LC, BaseOp),
         asserta(navio(Id, Arr, Dep, Priority, BaseOp))
     ), _).
+
+% ---------------------- Genetic resource decoration ----------------------
+
+decorate_genetic_allocations(DateStr, AllocationsIn, AllocationsOut, NotesOut) :-
+    (   catch(parse_time(DateStr, Stamp), _, fail)
+    ->  format_time(atom(DayNumStr), '%u', Stamp),
+        atom_number(DayNumStr, DayNum),
+        (   DayNum =:= 7
+        ->  DayIndex = 0
+        ;   DayIndex = DayNum
+        ),
+        day_number_to_name(DayIndex, DayName)
+    ;   DayName = 'Monday'
+    ),
+    assign_genetic_resources(AllocationsIn, DayName, [], [], NotesOut, AllocationsOut).
+
+assign_genetic_resources([], _Day, _AllocAcc, NotesAcc, NotesOut, []) :-
+    sort(NotesAcc, NotesOut).
+assign_genetic_resources([alloc(V, DockId, _, _, _, Start, End)|Rest], Day, AllocAcc, NotesIn, NotesOut,
+                         [alloc(V, DockId, CraneId, StaffId, StorageId, Start, End)|DecoratedRest]) :-
+    choose_genetic_crane(Start, End, AllocAcc, CraneId, CraneReqQuals, CraneNote),
+    choose_genetic_staff(Start, End, Day, CraneReqQuals, AllocAcc, StaffId, StaffNote),
+    choose_genetic_storage(Start, End, AllocAcc, StorageId, StorageNote),
+    append_notes([CraneNote, StaffNote, StorageNote], NotesIn, NotesNext),
+    extend_alloc_acc(CraneId, StaffId, StorageId, Start, End, AllocAcc, AllocAcc1),
+    assign_genetic_resources(Rest, Day, AllocAcc1, NotesNext, NotesOut, DecoratedRest).
+assign_genetic_resources([alloc_delayed(V, DockId, _, _, _, Start, End, Warn)|Rest], Day, AllocAcc, NotesIn, NotesOut,
+                         [alloc_delayed(V, DockId, CraneId, StaffId, StorageId, Start, End, Warn)|DecoratedRest]) :-
+    choose_genetic_crane(Start, End, AllocAcc, CraneId, CraneReqQuals, CraneNote),
+    choose_genetic_staff(Start, End, Day, CraneReqQuals, AllocAcc, StaffId, StaffNote),
+    choose_genetic_storage(Start, End, AllocAcc, StorageId, StorageNote),
+    append_notes([CraneNote, StaffNote, StorageNote], NotesIn, NotesNext),
+    extend_alloc_acc(CraneId, StaffId, StorageId, Start, End, AllocAcc, AllocAcc1),
+    assign_genetic_resources(Rest, Day, AllocAcc1, NotesNext, NotesOut, DecoratedRest).
+
+choose_genetic_crane(Start, End, AllocAcc, CraneId, ReqQuals, Note) :-
+    (   available_crane(CId, _, RQuals, _),
+        check_crane_available(CId, Start, End, AllocAcc)
+    ->  CraneId = CId,
+        ReqQuals = RQuals,
+        Note = none
+    ;   CraneId = 'GA-CRANE',
+        ReqQuals = [],
+        Note = 'Nenhuma grua disponivel - fallback para GA-CRANE'
+    ).
+
+choose_genetic_staff(Start, End, Day, ReqQuals, AllocAcc, StaffId, Note) :-
+    (   ReqQuals \= [],
+        available_staff(SId, _, StaffQuals, StaffWindows),
+        staff_has_qualifications(StaffQuals, ReqQuals),
+        staff_within_availability_window(Start, End, Day, StaffWindows),
+        check_staff_available(SId, Start, End, AllocAcc)
+    ->  StaffId = SId,
+        Note = none
+    ;   available_staff(SId2, _, _StaffQuals2, StaffWindows2),
+        staff_within_availability_window(Start, End, Day, StaffWindows2),
+        check_staff_available(SId2, Start, End, AllocAcc)
+    ->  StaffId = SId2,
+        Note = none
+    ;   StaffId = 'GA-STAFF',
+        Note = 'Nenhum staff disponivel - fallback para GA-STAFF'
+    ).
+
+choose_genetic_storage(Start, End, AllocAcc, StorageId, Note) :-
+    (   available_storage(SId, _),
+        check_storage_available(SId, Start, End, AllocAcc)
+    ->  StorageId = SId,
+        Note = none
+    ;   StorageId = 'STORAGE-DEFAULT',
+        Note = 'Nenhuma area de armazenamento livre - fallback para STORAGE-DEFAULT'
+    ).
+
+append_notes([], Notes, Notes).
+append_notes([none|Rest], NotesIn, NotesOut) :-
+    append_notes(Rest, NotesIn, NotesOut).
+append_notes([Note|Rest], NotesIn, NotesOut) :-
+    Note \= none,
+    append_notes(Rest, [Note|NotesIn], NotesOut).
+
+extend_alloc_acc(CraneId, StaffId, StorageId, Start, End, AllocIn, AllocOut) :-
+    maybe_alloc(crane, CraneId, Start, End, A1),
+    maybe_alloc(staff, StaffId, Start, End, A2),
+    maybe_alloc(storage, StorageId, Start, End, A3),
+    append(A1, AllocIn, Acc1),
+    append(A2, Acc1, Acc2),
+    append(A3, Acc2, AllocOut).
+
+maybe_alloc(_Type, 'GA-CRANE', _S, _E, []).
+maybe_alloc(_Type, 'GA-STAFF', _S, _E, []).
+maybe_alloc(_Type, 'STORAGE-DEFAULT', _S, _E, []).
+maybe_alloc(Type, Id, Start, End, [alloc(Type, Id, Start, End)]).
 
 priority_weight(UC, LC, Priority) :-
     W is UC + LC,
@@ -1043,15 +1135,19 @@ visit_identifier(VisitDict, IdAtom) :-
         ; get_dict('ID', VisitDict, IdVal)
         ; IdVal = 0
         ),
-        ( get_dict(imoNumber, VisitDict, Imo)
-        ; get_dict('ImoNumber', VisitDict, Imo)
-        ; get_dict(imo_number, VisitDict, Imo)
-        ; Imo = ""
+        ( get_dict(imoNumber, VisitDict, ImoRaw)
+        ; get_dict('ImoNumber', VisitDict, ImoRaw)
+        ; get_dict(imo_number, VisitDict, ImoRaw)
+        ; ImoRaw = ""
         ),
-        % Use visit ID as the stable identifier to keep multiple visits with the same IMO distinct.
-        % If the visit ID is missing, fall back to a composite of IMO and arrival timestamp.
+        normalize_any_value(ImoRaw, ImoNorm0),
+        ( ImoNorm0 \= ''
+        -> ( atom(ImoNorm0) -> ImoNorm = ImoNorm0 ; atom_string(ImoNorm, ImoNorm0) )
+        ;   ImoNorm = 'IMO-UNKNOWN'
+        ),
+        % Keep IMO visible but unique per visit when duplicate IMOs exist on the same date.
         ( IdVal \= 0
-        -> format(atom(IdAtom), 'VV-~w', [IdVal])
+        -> format(atom(IdAtom), '~w-~w', [ImoNorm, IdVal])
         ; ( get_dict(estimatedArrival, VisitDict, EA)
             ; get_dict('EstimatedArrival', VisitDict, EA)
             ; get_dict(estimated_arrival, VisitDict, EA)
@@ -1061,7 +1157,7 @@ visit_identifier(VisitDict, IdAtom) :-
             -> ( parse_datetime_to_stamp(EA, Stamp) -> format_time(atom(DatePart), '%s', Stamp) ; DatePart = 'NA' )
             ; DatePart = 'NA'
             ),
-            format(atom(IdAtom), 'VV-~w-~w', [Imo, DatePart])
+            format(atom(IdAtom), '~w-~w', [ImoNorm, DatePart])
         ).
 
 visit_to_vessel_fact(VisitDict, DateStr, vessel(IdAtom, ArrivalH, DepartureH, UnloadContainers, LoadContainers, UnloadHours, LoadHours, AssignedDockId)) :-

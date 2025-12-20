@@ -117,6 +117,9 @@
       "beam": "Beam (m)",
       "draft": "Draft (m)",
       "type": "Vessel Type"
+    },
+    "legends": {
+      "dimensions": "Dimensions"
     }
   },
   "vesselType": {
