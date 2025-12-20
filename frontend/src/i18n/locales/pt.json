@@ -22,7 +22,8 @@
     "staffMembers": "Membros da Equipa",
     "resources": "Recursos",
     "scheduling": "Agendamento",
-    "userManagement": "Gestão de Utilizadores"
+    "userManagement": "Gestão de Utilizadores",
+    "privacyPolicy": "Política de Privacidade"
   },
   "dashboard": {
     "quickAccess": "Acesso Rápido",

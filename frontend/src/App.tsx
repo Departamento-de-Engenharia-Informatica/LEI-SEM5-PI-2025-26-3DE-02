@@ -6,6 +6,8 @@ import MobileNav from '@/presentation/components/MobileNav';
 import AppRoutes from './routes';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { SidebarProvider, SidebarInset } from '@/presentation/components/ui/sidebar';
+import { PrivacyPolicyNotice } from '@/modules/privacy-policy';
+import SiteFooter from '@/presentation/components/SiteFooter';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
@@ -34,6 +36,7 @@ const AppContent: React.FC = () => {
         <main className="w-full">
           <AppRoutes />
         </main>
+        <SiteFooter />
       </div>
     );
   }
@@ -45,9 +48,11 @@ const AppContent: React.FC = () => {
         <SidebarInset className="flex flex-col flex-1">
           <Header onMenuClick={handleMenuClick} />
           <MobileNav isOpen={isMobileMenuOpen} onClose={handleMenuClose} />
+          <PrivacyPolicyNotice />
           <main className="flex-1 p-6 lg:p-9">
             <AppRoutes />
           </main>
+          <SiteFooter />
         </SidebarInset>
       </div>
     </SidebarProvider>

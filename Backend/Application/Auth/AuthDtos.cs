@@ -1,4 +1,5 @@
 using Domain.Auth;
+using Application.PrivacyPolicy;
 
 namespace Application.Auth;
 
@@ -7,7 +8,8 @@ public record AuthResponseDto(
     string RefreshToken,
     int AccessTokenExpiresIn,
     int RefreshTokenExpiresIn,
-    UserDto User
+    UserDto User,
+    PrivacyPolicyStatusDto? PrivacyPolicy
 );
 
 public record UserDto(
@@ -17,7 +19,9 @@ public record UserDto(
     string Role,
     DateTime CreatedAt,
     DateTime? LastLoginAt,
-    bool IsActive
+    bool IsActive,
+    int? LastAcknowledgedPrivacyPolicyVersion,
+    DateTime? LastAcknowledgedPrivacyPolicyAt
 )
 {
     public static UserDto FromDomain(User user) => new(
@@ -27,7 +31,9 @@ public record UserDto(
         user.Role.ToString(),
         user.CreatedAt,
         user.LastLoginAt,
-        user.IsActive
+        user.IsActive,
+        user.LastAcknowledgedPrivacyPolicyVersion,
+        user.LastAcknowledgedPrivacyPolicyAt
     );
 }
 
@@ -82,4 +88,5 @@ public class ActivationCompleteResponseDto
     public int AccessTokenExpiresIn { get; set; }
     public int RefreshTokenExpiresIn { get; set; }
     public required UserDto User { get; set; }
+    public PrivacyPolicyStatusDto? PrivacyPolicy { get; set; }
 }

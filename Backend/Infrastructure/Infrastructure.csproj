@@ -26,7 +26,6 @@
     <ItemGroup>
       <Compile Remove="Migrations\20251014155851_InitialColumns.Designer.cs" />
       <Compile Remove="Migrations\20251014155851_InitialColumns.cs" />
-      <Compile Remove="Migrations\ApplicationDbContextModelSnapshot.cs" />
     </ItemGroup>
 
 </Project>

@@ -2,6 +2,7 @@ using Application.Auth.Providers;
 using Domain.Auth;
 using Domain.Common;
 using Microsoft.Extensions.Configuration;
+using Application.PrivacyPolicy;
 
 namespace Application.Auth;
 
@@ -15,6 +16,7 @@ public class AuthenticationService : IAuthenticationService
     private readonly IEmailService _emailService;
     private readonly IConfiguration _configuration;
     private readonly Dictionary<AuthProvider, IAuthenticationProvider> _authProviders;
+    private readonly IPrivacyPolicyService _privacyPolicyService;
 
     public AuthenticationService(
         IUserRepository userRepository,
@@ -24,7 +26,8 @@ public class AuthenticationService : IAuthenticationService
         ITokenService tokenService,
         IEmailService emailService,
         IConfiguration configuration,
-        IEnumerable<IAuthenticationProvider> authProviders)
+        IEnumerable<IAuthenticationProvider> authProviders,
+        IPrivacyPolicyService privacyPolicyService)
     {
         _userRepository = userRepository;
         _userCredentialRepository = userCredentialRepository;
@@ -34,6 +37,7 @@ public class AuthenticationService : IAuthenticationService
         _emailService = emailService;
         _configuration = configuration;
         _authProviders = authProviders.ToDictionary(p => p.ProviderType, p => p);
+        _privacyPolicyService = privacyPolicyService;
     }
 
     #region Authentication
@@ -141,12 +145,15 @@ public class AuthenticationService : IAuthenticationService
 
         var accessTokenExpiryMinutes = int.Parse(_configuration["Authentication:Jwt:ExpirationMinutes"] ?? "30");
 
+        var privacyPolicyStatus = await _privacyPolicyService.GetStatusAsync(user.Id.AsString());
+
         return new AuthResponseDto(
             accessToken,
             refreshTokenString,
             accessTokenExpiryMinutes * 60,
             refreshTokenExpiryDays * 24 * 60 * 60,
-            UserDto.FromDomain(user)
+            UserDto.FromDomain(user),
+            privacyPolicyStatus
         );
     }
 
@@ -326,7 +333,8 @@ public class AuthenticationService : IAuthenticationService
             RefreshToken = authResponse.RefreshToken,
             AccessTokenExpiresIn = authResponse.AccessTokenExpiresIn,
             RefreshTokenExpiresIn = authResponse.RefreshTokenExpiresIn,
-            User = authResponse.User
+            User = authResponse.User,
+            PrivacyPolicy = authResponse.PrivacyPolicy
         };
     }
 

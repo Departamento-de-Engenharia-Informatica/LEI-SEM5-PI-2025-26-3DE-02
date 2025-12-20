@@ -9,6 +9,7 @@ import { User, AuthResponse, TokenData } from '@/domain/auth/entities/User';
 
 const STORAGE_TOKEN_KEY = 'auth_tokens';
 const STORAGE_USER_KEY = 'auth_user';
+const STORAGE_POLICY_KEY = 'privacy_policy_status';
 
 // Token management utilities
 export const getTokenData = (): TokenData | null => {
@@ -28,6 +29,7 @@ export const saveTokenData = (tokenData: TokenData) => {
 export const clearAuthData = () => {
     localStorage.removeItem(STORAGE_TOKEN_KEY);
     localStorage.removeItem(STORAGE_USER_KEY);
+    localStorage.removeItem(STORAGE_POLICY_KEY);
 };
 
 export function useAuth() {
@@ -81,6 +83,11 @@ export function useAuth() {
 
             saveTokenData(tokenData);
             localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(authResponse.user));
+            if (authResponse.privacyPolicy) {
+                localStorage.setItem(STORAGE_POLICY_KEY, JSON.stringify(authResponse.privacyPolicy));
+            } else {
+                localStorage.removeItem(STORAGE_POLICY_KEY);
+            }
 
             setUser(authResponse.user);
             setIsAuthenticated(true);

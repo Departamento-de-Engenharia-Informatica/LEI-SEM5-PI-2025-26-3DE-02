@@ -21,7 +21,8 @@
     "staffMembers": "Staff Members",
     "resources": "Resources",
     "scheduling": "Scheduling",
-    "userManagement": "User Management"
+    "userManagement": "User Management",
+    "privacyPolicy": "Privacy Policy"
   },
   "dashboard": {
     "quickAccess": "Quick Access",

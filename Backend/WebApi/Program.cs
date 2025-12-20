@@ -25,6 +25,9 @@ using Infrastructure.Staff;
 using Infrastructure.StorageArea;
 using Infrastructure.Vessel;
 using Infrastructure.VesselVisit;
+using Application.PrivacyPolicy;
+using Domain.PrivacyPolicy;
+using Infrastructure.PrivacyPolicy;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 using WebApi.Middleware;
@@ -147,6 +150,9 @@ builder.Configuration.AddJsonFile("visualization.json", optional: true, reloadOn
     builder.Services.AddScoped<IAuthenticationProvider, GoogleAuthenticationProvider>();
     
     builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
+
+    builder.Services.AddScoped<IPrivacyPolicyRepository, PrivacyPolicyRepository>();
+    builder.Services.AddScoped<IPrivacyPolicyService, PrivacyPolicyService>();
     
     builder.Services.AddScoped<IVesselTypeRepository, VesselTypeRepository>();
     builder.Services.AddScoped<IVesselTypeService, VesselTypeService>();

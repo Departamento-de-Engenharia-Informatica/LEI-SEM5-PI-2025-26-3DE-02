@@ -5,12 +5,16 @@ export type Role =
     | "ShippingAgent"
     | "LogisticsOperator";
 
+import { PrivacyPolicyStatus } from "@/domain/privacy-policy/entities/PrivacyPolicy";
+
 export interface User {
   id: string;
   email: string;
   name: string;
   role: Role;
   isActive: boolean;
+  lastAcknowledgedPrivacyPolicyVersion?: number | null;
+  lastAcknowledgedPrivacyPolicyAt?: string | null;
 }
 
 export interface AuthResponse {
@@ -19,6 +23,7 @@ export interface AuthResponse {
   accessTokenExpiresIn: number; // seconds
   refreshTokenExpiresIn: number; // seconds
   user: User;
+  privacyPolicy?: PrivacyPolicyStatus | null;
 }
 
 export interface TokenData {

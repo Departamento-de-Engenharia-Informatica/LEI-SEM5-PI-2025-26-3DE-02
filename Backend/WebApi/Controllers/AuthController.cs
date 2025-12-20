@@ -147,7 +147,8 @@ public class AuthController : ControllerBase
                                 email = activationResponse.User?.Email,
                                 name = activationResponse.User?.Name,
                                 role = activationResponse.User?.Role
-                            }
+                            },
+                            privacyPolicy = activationResponse.PrivacyPolicy
                         });
                         
                         var encodedActivationTokenData = Uri.EscapeDataString(activationTokenData);
@@ -182,7 +183,8 @@ public class AuthController : ControllerBase
                     name = authResponse.User.Name,
                     role = authResponse.User.Role,
                     isActive = authResponse.User.IsActive
-                }
+                },
+                privacyPolicy = authResponse.PrivacyPolicy
             });
             
             var encodedTokenData = Uri.EscapeDataString(tokenData);

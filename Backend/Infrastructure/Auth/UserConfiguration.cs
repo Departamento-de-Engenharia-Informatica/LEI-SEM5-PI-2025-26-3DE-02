@@ -34,5 +34,8 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.UpdatedAt).IsRequired();
         builder.Property(u => u.LastLoginAt);
         builder.Property(u => u.IsActive).IsRequired();
+
+        builder.Property(u => u.LastAcknowledgedPrivacyPolicyVersion);
+        builder.Property(u => u.LastAcknowledgedPrivacyPolicyAt);
     }
 }

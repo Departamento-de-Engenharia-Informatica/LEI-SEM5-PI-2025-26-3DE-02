@@ -11,6 +11,8 @@ public class User : Entity<UserId>, IAggregateRoot
     public DateTime UpdatedAt { get; private set; }
     public DateTime? LastLoginAt { get; private set; }
     public bool IsActive { get; private set; }
+    public int? LastAcknowledgedPrivacyPolicyVersion { get; private set; }
+    public DateTime? LastAcknowledgedPrivacyPolicyAt { get; private set; }
 
     protected User() { }
 
@@ -64,6 +66,16 @@ public class User : Entity<UserId>, IAggregateRoot
     public void Reactivate()
     {
         IsActive = true;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    public void AcknowledgePrivacyPolicy(int version)
+    {
+        if (version <= 0)
+            throw new ArgumentException("Version must be positive", nameof(version));
+
+        LastAcknowledgedPrivacyPolicyVersion = version;
+        LastAcknowledgedPrivacyPolicyAt = DateTime.UtcNow;
         UpdatedAt = DateTime.UtcNow;
     }
 }

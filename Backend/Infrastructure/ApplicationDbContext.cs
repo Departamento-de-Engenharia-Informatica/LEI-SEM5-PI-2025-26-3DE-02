@@ -2,6 +2,8 @@ using Domain.Staff;
 using Domain.Vessel;
 using Domain.Resource;
 using Domain.Auth;
+using Domain.PrivacyPolicy;
+using PrivacyPolicyEntity = Domain.PrivacyPolicy.PrivacyPolicy;
 using Microsoft.EntityFrameworkCore;
 using DockEntity = Domain.Dock.Dock;
 using Domain.ShippingAgent;
@@ -36,6 +38,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<RefreshToken> RefreshTokens { get; set; } = null!;
     public DbSet<ActivationToken> ActivationTokens { get; set; } = null!;
     public DbSet<UserCredential> UserCredentials { get; set; } = null!;
+    public DbSet<PrivacyPolicyEntity> PrivacyPolicies { get; set; } = null!;
 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -57,6 +60,8 @@ public class ApplicationDbContext : DbContext
 
         // StaffMember mapping moved to configuration class
         modelBuilder.ApplyConfiguration(new Infrastructure.Staff.StaffMemberConfiguration());
+
+        modelBuilder.ApplyConfiguration(new Infrastructure.PrivacyPolicy.PrivacyPolicyConfiguration());
         
     // StorageArea mapping
     modelBuilder.ApplyConfiguration(new Infrastructure.StorageArea.StorageAreaConfiguration());

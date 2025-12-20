@@ -14,6 +14,7 @@ import {
   Warehouse,
   Calendar,
   CalendarClock,
+  FileText,
 } from 'lucide-react';
 import { Role } from '@/domain/auth/entities/User';
 
@@ -101,6 +102,12 @@ const menu: MenuItem[] = [
     to: '/admin/users',
     labelKey: 'menu.userManagement',
     icon: <ShieldCheck className="w-5 h-5" />,
+    roles: ['Administrator'],
+  },
+  {
+    to: '/admin/privacy-policy',
+    labelKey: 'menu.privacyPolicy',
+    icon: <FileText className="w-5 h-5" />,
     roles: ['Administrator'],
   },
   {

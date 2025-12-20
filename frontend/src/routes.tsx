@@ -16,6 +16,7 @@ import StaffMembersPage from '@/modules/staff-member';
 import ResourcesPage from '@/modules/resource';
 import StorageAreasPage from '@/modules/storage-area';
 import SchedulingPage from '@/modules/scheduling';
+import { PrivacyPolicyPage, PrivacyPolicyAdminPage } from '@/modules/privacy-policy';
 
 const AppRoutes: React.FC = () => {
   return (
@@ -23,6 +24,7 @@ const AppRoutes: React.FC = () => {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/auth/callback" element={<GoogleCallbackPage />} />
       <Route path="/activate" element={<ActivationPage />} />
+      <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
 
       {/* Dashboard: any authenticated role */}
       <Route
@@ -142,6 +144,15 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute allowedRoles={['Administrator']}>
             <UserManagementPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/admin/privacy-policy"
+        element={
+          <ProtectedRoute allowedRoles={['Administrator']}>
+            <PrivacyPolicyAdminPage />
           </ProtectedRoute>
         }
       />
