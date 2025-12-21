@@ -7,7 +7,6 @@ using Microsoft.Extensions.Logging;
 using Moq;
 using WebApi.Configuration;
 using WebApi.Controllers;
-using Xunit;
 using System.Security.Claims;
 
 namespace WebApi.Tests.Auth;
@@ -16,7 +15,7 @@ namespace WebApi.Tests.Auth;
 [Trait("SUT", "Classe")]
 public class AuthControllerTests
 {
-    private readonly Mock<Application.Auth.IAuthenticationService> _authServiceMock;
+    private readonly Mock<IAuthenticationService> _authServiceMock;
     private readonly Mock<ITokenService> _tokenServiceMock;
     private readonly Mock<ILogger<AuthController>> _loggerMock;
     private readonly AppUrlSettings _appUrlSettings;
@@ -25,7 +24,7 @@ public class AuthControllerTests
 
     public AuthControllerTests()
     {
-        _authServiceMock = new Mock<Application.Auth.IAuthenticationService>();
+        _authServiceMock = new Mock<IAuthenticationService>();
         _tokenServiceMock = new Mock<ITokenService>();
         _loggerMock = new Mock<ILogger<AuthController>>();
         
@@ -137,8 +136,11 @@ public class AuthControllerTests
                 Role: "Administrator",
                 CreatedAt: DateTime.UtcNow,
                 LastLoginAt: DateTime.UtcNow,
-                IsActive: true
-            )
+                IsActive: true,
+                LastAcknowledgedPrivacyPolicyVersion: null,
+                LastAcknowledgedPrivacyPolicyAt: null
+            ),
+            PrivacyPolicy: null
         );
 
         _authServiceMock
@@ -324,7 +326,9 @@ public class AuthControllerTests
                 Role: "Administrator",
                 CreatedAt: DateTime.UtcNow,
                 LastLoginAt: null,
-                IsActive: true
+                IsActive: true,
+                LastAcknowledgedPrivacyPolicyVersion: null,
+                LastAcknowledgedPrivacyPolicyAt: null
             )
         };
 
@@ -358,7 +362,9 @@ public class AuthControllerTests
             Role: "Administrator",
             CreatedAt: DateTime.UtcNow,
             LastLoginAt: DateTime.UtcNow,
-            IsActive: true
+            IsActive: true,
+            LastAcknowledgedPrivacyPolicyVersion: null,
+            LastAcknowledgedPrivacyPolicyAt: null
         );
 
         // Set up controller context with user claims
@@ -446,7 +452,9 @@ public class AuthControllerTests
             Role: "Administrator",
             CreatedAt: DateTime.UtcNow,
             LastLoginAt: null,
-            IsActive: false
+            IsActive: false,
+            LastAcknowledgedPrivacyPolicyVersion: null,
+            LastAcknowledgedPrivacyPolicyAt: null
         );
 
         var claims = new List<Claim>
@@ -486,7 +494,9 @@ public class AuthControllerTests
             Role: "NoPermission",
             CreatedAt: DateTime.UtcNow,
             LastLoginAt: null,
-            IsActive: true
+            IsActive: true,
+            LastAcknowledgedPrivacyPolicyVersion: null,
+            LastAcknowledgedPrivacyPolicyAt: null
         );
 
         var claims = new List<Claim>

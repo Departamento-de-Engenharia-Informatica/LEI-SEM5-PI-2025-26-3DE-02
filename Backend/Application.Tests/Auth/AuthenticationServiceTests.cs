@@ -1,5 +1,6 @@
 ﻿using Application.Auth;
 using Application.Auth.Providers;
+using Application.PrivacyPolicy;
 using Domain.Auth;
 using Infrastructure;
 using Infrastructure.Auth;
@@ -21,6 +22,7 @@ public class AuthenticationServiceTests : IAsyncLifetime
     private IConfiguration _configuration = null!;
     private AuthenticationService _authService = null!;
     private IAuthenticationProvider _mockGoogleProvider = null!;
+    private IPrivacyPolicyService _privacyPolicyService = null!;
 
     public async Task InitializeAsync()
     {
@@ -55,6 +57,7 @@ public class AuthenticationServiceTests : IAsyncLifetime
         _tokenService = new TokenService(_configuration);
         _emailService = new MockEmailService();
         _mockGoogleProvider = new MockGoogleAuthProvider();
+        _privacyPolicyService = new MockPrivacyPolicyService();
 
         _authService = new AuthenticationService(
             _userRepository,
@@ -64,7 +67,8 @@ public class AuthenticationServiceTests : IAsyncLifetime
             _tokenService,
             _emailService,
             _configuration,
-            new List<IAuthenticationProvider> { _mockGoogleProvider }
+            new List<IAuthenticationProvider> { _mockGoogleProvider },
+            _privacyPolicyService
         );
     }
 
@@ -289,6 +293,39 @@ public class AuthenticationServiceTests : IAsyncLifetime
                 Email = request.Email,
                 Name = request.Name
             });
+        }
+    }
+
+    /// <summary>
+    /// Mock implementation of IPrivacyPolicyService for testing
+    /// </summary>
+    private class MockPrivacyPolicyService : IPrivacyPolicyService
+    {
+        public Task<PrivacyPolicyDto?> GetCurrentAsync()
+        {
+            // Return null indicating no privacy policy exists
+            return Task.FromResult<PrivacyPolicyDto?>(null);
+        }
+
+        public Task<List<PrivacyPolicyHistoryItemDto>> GetHistoryAsync()
+        {
+            return Task.FromResult(new List<PrivacyPolicyHistoryItemDto>());
+        }
+
+        public Task<PrivacyPolicyDto> PublishAsync(PublishPrivacyPolicyRequestDto request)
+        {
+            throw new NotImplementedException();
+        }
+
+        public Task<PrivacyPolicyStatusDto> GetStatusAsync(string userId)
+        {
+            // Return empty status for testing
+            return Task.FromResult(PrivacyPolicyStatusDto.Empty());
+        }
+
+        public Task AcknowledgeAsync(string userId, int version)
+        {
+            return Task.CompletedTask;
         }
     }
 
