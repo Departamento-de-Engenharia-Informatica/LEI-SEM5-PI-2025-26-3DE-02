@@ -17,6 +17,10 @@ export const storageAreaValidationSchema = z.object({
   servesAllDocks: z.boolean(),
   associatedDocks: z.array(z.number()).default([]),
   distanceToDock: z.record(z.string(), z.number()).default({}),
+  x: z.number().optional().default(0),
+  y: z.number().optional().default(0),
+  z: z.number().optional().default(0),
+  rotation: z.number().optional().default(0),
 }).refine(
   (data) => data.currentOccupancyTEU <= data.maxCapacityTEU,
   {
@@ -41,5 +45,9 @@ export const storageAreaDefaultValues: StorageAreaValidationData = {
   servesAllDocks: true,
   associatedDocks: [],
   distanceToDock: {},
+  x: 0,
+  y: 0,
+  z: 0,
+  rotation: 0,
 };
 

@@ -1,11 +1,14 @@
 /**
  * Componente WarehouseModel - Modelo 3D de um armazém
  * Sprint B - User Story 3.3.1
+ * 
+ * Supports GLTF model loading with procedural fallback
  */
 
 import * as THREE from 'three'
 import { Model3DProps } from '@/types/port3d'
 import { createTextSprite } from './utils/textSprite'
+import { modelLoader } from './loaders/ModelLoader'
 import BrickColorMap from './warehouse_wall/Bricks101_1K-JPG_Color.jpg'
 import BrickNormalMap from './warehouse_wall/Bricks101_1K-JPG_NormalGL.jpg'
 
@@ -66,9 +69,13 @@ const createWarehouseModel = ({
   currentLoad = 500,
   unitLabel = 't',
   category = 'warehouse',
+  rotation,
 }: WarehouseModelProps): WarehouseModelInstance => {
   const group = new THREE.Group()
   group.position.set(position[0], position[1], position[2])
+  if (rotation != null) {
+    group.rotation.y = rotation
+  }
 
   const loadPercentage = Math.min((currentLoad / capacity) * 100, 100)
   const loadColor = new THREE.Color(getLoadColor(loadPercentage))
@@ -333,6 +340,63 @@ const createWarehouseModel = ({
     object: group,
     onHover: setHover,
   }
+}
+
+/**
+ * Async version that tries to load GLTF model first, falls back to procedural
+ */
+export const createWarehouseModelAsync = async (props: WarehouseModelProps): Promise<WarehouseModelInstance> => {
+  const modelType = props.category === 'yard' ? 'yard' : 'warehouse'
+
+  try {
+    const loadedModel = await modelLoader.loadModel(modelType)
+
+    if (loadedModel) {
+      const group = new THREE.Group()
+      const warehouseMesh = loadedModel.scene.clone()
+
+      // Apply position
+      group.position.set(props.position[0], props.position[1], props.position[2])
+      if (props.rotation != null) {
+        group.rotation.y = props.rotation
+      }
+
+      // Scale to match dimensions
+      const targetWidth = props.dimensions[0]
+      const targetDepth = props.dimensions[2]
+      warehouseMesh.scale.set(targetWidth / 10, 1, targetDepth / 10)
+
+      group.add(warehouseMesh)
+
+      // Add label
+      if (props.label) {
+        const labelSprite = createTextSprite(props.label, { fontSize: 48, scale: 0.01 })
+        labelSprite.position.set(0, props.dimensions[1] + 2, 0)
+        group.add(labelSprite)
+      }
+
+      console.log(`[WarehouseModel] Using GLTF model for ${modelType}`)
+
+      return {
+        object: group,
+        onHover: (hovered: boolean) => {
+          warehouseMesh.traverse((child: THREE.Object3D) => {
+            if ((child as THREE.Mesh).material) {
+              const mat = (child as THREE.Mesh).material as THREE.MeshStandardMaterial
+              if (mat.emissive) {
+                mat.emissive.set(hovered ? '#111' : '#000')
+              }
+            }
+          })
+        }
+      }
+    }
+  } catch (error) {
+    console.warn(`[WarehouseModel] GLTF load failed for ${modelType}, using procedural fallback:`, error)
+  }
+
+  // Fallback to procedural model
+  return createWarehouseModel(props)
 }
 
 export default createWarehouseModel

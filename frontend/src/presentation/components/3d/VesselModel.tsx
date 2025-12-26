@@ -1,11 +1,14 @@
 /**
  * Componente VesselModel - Modelo 3D de um navio
  * Sprint B - User Story 3.3.1
+ * 
+ * Supports GLTF model loading with procedural fallback
  */
 
 import * as THREE from 'three'
 import { Model3DProps } from '@/types/port3d'
 import { createTextSprite } from './utils/textSprite'
+import { modelLoader, ModelType } from './loaders/ModelLoader'
 import { Material3DConfig } from '@/types/visualization'
 import RedColorMap from './red_paint_directory/PaintedMetal004_1K-JPG_Color.jpg'
 import RedNormalMap from './red_paint_directory/PaintedMetal004_1K-JPG_NormalGL.jpg'
@@ -86,10 +89,14 @@ const createVesselModel = ({
   label,
   type = 'cargo',
   isDockedAt,
+  rotation,
   elementMaterial
 }: VesselModelProps): VesselModelInstance => {
   const group = new THREE.Group()
   group.position.set(position[0], position[1], position[2])
+  if (rotation != null) {
+    group.rotation.y = rotation
+  }
 
   const hullColor = new THREE.Color(VESSEL_COLORS[type] ?? color ?? '#4169E1')
   const hoverColor = new THREE.Color('#FFFF00')
@@ -334,6 +341,77 @@ const createVesselModel = ({
     onHover,
     update,
   }
+}
+
+/**
+ * Async version that tries to load GLTF model first, falls back to procedural
+ */
+export const createVesselModelAsync = async (props: VesselModelProps): Promise<VesselModelInstance> => {
+  // Map vessel type to model type
+  const typeMap: Record<string, ModelType> = {
+    'cargo': 'vessel-cargo',
+    'container': 'vessel-container',
+    'tanker': 'vessel-tanker',
+    'passenger': 'vessel-passenger',
+  }
+
+  const modelType = typeMap[props.type || 'cargo'] || 'vessel-cargo'
+
+  try {
+    const loadedModel = await modelLoader.loadModel(modelType)
+
+    if (loadedModel) {
+      const group = new THREE.Group()
+      const vesselMesh = loadedModel.scene.clone()
+
+      // Apply position and rotation
+      group.position.set(props.position[0], props.position[1], props.position[2])
+      if (props.rotation != null) {
+        group.rotation.y = props.rotation
+      }
+
+      // Scale to match dimensions
+      const targetLength = props.dimensions[0]
+      vesselMesh.scale.setScalar(targetLength / 50) // Assuming model is ~50 units long
+
+      group.add(vesselMesh)
+
+      // Add label
+      if (props.label) {
+        const labelSprite = createTextSprite(props.label, { fontSize: 64, scale: 0.012 })
+        labelSprite.position.set(0, props.dimensions[1] + 5, 0)
+        group.add(labelSprite)
+      }
+
+      console.log(`[VesselModel] Using GLTF model for ${modelType}`)
+
+      const dummyTime = { current: 0 }
+
+      return {
+        object: group,
+        onHover: (hovered: boolean) => {
+          vesselMesh.traverse((child: THREE.Object3D) => {
+            if ((child as THREE.Mesh).material) {
+              const mat = (child as THREE.Mesh).material as THREE.MeshStandardMaterial
+              if (mat.emissive) {
+                mat.emissive.set(hovered ? '#222' : '#000')
+              }
+            }
+          })
+        },
+        update: (dt: number) => {
+          // Gentle bobbing animation for GLTF model
+          dummyTime.current += dt
+          group.position.y = props.position[1] + Math.sin(dummyTime.current) * 0.2
+        }
+      }
+    }
+  } catch (error) {
+    console.warn(`[VesselModel] GLTF load failed for ${modelType}, using procedural fallback:`, error)
+  }
+
+  // Fallback to procedural model
+  return createVesselModel(props)
 }
 
 export default createVesselModel

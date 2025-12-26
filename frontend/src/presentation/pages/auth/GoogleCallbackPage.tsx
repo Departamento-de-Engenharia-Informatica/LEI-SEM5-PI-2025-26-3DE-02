@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { useAuth } from '@/presentation/hooks/auth/useAuth'
+import { useAuth } from '@/contexts/AuthContext'
 import { LoadingSpinner } from '@/presentation/components/ui/loading-spinner'
 import { AuthResponse } from '@/domain/auth/entities/User'
 
@@ -26,14 +26,14 @@ const GoogleCallbackPage: React.FC = () => {
 
         // Get the data parameter from the URL
         const dataParam = searchParams.get('data')
-        
+
         console.log('GoogleCallback: Data parameter exists:', !!dataParam)
 
         if (dataParam) {
           try {
             const decodedData = decodeURIComponent(dataParam)
             const authResponse: AuthResponse = JSON.parse(decodedData)
-            
+
             console.log('GoogleCallback: Parsed auth response:', {
               hasAccessToken: !!authResponse.accessToken,
               hasRefreshToken: !!authResponse.refreshToken,

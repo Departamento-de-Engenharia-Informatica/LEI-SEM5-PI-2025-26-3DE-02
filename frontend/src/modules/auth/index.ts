@@ -32,7 +32,8 @@ export { AuthApiRepository } from '@/infrastructure/auth/api/AuthApiRepository';
 export { authContainer } from '@/infrastructure/auth/di/authContainer';
 
 // Presentation Layer - Hooks
-export { useAuth, getTokenData, saveTokenData, clearAuthData } from '@/presentation/hooks/auth/useAuth';
+export { useAuth } from '@/contexts/AuthContext';
+export { getTokenData, saveTokenData, clearAuthData } from '@/presentation/hooks/auth/useAuth';
 
 // Presentation Layer - Pages
 export { default as LoginPage } from '@/presentation/pages/auth/LoginPage';

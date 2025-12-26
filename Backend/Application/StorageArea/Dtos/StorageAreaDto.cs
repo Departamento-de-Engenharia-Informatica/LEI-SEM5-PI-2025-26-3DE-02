@@ -12,4 +12,8 @@ public class StorageAreaDto
     public bool ServesAllDocks { get; set; }
     public List<int> AssociatedDocks { get; set; } = new();
     public Dictionary<int, double> DistanceToDock { get; set; } = new();
+    public double X { get; set; }
+    public double Y { get; set; }
+    public double Z { get; set; }
+    public double Rotation { get; set; }
 }

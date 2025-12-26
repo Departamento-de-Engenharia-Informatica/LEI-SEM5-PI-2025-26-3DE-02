@@ -77,6 +77,7 @@ public class ApplicationDbContext : DbContext
                 location.Property(l => l.X).IsRequired();
                 location.Property(l => l.Y).IsRequired();
                 location.Property(l => l.Z).IsRequired();
+                location.Property(l => l.Rotation).HasDefaultValue(0);
             });
             entity.Property(d => d.Length).IsRequired();
             entity.Property(d => d.Depth).IsRequired();
@@ -94,6 +95,10 @@ public class ApplicationDbContext : DbContext
             entity.Property(sa => sa.MaxCapacityTEU).IsRequired();
             entity.Property(sa => sa.CurrentOccupancyTEU).IsRequired();
             entity.Property(sa => sa.ServesAllDocks).IsRequired();
+            entity.Property(sa => sa.X).HasDefaultValue(0);
+            entity.Property(sa => sa.Y).HasDefaultValue(0);
+            entity.Property(sa => sa.Z).HasDefaultValue(0);
+            entity.Property(sa => sa.Rotation).HasDefaultValue(0);
             
             // Store AssociatedDocks as JSON
             entity.Property(sa => sa.AssociatedDocks)

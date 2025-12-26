@@ -70,7 +70,11 @@ public class StorageAreaService(IStorageAreaRepository repository, IUnitOfWork u
             dto.CurrentOccupancyTEU,
             dto.ServesAllDocks,
             dto.AssociatedDocks,
-            dto.DistanceToDock
+            dto.DistanceToDock,
+            dto.X,
+            dto.Y,
+            dto.Z,
+            dto.Rotation
         );
 
         await repository.AddAsync(storageArea);
@@ -119,7 +123,11 @@ public class StorageAreaService(IStorageAreaRepository repository, IUnitOfWork u
             dto.CurrentOccupancyTEU,
             dto.ServesAllDocks,
             dto.AssociatedDocks,
-            dto.DistanceToDock
+            dto.DistanceToDock,
+            dto.X,
+            dto.Y,
+            dto.Z,
+            dto.Rotation
         );
 
         await unitOfWork.CommitAsync();

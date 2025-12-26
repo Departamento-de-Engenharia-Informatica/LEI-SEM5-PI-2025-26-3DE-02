@@ -1,11 +1,14 @@
 ﻿/**
  * Componente DockModel - Modelo 3D de uma doca (cais)
  * Sprint B - User Story 3.3.1
+ * 
+ * Supports GLTF model loading with procedural fallback
  */
 
 import * as THREE from 'three'
 import { Model3DProps } from '@/types/port3d'
 import { createTextSprite } from './utils/textSprite'
+import { modelLoader } from './loaders/ModelLoader'
 import DockColorMap from './docks/Planks023C_1K-JPG_Color.jpg'
 import DockNormalMap from './docks/Planks023C_1K-JPG_NormalGL.jpg'
 
@@ -271,5 +274,73 @@ const createDockModel = ({
   }
 }
 
-export default createDockModel
+/**
+ * Async version that tries to load GLTF model first, falls back to procedural
+ */
+export const createDockModelAsync = async (props: DockModelProps): Promise<DockModelInstance> => {
+  try {
+    const loadedModel = await modelLoader.loadModel('dock')
 
+    if (loadedModel) {
+      const group = new THREE.Group()
+      const dockMesh = loadedModel.scene.clone()
+
+      // Apply position and rotation
+      group.position.set(props.position[0], props.position[1] * SIZE_MULTIPLIER, props.position[2])
+      if (props.rotation != null) {
+        group.rotation.y = props.rotation
+      }
+
+      // Scale to match dimensions
+      const targetWidth = props.dimensions[0] * 2 * SIZE_MULTIPLIER
+      const targetDepth = props.dimensions[2] * 2 * SIZE_MULTIPLIER
+      dockMesh.scale.set(targetWidth / 10, SIZE_MULTIPLIER, targetDepth / 10) // Assuming model is ~10 units
+
+      group.add(dockMesh)
+
+      // Add label
+      if (props.label) {
+        const labelSprite = createTextSprite(props.label, { fontSize: 64, scale: 0.012 })
+        labelSprite.position.set(0, props.dimensions[1] * 2 + 2, 0)
+        group.add(labelSprite)
+      }
+
+      // Add status indicator for GLTF model
+      const statusColor = STATUS_COLORS[props.status ?? 'available']
+      const statusMaterial = new THREE.MeshStandardMaterial({
+        color: statusColor,
+        emissive: statusColor,
+        emissiveIntensity: 0.5,
+      })
+      const statusBar = new THREE.Mesh(
+        new THREE.BoxGeometry(targetWidth * 0.9, 0.1, targetDepth * 0.2),
+        statusMaterial
+      )
+      statusBar.position.set(0, props.dimensions[1] + 0.5, 0)
+      group.add(statusBar)
+
+      console.log('[DockModel] Using GLTF model')
+
+      return {
+        object: group,
+        onHover: (hovered: boolean) => {
+          dockMesh.traverse((child) => {
+            if ((child as THREE.Mesh).material) {
+              const mat = (child as THREE.Mesh).material as THREE.MeshStandardMaterial
+              if (mat.emissive) {
+                mat.emissive.set(hovered ? '#222222' : '#000000')
+              }
+            }
+          })
+        }
+      }
+    }
+  } catch (error) {
+    console.warn('[DockModel] GLTF load failed, using procedural fallback:', error)
+  }
+
+  // Fallback to procedural model
+  return createDockModel(props)
+}
+
+export default createDockModel

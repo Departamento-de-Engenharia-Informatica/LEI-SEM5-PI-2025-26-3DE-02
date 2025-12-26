@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useAuth } from '@/presentation/hooks/auth/useAuth';
+import { useAuth } from '@/contexts/AuthContext';
 import { LoadingSpinner } from '@/presentation/components/ui/loading-spinner';
 import api from '@/infrastructure/api';
 import { getApiBaseUrl } from '@/config/environment';

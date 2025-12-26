@@ -40,7 +40,9 @@
     "overview": {
       "title": "Visão Geral do Porto",
       "docks": "Docas",
+      "dock": "Doca",
       "storageAreas": "Áreas de Armazenamento",
+      "storageArea": "Área de Armazenamento",
       "resources": "Recursos",
       "activeVessels": "Embarcações Ativas"
     },
@@ -65,6 +67,20 @@
         "Pending": "Pendente",
         "Rejected": "Rejeitada"
       }
+    },
+    "dock": {
+      "status": "Estado: {{status}}",
+      "stsCranes": "Gruas STS",
+      "count": "{{count}} Grua STS",
+      "count_other": "{{count}} Gruas STS"
+    },
+    "storageArea": {
+      "occupancy": "Ocupação: {{load}}/{{capacity}} {{unit}}"
+    },
+    "stsCrane": {
+      "title": "Grua STS {{index}}",
+      "subtitle": "Grua Ship-to-Shore",
+      "details": "Grua Ship-to-Shore Operacional"
     },
     "loading": "A carregar vista 3D do porto..."
   },
@@ -306,7 +322,11 @@
         "currentOccupancy": "Ocupação Atual (TEU)",
         "servesAllDocks": "Serve Todas as Docas",
         "associatedDocksDistances": "Docas Associadas e Distâncias",
-        "distance": "Distância (m)"
+        "distance": "Distância (m)",
+        "3dPlacement": "Posicionamento 3D"
+      },
+      "buttons": {
+        "placeIn3D": "Posicionar na Vista 3D"
       },
       "typeOptions": {
         "yard": "Pátio",
@@ -316,7 +336,9 @@
         "location": "Insira a localização da área de armazenamento"
       },
       "descriptions": {
-        "servesAllDocks": "Se ativado, esta área de armazenamento pode servir todas as docas do porto"
+        "servesAllDocks": "Se ativado, esta área de armazenamento pode servir todas as docas do porto",
+        "placedAt": "Posicionado em",
+        "notPlaced": "Ainda não posicionado na vista 3D"
       },
       "loadingDocks": "A carregar docas...",
       "allDocksSelected": "Todas as docas selecionadas",
@@ -508,6 +530,7 @@
       "x": "Coordenada X",
       "y": "Coordenada Y",
       "z": "Coordenada Z",
+      "rotation": "Rotação (rad)",
       "length": "Comprimento (m)",
       "depth": "Profundidade (m)",
       "maxDraft": "Calado Máximo (m)",
@@ -528,7 +551,42 @@
       "select": "Selecionar tipos de embarcações",
       "searchPlaceholder": "Pesquisar tipos de embarcações...",
       "noFound": "Nenhum tipo de embarcação encontrado."
+    },
+    "placement": {
+      "title": "Posição 3D",
+      "hint": "Clique para posicionar a doca na vista 3D",
+      "positionSet": "Posição definida: X={{x}}m, Y={{y}}m, Z={{z}}m, R={{r}}°",
+      "place": "Posicionar na Vista 3D",
+      "edit": "Editar Posição",
+      "manualEntry": "Entrada manual de coordenadas"
     }
+  },
+  "placement": {
+    "title": "Posicionar {{type}} na Vista 3D",
+    "types": {
+      "dock": "Doca",
+      "warehouse": "Armazém",
+      "yard": "Pátio de Contentores"
+    },
+    "hint": {
+      "dock": "Clique nas áreas verdes das bordas para posicionar a doca",
+      "storage": "Clique dentro da plataforma para posicionar (evitando estradas)"
+    },
+    "controls": {
+      "title": "Controlos",
+      "rotate": "Clique direito + arrastar para rodar a vista",
+      "zoom": "Scroll para zoom",
+      "place": "Clique para posicionar o objeto",
+      "delete": "Delete/Backspace para remover",
+      "rotateKey": "R para alternar o modo de rotação"
+    },
+    "position": "Posição",
+    "rotation": "Rotação",
+    "legend": "Legenda",
+    "legend.dockZone": "Zona de posicionamento de docas",
+    "legend.platform": "Plataforma do porto",
+    "legend.roads": "Estradas (zona sem construção)",
+    "restart": "Reiniciar Posicionamento",
+    "confirm": "Confirmar Posição"
   }
 }
-

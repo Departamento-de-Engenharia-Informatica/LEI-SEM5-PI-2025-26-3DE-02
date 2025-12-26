@@ -23,6 +23,8 @@ public class CreateDockDto
     public double Y { get; set; }
 
     public double Z { get; set; }
+    
+    public double Rotation { get; set; }
 
     public List<int> AllowedVesselTypeIds { get; set; } = new();
 }

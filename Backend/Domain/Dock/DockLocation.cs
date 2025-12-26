@@ -13,4 +13,5 @@ public record DockLocation(
     [Required(ErrorMessage = "Y coordinate is required")]
     double Y,
     [Required(ErrorMessage = "Z coordinate is required")]
-    double Z);
+    double Z,
+    double Rotation = 0);

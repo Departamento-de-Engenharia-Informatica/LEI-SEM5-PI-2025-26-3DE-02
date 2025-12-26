@@ -37,7 +37,7 @@ public class DockService(IDocksRepository docksRepository, IVesselTypeRepository
 
     public async Task<DockDto?> RegisterDock(CreateDockDto newDock)
     {
-        var location = new DockLocation(newDock.Terminal, newDock.Berth, newDock.X, newDock.Y, newDock.Z);
+        var location = new DockLocation(newDock.Terminal, newDock.Berth, newDock.X, newDock.Y, newDock.Z, newDock.Rotation);
         var exists = await docksRepository.DockExists(newDock.Name, location);
         if (exists) throw new ConflictHttpException("Dock with the same name or location already exists");
 
@@ -74,7 +74,7 @@ public class DockService(IDocksRepository docksRepository, IVesselTypeRepository
         var dock = await docksRepository.GetDockById(id);
         if (dock is null) throw new NotFoundHttpException("Dock not found");
         
-        var location = new DockLocation(dto.Terminal, dto.Berth, dto.X, dto.Y, dto.Z);
+        var location = new DockLocation(dto.Terminal, dto.Berth, dto.X, dto.Y, dto.Z, dto.Rotation);
         var exists = await docksRepository.DockExists(id, dto.Name, location);
         if (exists) throw new ConflictHttpException("Dock with the same name or location already exists");
 
@@ -125,6 +125,7 @@ public class DockService(IDocksRepository docksRepository, IVesselTypeRepository
             dock.Location.X,
             dock.Location.Y,
             dock.Location.Z,
+            dock.Location.Rotation,
             dock.AllowedVesselTypes.Select(vt => vt.Id.AsInt()).ToList());
     }
 }

@@ -14,6 +14,7 @@ export interface Dock {
   color: string
   status: 'available' | 'occupied' | 'maintenance'
   rotation?: number // optional Y rotation in radians
+  numberOfSTSCranes?: number
 }
 
 /**
@@ -28,6 +29,7 @@ export interface Warehouse {
   capacity: number
   currentLoad: number
   category?: 'warehouse' | 'yard'
+  rotation?: number
 }
 
 /**

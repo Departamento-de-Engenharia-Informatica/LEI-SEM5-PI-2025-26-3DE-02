@@ -3,6 +3,7 @@ using Domain.Auth;
 using Domain.Common;
 using Microsoft.Extensions.Configuration;
 using Application.PrivacyPolicy;
+using Microsoft.Extensions.Logging;
 
 namespace Application.Auth;
 
@@ -17,6 +18,7 @@ public class AuthenticationService : IAuthenticationService
     private readonly IConfiguration _configuration;
     private readonly Dictionary<AuthProvider, IAuthenticationProvider> _authProviders;
     private readonly IPrivacyPolicyService _privacyPolicyService;
+    private readonly ILogger<AuthenticationService> _logger;
 
     public AuthenticationService(
         IUserRepository userRepository,
@@ -27,7 +29,8 @@ public class AuthenticationService : IAuthenticationService
         IEmailService emailService,
         IConfiguration configuration,
         IEnumerable<IAuthenticationProvider> authProviders,
-        IPrivacyPolicyService privacyPolicyService)
+        IPrivacyPolicyService privacyPolicyService,
+        ILogger<AuthenticationService> logger)
     {
         _userRepository = userRepository;
         _userCredentialRepository = userCredentialRepository;
@@ -38,6 +41,7 @@ public class AuthenticationService : IAuthenticationService
         _configuration = configuration;
         _authProviders = authProviders.ToDictionary(p => p.ProviderType, p => p);
         _privacyPolicyService = privacyPolicyService;
+        _logger = logger;
     }
 
     #region Authentication
@@ -60,42 +64,83 @@ public class AuthenticationService : IAuthenticationService
         var credential = await _userCredentialRepository.GetByProviderAndExternalIdAsync(provider, externalId);
         User user;
 
-        if (credential == null)
+        try
         {
-            var existingUser = await _userRepository.GetByEmailAsync(email);
-            
-            if (existingUser != null)
+            if (credential == null)
             {
-                credential = new UserCredential(UserCredentialId.Create(), existingUser.Id, provider, externalId);
-                await _userCredentialRepository.AddAsync(credential);
-
-                if (!existingUser.IsActive)
-                {
-                    existingUser.Reactivate();
-                    await _userRepository.UpdateAsync(existingUser);
-                }
+                var existingUser = await _userRepository.GetByEmailAsync(email);
                 
-                user = existingUser;
+                if (existingUser != null)
+                {
+                    credential = new UserCredential(UserCredentialId.Create(), existingUser.Id, provider, externalId);
+                    await _userCredentialRepository.AddAsync(credential);
+
+                    if (!existingUser.IsActive)
+                    {
+                        existingUser.Reactivate();
+                        await _userRepository.UpdateAsync(existingUser);
+                    }
+                    
+                    user = existingUser;
+                }
+                else
+                {
+                    user = new User(new UserId(Guid.NewGuid()), email, name, Role.NoPermission);
+                    user = await _userRepository.AddAsync(user);
+                    
+                    credential = new UserCredential(UserCredentialId.Create(), user.Id, provider, externalId);
+                    await _userCredentialRepository.AddAsync(credential);
+                }
             }
             else
             {
-                user = new User(new UserId(Guid.NewGuid()), email, name, Role.NoPermission);
-                user = await _userRepository.AddAsync(user);
+                _logger.LogInformation("Found credential: {CredentialId} for user: {UserId}", credential.Id.AsGuid(), credential.UserId.AsGuid());
+                user = await _userRepository.GetByIdAsync(credential.UserId);
                 
-                credential = new UserCredential(UserCredentialId.Create(), user.Id, provider, externalId);
-                await _userCredentialRepository.AddAsync(credential);
+                if (user == null)
+                {
+                    _logger.LogWarning("Credential exists but user {UserId} not found. Searching by email as fallback.", credential.UserId.AsGuid());
+                    var existingUser = await _userRepository.GetByEmailAsync(email);
+                    
+                    if (existingUser != null)
+                    {
+                        _logger.LogInformation("Found user by email: {Email}. Repairing credential link.", email);
+                        credential.UpdateUserId(existingUser.Id);
+                        await _userCredentialRepository.UpdateAsync(credential);
+                        user = existingUser;
+                    }
+                    else
+                    {
+                        _logger.LogWarning("User not found by email. Treating as new user and cleaning up orphaned credential.");
+                        await _userCredentialRepository.DeleteAsync(credential.Id);
+                        
+                        user = new User(new UserId(Guid.NewGuid()), email, name, Role.NoPermission);
+                        user = await _userRepository.AddAsync(user);
+                        
+                        credential = new UserCredential(UserCredentialId.Create(), user.Id, provider, externalId);
+                        await _userCredentialRepository.AddAsync(credential);
+                    }
+                }
+                else
+                {
+                    _logger.LogInformation("Successfully retrieved user: {Email}", user.Email);
+                }
             }
+
+            user.RecordLogin();
+            await _userRepository.UpdateAsync(user);
+
+            return await GenerateAuthResponseAsync(user);
         }
-        else
+        catch (Exception ex)
         {
-            user = await _userRepository.GetByIdAsync(credential.UserId)
-                ?? throw new NotFoundHttpException("User not found");
+            _logger.LogCritical(ex, "AuthService Critical Error: {Message}", ex.Message);
+            if (ex.InnerException != null)
+            {
+                _logger.LogCritical("Inner Exception: {Message}", ex.InnerException.Message);
+            }
+            throw;
         }
-
-        user.RecordLogin();
-        await _userRepository.UpdateAsync(user);
-
-        return await GenerateAuthResponseAsync(user);
     }
 
     public async Task<AuthResponseDto> RefreshTokenAsync(string refreshTokenString)

@@ -6,6 +6,7 @@
   x: number;
   y: number;
   z: number;
+  rotation: number;
   length: number;
   depth: number;
   maxDraft: number;

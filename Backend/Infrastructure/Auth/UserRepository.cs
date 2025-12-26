@@ -14,7 +14,7 @@ public class UserRepository : IUserRepository
 
     public async Task<User?> GetByIdAsync(UserId id)
     {
-        return await _context.Users.FindAsync(id);
+        return await _context.Users.SingleOrDefaultAsync(u => u.Id == id);
     }
 
     public async Task<User?> GetByEmailAsync(string email)

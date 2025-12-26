@@ -20,6 +20,10 @@ import { Check, ChevronsUpDown, X } from 'lucide-react';
 import { Input } from '@/presentation/components/ui/input';
 import { Label } from '@/presentation/components/ui/label';
 import { FormField } from '@/presentation/components/ui/form';
+import { Placement3DModal } from '@/presentation/components/3d/editor/Placement3DModal';
+import { Placement } from '@/presentation/components/3d/editor/PlacementEditor';
+import { Box } from 'lucide-react';
+import { storageAreaContainer } from '@/infrastructure/storage-area/di/storageAreaContainer';
 
 interface StorageAreaFormFieldsProps {
   form: UseFormReturn<StorageAreaValidationData>;
@@ -38,6 +42,56 @@ export function StorageAreaFormFields({ form, isSubmitting }: StorageAreaFormFie
 
 function StorageAreaBasicFields({ form, isSubmitting }: StorageAreaFormFieldsProps) {
   const { t } = useTranslation();
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [existingAreas, setExistingAreas] = useState<Placement[]>([]);
+
+  useEffect(() => {
+    if (isModalOpen) {
+      // Fetch existing storage areas and docks to show as obstacles
+      const fetchObstacles = async () => {
+        try {
+          const [docksData, areasData] = await Promise.all([
+            dockContainer.getAllDocksUseCase().execute(),
+            storageAreaContainer.getAllStorageAreasUseCase().execute()
+          ]);
+
+          const currentId = (form.getValues() as any).id?.toString();
+
+          const dockPlacements: Placement[] = docksData.map(dock => ({
+            id: dock.id ? dock.id.toString() : `dock-${Math.random()}`,
+            type: 'dock',
+            position: [dock.x || 0, dock.y || 0, dock.z || 0],
+            rotation: dock.rotation || 0,
+            dimensions: [dock.length / 10 || 25, 2.4, dock.depth / 2 || 12],
+            name: dock.name
+          }));
+
+          const areaPlacements: Placement[] = areasData
+            .filter((area: any) => area.id?.toString() !== currentId)
+            .map((area: any) => ({
+              id: area.id,
+              type: (area.type === 'Yard' ? 'yard' : 'warehouse') as any,
+              position: [area.x || 0, area.y || 0, area.z || 0] as [number, number, number],
+              rotation: area.rotation || 0,
+              dimensions: area.type === 'Yard' ? [30, 5, 30] : [20, 10, 25],
+              name: area.location
+            }));
+
+          setExistingAreas([...dockPlacements, ...areaPlacements]);
+        } catch (error) {
+          console.error('[StorageAreaFormFields] Error fetching obstacles:', error);
+        }
+      };
+      fetchObstacles();
+    }
+  }, [isModalOpen, form, dockContainer, storageAreaContainer]);
+
+  const storageType = form.watch('type');
+  const x = form.watch('x') || 0;
+  const y = form.watch('y') || 0;
+  const z = form.watch('z') || 0;
+  const rotation = form.watch('rotation') || 0;
+
   return (
     <FormFieldSet legend={t('storageArea.form.sections.basicInfo')}>
       <FormSelectField
@@ -60,6 +114,47 @@ function StorageAreaBasicFields({ form, isSubmitting }: StorageAreaFormFieldsPro
         disabled={isSubmitting}
         placeholder={t('storageArea.form.placeholders.location')}
       />
+
+      <div className="pt-2">
+        <Label className="text-sm font-medium mb-2 block">{t('storageArea.form.fields.3dPlacement')}</Label>
+        <div className="flex items-center gap-4 p-3 border rounded-lg bg-slate-50">
+          <div className="flex-1">
+            <p className="text-xs text-muted-foreground mb-1">
+              {x !== 0 || z !== 0
+                ? `${t('storageArea.form.descriptions.placedAt')}: X:${x.toFixed(1)} Z:${z.toFixed(1)}`
+                : t('storageArea.form.descriptions.notPlaced')}
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="gap-2"
+            onClick={() => setIsModalOpen(true)}
+          >
+            <Box className="w-4 h-4" />
+            {t('storageArea.form.buttons.placeIn3D')}
+          </Button>
+
+          {isModalOpen && (
+            <Placement3DModal
+              isOpen={isModalOpen}
+              onClose={() => setIsModalOpen(false)}
+              placementType={storageType.toLowerCase() as any}
+              initialPosition={[x, y, z]}
+              initialRotation={rotation}
+              existingPlacements={existingAreas}
+              onSave={(pos, rot) => {
+                form.setValue('x', pos[0], { shouldDirty: true });
+                form.setValue('y', pos[1], { shouldDirty: true });
+                form.setValue('z', pos[2], { shouldDirty: true });
+                form.setValue('rotation', rot, { shouldDirty: true });
+                setIsModalOpen(false);
+              }}
+            />
+          )}
+        </div>
+      </div>
     </FormFieldSet>
   );
 }

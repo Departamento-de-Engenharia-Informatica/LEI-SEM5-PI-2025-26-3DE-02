@@ -51,5 +51,11 @@ public class UserCredential : Entity<UserCredentialId>, IAggregateRoot
         ExternalId = externalId ?? throw new ArgumentNullException(nameof(externalId));
         UpdatedAt = DateTime.UtcNow;
     }
+
+    public void UpdateUserId(UserId userId)
+    {
+        UserId = userId ?? throw new ArgumentNullException(nameof(userId));
+        UpdatedAt = DateTime.UtcNow;
+    }
 }
 

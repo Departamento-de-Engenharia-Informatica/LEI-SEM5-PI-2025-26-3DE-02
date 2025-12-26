@@ -425,11 +425,31 @@ namespace Infrastructure.Migrations
                     b.Property<int>("MaxCapacityTEU")
                         .HasColumnType("int");
 
+                    b.Property<double>("Rotation")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("float")
+                        .HasDefaultValue(0.0);
+
                     b.Property<bool>("ServesAllDocks")
                         .HasColumnType("bit");
 
                     b.Property<int>("Type")
                         .HasColumnType("int");
+
+                    b.Property<double>("X")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("float")
+                        .HasDefaultValue(0.0);
+
+                    b.Property<double>("Y")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("float")
+                        .HasDefaultValue(0.0);
+
+                    b.Property<double>("Z")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("float")
+                        .HasDefaultValue(0.0);
 
                     b.HasKey("Id");
 
@@ -564,6 +584,11 @@ namespace Infrastructure.Migrations
                                 .IsRequired()
                                 .HasMaxLength(100)
                                 .HasColumnType("nvarchar(100)");
+
+                            b1.Property<double>("Rotation")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("float")
+                                .HasDefaultValue(0.0);
 
                             b1.Property<string>("Terminal")
                                 .IsRequired()

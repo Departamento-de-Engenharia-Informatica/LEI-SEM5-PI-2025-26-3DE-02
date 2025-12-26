@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next'
 import createDockModel, { DockModelInstance } from './DockModel'
 import createWarehouseModel, { WarehouseModelInstance } from './WarehouseModel'
 import createVesselModel, { VesselModelInstance } from './VesselModel'
+import { createSTSCraneModel, STSCraneModelInstance } from './STSCraneModel'
 import createPortInfrastructureModel from './PortInfrastructureModel'
 import createResourcePlaceholder from './ResourceModels'
 import createSeaPlane, { SeaPlaneInstance } from './SeaPlane'
@@ -219,10 +220,12 @@ const Port3DView = () => {
               geometry: waterConfig.geometry
             })
 
-            scene.add(seaPlane.mesh)
-            console.log('[Port3DView] Water mesh position:', seaPlane.mesh.position)
-            if (seaPlane.update) {
-              updatables.push(seaPlane.update)
+            if (seaPlane) {
+              scene.add(seaPlane.mesh)
+              console.log('[Port3DView] Water mesh position:', seaPlane.mesh.position)
+              if (seaPlane.update) {
+                updatables.push(seaPlane.update)
+              }
             }
             console.log('[Port3DView] Water plane added with Three.js Water:', useThreeJsWater)
           }
@@ -234,9 +237,11 @@ const Port3DView = () => {
             depth: 10000,
             geometry: { positionX: 0, positionY: -1, positionZ: 0, rotationX: -Math.PI / 2, rotationY: 0, rotationZ: 0 }
           })
-          scene.add(seaPlane.mesh)
-          if (seaPlane.update) {
-            updatables.push(seaPlane.update)
+          if (seaPlane) {
+            scene.add(seaPlane.mesh)
+            if (seaPlane.update) {
+              updatables.push(seaPlane.update)
+            }
           }
         }
       })()
@@ -389,9 +394,54 @@ const Port3DView = () => {
       scene.add(dockModel.object)
       registerInteractive(dockModel.object, {
         title: dock.name,
-        subtitle: 'Dock',
-        details: `Status: ${dock.status}`,
+        subtitle: t('port3d.overview.dock'),
+        details: `${t('port3d.dock.status', { status: dock.status })}${dock.numberOfSTSCranes ? `\n${t('port3d.dock.stsCranes')}: ${dock.numberOfSTSCranes}` : ''}`,
       }, dockModel.onHover)
+
+      // Render STS Cranes if count > 0
+      if (dock.numberOfSTSCranes && dock.numberOfSTSCranes > 0) {
+        const count = dock.numberOfSTSCranes
+        // Use dock.dimensions[0] as the FULL visual length (matching DockModel's internal math)
+        const fullLength = dock.dimensions[0]
+        const spacing = fullLength / (count + 1)
+        const rotation = dock.rotation || 0
+
+        // Calculate direction to ocean (assuming port center is at 0,0,0)
+        const dist = Math.sqrt(dock.position[0] * dock.position[0] + dock.position[2] * dock.position[2])
+        const dirX = dist > 0.1 ? dock.position[0] / dist : 0
+        const dirZ = dist > 0.1 ? dock.position[2] / dist : -1
+
+        // Dock surface height: position[1]*0.5 + height/2
+        // Default height in portDataService is 1.2
+        const dockHeight = dock.dimensions[1]
+        const surfaceY = (dock.position[1] * 0.5) + (dockHeight / 2)
+
+        for (let i = 1; i <= count; i++) {
+          // Local X offset along dock length (-half to +half)
+          const localX = -fullLength / 2 + i * spacing
+
+          // Nudge towards water edge (dock width is dimensions[2])
+          const dockWidth = dock.dimensions[2]
+          const nudgeAmount = dockWidth * 0.3 // Place them near the edge facing ocean
+
+          // Pivot around dock center and apply ocean-side nudge
+          const worldX = dock.position[0] + (localX * Math.cos(rotation)) + (dirX * nudgeAmount)
+          const worldZ = dock.position[2] - (localX * Math.sin(rotation)) + (dirZ * nudgeAmount)
+
+          const craneModel: STSCraneModelInstance = createSTSCraneModel({
+            position: [worldX, surfaceY, worldZ],
+            rotation: rotation,
+          })
+          scene.add(craneModel.object)
+          if (craneModel.update) updatables.push(craneModel.update)
+
+          registerInteractive(craneModel.object, {
+            title: t('port3d.stsCrane.title', { index: i }),
+            subtitle: `${dock.name}`,
+            details: t('port3d.stsCrane.details'),
+          })
+        }
+      }
     })
 
     // ========================================
@@ -483,7 +533,7 @@ const Port3DView = () => {
 
       // Apply final position
       const finalPos: [number, number, number] = [wx, warehouse.position[1], wz]
-      const subtitle = warehouse.category === 'yard' ? 'Container Yard' : 'Warehouse'
+      const subtitle = warehouse.category === 'yard' ? t('storageArea.form.typeOptions.yard') : t('storageArea.form.typeOptions.warehouse')
       const unitLabel = warehouse.category ? 'TEU' : 't'
       const warehouseModel: WarehouseModelInstance = createWarehouseModel({
         position: finalPos,
@@ -494,12 +544,13 @@ const Port3DView = () => {
         currentLoad: warehouse.currentLoad,
         unitLabel,
         category: warehouse.category,
+        rotation: warehouse.rotation,
       })
       scene.add(warehouseModel.object)
       registerInteractive(warehouseModel.object, {
         title: warehouse.name,
         subtitle,
-        details: `Occupancy: ${warehouse.currentLoad}/${warehouse.capacity} ${unitLabel}`,
+        details: t('port3d.storageArea.occupancy', { load: warehouse.currentLoad, capacity: warehouse.capacity, unit: unitLabel }),
       }, warehouseModel.onHover)
 
       // Record placed footprint so subsequent warehouses avoid overlapping
@@ -610,19 +661,37 @@ const Port3DView = () => {
 
           const dockX = dock.position[0]
           const dockZ = dock.position[2]
-          const distance = Math.sqrt(dockX * dockX + dockZ * dockZ)
-          let dirX = 0
-          let dirZ = -1
-          if (distance > 1e-3) {
-            dirX = dockX / distance
-            dirZ = dockZ / distance
+          const rotation = dock.rotation || 0
+
+          // Calculate outward direction based on dock rotation
+          // Assuming dock front is along its local +Z axis (or -Z depending on convention)
+          // In our case, the radial heuristic was dirX = posX/dist, dirZ = posZ/dist
+          // We can combine them: if it's already snapped to an edge, we use the rotation.
+
+          let dirX = Math.sin(rotation)
+          let dirZ = Math.cos(rotation)
+
+          // If rotation is 0, ship is at dockZ + offset
+          // Let's check sign. If distance > 110 (it's on an edge), we probably want to face OUT.
+          const dist = Math.sqrt(dockX * dockX + dockZ * dockZ)
+          if (dist > 1) {
+            // Heuristic: if current normal points INWARDS, flip it.
+            const dot = dirX * dockX + dirZ * dockZ
+            if (dot < 0) {
+              dirX = -dirX
+              dirZ = -dirZ
+            }
           }
 
-          const dockDepth = dock.dimensions[2]
+          const dockHalfThickness = dock.dimensions[2]
           const clearance = 6
-          const offset = dockDepth / 2 + vesselDepth / 2 + clearance
+          const offset = dockHalfThickness + vesselDepth + clearance
 
-          const vesselPos: [number, number, number] = [dockX + dirX * offset, vesselHeight / 2, dockZ + dirZ * offset]
+          const vesselPos: [number, number, number] = [
+            dockX + dirX * offset,
+            vesselHeight / 2,
+            dockZ + dirZ * offset
+          ]
 
           const vesselModel: VesselModelInstance = createVesselModel({
             position: vesselPos,
@@ -631,6 +700,7 @@ const Port3DView = () => {
             label: `VV ${visit.id} (${visit.imoNumber ?? 'IMO'})`,
             type: 'container',
             isDockedAt: dock.name,
+            rotation: rotation,
             elementMaterial: vesselElementMaterial
           })
           vesselModel.object.name = `VV_${visit.id}_dock_${dock.id}`

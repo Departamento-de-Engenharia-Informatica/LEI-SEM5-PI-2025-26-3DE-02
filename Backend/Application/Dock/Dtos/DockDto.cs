@@ -29,11 +29,13 @@ public class DockDto
     public double Y { get; set; }
 
     public double Z { get; set; }
+    
+    public double Rotation { get; set; }
 
     public List<int> AllowedVesselTypeIds { get; set; } = new();
 
     public DockDto(int id, string name, string terminal, string berth, double length, double depth, double maxDraft,
-        int numberOfSTSCranes, double x, double y, double z, List<int> allowedVesselTypeIds)
+        int numberOfSTSCranes, double x, double y, double z, double rotation, List<int> allowedVesselTypeIds)
     {
         Id = id;
         Name = name;
@@ -46,6 +48,7 @@ public class DockDto
         X = x;
         Y = y;
         Z = z;
+        Rotation = rotation;
         AllowedVesselTypeIds = allowedVesselTypeIds;
     }
 }

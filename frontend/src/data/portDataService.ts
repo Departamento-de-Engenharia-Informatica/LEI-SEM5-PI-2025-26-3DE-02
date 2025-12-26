@@ -20,119 +20,36 @@ const clamp = (value: number, min: number, max: number) => Math.min(Math.max(val
 
 const convertDocks = (backendDocks: DomainDock[]) => {
   const dockLookup: DockLookup = new Map()
+  const docks: PortData['docks'] = backendDocks.map((dock, index) => {
+    const halfWidth = (dock.length / 10) || 15
+    const halfHeight = 1.2
+    const halfThickness = (dock.depth / 2) || 8
 
-  // First, compute dimensions for each dock (half sizes already handled in buildDockFromApi)
-  const temp = backendDocks.map((dock, index) => {
-    const height = 1.2
-    const length = dock.length ?? 30
-    const depth = dock.depth ?? 18
-    const width = Math.max(25, length * 0.25)
-    const thickness = Math.max(12, depth * 0.6)
-    const halfWidth = width / 2
-    const halfHeight = height / 2
-    const halfThickness = thickness / 2
+    // Status sequence for visual variety
     const status = DOCK_STATUS_SEQUENCE[index % DOCK_STATUS_SEQUENCE.length]
-    return {
-      src: dock,
-      index,
-      name: dock.name ?? `Dock ${index + 1}`,
+
+    const dockObj = {
       id: dock.id != null ? `dock-${dock.id}` : `dock-${index + 1}`,
-      halfWidth,
-      halfHeight,
-      halfThickness,
-      status,
+      name: dock.name ?? `Dock ${index + 1}`,
+      position: [dock.x || 0, dock.y || 0, dock.z || 0] as [number, number, number],
+      dimensions: [halfWidth, halfHeight, halfThickness] as [number, number, number],
+      color: '#8B7355',
+      status: status as 'available' | 'occupied' | 'maintenance',
+      rotation: dock.rotation || 0,
+      numberOfSTSCranes: dock.numberOfSTSCranes || 0,
     }
+
+    if (dock.id != null) dockLookup.set(dock.id, dockObj)
+    return dockObj
   })
-
-  // Distribute docks across four sides (top, right, bottom, left) as evenly as possible
-  const n = temp.length
-  const base = Math.floor(n / 4)
-  let remainder = n % 4
-  const perSide: number[] = [base, base, base, base]
-  for (let i = 0; i < 4 && remainder > 0; i++, remainder--) {
-    perSide[i]++
-  }
-
-  const platformHalf = 110 // must match PortInfrastructureModel platformHalf
-  const sides: Array<Array<typeof temp[0]>> = [[], [], [], []] // top,right,bottom,left
-  let cursor = 0
-  for (let side = 0; side < 4; side++) {
-    for (let i = 0; i < perSide[side]; i++) {
-      sides[side].push(temp[cursor++])
-    }
-  }
-
-  const docks: PortData['docks'] = []
-
-  // Helper to place docks on a side
-  const placeSide = (sideIndex: number) => {
-    const list = sides[sideIndex]
-    if (!list.length) return
-    // total width along the side
-    const total = list.reduce((s, it) => s + it.halfWidth * 2, 0)
-    // start coordinate (centered)
-    let coord = -total / 2
-    for (const it of list) {
-      const centerOffset = coord + it.halfWidth
-      let posX = 0
-      let posZ = 0
-      let rotation = 0
-      // top (north): z = -platformHalf - halfThickness, x = centerOffset
-      if (sideIndex === 0) {
-        posX = centerOffset
-        posZ = -platformHalf - it.halfThickness
-        rotation = 0
-      }
-      // right (east): x = platformHalf + halfThickness, z = centerOffset
-      if (sideIndex === 1) {
-        posX = platformHalf + it.halfThickness
-        posZ = centerOffset
-        rotation = Math.PI / 2
-      }
-      // bottom (south)
-      if (sideIndex === 2) {
-        posX = centerOffset
-        posZ = platformHalf + it.halfThickness
-        rotation = 0
-      }
-      // left (west)
-      if (sideIndex === 3) {
-        posX = -platformHalf - it.halfThickness
-        posZ = centerOffset
-        rotation = Math.PI / 2
-      }
-
-      const dockObj = {
-        id: it.id,
-        name: it.name,
-        position: [posX, it.halfHeight, posZ] as [number, number, number],
-        dimensions: [it.halfWidth, it.halfHeight, it.halfThickness] as [number, number, number],
-        color: '#8B7355',
-        status: it.status as 'available' | 'occupied' | 'maintenance',
-        rotation,
-      }
-      docks.push(dockObj)
-      if (it.src.id != null) dockLookup.set(it.src.id, dockObj)
-
-      coord += it.halfWidth * 2
-    }
-  }
-
-  placeSide(0)
-  placeSide(1)
-  placeSide(2)
-  placeSide(3)
 
   return { docks, dockLookup }
 }
 
 const computeStorageDimensions = (area: StorageArea): [number, number, number] => {
-  const capacity = area.maxCapacityTEU ?? 600
-  const footprint = clamp(capacity / 200, 12, 28)
   const isYard = (area.type ?? '').toString().toLowerCase() === 'yard'
-  const height = isYard ? 5 : 10
-  const depth = isYard ? footprint * 1.2 : footprint
-  return [footprint, height, depth]
+  // Match PlacementEditor.ts default dimensions
+  return isYard ? [30, 5, 30] : [20, 10, 25]
 }
 
 const computeStoragePosition = (
@@ -162,8 +79,15 @@ const computeStoragePosition = (
 const convertStorageAreas = (storageAreas: StorageArea[], dockLookup: DockLookup): PortData['warehouses'] =>
   storageAreas.map((area, index) => {
     const dimensions = computeStorageDimensions(area)
-    const position = computeStoragePosition(area, index, dockLookup, dimensions)
     const isYard = (area.type ?? '').toString().toLowerCase() === 'yard'
+
+    // Use backend coordinates or fall back to platform default if not placed
+    const position: [number, number, number] = [
+      area.x || 0,
+      area.y || 3, // Platform height is 3
+      area.z || 0
+    ]
+
     return {
       id: area.id ?? `storage-${index + 1}`,
       name: area.location || `${area.type} ${index + 1}`,
@@ -173,6 +97,7 @@ const convertStorageAreas = (storageAreas: StorageArea[], dockLookup: DockLookup
       capacity: area.maxCapacityTEU ?? 0,
       currentLoad: area.currentOccupancyTEU ?? 0,
       category: isYard ? 'yard' : 'warehouse',
+      rotation: area.rotation || 0,
     }
   })
 

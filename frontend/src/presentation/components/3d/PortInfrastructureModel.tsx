@@ -3,11 +3,6 @@
  */
 
 import * as THREE from 'three'
-// Asphalt texture maps (will be bundled by Vite)
-import AsphaltColorMap from './asphalt/Asphalt031_1K-JPG_Color.jpg'
-import AsphaltRoughnessMap from './asphalt/Asphalt031_1K-JPG_Roughness.jpg'
-import AsphaltNormalMap from './asphalt/Asphalt031_1K-JPG_NormalGL.jpg'
-
 export type RectFootprint = { cx: number; cz: number; halfWidth: number; halfDepth: number }
 export type PortInfrastructureInstance = {
   object: THREE.Group
@@ -91,81 +86,32 @@ const createPortInfrastructureModel = (): PortInfrastructureInstance => {
   // ROADS & ASPHALT
   // ========================================
 
+  // ========================================
+  // ROADS (SIMPLIFIED CROSS)
+  // ========================================
+
   const roads: RectFootprint[] = []
-
-  const asphaltLoader = new THREE.TextureLoader()
-  const baseAsphaltColor = asphaltLoader.load(AsphaltColorMap, () => console.log('[PortInfra] Asphalt color loaded'))
-  const baseAsphaltRoughness = asphaltLoader.load(AsphaltRoughnessMap)
-  const baseAsphaltNormal = asphaltLoader.load(AsphaltNormalMap)
-  baseAsphaltColor.wrapS = baseAsphaltColor.wrapT = THREE.RepeatWrapping
-  baseAsphaltRoughness.wrapS = baseAsphaltRoughness.wrapT = THREE.RepeatWrapping
-  baseAsphaltNormal.wrapS = baseAsphaltNormal.wrapT = THREE.RepeatWrapping
-  baseAsphaltColor.colorSpace = THREE.SRGBColorSpace
-
-  // Performance: Reuse single material for all roads instead of cloning
-  baseAsphaltColor.repeat.set(4, 2)
-  baseAsphaltRoughness.repeat.set(4, 2)
-  baseAsphaltNormal.repeat.set(4, 2)
-
-  const sharedAsphaltMaterial = new THREE.MeshStandardMaterial({
-    color: '#ffffff',
-    map: baseAsphaltColor,
-    roughnessMap: baseAsphaltRoughness,
-    normalMap: baseAsphaltNormal,
-    metalness: 0.05,
+  const roadWidth = 10
+  const roadThickness = 0.1
+  const roadMaterial = new THREE.MeshStandardMaterial({
+    color: '#333333',
     roughness: 0.95,
   })
 
-  const mainRoadWidth = platformSize * 0.08
-  const perpRoadWidth = platformSize * 0.06
+  // Horizontal road
+  const hRoad = new THREE.Mesh(new THREE.BoxGeometry(platformSize - 10, roadThickness, roadWidth), roadMaterial)
+  hRoad.position.set(0, platformHeight + 0.05, 0)
+  hRoad.receiveShadow = true
+  group.add(hRoad)
+  roads.push({ cx: 0, cz: 0, halfWidth: (platformSize - 10) / 2, halfDepth: roadWidth / 2 })
 
-  // keep roads strictly inside the platform by using an innerSize (accounting for curbs)
-  const innerMargin = 2
-  const innerSize = Math.max(10, platformSize - (curbThickness + innerMargin) * 2)
+  // Vertical road
+  const vRoad = new THREE.Mesh(new THREE.BoxGeometry(roadWidth, roadThickness, platformSize - 10), roadMaterial)
+  vRoad.position.set(0, platformHeight + 0.05, 0)
+  vRoad.receiveShadow = true
+  group.add(vRoad)
+  roads.push({ cx: 0, cz: 0, halfWidth: roadWidth / 2, halfDepth: (platformSize - 10) / 2 })
 
-  // central longitudinal road (asphalt strip inside platform bounds)
-  const mainRoad = new THREE.Mesh(new THREE.BoxGeometry(innerSize, 0.04, mainRoadWidth), sharedAsphaltMaterial)
-  mainRoad.position.set(0, platformHeight + 0.05, 0)
-  mainRoad.receiveShadow = true
-  group.add(mainRoad)
-  roads.push({ cx: 0, cz: 0, halfWidth: innerSize / 2, halfDepth: mainRoadWidth / 2 })
-
-  // add several perpendicular roads across the main axis, each fully inside platform bounds
-  const perpCount = 3
-  for (let i = 0; i < perpCount; i++) {
-    const offset = -platformHalf + (i + 1) * (platformSize / (perpCount + 1))
-    const maxOffset = (innerSize / 2) - 4
-    const clampedOffset = Math.max(-maxOffset, Math.min(maxOffset, offset))
-    const perp = new THREE.Mesh(new THREE.BoxGeometry(innerSize, 0.04, perpRoadWidth), sharedAsphaltMaterial)
-    perp.rotation.y = Math.PI / 2
-    perp.position.set(clampedOffset, platformHeight + 0.05, 0)
-    perp.receiveShadow = true
-    group.add(perp)
-    roads.push({ cx: clampedOffset, cz: 0, halfWidth: perpRoadWidth / 2, halfDepth: innerSize / 2 })
-  }
-
-  // ========================================
-  // ROAD MARKINGS (DASHED CENTERLINES)
-  // ========================================
-
-  const dashMat = new THREE.MeshStandardMaterial({ color: '#FFFFFF', emissive: '#FFFFFF', emissiveIntensity: 0.6 })
-  for (const r of roads) {
-    const isLongX = r.halfWidth > r.halfDepth
-    const length = isLongX ? r.halfWidth * 2 : r.halfDepth * 2
-    const dashLength = Math.max(1, length * 0.04)
-    const dashGap = dashLength * 1.5
-    const count = Math.max(1, Math.floor(length / (dashLength + dashGap)))
-    for (let i = 0; i < count; i++) {
-      const offset = (i - (count - 1) / 2) * (dashLength + dashGap)
-      const dashGeo = isLongX
-        ? new THREE.BoxGeometry(dashLength, 0.02, Math.max(0.2, r.halfDepth * 0.2))
-        : new THREE.BoxGeometry(Math.max(0.2, r.halfWidth * 0.2), 0.02, dashLength)
-      const dash = new THREE.Mesh(dashGeo, dashMat)
-      dash.position.set(r.cx + (isLongX ? offset : 0), platformHeight + 0.10, r.cz + (isLongX ? 0 : offset))
-      dash.receiveShadow = true
-      group.add(dash)
-    }
-  }
 
   // ========================================
   // CURBS

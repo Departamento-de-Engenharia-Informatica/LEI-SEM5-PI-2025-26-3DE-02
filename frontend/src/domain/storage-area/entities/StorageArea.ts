@@ -9,4 +9,8 @@ export interface StorageArea {
     servesAllDocks: boolean;
     associatedDocks: number[];
     distanceToDock: Record<number, number>;
+    x?: number;
+    y?: number;
+    z?: number;
+    rotation?: number;
 }

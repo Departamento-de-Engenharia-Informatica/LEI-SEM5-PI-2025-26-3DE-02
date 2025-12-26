@@ -16,6 +16,10 @@ public class StorageArea : Entity<StorageAreaId>
     public bool ServesAllDocks { get; private set; }
     public List<int> AssociatedDocks { get; private set; } = new();
     public Dictionary<int, double> DistanceToDock { get; private set; } = new();
+    public double X { get; private set; }
+    public double Y { get; private set; }
+    public double Z { get; private set; }
+    public double Rotation { get; private set; }
 
     private StorageArea() { }
 
@@ -31,11 +35,15 @@ public class StorageArea : Entity<StorageAreaId>
         int currentOccupancyTEU,
         bool servesAllDocks,
         List<int>? associatedDocks = null,
-        Dictionary<int, double>? distanceToDock = null)
+        Dictionary<int, double>? distanceToDock = null,
+        double x = 0,
+        double y = 0,
+        double z = 0,
+        double rotation = 0)
     {
         if (id is null) throw new ArgumentNullException(nameof(id));
         Id = id;
-        Update(type, location, maxCapacityTEU, currentOccupancyTEU, servesAllDocks, associatedDocks, distanceToDock);
+        Update(type, location, maxCapacityTEU, currentOccupancyTEU, servesAllDocks, associatedDocks, distanceToDock, x, y, z, rotation);
     }
 
     /// <summary>
@@ -48,8 +56,12 @@ public class StorageArea : Entity<StorageAreaId>
         int currentOccupancyTEU,
         bool servesAllDocks,
         List<int>? associatedDocks = null,
-        Dictionary<int, double>? distanceToDock = null)
-        : this(StorageAreaId.NewId(), type, location, maxCapacityTEU, currentOccupancyTEU, servesAllDocks, associatedDocks, distanceToDock)
+        Dictionary<int, double>? distanceToDock = null,
+        double x = 0,
+        double y = 0,
+        double z = 0,
+        double rotation = 0)
+        : this(StorageAreaId.NewId(), type, location, maxCapacityTEU, currentOccupancyTEU, servesAllDocks, associatedDocks, distanceToDock, x, y, z, rotation)
     {
     }
 
@@ -63,7 +75,11 @@ public class StorageArea : Entity<StorageAreaId>
         int currentOccupancyTEU,
         bool servesAllDocks,
         List<int>? associatedDocks = null,
-        Dictionary<int, double>? distanceToDock = null)
+        Dictionary<int, double>? distanceToDock = null,
+        double x = 0,
+        double y = 0,
+        double z = 0,
+        double rotation = 0)
     {
         ValidateStorageArea(location, maxCapacityTEU, currentOccupancyTEU, servesAllDocks, associatedDocks);
 
@@ -74,6 +90,10 @@ public class StorageArea : Entity<StorageAreaId>
         ServesAllDocks = servesAllDocks;
         AssociatedDocks = associatedDocks ?? new List<int>();
         DistanceToDock = distanceToDock ?? new Dictionary<int, double>();
+        X = x;
+        Y = y;
+        Z = z;
+        Rotation = rotation;
     }
 
     /// <summary>

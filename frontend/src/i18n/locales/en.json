@@ -39,7 +39,9 @@
     "overview": {
       "title": "Port Overview",
       "docks": "Docks",
+      "dock": "Dock",
       "storageAreas": "Storage Areas",
+      "storageArea": "Storage Area",
       "resources": "Resources",
       "activeVessels": "Active Vessels"
     },
@@ -64,6 +66,20 @@
         "Pending": "Pending",
         "Rejected": "Rejected"
       }
+    },
+    "dock": {
+      "status": "Status: {{status}}",
+      "stsCranes": "STS Cranes",
+      "count": "{{count}} STS Crane",
+      "count_other": "{{count}} STS Cranes"
+    },
+    "storageArea": {
+      "occupancy": "Occupancy: {{load}}/{{capacity}} {{unit}}"
+    },
+    "stsCrane": {
+      "title": "STS Crane {{index}}",
+      "subtitle": "Ship-to-Shore Crane",
+      "details": "Operational Ship-to-Shore Crane"
     },
     "loading": "Loading 3D port view..."
   },
@@ -193,7 +209,11 @@
         "currentOccupancy": "Current Occupancy (TEU)",
         "servesAllDocks": "Serves All Docks",
         "associatedDocksDistances": "Associated Docks & Distances",
-        "distance": "Distance (m)"
+        "distance": "Distance (m)",
+        "3dPlacement": "3D Placement"
+      },
+      "buttons": {
+        "placeIn3D": "Place in 3D View"
       },
       "typeOptions": {
         "yard": "Yard",
@@ -203,7 +223,9 @@
         "location": "Enter storage area location"
       },
       "descriptions": {
-        "servesAllDocks": "If enabled, this storage area can serve all docks in the port"
+        "servesAllDocks": "If enabled, this storage area can serve all docks in the port",
+        "placedAt": "Placed at",
+        "notPlaced": "Not placed in 3D view yet"
       },
       "loadingDocks": "Loading docks...",
       "allDocksSelected": "All docks selected",
@@ -762,6 +784,7 @@
       "x": "X Coordinate",
       "y": "Y Coordinate",
       "z": "Z Coordinate",
+      "rotation": "Rotation (rad)",
       "length": "Length (m)",
       "depth": "Depth (m)",
       "maxDraft": "Max Draft (m)",
@@ -782,6 +805,42 @@
       "select": "Select vessel types",
       "searchPlaceholder": "Search vessel types...",
       "noFound": "No vessel types found."
+    },
+    "placement": {
+      "title": "3D Position",
+      "hint": "Click to place the dock in the 3D view",
+      "positionSet": "Position set: X={{x}}m, Y={{y}}m, Z={{z}}m, R={{r}}°",
+      "place": "Place in 3D View",
+      "edit": "Edit Position",
+      "manualEntry": "Manual coordinate entry"
     }
+  },
+  "placement": {
+    "title": "Place {{type}} in 3D View",
+    "types": {
+      "dock": "Dock",
+      "warehouse": "Warehouse",
+      "yard": "Container Yard"
+    },
+    "hint": {
+      "dock": "Click on the green edge areas to place the dock",
+      "storage": "Click inside the platform to place (avoiding roads)"
+    },
+    "controls": {
+      "title": "Controls",
+      "rotate": "Right-click + drag to rotate view",
+      "zoom": "Scroll to zoom",
+      "place": "Click to place object",
+      "delete": "Delete/Backspace to remove",
+      "rotateKey": "R to toggle rotate mode"
+    },
+    "position": "Position",
+    "rotation": "Rotation",
+    "legend": "Legend",
+    "legend.dockZone": "Dock placement zone",
+    "legend.platform": "Port platform",
+    "legend.roads": "Roads (no-build zone)",
+    "restart": "Restart Placement",
+    "confirm": "Confirm Position"
   }
 }

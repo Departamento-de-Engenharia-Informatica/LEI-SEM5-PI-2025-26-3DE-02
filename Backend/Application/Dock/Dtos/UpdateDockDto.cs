@@ -23,4 +23,5 @@ public record UpdateDockDto(
     double X,
     double Y,
     double Z,
+    double Rotation,
     List<int>? AllowedVesselTypeIds);
