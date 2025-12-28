@@ -47,7 +47,8 @@
     },
     "controls": {
       "rotate": "Right-click to rotate",
-      "zoom": "Scroll to zoom"
+      "zoom": "Scroll to zoom",
+      "info": "Press 'I' for info overlay"
     },
     "vessel": {
       "title": "Vessel Visit #{{id}}",
@@ -61,6 +62,8 @@
       "cargo": "Cargo",
       "cargoManifests": "{{count}} manifest",
       "cargoManifests_other": "{{count}} manifests",
+      "cargoOperations": "{{count}} cargo operation",
+      "cargoOperations_other": "{{count}} cargo operations",
       "status": {
         "Approved": "Approved",
         "Pending": "Pending",
@@ -71,10 +74,21 @@
       "status": "Status: {{status}}",
       "stsCranes": "STS Cranes",
       "count": "{{count}} STS Crane",
-      "count_other": "{{count}} STS Cranes"
+      "count_other": "{{count}} STS Cranes",
+      "operations": "{{cranes}} crane(s) operational",
+      "description": "Dock facility for vessel berthing",
+      "stsCranesCount": "{{count}} STS Crane(s)"
     },
     "storageArea": {
-      "occupancy": "Occupancy: {{load}}/{{capacity}} {{unit}}"
+      "occupancy": "Occupancy: {{load}}/{{capacity}} {{unit}}",
+      "utilization": "{{percent}}% utilization",
+      "description": "Storage facility for cargo handling",
+      "status": {
+        "full": "Near Full",
+        "high": "High Occupancy",
+        "medium": "Medium Occupancy",
+        "low": "Low Occupancy"
+      }
     },
     "stsCrane": {
       "title": "STS Crane {{index}}",
@@ -83,6 +97,16 @@
     },
     "selection": {
       "selected": "Selected"
+    },
+    "infoOverlay": {
+      "title": "Element Information",
+      "restricted": "Restricted Data",
+      "status": "Status",
+      "eta": "ETA",
+      "etd": "ETD",
+      "operations": "Operations",
+      "hint": "Press 'I' to toggle this overlay",
+      "noSelection": "Select an element to view detailed information"
     },
     "loading": "Loading 3D port view..."
   },

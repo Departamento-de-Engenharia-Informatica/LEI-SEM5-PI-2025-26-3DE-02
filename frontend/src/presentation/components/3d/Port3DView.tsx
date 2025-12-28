@@ -6,7 +6,7 @@
  * o porto com camara orbit, luzes e modelos customizados.
  */
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useCallback } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls'
 import { Sky } from 'three/examples/jsm/objects/Sky'
@@ -24,6 +24,7 @@ import { Resource } from '@/domain/resource/entities/Resource'
 import { PortData } from '@/types/port3d'
 import { fetchPortData } from '@/data/portDataService'
 import { visualizationService } from '@/infrastructure/visualization/visualizationService'
+import { useAuth } from '@/contexts/AuthContext'
 
 const LoadingFallback = () => {
   const { t } = useTranslation()
@@ -41,6 +42,13 @@ type HoverInfo = {
   title: string
   subtitle: string
   details?: string
+  // Restricted information (only visible to Port Authorities and Logistics Operators)
+  restrictedInfo?: {
+    status?: string
+    eta?: string
+    etd?: string
+    operations?: string
+  }
 }
 
 type InteractionData = {
@@ -51,16 +59,35 @@ type InteractionData = {
 
 const Port3DView = () => {
   const { t } = useTranslation()
+  const { user } = useAuth()
   const containerRef = useRef<HTMLDivElement>(null)
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null)
   const [portData, setPortData] = useState<PortData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [hoverInfo, setHoverInfo] = useState<HoverInfo | null>(null)
   const [selectedInfo, setSelectedInfo] = useState<HoverInfo | null>(null)
   const selectedInfoRef = useRef<((info: HoverInfo | null) => void)>(() => { })
   const [approvedVesselsCount, setApprovedVesselsCount] = useState(0)
   const [resourcesCount, setResourcesCount] = useState(0)
+  const [showInfoOverlay, setShowInfoOverlay] = useState(false)
+
+  // Check if user has permission to see restricted information (Port Authority or Logistics Operator)
+  const canViewRestrictedInfo = user?.role === 'PortAuthorityOfficer' || user?.role === 'LogisticsOperator' || user?.role === 'Administrator'
+
+  // Handle "i" key press to toggle info overlay
+  const handleKeyDown = useCallback((event: KeyboardEvent) => {
+    if (event.key === 'i' || event.key === 'I') {
+      setShowInfoOverlay(prev => !prev)
+    }
+  }, [])
+
+  // Add keyboard event listener
+  useEffect(() => {
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [handleKeyDown])
 
   useEffect(() => {
     const loadData = async () => {
@@ -420,7 +447,11 @@ const Port3DView = () => {
       registerInteractive(dockModel.object, {
         title: dock.name,
         subtitle: t('port3d.overview.dock'),
-        details: `${t('port3d.dock.status', { status: dock.status })}${dock.numberOfSTSCranes ? `\n${t('port3d.dock.stsCranes')}: ${dock.numberOfSTSCranes}` : ''}`,
+        details: t('port3d.dock.description', { name: dock.name }),
+        restrictedInfo: {
+          status: dock.status,
+          operations: dock.numberOfSTSCranes ? t('port3d.dock.stsCranesCount', { count: dock.numberOfSTSCranes }) : undefined,
+        },
       }, dockModel.onHover)
 
       // Render STS Cranes if count > 0
@@ -572,10 +603,16 @@ const Port3DView = () => {
         rotation: warehouse.rotation,
       })
       scene.add(warehouseModel.object)
+      const occupancyPercent = warehouse.capacity > 0 ? Math.round((warehouse.currentLoad / warehouse.capacity) * 100) : 0
+      const storageStatus = occupancyPercent >= 90 ? 'full' : occupancyPercent >= 70 ? 'high' : occupancyPercent >= 40 ? 'medium' : 'low'
       registerInteractive(warehouseModel.object, {
         title: warehouse.name,
         subtitle,
-        details: t('port3d.storageArea.occupancy', { load: warehouse.currentLoad, capacity: warehouse.capacity, unit: unitLabel }),
+        details: t('port3d.storageArea.description', { name: warehouse.name }),
+        restrictedInfo: {
+          status: t(`port3d.storageArea.status.${storageStatus}`, storageStatus),
+          operations: t('port3d.storageArea.occupancy', { load: warehouse.currentLoad, capacity: warehouse.capacity, unit: unitLabel }),
+        },
       }, warehouseModel.onHover)
 
       // Record placed footprint so subsequent warehouses avoid overlapping
@@ -770,6 +807,12 @@ const Port3DView = () => {
             title: t('port3d.vessel.title', { id: visit.id }),
             subtitle: `${visit.imoNumber} • ${translatedStatus}`,
             details: detailsText,
+            restrictedInfo: {
+              status: translatedStatus,
+              eta: arrivalDate,
+              etd: departureDate,
+              operations: cargoCount > 0 ? t('port3d.vessel.cargoOperations', { count: cargoCount }) : undefined,
+            },
           }, vesselModel.onHover)
         }
 
@@ -814,9 +857,6 @@ const Port3DView = () => {
         if (hoveredObject) {
           const interaction = interactionMap.get(hoveredObject)
           interaction?.onHover?.(true)
-          setHoverInfo(interaction?.info ?? null)
-        } else {
-          setHoverInfo(null)
         }
       }
     }
@@ -826,7 +866,6 @@ const Port3DView = () => {
         interactionMap.get(hoveredObject)?.onHover?.(false)
         hoveredObject = null
       }
-      setHoverInfo(null)
     }
 
     // Use ResizeObserver to handle container size changes (sidebar open/close)
@@ -956,7 +995,6 @@ const Port3DView = () => {
         container.removeChild(renderer.domElement)
       }
       rendererRef.current = null
-      setHoverInfo(null)
     }
   }, [portData])
 
@@ -1002,46 +1040,92 @@ const Port3DView = () => {
         <div className="mt-3 pt-2 border-t border-slate-700/50 text-[10px] text-slate-400 space-y-0.5">
           <p>🖱️ {t('port3d.controls.rotate')}</p>
           <p>🔍 {t('port3d.controls.zoom')}</p>
+          <p>ℹ️ {t('port3d.controls.info')}</p>
         </div>
       </div>
 
-      {hoverInfo && (
-        <div className="absolute bottom-6 left-6 bg-slate-900/95 text-white px-5 py-4 rounded-xl border border-sky-500/30 shadow-2xl backdrop-blur-sm max-w-md">
-          <div className="flex items-center gap-2 mb-2">
-            <span className="text-xs uppercase tracking-wider font-semibold text-sky-400 bg-sky-900/40 px-2 py-1 rounded">
-              {hoverInfo.subtitle}
-            </span>
+      {/* Information Overlay - toggled by pressing "i" key */}
+      {showInfoOverlay && selectedInfo && (
+        <div
+          className="absolute top-4 left-4 w-[320px] bg-gradient-to-br from-slate-900/95 to-slate-800/95 text-white px-5 py-4 rounded-xl border-2 border-cyan-500/70 shadow-2xl backdrop-blur-sm pointer-events-none"
+          role="region"
+          aria-label="Information overlay"
+        >
+          <div className="flex items-center gap-2 mb-3">
+            <span className="text-lg">ℹ️</span>
+            <h3 className="text-sm font-bold text-cyan-300 uppercase tracking-wide">{t('port3d.infoOverlay.title')}</h3>
           </div>
-          <p className="text-xl font-bold mb-3 text-white">{hoverInfo.title}</p>
-          {hoverInfo.details && (
-            <div className="text-sm text-slate-200 space-y-1 font-mono whitespace-pre-line leading-relaxed border-t border-slate-700/50 pt-3">
-              {hoverInfo.details}
+
+          {/* General Information - Always visible */}
+          <div className="space-y-2 mb-3">
+            <div className="flex items-center gap-2">
+              <span className="text-xs uppercase tracking-wider font-semibold text-cyan-400 bg-cyan-900/40 px-2 py-1 rounded">
+                {selectedInfo.subtitle}
+              </span>
+            </div>
+            <p className="text-lg font-bold text-white">{selectedInfo.title}</p>
+            {selectedInfo.details && (
+              <div className="text-sm text-slate-200 font-mono whitespace-pre-line leading-relaxed">
+                {selectedInfo.details}
+              </div>
+            )}
+          </div>
+
+          {/* Restricted Information - Only visible to Port Authorities and Logistics Operators */}
+          {canViewRestrictedInfo && selectedInfo.restrictedInfo && (
+            <div className="border-t border-cyan-500/30 pt-3 mt-3">
+              <h4 className="text-xs font-bold text-orange-400 uppercase tracking-wide mb-2 flex items-center gap-1">
+                🔒 {t('port3d.infoOverlay.restricted')}
+              </h4>
+              <div className="space-y-1.5 text-sm">
+                {selectedInfo.restrictedInfo.status && (
+                  <div className="flex justify-between items-center">
+                    <span className="text-slate-400">{t('port3d.infoOverlay.status')}:</span>
+                    <span className="text-white font-medium">{selectedInfo.restrictedInfo.status}</span>
+                  </div>
+                )}
+                {selectedInfo.restrictedInfo.eta && (
+                  <div className="flex justify-between items-center">
+                    <span className="text-slate-400">{t('port3d.infoOverlay.eta')}:</span>
+                    <span className="text-white font-medium">{selectedInfo.restrictedInfo.eta}</span>
+                  </div>
+                )}
+                {selectedInfo.restrictedInfo.etd && (
+                  <div className="flex justify-between items-center">
+                    <span className="text-slate-400">{t('port3d.infoOverlay.etd')}:</span>
+                    <span className="text-white font-medium">{selectedInfo.restrictedInfo.etd}</span>
+                  </div>
+                )}
+                {selectedInfo.restrictedInfo.operations && (
+                  <div className="flex justify-between items-center">
+                    <span className="text-slate-400">{t('port3d.infoOverlay.operations')}:</span>
+                    <span className="text-white font-medium">{selectedInfo.restrictedInfo.operations}</span>
+                  </div>
+                )}
+              </div>
             </div>
           )}
+
+          <div className="mt-3 pt-2 border-t border-slate-700/50 text-[10px] text-slate-400 text-center">
+            {t('port3d.infoOverlay.hint')}
+          </div>
         </div>
       )}
 
-      {/* Selection Info Panel */}
-      {selectedInfo && (
-        <div className="absolute top-4 left-4 w-[280px] bg-slate-900/95 text-white px-5 py-4 rounded-xl border-2 border-yellow-500/70 shadow-2xl backdrop-blur-sm" role="region" aria-label="Selected object details">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs uppercase tracking-wider font-semibold text-yellow-400 bg-yellow-900/40 px-2 py-1 rounded">
-              {t('port3d.selection.selected')}: {selectedInfo.subtitle}
-            </span>
-            <button
-              onClick={() => setSelectedInfo(null)}
-              className="text-slate-400 hover:text-white text-lg font-bold"
-              aria-label="Close selection panel"
-            >
-              ×
-            </button>
+      {/* Info overlay indicator when no selection */}
+      {showInfoOverlay && !selectedInfo && (
+        <div
+          className="absolute top-4 left-4 w-[280px] bg-slate-900/90 text-white px-4 py-3 rounded-lg border border-cyan-500/50 shadow-xl backdrop-blur-sm pointer-events-none"
+          role="region"
+        >
+          <div className="flex items-center gap-2 mb-2">
+            <span className="text-lg">ℹ️</span>
+            <h3 className="text-sm font-bold text-cyan-300">{t('port3d.infoOverlay.title')}</h3>
           </div>
-          <p className="text-xl font-bold mb-3 text-white">{selectedInfo.title}</p>
-          {selectedInfo.details && (
-            <div className="text-sm text-slate-200 space-y-1 font-mono whitespace-pre-line leading-relaxed border-t border-slate-700/50 pt-3">
-              {selectedInfo.details}
-            </div>
-          )}
+          <p className="text-sm text-slate-300">{t('port3d.infoOverlay.noSelection')}</p>
+          <div className="mt-2 pt-2 border-t border-slate-700/50 text-[10px] text-slate-400 text-center">
+            {t('port3d.infoOverlay.hint')}
+          </div>
         </div>
       )}
     </div>

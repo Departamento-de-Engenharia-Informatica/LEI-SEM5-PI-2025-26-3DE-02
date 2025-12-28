@@ -48,7 +48,8 @@
     },
     "controls": {
       "rotate": "Clique direito para rodar",
-      "zoom": "Scroll para zoom"
+      "zoom": "Scroll para zoom",
+      "info": "Pressione 'I' para informações"
     },
     "vessel": {
       "title": "Visita de Embarcação #{{id}}",
@@ -62,6 +63,8 @@
       "cargo": "Cargas",
       "cargoManifests": "{{count}} manifesto",
       "cargoManifests_other": "{{count}} manifestos",
+      "cargoOperations": "{{count}} operação de carga",
+      "cargoOperations_other": "{{count}} operações de carga",
       "status": {
         "Approved": "Aprovada",
         "Pending": "Pendente",
@@ -72,10 +75,21 @@
       "status": "Estado: {{status}}",
       "stsCranes": "Gruas STS",
       "count": "{{count}} Grua STS",
-      "count_other": "{{count}} Gruas STS"
+      "count_other": "{{count}} Gruas STS",
+      "operations": "{{cranes}} grua(s) operacional(is)",
+      "description": "Instalação de atracação para embarcações",
+      "stsCranesCount": "{{count}} Grua(s) STS"
     },
     "storageArea": {
-      "occupancy": "Ocupação: {{load}}/{{capacity}} {{unit}}"
+      "occupancy": "Ocupação: {{load}}/{{capacity}} {{unit}}",
+      "utilization": "{{percent}}% utilização",
+      "description": "Instalação de armazenamento para manuseio de carga",
+      "status": {
+        "full": "Quase Cheio",
+        "high": "Ocupação Alta",
+        "medium": "Ocupação Média",
+        "low": "Ocupação Baixa"
+      }
     },
     "stsCrane": {
       "title": "Grua STS {{index}}",
@@ -84,6 +98,16 @@
     },
     "selection": {
       "selected": "Selecionado"
+    },
+    "infoOverlay": {
+      "title": "Informação do Elemento",
+      "restricted": "Dados Restritos",
+      "status": "Estado",
+      "eta": "ETA",
+      "etd": "ETD",
+      "operations": "Operações",
+      "hint": "Pressione 'I' para alternar este painel",
+      "noSelection": "Selecione um elemento para ver informações detalhadas"
     },
     "loading": "A carregar vista 3D do porto..."
   },
