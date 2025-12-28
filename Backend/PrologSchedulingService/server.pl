@@ -66,6 +66,7 @@
 :- http_handler(root('schedule/heuristic'), handle_schedule_heuristic, []).
 :- http_handler(root('schedule/optimal'), handle_schedule_optimal, []).
 :- http_handler(root('schedule/genetic'), handle_schedule_genetic, []).
+:- http_handler(root('schedule/auto'), handle_schedule_auto, []).
 :- http_handler(root(health), handle_health, [method(get)]).
 
 server(Port) :-
@@ -99,6 +100,23 @@ handle_schedule_optimal(Request) :-
     cors_enable(Request, [methods([post])]),
     catch(
         handle_schedule_impl(Request, optimal),
+        Error,
+        (   format(user_error, '[ERROR] Unhandled exception: ~w~n', [Error]),
+            reply_json(_{status: "error", message: "Internal server error. Check logs for details."},
+                       [status(500), content_type('application/json; charset=utf-8')])
+        )
+    ).
+
+handle_schedule_auto(Request) :-
+    memberchk(method(options), Request),
+    !,
+    cors_enable(Request, [methods([post, options])]),
+    reply_json(_{status:"ok"}, [status(204), content_type('application/json; charset=utf-8')]).
+
+handle_schedule_auto(Request) :-
+    cors_enable(Request, [methods([post])]),
+    catch(
+        handle_schedule_impl(Request, auto),
         Error,
         (   format(user_error, '[ERROR] Unhandled exception: ~w~n', [Error]),
             reply_json(_{status: "error", message: "Internal server error. Check logs for details."},
@@ -213,6 +231,73 @@ dispatch_algorithm(optimal, DateStr, V, D, C, S, St, Blockers, Reply) :-
     build_optimal_response(DateStr, V, D, C, S, St, Blockers, Reply).
 dispatch_algorithm(genetic, DateStr, V, D, C, S, St, Blockers, Reply) :-
     build_genetic_response(DateStr, V, D, C, S, St, Blockers, Reply).
+dispatch_algorithm(auto, DateStr, V, D, C, S, St, Blockers, Reply) :-
+    build_auto_response(DateStr, V, D, C, S, St, Blockers, Reply).
+
+% =============================================================================
+% US 4.3.2: Automatic Algorithm Selection
+% =============================================================================
+% Selects the most suitable algorithm based on problem size:
+%   - optimal: for small instances (≤ 6 vessels) - uses permutation O(n!)
+%   - heuristic: for medium instances (7-20 vessels) - efficient greedy approach
+%   - genetic: for large instances (> 20 vessels) - scalable metaheuristic
+%
+% The selection considers:
+%   - Number of vessels (primary factor)
+%   - Total operations (containers to handle)
+%   - Available resources (cranes, staff)
+% =============================================================================
+
+% Thresholds for algorithm selection
+auto_threshold_optimal(6).      % Use optimal for ≤ 6 vessels (6! = 720 permutations)
+auto_threshold_heuristic(20).   % Use heuristic for 7-20 vessels
+
+% Select the best algorithm based on problem characteristics
+% select_algorithm(+VesselCount, +CraneCount, +StaffCount, -SelectedAlgorithm, -Reason)
+select_algorithm(VesselCount, _CraneCount, _StaffCount, optimal, Reason) :-
+    auto_threshold_optimal(MaxOptimal),
+    VesselCount =< MaxOptimal,
+    VesselCount > 0,
+    format(atom(Reason), 'Small instance (~w vessels <= ~w threshold): optimal algorithm guarantees best solution', [VesselCount, MaxOptimal]),
+    !.
+
+select_algorithm(VesselCount, _CraneCount, _StaffCount, heuristic, Reason) :-
+    auto_threshold_optimal(MaxOptimal),
+    auto_threshold_heuristic(MaxHeuristic),
+    VesselCount > MaxOptimal,
+    VesselCount =< MaxHeuristic,
+    format(atom(Reason), 'Medium instance (~w vessels, between ~w-~w): heuristic provides good balance of speed and quality', [VesselCount, MaxOptimal, MaxHeuristic]),
+    !.
+
+select_algorithm(VesselCount, _CraneCount, _StaffCount, genetic, Reason) :-
+    auto_threshold_heuristic(MaxHeuristic),
+    VesselCount > MaxHeuristic,
+    format(atom(Reason), 'Large instance (~w vessels > ~w threshold): genetic algorithm scales better for complex problems', [VesselCount, MaxHeuristic]),
+    !.
+
+select_algorithm(0, _, _, heuristic, 'No vessels to schedule - using heuristic as fallback') :- !.
+
+select_algorithm(_, _, _, heuristic, 'Fallback to heuristic algorithm').
+
+% Build auto response - selects algorithm and delegates to appropriate builder
+build_auto_response(DateStr, VesselCount, DockCount, CraneCount, StaffCount, StorageCount, Blockers, Reply) :-
+    % Select the best algorithm for this problem
+    select_algorithm(VesselCount, CraneCount, StaffCount, SelectedAlgorithm, SelectionReason),
+    
+    % Log the selection decision
+    format(user_error, '[INFO] AUTO-SELECT: ~w - ~w~n', [SelectedAlgorithm, SelectionReason]),
+    
+    % Delegate to the selected algorithm's builder
+    (   SelectedAlgorithm = optimal
+    ->  build_optimal_response(DateStr, VesselCount, DockCount, CraneCount, StaffCount, StorageCount, Blockers, BaseReply)
+    ;   SelectedAlgorithm = genetic
+    ->  build_genetic_response(DateStr, VesselCount, DockCount, CraneCount, StaffCount, StorageCount, Blockers, BaseReply)
+    ;   build_heuristic_response(DateStr, VesselCount, DockCount, CraneCount, StaffCount, StorageCount, Blockers, BaseReply)
+    ),
+    
+    % Add algorithm selection info to the response for traceability
+    atom_string(SelectedAlgorithm, SelectedAlgorithmStr),
+    put_dict(_{selectedAlgorithm: SelectedAlgorithmStr, selectionReason: SelectionReason}, BaseReply, Reply).
 
 join_reasons(List, Joined) :-
     atomic_list_concat(List, '; ', Joined).

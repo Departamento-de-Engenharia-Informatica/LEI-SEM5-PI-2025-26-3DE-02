@@ -110,6 +110,9 @@
       "beam": "Beam in meters",
       "draft": "Draft in meters"
     },
+    "legends": {
+      "dimensions": "Dimensions"
+    },
     "noRecords": "No vessel records found",
     "editTitle": "Edit Vessel Record",
     "createTitle": "Create Vessel Record",
@@ -350,6 +353,7 @@
       "selectDate": "Select date",
       "algorithm": "Scheduling Algorithm",
       "selectAlgorithm": "Select an algorithm",
+      "auto": "Auto - Automatically selects the best algorithm",
       "heuristic": "Heuristic - Finds a good schedule efficiently",
       "optimal": "Optimal - Finds the best possible schedule (slower)",
       "genetic": "Genetic - Balances exploration with GA heuristics"
@@ -358,11 +362,15 @@
       "success": "Schedule Calculated Successfully",
       "statusLabel": "Scheduling Status",
       "tasksGenerated": "Generated {{count}} scheduled task",
-      "tasksGenerated_other": "Generated {{count}} scheduled tasks"
+      "tasksGenerated_other": "Generated {{count}} scheduled tasks",
+      "selectionReason": "Selection reason"
     },
     "algorithm": {
+      "auto": "Auto Selection",
+      "autoSelected": "Auto-Selected",
       "optimal": "Optimal Algorithm",
       "heuristic": "Heuristic Algorithm",
+      "genetic": "Genetic Algorithm",
       "current": "Current Schedule",
       "default": "Default Algorithm"
     },

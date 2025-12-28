@@ -50,6 +50,8 @@ export function SchedulingPage() {
             message={scheduleResult.message}
             taskCount={scheduleResult.result.length}
             algorithm={form.getValues('algorithm')}
+            selectedAlgorithm={scheduleResult.selectedAlgorithm}
+            selectionReason={scheduleResult.selectionReason}
           />
 
           {scheduleResult.mockData && scheduleResult.mockSources && scheduleResult.mockSources.length > 0 && (

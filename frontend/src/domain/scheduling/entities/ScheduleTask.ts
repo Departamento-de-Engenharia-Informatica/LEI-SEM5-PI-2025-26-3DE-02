@@ -13,8 +13,9 @@ export interface ScheduleTask {
 
 /**
  * Scheduling algorithm types
+ * US 4.3.2: Added 'auto' for automatic algorithm selection
  */
-export type SchedulingAlgorithm = 'heuristic' | 'optimal' | 'genetic';
+export type SchedulingAlgorithm = 'auto' | 'heuristic' | 'optimal' | 'genetic';
 
 /**
  * Represents the scheduling request
@@ -26,6 +27,7 @@ export interface ScheduleRequest {
 
 /**
  * Represents the scheduling response
+ * US 4.3.2: Added selectedAlgorithm and selectionReason for traceability
  */
 export interface ScheduleResponse {
   status: string;
@@ -33,6 +35,10 @@ export interface ScheduleResponse {
   result: ScheduleTask[];
   mockData?: boolean;
   mockSources?: string[];
+  /** The algorithm that was actually used (relevant when 'auto' was requested) */
+  selectedAlgorithm?: string;
+  /** Explanation of why this algorithm was selected (only present for 'auto') */
+  selectionReason?: string;
 }
 
 

@@ -128,6 +128,92 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /schedule/genetic:
+    post:
+      summary: Compute schedule using genetic algorithm
+      description: Uses a genetic algorithm to find a good schedule. Best for large instances.
+      operationId: computeGeneticSchedule
+      tags:
+        - Scheduling
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - date
+              properties:
+                date:
+                  type: string
+                  format: date
+                  example: "2025-11-25"
+      responses:
+        '200':
+          description: Genetic schedule computed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleResponse'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /schedule/auto:
+    post:
+      summary: Automatically select and compute the best algorithm
+      description: |
+        US 4.3.2: Automatically selects the most suitable scheduling algorithm based on problem size.
+        - Optimal: for small instances (≤ 6 vessels)
+        - Heuristic: for medium instances (7-20 vessels)
+        - Genetic: for large instances (> 20 vessels)
+        
+        The response includes `selectedAlgorithm` and `selectionReason` for traceability.
+      operationId: computeAutoSchedule
+      tags:
+        - Scheduling
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - date
+              properties:
+                date:
+                  type: string
+                  format: date
+                  example: "2025-11-25"
+      responses:
+        '200':
+          description: Schedule computed successfully with automatically selected algorithm
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutoScheduleResponse'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /health:
     get:
       summary: Health check
@@ -210,6 +296,41 @@ components:
           type: array
           items:
             type: string
+
+    AutoScheduleResponse:
+      type: object
+      description: Response from the auto-select endpoint, includes algorithm selection info
+      required:
+        - status
+        - message
+        - result
+        - selectedAlgorithm
+        - selectionReason
+      properties:
+        status:
+          type: string
+          enum: [ok, error, warning]
+        message:
+          type: string
+        result:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduledOperation'
+        mockData:
+          type: boolean
+        mockSources:
+          type: array
+          items:
+            type: string
+        selectedAlgorithm:
+          type: string
+          enum: [optimal, heuristic, genetic]
+          description: The algorithm that was automatically selected based on problem size
+          example: "heuristic"
+        selectionReason:
+          type: string
+          description: Explanation of why this algorithm was selected
+          example: "Medium instance (10 vessels, between 6-20): heuristic provides good balance of speed and quality"
 
     ErrorResponse:
       type: object

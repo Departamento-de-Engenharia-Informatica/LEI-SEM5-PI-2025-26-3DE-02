@@ -111,7 +111,6 @@ body {
     min-height: 100vh;
 }
 
-/* 🔝 Header - Modernizado */
 .app-header {
     background: hsla(var(--card), 0.85);
     backdrop-filter: blur(12px) saturate(180%);

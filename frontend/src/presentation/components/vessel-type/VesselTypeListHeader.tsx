@@ -28,5 +28,4 @@ export function VesselTypeListHeader({
   );
 }
 
-// Ensure this file is treated as a module
 export {};

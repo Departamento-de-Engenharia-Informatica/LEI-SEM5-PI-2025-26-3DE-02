@@ -43,6 +43,7 @@ export class SchedulingApiRepository implements ISchedulingRepository {
   private getEndpointForAlgorithm(algorithm: string): string {
     if (algorithm === 'optimal') return '/schedule/optimal';
     if (algorithm === 'genetic') return '/schedule/genetic';
+    if (algorithm === 'auto') return '/schedule/auto';
     return '/schedule/heuristic';
   }
 }

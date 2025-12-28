@@ -12,6 +12,7 @@ export function SchedulingFormFields({ form, isSubmitting }: SchedulingFormField
   const { t } = useTranslation();
   
   const algorithmOptions = [
+    { value: 'auto', label: t('scheduling.form.auto') },
     { value: 'heuristic', label: t('scheduling.form.heuristic') },
     { value: 'optimal', label: t('scheduling.form.optimal') },
     { value: 'genetic', label: t('scheduling.form.genetic') },

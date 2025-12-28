@@ -440,6 +440,7 @@
       "selectDate": "Selecionar data",
       "algorithm": "Algoritmo de Agendamento",
       "selectAlgorithm": "Selecionar um algoritmo",
+       "auto": "Automático - Seleciona automaticamente o melhor algoritmo",
       "heuristic": "Heurístico - Encontra um bom agendamento de forma eficiente",
       "optimal": "Ótimo - Encontra o melhor agendamento possível (mais lento)",
       "genetic": "Genético - Explora soluções com AG para equilibrar rapidez/qualidade"
@@ -448,11 +449,15 @@
       "success": "Agendamento Calculado com Sucesso",
       "statusLabel": "Estado do Agendamento",
       "tasksGenerated": "Gerada {{count}} tarefa agendada",
-      "tasksGenerated_other": "Geradas {{count}} tarefas agendadas"
+      "tasksGenerated_other": "Geradas {{count}} tarefas agendadas",
+      "selectionReason": "Razão da seleção"
     },
     "algorithm": {
+      "auto": "Seleção Automática",
+      "autoSelected": "Auto-Selecionado",
       "optimal": "Algoritmo Ótimo",
       "heuristic": "Algoritmo Heurístico",
+      "genetic": "Algoritmo Genético",
       "current": "Agendamento Atual",
       "default": "Algoritmo Padrão"
     },
