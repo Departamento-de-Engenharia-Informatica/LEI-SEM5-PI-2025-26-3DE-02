@@ -81,6 +81,9 @@
       "subtitle": "Ship-to-Shore Crane",
       "details": "Operational Ship-to-Shore Crane"
     },
+    "selection": {
+      "selected": "Selected"
+    },
     "loading": "Loading 3D port view..."
   },
   "forbidden": {

@@ -82,6 +82,9 @@
       "subtitle": "Grua Ship-to-Shore",
       "details": "Grua Ship-to-Shore Operacional"
     },
+    "selection": {
+      "selected": "Selecionado"
+    },
     "loading": "A carregar vista 3D do porto..."
   },
   "forbidden": {

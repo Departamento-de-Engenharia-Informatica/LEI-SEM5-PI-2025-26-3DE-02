@@ -57,6 +57,8 @@ const Port3DView = () => {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [hoverInfo, setHoverInfo] = useState<HoverInfo | null>(null)
+  const [selectedInfo, setSelectedInfo] = useState<HoverInfo | null>(null)
+  const selectedInfoRef = useRef<((info: HoverInfo | null) => void)>(() => { })
   const [approvedVesselsCount, setApprovedVesselsCount] = useState(0)
   const [resourcesCount, setResourcesCount] = useState(0)
 
@@ -84,6 +86,9 @@ const Port3DView = () => {
 
     const container = containerRef.current
     const { clientWidth, clientHeight } = container
+
+    // Connect ref to React state for selection info
+    selectedInfoRef.current = setSelectedInfo
 
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -193,6 +198,26 @@ const Port3DView = () => {
       interactiveObjects.push(object)
       interactionMap.set(object, { info, onHover })
     }
+
+    // ========================================
+    // SELECTION SYSTEM
+    // ========================================
+
+    const selectionHelper = new THREE.BoxHelper(new THREE.Mesh(), 0xffff00)
+    selectionHelper.visible = false
+    // Tweak material to be more visible but not intrusive
+    if (selectionHelper.material instanceof THREE.LineBasicMaterial) {
+      selectionHelper.material.depthTest = false
+      selectionHelper.material.opacity = 0.8
+      selectionHelper.material.transparent = true
+      selectionHelper.material.linewidth = 2
+    }
+    scene.add(selectionHelper)
+
+    let selectedObject: THREE.Object3D | null = null
+    let targetCameraFocus: THREE.Vector3 | null = null
+    let targetCameraPos: THREE.Vector3 | null = null
+
 
     // ========================================
     // WATER PLANE
@@ -823,12 +848,95 @@ const Port3DView = () => {
     renderer.domElement.addEventListener('pointermove', handlePointerMove)
     renderer.domElement.addEventListener('pointerleave', handlePointerLeave)
 
+    const handlePointerDown = (event: PointerEvent) => {
+      if (event.button !== 0) return // Only left click
+
+      // Re-use current pointer position from handlePointerMove if available, or update it
+      const bounds = renderer.domElement.getBoundingClientRect()
+      const x = ((event.clientX - bounds.left) / bounds.width) * 2 - 1
+      const y = -((event.clientY - bounds.top) / bounds.height) * 2 + 1
+
+      const clickRaycaster = new THREE.Raycaster()
+      clickRaycaster.setFromCamera(new THREE.Vector2(x, y), camera)
+
+      const intersections = clickRaycaster.intersectObjects(interactiveObjects, true)
+      const clicked = intersections.length ? findInteractiveParent(intersections[0].object) : null
+
+      if (clicked) {
+        selectedObject = clicked
+        selectionHelper.setFromObject(clicked)
+        selectionHelper.visible = true
+
+        // Set selection info from interactionMap
+        const interactionData = interactionMap.get(clicked)
+        if (interactionData) {
+          selectedInfoRef.current(interactionData.info)
+        }
+
+        // Calculate new focus point (center of object)
+        const center = new THREE.Vector3()
+        selectionHelper.geometry.computeBoundingBox()
+        const box = new THREE.Box3().setFromObject(clicked)
+        box.getCenter(center)
+
+        // Setup camera animation
+        // We want to move the controls target to the new center
+        // And move the camera closer to zoom in on the selected object
+        const currentTarget = controls.target.clone()
+        const delta = new THREE.Vector3().subVectors(center, currentTarget)
+
+        // Calculate zoomed-in camera position
+        const directionToCenter = new THREE.Vector3().subVectors(center, camera.position).normalize()
+        const currentDistance = camera.position.distanceTo(center)
+        const zoomDistance = Math.max(35, currentDistance * 0.35) // Zoom to 35% closer, min 35 units
+        const newCamPos = center.clone().sub(directionToCenter.multiplyScalar(zoomDistance))
+
+        targetCameraFocus = center
+        targetCameraPos = newCamPos
+
+        console.debug('[Port3DView] Selected:', clicked.name || 'unnamed object')
+      } else {
+        // Deselect if clicking on empty space
+        selectedObject = null
+        selectionHelper.visible = false
+        selectedInfoRef.current(null)
+
+        // Reset camera to center (0, 0, 0)
+        const defaultCenter = new THREE.Vector3(0, 0, 0)
+        const currentTarget = controls.target.clone()
+        const delta = new THREE.Vector3().subVectors(defaultCenter, currentTarget)
+
+        targetCameraFocus = defaultCenter
+        targetCameraPos = camera.position.clone().add(delta)
+      }
+    }
+    renderer.domElement.addEventListener('pointerdown', handlePointerDown)
+
     const clock = new THREE.Clock()
     let frameId = 0
 
     const animate = () => {
       const elapsed = clock.getElapsedTime()
       updatables.forEach(fn => fn(elapsed))
+
+      // Camera Animation
+      if (targetCameraFocus && targetCameraPos) {
+        const factor = 0.05
+
+        // Interpolate target
+        const distTarget = controls.target.distanceTo(targetCameraFocus)
+        controls.target.lerp(targetCameraFocus, factor)
+
+        // Interpolate position
+        camera.position.lerp(targetCameraPos, factor)
+
+        // Stop animation when close enough
+        if (distTarget < 0.1) {
+          targetCameraFocus = null
+          targetCameraPos = null
+        }
+      }
+
       controls.update()
       renderer.render(scene, camera)
       frameId = requestAnimationFrame(animate)
@@ -840,6 +948,7 @@ const Port3DView = () => {
       cancelAnimationFrame(frameId)
       renderer.domElement.removeEventListener('pointermove', handlePointerMove)
       renderer.domElement.removeEventListener('pointerleave', handlePointerLeave)
+      renderer.domElement.removeEventListener('pointerdown', handlePointerDown)
       resizeObserver.disconnect()
       controls.dispose()
       renderer.dispose()
@@ -907,6 +1016,30 @@ const Port3DView = () => {
           {hoverInfo.details && (
             <div className="text-sm text-slate-200 space-y-1 font-mono whitespace-pre-line leading-relaxed border-t border-slate-700/50 pt-3">
               {hoverInfo.details}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Selection Info Panel */}
+      {selectedInfo && (
+        <div className="absolute top-4 left-4 w-[280px] bg-slate-900/95 text-white px-5 py-4 rounded-xl border-2 border-yellow-500/70 shadow-2xl backdrop-blur-sm" role="region" aria-label="Selected object details">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs uppercase tracking-wider font-semibold text-yellow-400 bg-yellow-900/40 px-2 py-1 rounded">
+              {t('port3d.selection.selected')}: {selectedInfo.subtitle}
+            </span>
+            <button
+              onClick={() => setSelectedInfo(null)}
+              className="text-slate-400 hover:text-white text-lg font-bold"
+              aria-label="Close selection panel"
+            >
+              ×
+            </button>
+          </div>
+          <p className="text-xl font-bold mb-3 text-white">{selectedInfo.title}</p>
+          {selectedInfo.details && (
+            <div className="text-sm text-slate-200 space-y-1 font-mono whitespace-pre-line leading-relaxed border-t border-slate-700/50 pt-3">
+              {selectedInfo.details}
             </div>
           )}
         </div>
