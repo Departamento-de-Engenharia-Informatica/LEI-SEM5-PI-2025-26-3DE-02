@@ -49,6 +49,7 @@
     "controls": {
       "rotate": "Clique direito para rodar",
       "zoom": "Scroll para zoom",
+      "click": "Clique nos elementos para info",
       "info": "Pressione 'I' para informações"
     },
     "vessel": {
@@ -107,6 +108,7 @@
       "etd": "ETD",
       "operations": "Operações",
       "hint": "Pressione 'I' para alternar este painel",
+      "clickHint": "Clique noutro lugar para fechar",
       "noSelection": "Selecione um elemento para ver informações detalhadas"
     },
     "loading": "A carregar vista 3D do porto..."

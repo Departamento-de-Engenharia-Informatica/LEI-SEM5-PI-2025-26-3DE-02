@@ -333,7 +333,7 @@ const createWarehouseModel = ({
 
   const setHover = (hovered: boolean) => {
     buildingMat.color.set(hovered ? '#D4D4D4' : '#B0B0B0')
-    loadSprite.visible = hovered
+    // Removed loadSprite hover visibility - info now only shown via click + 'i' overlay
   }
 
   return {

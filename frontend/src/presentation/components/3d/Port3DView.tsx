@@ -6,7 +6,7 @@
  * o porto com camara orbit, luzes e modelos customizados.
  */
 
-import { useEffect, useRef, useState, useCallback } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls'
 import { Sky } from 'three/examples/jsm/objects/Sky'
@@ -69,25 +69,9 @@ const Port3DView = () => {
   const selectedInfoRef = useRef<((info: HoverInfo | null) => void)>(() => { })
   const [approvedVesselsCount, setApprovedVesselsCount] = useState(0)
   const [resourcesCount, setResourcesCount] = useState(0)
-  const [showInfoOverlay, setShowInfoOverlay] = useState(false)
 
   // Check if user has permission to see restricted information (Port Authority or Logistics Operator)
   const canViewRestrictedInfo = user?.role === 'PortAuthorityOfficer' || user?.role === 'LogisticsOperator' || user?.role === 'Administrator'
-
-  // Handle "i" key press to toggle info overlay
-  const handleKeyDown = useCallback((event: KeyboardEvent) => {
-    if (event.key === 'i' || event.key === 'I') {
-      setShowInfoOverlay(prev => !prev)
-    }
-  }, [])
-
-  // Add keyboard event listener
-  useEffect(() => {
-    window.addEventListener('keydown', handleKeyDown)
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [handleKeyDown])
 
   useEffect(() => {
     const loadData = async () => {
@@ -796,8 +780,6 @@ const Port3DView = () => {
 
           let detailsText = `${t('port3d.vessel.imo')}: ${visit.imoNumber}\n`
           detailsText += `${t('port3d.vessel.dock')}: ${dock.name}\n`
-          detailsText += `${t('port3d.vessel.arrival')}: ${arrivalDate}\n`
-          detailsText += `${t('port3d.vessel.departure')}: ${departureDate}\n`
           detailsText += `${t('port3d.vessel.crew')}: ${t('port3d.vessel.crewMembers', { count: crewCount })}\n`
           detailsText += `${t('port3d.vessel.cargo')}: ${t('port3d.vessel.cargoManifests', { count: cargoCount })}`
 
@@ -1040,12 +1022,12 @@ const Port3DView = () => {
         <div className="mt-3 pt-2 border-t border-slate-700/50 text-[10px] text-slate-400 space-y-0.5">
           <p>🖱️ {t('port3d.controls.rotate')}</p>
           <p>🔍 {t('port3d.controls.zoom')}</p>
-          <p>ℹ️ {t('port3d.controls.info')}</p>
+          <p>👆 {t('port3d.controls.click')}</p>
         </div>
       </div>
 
-      {/* Information Overlay - toggled by pressing "i" key */}
-      {showInfoOverlay && selectedInfo && (
+      {/* Information Overlay - shown when an object is selected */}
+      {selectedInfo && (
         <div
           className="absolute top-4 left-4 w-[320px] bg-gradient-to-br from-slate-900/95 to-slate-800/95 text-white px-5 py-4 rounded-xl border-2 border-cyan-500/70 shadow-2xl backdrop-blur-sm pointer-events-none"
           role="region"
@@ -1097,9 +1079,9 @@ const Port3DView = () => {
                   </div>
                 )}
                 {selectedInfo.restrictedInfo.operations && (
-                  <div className="flex justify-between items-center">
+                  <div className="flex flex-col">
                     <span className="text-slate-400">{t('port3d.infoOverlay.operations')}:</span>
-                    <span className="text-white font-medium">{selectedInfo.restrictedInfo.operations}</span>
+                    <span className="text-white font-medium whitespace-pre-line">{selectedInfo.restrictedInfo.operations}</span>
                   </div>
                 )}
               </div>
@@ -1107,27 +1089,11 @@ const Port3DView = () => {
           )}
 
           <div className="mt-3 pt-2 border-t border-slate-700/50 text-[10px] text-slate-400 text-center">
-            {t('port3d.infoOverlay.hint')}
+            {t('port3d.infoOverlay.clickHint')}
           </div>
         </div>
       )}
 
-      {/* Info overlay indicator when no selection */}
-      {showInfoOverlay && !selectedInfo && (
-        <div
-          className="absolute top-4 left-4 w-[280px] bg-slate-900/90 text-white px-4 py-3 rounded-lg border border-cyan-500/50 shadow-xl backdrop-blur-sm pointer-events-none"
-          role="region"
-        >
-          <div className="flex items-center gap-2 mb-2">
-            <span className="text-lg">ℹ️</span>
-            <h3 className="text-sm font-bold text-cyan-300">{t('port3d.infoOverlay.title')}</h3>
-          </div>
-          <p className="text-sm text-slate-300">{t('port3d.infoOverlay.noSelection')}</p>
-          <div className="mt-2 pt-2 border-t border-slate-700/50 text-[10px] text-slate-400 text-center">
-            {t('port3d.infoOverlay.hint')}
-          </div>
-        </div>
-      )}
     </div>
   )
 }

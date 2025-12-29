@@ -161,7 +161,7 @@ const AppRoutes: React.FC = () => {
       <Route
         path="/port3d"
         element={
-          <ProtectedRoute allowedRoles={['Administrator', 'LogisticsOperator']}>
+          <ProtectedRoute allowedRoles={['Administrator', 'LogisticsOperator', 'PortAuthorityOfficer', 'ShippingAgent']}>
             <Port3D />
           </ProtectedRoute>
         }

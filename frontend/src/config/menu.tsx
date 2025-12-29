@@ -114,7 +114,7 @@ const menu: MenuItem[] = [
     to: '/port3d',
     labelKey: 'menu.port3d',
     icon: <Map className="w-5 h-5" />,
-    roles: ['Administrator', 'LogisticsOperator', 'PortAuthorityOfficer'],
+    roles: ['Administrator', 'LogisticsOperator', 'PortAuthorityOfficer', "ShippingAgent"],
   },
 ];
 

@@ -48,6 +48,7 @@
     "controls": {
       "rotate": "Right-click to rotate",
       "zoom": "Scroll to zoom",
+      "click": "Click on elements for info",
       "info": "Press 'I' for info overlay"
     },
     "vessel": {
@@ -106,6 +107,7 @@
       "etd": "ETD",
       "operations": "Operations",
       "hint": "Press 'I' to toggle this overlay",
+      "clickHint": "Click elsewhere to close",
       "noSelection": "Select an element to view detailed information"
     },
     "loading": "Loading 3D port view..."
@@ -133,9 +135,6 @@
       "length": "Length in meters",
       "beam": "Beam in meters",
       "draft": "Draft in meters"
-    },
-    "legends": {
-      "dimensions": "Dimensions"
     },
     "noRecords": "No vessel records found",
     "editTitle": "Edit Vessel Record",
