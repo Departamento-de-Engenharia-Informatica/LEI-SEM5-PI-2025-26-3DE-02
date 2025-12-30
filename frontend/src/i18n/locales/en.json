@@ -390,7 +390,7 @@
     "description": "Calculate and view the daily schedule for vessel operations",
     "calculateButton": "Calculate Schedule",
     "calculating": "Calculating...",
-    "form": {
+    "form":  {
       "targetDate": "Target Date",
       "selectDate": "Select date",
       "algorithm": "Scheduling Algorithm",
@@ -398,7 +398,9 @@
       "auto": "Auto - Automatically selects the best algorithm",
       "heuristic": "Heuristic - Finds a good schedule efficiently",
       "optimal": "Optimal - Finds the best possible schedule (slower)",
-      "genetic": "Genetic - Balances exploration with GA heuristics"
+      "genetic": "Genetic - Balances exploration with GA heuristics",
+      "multiCraneMode": "Multi-Crane Mode",
+      "multiCraneDescription": "Use 3-4 cranes per vessel for faster unloading (when available)"
     },
     "status": {
       "success": "Schedule Calculated Successfully",

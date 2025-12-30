@@ -23,6 +23,7 @@ export type SchedulingAlgorithm = 'auto' | 'heuristic' | 'optimal' | 'genetic';
 export interface ScheduleRequest {
   date: string; // ISO date string (YYYY-MM-DD)
   algorithm?: SchedulingAlgorithm; // Algorithm to use
+    multiCrane?:  boolean;  // ← ADD THIS IF NOT PRESENT
 }
 
 /**

@@ -31,6 +31,7 @@ export function useScheduling() {
       const result = await schedulingContainer.calculateDailyScheduleUseCase.execute({
         date: data.date,
         algorithm: data.algorithm,
+        multiCrane: data.multiCrane,
       });
       setScheduleResult(result);
     } catch (err) {

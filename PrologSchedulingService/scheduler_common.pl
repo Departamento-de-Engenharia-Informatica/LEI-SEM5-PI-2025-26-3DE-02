@@ -57,3 +57,74 @@ staff_within_availability_window(Start, End, Day, StaffWindows) :-
     % Verificar se o intervalo está contido na janela (com tolerância)
     StartMod >= WinStart - Tolerance,
     EndMod =< WinEnd + Tolerance.
+    
+% Pattern 1: Single crane mode (MultiCrane = false)
+calculate_operation_duration(TotalContainers, SingleCraneCapacity, false, Duration) :-
+    TotalContainers > 0,
+    SingleCraneCapacity > 0,
+    Duration is max(1, ceiling(TotalContainers / SingleCraneCapacity)).
+    
+% Pattern 2: Multi-crane mode with 3+ cranes available
+calculate_operation_duration(TotalContainers, SingleCraneCapacity, true, Duration) :-
+    TotalContainers > 0,
+    SingleCraneCapacity > 0,
+    findall(C, available_crane(C, _, _, _), AllCranes),
+    length(AllCranes, NumCranes),
+    NumCranes >= 3,
+    EffectiveCranes is min(NumCranes, 4),  % Max 4 cranes
+    TotalCapacity is SingleCraneCapacity * EffectiveCranes,
+    Duration is max(1, ceiling(TotalContainers / TotalCapacity)).
+
+% Pattern 3: Multi-crane mode but not enough cranes - fallback to single
+calculate_operation_duration(TotalContainers, SingleCraneCapacity, true, Duration) :-
+    TotalContainers > 0,
+    SingleCraneCapacity > 0,
+    findall(C, available_crane(C, _, _, _), AllCranes),
+    length(AllCranes, NumCranes),
+    NumCranes < 3,
+    Duration is max(1, ceiling(TotalContainers / SingleCraneCapacity)).
+
+% Pattern 4: Fallback for zero containers
+calculate_operation_duration(_, _, _, 1).
+
+% Find multiple available cranes for a vessel operation
+% Returns a list of crane IDs and their combined capacity
+find_multiple_available_cranes(Start, End, RequiredQuals, Allocations, MaxCranes, CraneList, TotalCapacity) :-
+    findall(
+        crane(CId, Cap),
+        (
+            available_crane(CId, _, CraneQuals, Cap),
+            staff_has_qualifications(RequiredQuals, CraneQuals),
+            check_crane_available(CId, Start, End, Allocations)
+        ),
+        AvailableCranes
+    ),
+    length(AvailableCranes, NumAvailable),
+    NumToUse is min(NumAvailable, MaxCranes),
+    take_first_n_cranes(AvailableCranes, NumToUse, CraneList),
+    sum_crane_capacities(CraneList, TotalCapacity).
+
+% Helper:  take first N cranes from list
+take_first_n_cranes(_, 0, []).
+take_first_n_cranes([crane(Id, Cap)|Rest], N, [crane(Id, Cap)|Result]) :-
+    N > 0,
+    N1 is N - 1,
+    take_first_n_cranes(Rest, N1, Result).
+take_first_n_cranes([], _, []).
+
+% Helper: sum capacities of cranes
+sum_crane_capacities([], 0).
+sum_crane_capacities([crane(_, Cap)|Rest], Total) :-
+    sum_crane_capacities(Rest, RestTotal),
+    Total is Cap + RestTotal.
+
+% Check if all cranes in a list are available
+check_multiple_cranes_available([], _, _, _).
+check_multiple_cranes_available([crane(CraneId, _)|Rest], Start, End, Allocations) :-
+    check_crane_available(CraneId, Start, End, Allocations),
+    check_multiple_cranes_available(Rest, Start, End, Allocations).
+
+% Extract crane IDs from crane list
+extract_crane_ids([], []).
+extract_crane_ids([crane(Id, _)|Rest], [Id|RestIds]) :-
+    extract_crane_ids(Rest, RestIds).

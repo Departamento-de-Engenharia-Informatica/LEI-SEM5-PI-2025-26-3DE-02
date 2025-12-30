@@ -30,6 +30,11 @@ paths:
                   format: date
                   description: Target date for scheduling (YYYY-MM-DD)
                   example: "2025-11-25"
+                multiCrane:
+                  type: boolean
+                  description: Enable multi-crane mode (allocate 3-4 cranes per vessel if available for faster unloading)
+                  default: false
+                  example: true
       responses:
         '200':
           description: Schedule retrieved successfully
@@ -69,6 +74,11 @@ paths:
                   type: string
                   format: date
                   example: "2025-11-25"
+                multiCrane:
+                  type: boolean
+                  description: Enable multi-crane mode (allocate 3-4 cranes per vessel if available for faster unloading)
+                  default: false
+                  example: true
       responses:
         '200':
           description: Heuristic schedule computed successfully
@@ -108,6 +118,11 @@ paths:
                   type: string
                   format: date
                   example: "2025-11-25"
+                multiCrane:
+                  type: boolean
+                  description: Enable multi-crane mode (allocate 3-4 cranes per vessel if available for faster unloading)
+                  default: false
+                  example: true
       responses:
         '200':
           description: Optimal schedule computed successfully
@@ -148,6 +163,11 @@ paths:
                   type: string
                   format: date
                   example: "2025-11-25"
+                multiCrane:
+                  type: boolean
+                  description: Enable multi-crane mode (allocate 3-4 cranes per vessel if available for faster unloading)
+                  default: false
+                  example: true
       responses:
         '200':
           description: Genetic schedule computed successfully
@@ -194,6 +214,11 @@ paths:
                   type: string
                   format: date
                   example: "2025-11-25"
+                multiCrane:
+                  type: boolean
+                  description: Enable multi-crane mode (allocate 3-4 cranes per vessel if available for faster unloading)
+                  default: false
+                  example: true
       responses:
         '200':
           description: Schedule computed successfully with automatically selected algorithm
@@ -262,7 +287,15 @@ components:
         dock:
           type: string
         crane:
-          type: string
+          oneOf:
+            - type: string
+              description: Single crane ID
+              example: "CR-101"
+            - type: array
+              description: Multiple crane IDs (when multi-crane mode is enabled)
+              items:
+                type: string
+              example: [ "CR-101", "CR-102", "CR-103" ]
         staff:
           type: array
           items:

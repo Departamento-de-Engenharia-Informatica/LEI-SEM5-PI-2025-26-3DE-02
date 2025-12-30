@@ -150,6 +150,12 @@ handle_schedule_impl(Request, Algorithm) :-
         reply_json(_{status:"error", message:"Missing 'date' field (YYYY-MM-DD)"}, [status(400), content_type('application/json; charset=utf-8')]),
         !
     ),
+    
+    % Extract multiCrane parameter (default to false if not provided)
+    (   get_dict(multiCrane, JSONIn, MultiCraneValue)
+    ->  MultiCrane = MultiCraneValue
+    ;   MultiCrane = false
+    ),
 
     % Clear any existing dynamic facts
     retractall(vessel(_,_,_,_,_,_,_,_)),
@@ -188,7 +194,7 @@ handle_schedule_impl(Request, Algorithm) :-
     collect_blockers(VesselCount, DockCount, CraneCount, StaffCount, StorageCount, Blockers),
     
         dispatch_algorithm(Algorithm, DateStr, VesselCount, DockCount, CraneCount, StaffCount, StorageCount,
-                  Blockers, ReplyBody),
+                  Blockers, MultiCrane, ReplyBody),
 
         % Log what will be returned (helps when frontend reports empty responses)
         (   get_dict(result, ReplyBody, Tasks0) -> length(Tasks0, TaskLen) ; TaskLen = 0 ),
@@ -225,14 +231,14 @@ collect_blockers(VesselCount, DockCount, CraneCount, StaffCount, StorageCount, B
         (StorageCount =:= 0, Reason = 'nao existem areas de armazenamento disponiveis')
     ), Blockers).
 
-dispatch_algorithm(heuristic, DateStr, V, D, C, S, St, Blockers, Reply) :-
-    build_heuristic_response(DateStr, V, D, C, S, St, Blockers, Reply).
-dispatch_algorithm(optimal, DateStr, V, D, C, S, St, Blockers, Reply) :-
-    build_optimal_response(DateStr, V, D, C, S, St, Blockers, Reply).
-dispatch_algorithm(genetic, DateStr, V, D, C, S, St, Blockers, Reply) :-
-    build_genetic_response(DateStr, V, D, C, S, St, Blockers, Reply).
-dispatch_algorithm(auto, DateStr, V, D, C, S, St, Blockers, Reply) :-
-    build_auto_response(DateStr, V, D, C, S, St, Blockers, Reply).
+dispatch_algorithm(heuristic, DateStr, V, D, C, S, St, Blockers, MultiCrane, Reply) :-
+    build_heuristic_response(DateStr, V, D, C, S, St, Blockers, MultiCrane, Reply).
+dispatch_algorithm(optimal, DateStr, V, D, C, S, St, Blockers, MultiCrane, Reply) :-
+    build_optimal_response(DateStr, V, D, C, S, St, Blockers, MultiCrane, Reply).
+dispatch_algorithm(genetic, DateStr, V, D, C, S, St, Blockers, MultiCrane, Reply) :-
+    build_genetic_response(DateStr, V, D, C, S, St, Blockers, MultiCrane, Reply).
+dispatch_algorithm(auto, DateStr, V, D, C, S, St, Blockers, MultiCrane, Reply) :-
+    build_auto_response(DateStr, V, D, C, S, St, Blockers, MultiCrane, Reply).
 
 % =============================================================================
 % US 4.3.2: Automatic Algorithm Selection
@@ -280,7 +286,7 @@ select_algorithm(0, _, _, heuristic, 'No vessels to schedule - using heuristic a
 select_algorithm(_, _, _, heuristic, 'Fallback to heuristic algorithm').
 
 % Build auto response - selects algorithm and delegates to appropriate builder
-build_auto_response(DateStr, VesselCount, DockCount, CraneCount, StaffCount, StorageCount, Blockers, Reply) :-
+build_auto_response(DateStr, VesselCount, DockCount, CraneCount, StaffCount, StorageCount, Blockers, MultiCrane, Reply) :-
     % Select the best algorithm for this problem
     select_algorithm(VesselCount, CraneCount, StaffCount, SelectedAlgorithm, SelectionReason),
     
@@ -289,10 +295,10 @@ build_auto_response(DateStr, VesselCount, DockCount, CraneCount, StaffCount, Sto
     
     % Delegate to the selected algorithm's builder
     (   SelectedAlgorithm = optimal
-    ->  build_optimal_response(DateStr, VesselCount, DockCount, CraneCount, StaffCount, StorageCount, Blockers, BaseReply)
+    ->  build_optimal_response(DateStr, VesselCount, DockCount, CraneCount, StaffCount, StorageCount, Blockers, MultiCrane, BaseReply)
     ;   SelectedAlgorithm = genetic
-    ->  build_genetic_response(DateStr, VesselCount, DockCount, CraneCount, StaffCount, StorageCount, Blockers, BaseReply)
-    ;   build_heuristic_response(DateStr, VesselCount, DockCount, CraneCount, StaffCount, StorageCount, Blockers, BaseReply)
+    ->  build_genetic_response(DateStr, VesselCount, DockCount, CraneCount, StaffCount, StorageCount, Blockers, MultiCrane, BaseReply)
+    ;   build_heuristic_response(DateStr, VesselCount, DockCount, CraneCount, StaffCount, StorageCount, Blockers, MultiCrane, BaseReply)
     ),
     
     % Add algorithm selection info to the response for traceability
@@ -303,7 +309,7 @@ join_reasons(List, Joined) :-
     atomic_list_concat(List, '; ', Joined).
 
 build_heuristic_response(DateStr, VesselCount, _DockCount, _CraneCount, _StaffCount, _StorageCount,
-                       Blockers, Reply) :-
+                       Blockers, MultiCrane, Reply) :-
     (   VesselCount =:= 0
     ->  empty_schedule_message(Blockers, [], Message),
         Tasks = [],
@@ -330,8 +336,7 @@ build_heuristic_response(DateStr, VesselCount, _DockCount, _CraneCount, _StaffCo
         predsort(compare_vessels_priority, Vessels, SortedVessels),
         
         % Executar o novo scheduler que encontra a menor janela possível
-        schedule_all_vessels(SortedVessels, DayName, Results),
-        
+        schedule_all_vessels(SortedVessels, DayName, MultiCrane, Results),        
         % End timing
         get_time(EndTime),
         ComputationTime is EndTime - StartTime,
@@ -408,7 +413,7 @@ build_heuristic_response(DateStr, VesselCount, _DockCount, _CraneCount, _StaffCo
     Reply = _{status: RespStatus, message: Message, result: Tasks}.
 
 build_optimal_response(DateStr, VesselCount, _DockCount, _CraneCount, _StaffCount, _StorageCount,
-                       Blockers, Reply) :-
+                       Blockers, MultiCrane, Reply) :-
     (   VesselCount =:= 0
     ->  empty_schedule_message(Blockers, [], Message),
         Tasks = [],
@@ -429,7 +434,7 @@ build_optimal_response(DateStr, VesselCount, _DockCount, _CraneCount, _StaffCoun
         day_number_to_name(DayIndex, DayName),
         
         % Executar o scheduler optimal
-        (   find_optimal_schedule(DayName, OptimalAllocations, MinDelay)
+        (   find_optimal_schedule(DayName, MultiCrane, OptimalAllocations, MinDelay)
         ->  % End timing
             get_time(EndTime),
             ComputationTime is EndTime - StartTime,
@@ -462,12 +467,14 @@ build_optimal_response(DateStr, VesselCount, _DockCount, _CraneCount, _StaffCoun
     Reply = _{status: RespStatus, message: Message, result: Tasks}.
 
 build_genetic_response(DateStr, VesselCount, _DockCount, CraneCount, _StaffCount, _StorageCount,
-                       Blockers, Reply) :-
+                       Blockers, MultiCrane, Reply) :-
     (   VesselCount =:= 0
     ->  empty_schedule_message(Blockers, [], Message),
         Tasks = [],
         Status = warning
     ;   format(user_error, '[INFO] Running genetic scheduling algorithm (GA)...~n', []),
+        % Set multi-crane mode for genetic algorithm
+        set_multi_crane_mode(MultiCrane),
         % Prepare navio/5 facts from vessel/8
         assert_navios_from_vessels,
         % Mirror crane availability into GA parameter
@@ -653,16 +660,22 @@ result_to_task(DateStr, alloc(VesselId, DockId, CraneId, StaffId, StorageId, Sta
         )
     ),
     
-    Task = _{
-        vesselId: VesselId,
-        start: Start,
-        end: End,
-        dock: DockId,
-        crane: CraneId,
-        staff: [StaffId],
-        storageArea: StorageLabel,
-        warning: null
-    }.
+        % Handle crane field - can be single crane or list
+        (   is_list(CraneId)
+        ->  CraneField = CraneId
+        ;   CraneField = CraneId
+        ),
+        
+        Task = _{
+            vesselId: VesselId,
+            start: Start,
+            end:  End,
+            dock: DockId,
+            crane: CraneField,
+            staff: [StaffId],
+            storageArea: StorageLabel,
+            warning: null
+        }.
 
 % Converter resultado do scheduler (alloc_delayed) em Task
 result_to_task(DateStr, alloc_delayed(VesselId, DockId, CraneId, StaffId, StorageId, StartH, EndH, Suggestion), Task) :-
@@ -1347,6 +1360,13 @@ compute_containers_from_manifests([Manifest|Rest], UnloadAcc, LoadAcc, UnloadTot
     ),
     compute_containers_from_manifests(Rest, UnloadNext, LoadNext, UnloadTotal, LoadTotal).
 
+% Helper to convert hours offset to ISO string timestamp
+hours_to_iso_string(DateStr, Hours, IsoString) :-
+    format(atom(MidnightIso), "~wT00:00:00Z", [DateStr]),
+    parse_time(MidnightIso, MidnightStamp),
+    TargetStamp is MidnightStamp + (Hours * 3600),
+    format_time(atom(IsoString), '%FT%TZ', TargetStamp).
+    
 % ---------------------- end Web API integration ----------------------
 
 % End of file

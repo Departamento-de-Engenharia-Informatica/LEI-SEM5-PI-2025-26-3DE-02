@@ -17,41 +17,63 @@
 % 1. BUSCA DO PRIMEIRO SLOT DISPONÍVEL
 % =============================================================================
 
-% Encontra o primeiro slot válido a partir do ETA, permitindo atrasos.
-find_earliest_slot(VesselId, ETA, _ETD, Day, AssignedDockId, Allocations, Start, End, ActualDuration) :-
-    % Obter dados do vessel (containers)
+% Encontra o primeiro slot válido a partir do ETA, permitindo atrasos. 
+% Version with multi-crane support
+% Line 20-40: Update find_earliest_slot signature
+find_earliest_slot(VesselId, ETA, _ETD, Day, AssignedDockId, Allocations, MultiCrane, Start, End, ActualDuration, CraneIds, StaffId) :-
     vessel(VesselId, _, _, UnloadContainers, LoadContainers, _, _, AssignedDockId),
     TotalContainers is UnloadContainers + LoadContainers,
     
-    % Horizonte de busca: até 48 horas após ETA para evitar loops infinitos
     MaxStart is ETA + 48,
     generate_start_times(ETA, MaxStart, Start),
     
-    % Calcular duração real baseada na capacidade do crane
-    available_crane(CraneId, _, RequiredQuals, Capacity),
-    (   TotalContainers > 0, Capacity > 0
-    ->  ActualDuration is max(1, ceiling(TotalContainers / Capacity))
-    ;   ActualDuration = 1
-    ),
+    % This now returns StaffId
+    choose_cranes_for_operation(Start, Day, Allocations, TotalContainers, MultiCrane, CraneIds, ActualDuration, StaffId),
     
     End is Start + ActualDuration,
     
-    % Verificar disponibilidade de recursos
     check_dock_available(AssignedDockId, Start, End, Allocations),
+    
+    available_storage(StorageId, _Location),
+    check_storage_available(StorageId, Start, End, Allocations),
+    !.
+
+% Helper: Choose cranes based on multi-crane mode
+% Single crane mode
+choose_cranes_for_operation(Start, Day, Allocations, TotalContainers, false, [CraneId], ActualDuration, StaffId) :-
+    available_crane(CraneId, _, RequiredQuals, Capacity),
+    % Calculate End locally for checking
+    calculate_operation_duration(TotalContainers, Capacity, false, ActualDuration),
+    End is Start + ActualDuration,
     check_crane_available(CraneId, Start, End, Allocations),
     
-    % Encontrar staff com qualificações do crane e disponível no horário
     available_staff(StaffId, _StaffName, StaffQuals, StaffWindows),
     staff_has_qualifications(StaffQuals, RequiredQuals),
     staff_within_availability_window(Start, End, Day, StaffWindows),
-    check_staff_available(StaffId, Start, End, Allocations),
+    check_staff_available(StaffId, Start, End, Allocations).
+
+% Multi-crane mode
+choose_cranes_for_operation(Start, Day, Allocations, TotalContainers, true, CraneIds, ActualDuration, StaffId) :-
+    available_crane(_FirstCrane, _, RequiredQuals, _),
+    % Use temporary End for finding cranes
+    TempEnd is Start + 24,
+    find_multiple_available_cranes(Start, TempEnd, RequiredQuals, Allocations, 4, CraneList, TotalCapacity),
+    length(CraneList, NumCranes),
+    NumCranes >= 3,
     
-    % Encontrar storage area disponível
-    available_storage(StorageId, _Location),
-    check_storage_available(StorageId, Start, End, Allocations),
+    ActualDuration is max(1, ceiling(TotalContainers / TotalCapacity)),
+    End is Start + ActualDuration,
     
-    % Se encontrou, retorna (cut para não procurar slots mais tarde se este serve)
-    !.
+    extract_crane_ids(CraneList, CraneIds),
+    
+    available_staff(StaffId, _StaffName, StaffQuals, StaffWindows),
+    staff_has_qualifications(StaffQuals, RequiredQuals),
+    staff_within_availability_window(Start, End, Day, StaffWindows),
+    check_staff_available(StaffId, Start, End, Allocations).
+
+% Multi-crane fallback
+choose_cranes_for_operation(Start, Day, Allocations, TotalContainers, true, [CraneId], ActualDuration, StaffId) :-
+    choose_cranes_for_operation(Start, Day, Allocations, TotalContainers, false, [CraneId], ActualDuration, StaffId).
 
 % Encontra crane e staff compatíveis para o intervalo (doca já definida)
 find_compatible_resources(Start, End, Day, _AssignedDockId, Allocations, CraneId, StaffId) :-
@@ -80,35 +102,45 @@ generate_start_times(Start, Max, Current) :-
 % =============================================================================
 
 % Agenda um único vessel, retornando alocação ou mensagem de erro
-schedule_vessel(VesselId, ETA, ETD, Day, AssignedDockId, Allocations, Result, NewAllocations, MinDuration) :-
-    (   find_earliest_slot(VesselId, ETA, ETD, Day, AssignedDockId, Allocations, Start, End, MinDuration)
-    ->  % Sucesso: encontrou recursos
-        find_compatible_resources(Start, End, Day, AssignedDockId, Allocations, CraneId, StaffId),
-        % Encontrar storage area para alocação
+% Line 105-146: Update schedule_vessel
+schedule_vessel(VesselId, ETA, ETD, Day, AssignedDockId, Allocations, MultiCrane, Result, NewAllocations, MinDuration, CraneIds) :-
+    (   find_earliest_slot(VesselId, ETA, ETD, Day, AssignedDockId, Allocations, MultiCrane, Start, End, MinDuration, CraneIds, StaffId)
+    ->  % Success - StaffId is now available! 
+        % CraneIds is now a list, need to format it properly
+        (   CraneIds = [SingleCrane]
+        ->  CraneOutput = SingleCrane
+        ;   CraneOutput = CraneIds
+        ),
+        
+        % Find storage (staff is already found above)
         (   available_storage(StorageId, _Location),
             check_storage_available(StorageId, Start, End, Allocations)
         ->  true
         ;   StorageId = 'STORAGE-DEFAULT'
         ),
         
-        % Check for delay and generate suggestion if needed
+        % Check for delay
         (   End > ETD
         ->  analyze_delay_cause(ETA, MinDuration, Day, AssignedDockId, Allocations, Suggestion),
-            Result = alloc_delayed(VesselId, AssignedDockId, CraneId, StaffId, StorageId, Start, End, Suggestion)
-        ;   Result = alloc(VesselId, AssignedDockId, CraneId, StaffId, StorageId, Start, End)
+            Result = alloc_delayed(VesselId, AssignedDockId, CraneOutput, StaffId, StorageId, Start, End, Suggestion)
+        ;   Result = alloc(VesselId, AssignedDockId, CraneOutput, StaffId, StorageId, Start, End)
         ),
         
-        NewAllocations = [
+        % Create allocations for all cranes
+        create_crane_allocations_heuristic(CraneIds, Start, End, CraneAllocs),
+        append([
             alloc(dock, AssignedDockId, Start, End),
-            alloc(crane, CraneId, Start, End),
             alloc(staff, StaffId, Start, End),
             alloc(storage, StorageId, Start, End)
-            | Allocations
-        ]
-    ;   % Falha: não encontrou recursos compatíveis (mesmo com atraso)
+        ], CraneAllocs, NewAllocations)
+    ;   % Failure
         Result = message("Unable to schedule vessel (no resources available within 48h horizon)", VesselId),
         NewAllocations = Allocations
     ).
+
+create_crane_allocations_heuristic([], _, _, []).
+create_crane_allocations_heuristic([CraneId|Rest], Start, End, [alloc(crane, CraneId, Start, End)|RestAllocs]) :-
+    create_crane_allocations_heuristic(Rest, Start, End, RestAllocs).
 
 % Analisa a causa do atraso verificando a disponibilidade de recursos no ETA
 analyze_delay_cause(ETA, Duration, Day, AssignedDockId, Allocations, Suggestion) :-
@@ -151,14 +183,14 @@ analyze_delay_cause(ETA, Duration, Day, AssignedDockId, Allocations, Suggestion)
 % 3. SCHEDULER GLOBAL
 % =============================================================================
 
-% Agenda todos os vessels, retornando lista de resultados
-schedule_all_vessels(Vessels, Day, Results) :-
-    schedule_all_vessels_acc(Vessels, Day, [], Results).
+% Add MultiCrane parameter
+schedule_all_vessels(Vessels, Day, MultiCrane, Results) :-
+    schedule_all_vessels_acc(Vessels, Day, MultiCrane, [], Results).
 
-schedule_all_vessels_acc([], _Day, _Allocations, []).
-schedule_all_vessels_acc([vessel(VesselId, ETA, ETD, _UC, _LC, _, _, AssignedDockId)|RestVessels], Day, Allocations, [Result|RestResults]) :-
-    schedule_vessel(VesselId, ETA, ETD, Day, AssignedDockId, Allocations, Result, NewAllocations, _MinDuration),
-    schedule_all_vessels_acc(RestVessels, Day, NewAllocations, RestResults).
+schedule_all_vessels_acc([], _Day, _MultiCrane, _Allocations, []).
+schedule_all_vessels_acc([vessel(VesselId, ETA, ETD, _UC, _LC, _, _, AssignedDockId)|RestVessels], Day, MultiCrane, Allocations, [Result|RestResults]) :-
+    schedule_vessel(VesselId, ETA, ETD, Day, AssignedDockId, Allocations, MultiCrane, Result, NewAllocations, _MinDuration, _CraneIds),
+    schedule_all_vessels_acc(RestVessels, Day, MultiCrane, NewAllocations, RestResults).
 
 % =============================================================================
 % FIM DO MÓDULO

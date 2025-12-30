@@ -19,6 +19,7 @@
 :- dynamic prob_mutation/1.
 :- dynamic num_cranes/1.
 :- dynamic time_limit_seconds/1.
+:- dynamic multi_crane_mode/1.
 :- dynamic stagnation_limit/1.
 
 % navio(Id, ArrivalHour, DesiredDepartureHour, PriorityWeight, BaseOperationHours).
@@ -34,6 +35,7 @@ set_num_cranes(N)         :- N < 1, !, retractall(num_cranes(_)), asserta(num_cr
 set_num_cranes(N)         :- retractall(num_cranes(_)), asserta(num_cranes(N)).
 set_time_limit_seconds(S) :- retractall(time_limit_seconds(_)),asserta(time_limit_seconds(S)).
 set_stagnation_limit(G)   :- retractall(stagnation_limit(_)),  asserta(stagnation_limit(G)).
+set_multi_crane_mode(Mode) :- retractall(multi_crane_mode(_)), asserta(multi_crane_mode(Mode)).
 
 ensure_defaults :-
 	ensure_generations,
@@ -42,7 +44,8 @@ ensure_defaults :-
 	ensure_prob_mutation,
 	ensure_num_cranes,
 	ensure_time_limit,
-	ensure_stagnation_limit.
+	ensure_stagnation_limit,
+	ensure_multi_crane_mode.
 
 ensure_generations :- generations(_), !.
 ensure_generations :- set_generations(50).
@@ -64,6 +67,9 @@ ensure_time_limit :- set_time_limit_seconds(5).
 
 ensure_stagnation_limit :- stagnation_limit(_), !.
 ensure_stagnation_limit :- set_stagnation_limit(10).
+
+ensure_multi_crane_mode :- multi_crane_mode(_), ! .
+ensure_multi_crane_mode :- set_multi_crane_mode(false).
 
 % ---------------------------- GA Entry Points ------------------------------
 
@@ -119,9 +125,11 @@ sequence_allocations(Seq, Allocations) :- sequence_allocations(Seq, 0, Allocatio
 sequence_allocations([], _, []).
 sequence_allocations([V|Rest], Current, [Alloc|RestAllocs]) :-
 	navio(V, Arrival, DesiredDep, _Priority, BaseOp),
-	num_cranes(Cranes),
-	SafeCranes is max(1, Cranes),
-	Duration is ceiling(BaseOp / SafeCranes),
+	vessel(V, _, _, UnloadContainers, LoadContainers, _, _, _),
+	TotalContainers is UnloadContainers + LoadContainers,
+	get_crane_capacity_for_calculation(Capacity),
+	multi_crane_mode(MultiCrane),
+	calculate_operation_duration(TotalContainers, Capacity, MultiCrane, Duration),
 	Start is max(Arrival, Current),
 	End is Start + Duration,
 	dock_for_vessel(V, DockId),
@@ -130,6 +138,14 @@ sequence_allocations([V|Rest], Current, [Alloc|RestAllocs]) :-
 
 dock_for_vessel(V, Dock) :- vessel(V, _, _, _, _, _, _, Dock), !.
 dock_for_vessel(_, 'DOCK-DEFAULT').
+
+% Pattern 1: Get crane capacity from first available crane
+get_crane_capacity_for_calculation(Capacity) :-
+	available_crane(_, _, _, Capacity),
+	!.
+
+% Pattern 2: Fallback to default capacity when no cranes available
+get_crane_capacity_for_calculation(20).
 
 schedule_result(V, Dock, Start, End, DesiredDep, alloc(V, Dock, 'GA-CRANE', 'GA-STAFF', 'STORAGE-DEFAULT', Start, End)) :-
 	End =< DesiredDep,
@@ -180,9 +196,11 @@ evaluate(Seq, V) :- evaluate(Seq, 0, V).
 evaluate([], _, 0).
 evaluate([NavioId|Rest], CurrentTime, V) :-
 	navio(NavioId, Arrival, DesiredDep, Priority, BaseOp),
-	num_cranes(Cranes),
-	SafeCranes is max(1, Cranes),
-	Duration is ceiling(BaseOp / SafeCranes),
+	vessel(NavioId, _, _, UnloadContainers, LoadContainers, _, _, _),
+	TotalContainers is UnloadContainers + LoadContainers,
+	get_crane_capacity_for_calculation(Capacity),
+	multi_crane_mode(MultiCrane),
+	calculate_operation_duration(TotalContainers, Capacity, MultiCrane, Duration),
 	Start is max(Arrival, CurrentTime),
 	End is Start + Duration,
 	Delay is max(0, End - DesiredDep),

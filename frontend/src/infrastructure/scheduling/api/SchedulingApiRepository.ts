@@ -23,7 +23,7 @@ export class SchedulingApiRepository implements ISchedulingRepository {
 
     const response = await axios.post<ScheduleResponse>(
       `${this.baseUrl}${endpoint}`,
-      { date: request.date },
+      { date: request.date, multiCrane: request.multiCrane || false },
       axiosConfig
     );
 
