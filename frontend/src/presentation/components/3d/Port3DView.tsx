@@ -229,6 +229,31 @@ const Port3DView = () => {
     let targetCameraFocus: THREE.Vector3 | null = null
     let targetCameraPos: THREE.Vector3 | null = null
 
+    // ========================================
+    // DYNAMIC SPOTLIGHT FOR SELECTED ELEMENTS
+    // User Story 4.2.5 - Sprint C
+    // ========================================
+    
+    // Create a powerful spotlight that illuminates the selected element
+    // The spotlight must be very bright to be visible against the sky and ambient lighting
+    const selectionSpotlight = new THREE.SpotLight(0xffffff, 200) // Extremely high intensity to overcome sky
+    selectionSpotlight.angle = Math.PI / 8 // ~22.5 degree cone (more focused)
+    selectionSpotlight.penumbra = 0.6 // 60% soft edge transition for clearly visible penumbra
+    selectionSpotlight.decay = 1 // Less decay for stronger reach
+    selectionSpotlight.distance = 1000 // Extended range
+    selectionSpotlight.castShadow = false // Disabled for performance
+    selectionSpotlight.visible = false // Initially off
+    scene.add(selectionSpotlight)
+    scene.add(selectionSpotlight.target)
+    
+    // Store original light intensities for restoration
+    const originalLightIntensities = {
+      ambient: ambientLight.intensity,
+      hemisphere: hemisphereLight.intensity,
+      sun: sunLight.intensity,
+      fill: fillLight.intensity,
+      rim: rimLight.intensity
+    }
 
     // ========================================
     // WATER PLANE
@@ -928,18 +953,34 @@ const Port3DView = () => {
     renderer.domElement.addEventListener('pointerleave', handlePointerLeave)
 
     const handlePointerDown = (event: PointerEvent) => {
-      if (event.button !== 0) return // Only left click
+      console.log('[Port3DView] ===== CLICK DETECTED =====')
+      console.log('[Port3DView] Mouse button:', event.button)
+      console.log('[Port3DView] Interactive objects count:', interactiveObjects.length)
+      
+      if (event.button !== 0) {
+        console.log('[Port3DView] Not left click, ignoring')
+        return // Only left click
+      }
 
       // Re-use current pointer position from handlePointerMove if available, or update it
       const bounds = renderer.domElement.getBoundingClientRect()
       const x = ((event.clientX - bounds.left) / bounds.width) * 2 - 1
       const y = -((event.clientY - bounds.top) / bounds.height) * 2 + 1
 
+      console.log('[Port3DView] Click coordinates:', { x, y })
+      console.log('[Port3DView] Camera position:', camera.position)
+
       const clickRaycaster = new THREE.Raycaster()
       clickRaycaster.setFromCamera(new THREE.Vector2(x, y), camera)
 
       const intersections = clickRaycaster.intersectObjects(interactiveObjects, true)
+      console.log('[Port3DView] Intersections found:', intersections.length)
+      if (intersections.length > 0) {
+        console.log('[Port3DView] First intersection:', intersections[0].object.name || 'unnamed', intersections[0])
+      }
+      
       const clicked = intersections.length ? findInteractiveParent(intersections[0].object) : null
+      console.log('[Port3DView] Clicked object:', clicked ? (clicked.name || 'unnamed') : 'NULL')
 
       if (clicked) {
         selectedObject = clicked
@@ -972,13 +1013,24 @@ const Port3DView = () => {
 
         targetCameraFocus = center
         targetCameraPos = newCamPos
-
-        console.debug('[Port3DView] Selected:', clicked.name || 'unnamed object')
+        
+        // User Story 4.2.5: Activate dynamic spotlight on selected element
+        selectionSpotlight.visible = true
+        selectionSpotlight.target.position.copy(center)
+        selectionSpotlight.target.updateMatrixWorld()
+        
+        console.log('[Port3DView] ✨ SPOTLIGHT ACTIVATED ✨')
+        console.log('[Port3DView] Selected:', clicked.name || 'unnamed object')
+        console.log('[Port3DView] Target position:', center)
       } else {
         // Deselect if clicking on empty space
         selectedObject = null
         selectionHelper.visible = false
         selectedInfoRef.current(null)
+
+        // User Story 4.2.5: Deactivate spotlight when nothing is selected
+        selectionSpotlight.visible = false
+        console.log('[Port3DView] 🌑 SPOTLIGHT DEACTIVATED')
 
         // Reset camera to center (0, 0, 0)
         const defaultCenter = new THREE.Vector3(0, 0, 0)
@@ -1014,6 +1066,48 @@ const Port3DView = () => {
           targetCameraFocus = null
           targetCameraPos = null
         }
+      }
+
+      // ========================================
+      // User Story 4.2.5: Update spotlight to follow camera and illuminate selected element
+      // ========================================
+      if (selectionSpotlight.visible && selectedObject) {
+        // Position spotlight from camera's perspective
+        // Place it slightly above and in front of the camera for optimal illumination
+        const cameraDirection = new THREE.Vector3()
+        camera.getWorldDirection(cameraDirection)
+        
+        // Position the spotlight at the camera position
+        selectionSpotlight.position.copy(camera.position)
+        
+        // Move it slightly in the direction the camera is facing (5 units forward)
+        const offset = cameraDirection.clone().multiplyScalar(5)
+        selectionSpotlight.position.add(offset)
+        
+        // Dim the scene lights to make spotlight more dramatic and visible
+        // Use smooth interpolation to avoid sudden changes
+        const dimFactor = 0.08 // Smooth transition speed
+        ambientLight.intensity = THREE.MathUtils.lerp(ambientLight.intensity, originalLightIntensities.ambient * 0.2, dimFactor)
+        hemisphereLight.intensity = THREE.MathUtils.lerp(hemisphereLight.intensity, originalLightIntensities.hemisphere * 0.2, dimFactor)
+        sunLight.intensity = THREE.MathUtils.lerp(sunLight.intensity, originalLightIntensities.sun * 0.3, dimFactor)
+        fillLight.intensity = THREE.MathUtils.lerp(fillLight.intensity, originalLightIntensities.fill * 0.2, dimFactor)
+        rimLight.intensity = THREE.MathUtils.lerp(rimLight.intensity, originalLightIntensities.rim * 0.2, dimFactor)
+        
+        // Also dim the sky to make spotlight more visible
+        sky.material.uniforms.turbidity.value = THREE.MathUtils.lerp(sky.material.uniforms.turbidity.value, 20, dimFactor)
+        sky.material.uniforms.rayleigh.value = THREE.MathUtils.lerp(sky.material.uniforms.rayleigh.value, 0.5, dimFactor)
+      } else {
+        // Restore original light intensities when spotlight is off
+        const restoreFactor = 0.08
+        ambientLight.intensity = THREE.MathUtils.lerp(ambientLight.intensity, originalLightIntensities.ambient, restoreFactor)
+        hemisphereLight.intensity = THREE.MathUtils.lerp(hemisphereLight.intensity, originalLightIntensities.hemisphere, restoreFactor)
+        sunLight.intensity = THREE.MathUtils.lerp(sunLight.intensity, originalLightIntensities.sun, restoreFactor)
+        fillLight.intensity = THREE.MathUtils.lerp(fillLight.intensity, originalLightIntensities.fill, restoreFactor)
+        rimLight.intensity = THREE.MathUtils.lerp(rimLight.intensity, originalLightIntensities.rim, restoreFactor)
+        
+        // Restore sky to original brightness
+        sky.material.uniforms.turbidity.value = THREE.MathUtils.lerp(sky.material.uniforms.turbidity.value, 10, restoreFactor)
+        sky.material.uniforms.rayleigh.value = THREE.MathUtils.lerp(sky.material.uniforms.rayleigh.value, 2, restoreFactor)
       }
 
       controls.update()
