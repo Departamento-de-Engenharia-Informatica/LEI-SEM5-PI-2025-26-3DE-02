@@ -6,6 +6,8 @@ using Infrastructure;
 using Infrastructure.Auth;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+using Moq;
 
 namespace Application.Tests.Auth;
 
@@ -23,6 +25,7 @@ public class AuthenticationServiceTests : IAsyncLifetime
     private AuthenticationService _authService = null!;
     private IAuthenticationProvider _mockGoogleProvider = null!;
     private IPrivacyPolicyService _privacyPolicyService = null!;
+    private ILogger<AuthenticationService> _logger = null!;
 
     public async Task InitializeAsync()
     {
@@ -58,6 +61,7 @@ public class AuthenticationServiceTests : IAsyncLifetime
         _emailService = new MockEmailService();
         _mockGoogleProvider = new MockGoogleAuthProvider();
         _privacyPolicyService = new MockPrivacyPolicyService();
+        _logger = new Mock<ILogger<AuthenticationService>>().Object;
 
         _authService = new AuthenticationService(
             _userRepository,
@@ -68,7 +72,8 @@ public class AuthenticationServiceTests : IAsyncLifetime
             _emailService,
             _configuration,
             new List<IAuthenticationProvider> { _mockGoogleProvider },
-            _privacyPolicyService
+            _privacyPolicyService,
+            _logger
         );
     }
 

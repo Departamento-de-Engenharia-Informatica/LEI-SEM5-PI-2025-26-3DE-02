@@ -7,7 +7,6 @@ using Infrastructure;
 using Infrastructure.Dock;
 using Infrastructure.Vessel;
 using Microsoft.EntityFrameworkCore;
-using Xunit;
 
 namespace Application.Tests.Dock;
 
@@ -68,7 +67,7 @@ public class DockApplicationTests : IAsyncLifetime
         };
 
         // Act
-        var result = await _service.RegisterDock(dto);
+        await _service.RegisterDock(dto);
 
         // Assert
         var retrieved = await _context.Docks.FirstOrDefaultAsync(d => d.Name == "App Test Dock 1");
@@ -104,7 +103,7 @@ public class DockApplicationTests : IAsyncLifetime
         };
 
         // Act
-        var result = await _service.RegisterDock(dto);
+        await _service.RegisterDock(dto);
 
         // Assert
         var retrieved = await _context.Docks
@@ -230,11 +229,12 @@ public class DockApplicationTests : IAsyncLifetime
             X: 150.0,
             Y: 250.0,
             Z: 15.0,
+            Rotation: 0.0,
             AllowedVesselTypeIds: new List<int>()
         );
 
         // Act
-        await _service.UpdateDock(created.Id, updateDto);
+        await _service.UpdateDock(created!.Id, updateDto);
 
         // Assert
         var retrieved = await _context.Docks.FirstOrDefaultAsync(d => d.Id == created.Id);
@@ -259,6 +259,7 @@ public class DockApplicationTests : IAsyncLifetime
             X: 150.0,
             Y: 250.0,
             Z: 15.0,
+            Rotation: 0.0,
             AllowedVesselTypeIds: new List<int>()
         );
 
@@ -302,11 +303,12 @@ public class DockApplicationTests : IAsyncLifetime
             X: 100.0,
             Y: 200.0,
             Z: 10.0,
+            Rotation: 0.0,
             AllowedVesselTypeIds: new List<int> { vesselTypeId }
         );
 
         // Act
-        await _service.UpdateDock(created.Id, updateDto);
+        await _service.UpdateDock(created!.Id, updateDto);
 
         // Assert
         var retrieved = await _context.Docks
@@ -383,7 +385,7 @@ public class DockApplicationTests : IAsyncLifetime
         });
 
         // Act
-        var result = await _service.GetDockById(created.Id);
+        var result = await _service.GetDockById(created!.Id);
 
         // Assert
         Assert.NotNull(result);

@@ -4,7 +4,6 @@ using Domain.Common;
 using Domain.Dock;
 using Domain.Vessel;
 using Moq;
-using Xunit;
 
 namespace Application.Tests.Dock;
 
@@ -163,6 +162,7 @@ public class DockAggregateLayersTests
             X: 150.0,
             Y: 250.0,
             Z: 15.0,
+            Rotation: 0.0,
             AllowedVesselTypeIds: new List<int>()
         );
 
@@ -198,6 +198,7 @@ public class DockAggregateLayersTests
             X: 150.0,
             Y: 250.0,
             Z: 15.0,
+            Rotation: 0.0,
             AllowedVesselTypeIds: new List<int>()
         );
 
@@ -234,6 +235,7 @@ public class DockAggregateLayersTests
             X: 150.0,
             Y: 250.0,
             Z: 15.0,
+            Rotation: 0.0,
             AllowedVesselTypeIds: new List<int>()
         );
 
@@ -272,6 +274,7 @@ public class DockAggregateLayersTests
             X: 150.0,
             Y: 250.0,
             Z: 15.0,
+            Rotation: 0.0,
             AllowedVesselTypeIds: new List<int> { 999 }
         );
 

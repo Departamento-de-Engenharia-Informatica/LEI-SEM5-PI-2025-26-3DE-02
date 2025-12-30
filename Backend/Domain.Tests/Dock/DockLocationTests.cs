@@ -110,13 +110,14 @@ public class DockLocationTests
     {
         var location = new DockLocation("Terminal 1", "Berth A", 100.0, 200.0, 10.0);
 
-        var (terminal, berth, x, y, z) = location;
+        var (terminal, berth, x, y, z, rotation) = location;
 
         Assert.Equal("Terminal 1", terminal);
         Assert.Equal("Berth A", berth);
         Assert.Equal(100.0, x);
         Assert.Equal(200.0, y);
         Assert.Equal(10.0, z);
+        Assert.Equal(0.0, rotation);
     }
 
     [Fact]

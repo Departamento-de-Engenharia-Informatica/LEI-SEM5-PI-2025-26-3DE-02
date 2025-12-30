@@ -608,6 +608,7 @@ public class VesselVisitControllerTests
             EstimatedArrival: DateTimeOffset.UtcNow.AddDays(1),
             EstimatedDeparture: DateTimeOffset.UtcNow.AddDays(2),
             Status: status,
+            OperationalStatus: status == VesselVisitStatus.Approved ? Domain.VesselVisit.OperationalStatus.Waiting : null,
             AssignedDockId: assignedDockId,
             RejectionReason: rejectionReason,
             CrewMembers: new List<CrewMemberDto>(),
