@@ -746,11 +746,17 @@ const Port3DView = () => {
             label: `VV ${visit.id} (${visit.imoNumber ?? 'IMO'})`,
             type: 'container',
             isDockedAt: dock.name,
+            operationalStatus: visit.operationalStatus,
             rotation: rotation,
             elementMaterial: vesselElementMaterial
           })
           vesselModel.object.name = `VV_${visit.id}_dock_${dock.id}`
           vesselModel.object.visible = true
+          
+          // Store vessel model reference for updates
+          vesselModel.object.userData.vesselVisitId = visit.id
+          vesselModel.object.userData.vesselModelInstance = vesselModel
+          
           scene.add(vesselModel.object)
           console.debug('[Port3DView] added vessel model to scene', vesselModel.object.name, vesselPos)
           if (vesselModel.update) updatables.push(vesselModel.update)
@@ -784,13 +790,16 @@ const Port3DView = () => {
           detailsText += `${t('port3d.vessel.cargo')}: ${t('port3d.vessel.cargoManifests', { count: cargoCount })}`
 
           const translatedStatus = t(`port3d.vessel.status.${visit.status}`, visit.status)
+          const translatedOperationalStatus = visit.operationalStatus 
+            ? t(`port3d.vessel.operationalStatus.${visit.operationalStatus}`, visit.operationalStatus)
+            : undefined
 
           registerInteractive(vesselModel.object, {
             title: t('port3d.vessel.title', { id: visit.id }),
             subtitle: `${visit.imoNumber} • ${translatedStatus}`,
             details: detailsText,
             restrictedInfo: {
-              status: translatedStatus,
+              status: translatedOperationalStatus || translatedStatus,
               eta: arrivalDate,
               etd: departureDate,
               operations: cargoCount > 0 ? t('port3d.vessel.cargoOperations', { count: cargoCount }) : undefined,
@@ -800,6 +809,55 @@ const Port3DView = () => {
 
         // NOTE: per request, only show approved vessel visits arriving today as dock placeholders.
         // Skip rendering the generic `portData.vessels` placeholders to avoid duplicates or unrelated mock vessels.
+
+        // ========================================
+        // PERIODIC DATA REFRESH FOR OPERATIONAL STATUS
+        // ========================================
+        const REFRESH_INTERVAL = 30000 // 30 seconds
+
+        const refreshVesselStatus = async () => {
+          try {
+            const visits = await vesselVisitContainer.getAllVesselVisitsUseCase().execute()
+            
+            // Update operational status for each vessel in the scene
+            visits.forEach((visit: any) => {
+              if (visit.status !== 'Approved') return
+              
+              scene.traverse((object) => {
+                if (object.userData.vesselVisitId === visit.id) {
+                  const vesselInstance = object.userData.vesselModelInstance as VesselModelInstance
+                  if (vesselInstance?.setOperationalStatus && visit.operationalStatus) {
+                    vesselInstance.setOperationalStatus(visit.operationalStatus)
+                    console.debug(`[Port3DView] Updated vessel ${visit.id} status to ${visit.operationalStatus}`)
+                  }
+                  
+                  // Update tooltip info if this vessel is currently selected
+                  if (selectedObject === object && interactionMap.has(object)) {
+                    const translatedOperationalStatus = t(`port3d.vessel.operationalStatus.${visit.operationalStatus}`, visit.operationalStatus)
+                    const existingInfo = interactionMap.get(object)
+                    if (existingInfo && existingInfo.info.restrictedInfo) {
+                      existingInfo.info.restrictedInfo.status = translatedOperationalStatus
+                      // Update the displayed info if it's currently selected
+                      if (selectedInfoRef.current) {
+                        selectedInfoRef.current(existingInfo.info)
+                      }
+                    }
+                  }
+                }
+              })
+            })
+          } catch (err) {
+            console.warn('[Port3DView] Failed to refresh vessel status:', err)
+          }
+        }
+
+        // Set up periodic refresh
+        const refreshInterval = setInterval(refreshVesselStatus, REFRESH_INTERVAL)
+        
+        // Cleanup function will be called when component unmounts
+        return () => {
+          clearInterval(refreshInterval)
+        }
       })()
 
     // ========================================
@@ -1025,6 +1083,36 @@ const Port3DView = () => {
           <p>👆 {t('port3d.controls.click')}</p>
         </div>
       </div>
+
+      {/* Vessel Status Legend - bottom right corner */}
+      {approvedVesselsCount > 0 && canViewRestrictedInfo && (
+        <div className="absolute bottom-4 right-4 w-[280px] bg-slate-900/90 backdrop-blur-sm border border-slate-700/50 rounded-lg shadow-2xl text-white p-3" role="region" aria-label="Vessel status legend">
+          <h3 className="text-sm font-bold mb-2 text-sky-300 uppercase tracking-wide">
+            {t('port3d.vessel.statusLegend.title')}
+          </h3>
+          <div className="space-y-2 text-xs">
+            <div className="flex items-center gap-2">
+              <div className="w-4 h-4 rounded-full bg-[#FFA500] shadow-lg" style={{ boxShadow: '0 0 10px #FFA500' }}></div>
+              <span className="text-slate-200">{t('port3d.vessel.statusLegend.orange')}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-4 h-4 rounded-full bg-[#4CAF50] shadow-lg" style={{ boxShadow: '0 0 10px #4CAF50' }}></div>
+              <span className="text-slate-200">{t('port3d.vessel.statusLegend.green')}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-4 h-4 rounded-full bg-[#2196F3] shadow-lg" style={{ boxShadow: '0 0 10px #2196F3' }}></div>
+              <span className="text-slate-200">{t('port3d.vessel.statusLegend.blue')}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-4 h-4 rounded-full bg-[#9E9E9E] shadow-lg" style={{ boxShadow: '0 0 8px #9E9E9E' }}></div>
+              <span className="text-slate-200">{t('port3d.vessel.statusLegend.gray')}</span>
+            </div>
+          </div>
+          <div className="mt-2 pt-2 border-t border-slate-700/50 text-[10px] text-slate-400">
+            <p>💡 Status updates every 30 seconds</p>
+          </div>
+        </div>
+      )}
 
       {/* Information Overlay - shown when an object is selected */}
       {selectedInfo && (

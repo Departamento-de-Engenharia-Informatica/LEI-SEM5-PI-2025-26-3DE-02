@@ -170,6 +170,7 @@ public class DockSystemTests : IClassFixture<DockSystemTestsFixture>
             X: 150.0,
             Y: 250.0,
             Z: 15.0,
+            Rotation: 0.0,
             AllowedVesselTypeIds: new List<int>()
         );
 
@@ -199,6 +200,7 @@ public class DockSystemTests : IClassFixture<DockSystemTestsFixture>
             X: 150.0,
             Y: 250.0,
             Z: 15.0,
+            Rotation: 0.0,
             AllowedVesselTypeIds: new List<int>()
         );
 
@@ -261,6 +263,7 @@ public class DockSystemTests : IClassFixture<DockSystemTestsFixture>
             X: 200.0,
             Y: 300.0,
             Z: 15.0,
+            Rotation: 0.0,
             AllowedVesselTypeIds: new List<int>()
         );
 

@@ -70,6 +70,25 @@
         "Approved": "Aprovada",
         "Pending": "Pendente",
         "Rejected": "Rejeitada"
+      },
+      "operationalStatus": {
+        "Waiting": "Em Espera",
+        "Loading": "A Carregar",
+        "Unloading": "A Descarregar",
+        "Completed": "Concluído"
+      },
+      "operationalStatusTooltip": {
+        "Waiting": "Embarcação está à espera do início das operações",
+        "Loading": "Embarcação está ativamente a carregar carga",
+        "Unloading": "Embarcação está ativamente a descarregar carga",
+        "Completed": "Todas as operações concluídas"
+      },
+      "statusLegend": {
+        "title": "Legenda do Estado da Embarcação",
+        "orange": "Laranja - À espera de operações",
+        "green": "Verde - A carregar carga",
+        "blue": "Azul - A descarregar carga",
+        "gray": "Cinzento - Operações concluídas"
       }
     },
     "dock": {

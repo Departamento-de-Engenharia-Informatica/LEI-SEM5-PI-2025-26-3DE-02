@@ -1,4 +1,4 @@
-﻿﻿using System.Linq;
+﻿using System.Linq;
 using Application.VesselVisit.Dtos;
 using Domain.Common;
 using Domain.VesselVisit;
@@ -314,6 +314,21 @@ public class VesselVisitService : IVesselVisitService
         return MapToDto(vesselVisit);
     }
 
+    public async Task<VesselVisitDto> UpdateOperationalStatus(int vesselVisitId, UpdateOperationalStatusDto dto, UserId userId)
+    {
+        var vesselVisit = await _vesselVisitRepository.GetByIdAsync(new VesselVisitId(vesselVisitId));
+        if (vesselVisit == null)
+            throw new NotFoundHttpException($"Vessel visit with ID {vesselVisitId} not found.");
+
+        // Only approved vessels can have operational status updates
+        if (vesselVisit.Status != VesselVisitStatus.Approved)
+            throw new BadRequestHttpException("Only approved vessel visits can have operational status updates.");
+
+        vesselVisit.UpdateOperationalStatus(dto.OperationalStatus);
+        await _unitOfWork.CommitAsync();
+        return MapToDto(vesselVisit);
+    }
+
     private async Task<List<VesselVisitDto>> FilterByRole(List<Domain.VesselVisit.VesselVisit> vesselVisits, UserId userId, Role userRole)
     {
         if (userRole == Role.Administrator || userRole == Role.PortAuthorityOfficer)
@@ -458,6 +473,7 @@ public class VesselVisitService : IVesselVisitService
             vesselVisit.EstimatedArrival,
             vesselVisit.EstimatedDeparture,
             vesselVisit.Status,
+            vesselVisit.OperationalStatus,
             vesselVisit.AssignedDockId,
             vesselVisit.RejectionReason,
             vesselVisit.CrewMembers.Select(MapCrewMemberToDto).ToList(),

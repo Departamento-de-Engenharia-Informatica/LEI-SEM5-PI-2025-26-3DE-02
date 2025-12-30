@@ -8,6 +8,7 @@ public class VesselVisit : Entity<VesselVisitId>, IAggregateRoot
     public DateTimeOffset EstimatedArrival { get; private set; }
     public DateTimeOffset EstimatedDeparture { get; private set; }
     public VesselVisitStatus Status { get; private set; }
+    public OperationalStatus? OperationalStatus { get; private set; }
     
     public int? AssignedDockId { get; private set; }
     public string? RejectionReason { get; private set; }
@@ -148,6 +149,7 @@ public class VesselVisit : Entity<VesselVisitId>, IAggregateRoot
 
         Status = VesselVisitStatus.Approved;
         AssignedDockId = dockId;
+        OperationalStatus = Domain.VesselVisit.OperationalStatus.Waiting; // Initialize to Waiting when approved
         UpdatedAt = DateTime.UtcNow;
 
         // Log the decision
@@ -210,6 +212,19 @@ public class VesselVisit : Entity<VesselVisitId>, IAggregateRoot
         }
 
         Status = newStatus;
+        UpdatedAt = DateTime.UtcNow;
+    }
+    
+    /// <summary>
+    /// Updates the operational status of the vessel (for logistics tracking)
+    /// </summary>
+    public void UpdateOperationalStatus(OperationalStatus newOperationalStatus)
+    {
+        // Only approved vessels can have operational status updates
+        if (Status != VesselVisitStatus.Approved)
+            throw new InvalidOperationException("Only approved vessel visits can have operational status updates.");
+
+        this.OperationalStatus = newOperationalStatus;
         UpdatedAt = DateTime.UtcNow;
     }
     

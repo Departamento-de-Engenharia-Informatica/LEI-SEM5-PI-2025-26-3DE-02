@@ -69,6 +69,25 @@
         "Approved": "Approved",
         "Pending": "Pending",
         "Rejected": "Rejected"
+      },
+      "operationalStatus": {
+        "Waiting": "Waiting",
+        "Loading": "Loading",
+        "Unloading": "Unloading",
+        "Completed": "Completed"
+      },
+      "operationalStatusTooltip": {
+        "Waiting": "Vessel is waiting for operations to begin",
+        "Loading": "Vessel is actively loading cargo",
+        "Unloading": "Vessel is actively unloading cargo",
+        "Completed": "All operations completed"
+      },
+      "statusLegend": {
+        "title": "Vessel Status Legend",
+        "orange": "Orange - Waiting for operations",
+        "green": "Green - Loading cargo",
+        "blue": "Blue - Unloading cargo",
+        "gray": "Gray - Operations completed"
       }
     },
     "dock": {

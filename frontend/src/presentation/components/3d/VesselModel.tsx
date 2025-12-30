@@ -10,6 +10,7 @@ import { Model3DProps } from '@/types/port3d'
 import { createTextSprite } from './utils/textSprite'
 import { modelLoader, ModelType } from './loaders/ModelLoader'
 import { Material3DConfig } from '@/types/visualization'
+import { OperationalStatus } from '@/domain/vessel-visit/entities/VesselVisit'
 import RedColorMap from './red_paint_directory/PaintedMetal004_1K-JPG_Color.jpg'
 import RedNormalMap from './red_paint_directory/PaintedMetal004_1K-JPG_NormalGL.jpg'
 
@@ -24,6 +25,14 @@ const VESSEL_COLORS: Record<string, string> = {
   passenger: '#FFD700',
 }
 
+// Operational status color coding
+const OPERATIONAL_STATUS_COLORS: Record<string, string> = {
+  Waiting: '#FFA500',    // Orange - waiting for operations
+  Loading: '#4CAF50',    // Green - actively loading
+  Unloading: '#2196F3',  // Blue - actively unloading
+  Completed: '#9E9E9E',  // Gray - operations completed
+}
+
 const CONTAINER_PALETTE = ['#E53935', '#1E88E5', '#43A047', '#FB8C00', '#8E24AA']
 
 // ============================================================================
@@ -33,6 +42,7 @@ const CONTAINER_PALETTE = ['#E53935', '#1E88E5', '#43A047', '#FB8C00', '#8E24AA'
 interface VesselModelProps extends Model3DProps {
   type?: 'cargo' | 'container' | 'tanker' | 'passenger'
   isDockedAt?: string
+  operationalStatus?: OperationalStatus
   elementMaterial?: Material3DConfig
 }
 
@@ -40,6 +50,7 @@ export interface VesselModelInstance {
   object: THREE.Group
   onHover?: (hovered: boolean) => void
   update?: (elapsed: number) => void
+  setOperationalStatus?: (status: OperationalStatus) => void
 }
 
 // ============================================================================
@@ -89,6 +100,7 @@ const createVesselModel = ({
   label,
   type = 'cargo',
   isDockedAt,
+  operationalStatus,
   rotation,
   elementMaterial
 }: VesselModelProps): VesselModelInstance => {
@@ -105,6 +117,37 @@ const createVesselModel = ({
   const textures = loadHullTextures()
   const baseRoughness = elementMaterial?.roughness ?? 0.5
   const baseMetalness = elementMaterial?.metalness ?? 0.3
+
+  // ========================================
+  // OPERATIONAL STATUS INDICATOR
+  // ========================================
+  
+  // Create status indicator light (sphere on top of vessel)
+  const statusColor = operationalStatus 
+    ? OPERATIONAL_STATUS_COLORS[operationalStatus] 
+    : '#FFFFFF'
+  
+  const statusIndicator = new THREE.Mesh(
+    new THREE.SphereGeometry(1.2, 16, 16),
+    new THREE.MeshStandardMaterial({
+      color: statusColor,
+      emissive: statusColor,
+      emissiveIntensity: 0.8,
+      metalness: 0.5,
+      roughness: 0.3,
+    })
+  )
+  statusIndicator.position.set(0, dimensions[1] + 6, 0)
+  statusIndicator.castShadow = true
+  group.add(statusIndicator)
+
+  // Add point light to make the status more visible
+  const statusLight = new THREE.PointLight(statusColor, 15, 25)
+  statusLight.position.set(0, dimensions[1] + 6, 0)
+  group.add(statusLight)
+
+  // Store reference to status indicator for updates
+  const statusIndicatorMat = statusIndicator.material as THREE.MeshStandardMaterial
 
   // ========================================
   // HULL STRUCTURE
@@ -326,6 +369,23 @@ const createVesselModel = ({
   }
 
   const update = (elapsed: number) => {
+    // Animate status indicator based on operational status
+    if (operationalStatus === OperationalStatus.Loading || operationalStatus === OperationalStatus.Unloading) {
+      // Pulsing animation for active operations
+      const pulse = Math.sin(elapsed * 3) * 0.5 + 0.5
+      statusIndicatorMat.emissiveIntensity = 0.5 + pulse * 0.5
+      statusLight.intensity = 10 + pulse * 10
+    } else if (operationalStatus === OperationalStatus.Waiting) {
+      // Slow pulse for waiting
+      const pulse = Math.sin(elapsed * 1.5) * 0.5 + 0.5
+      statusIndicatorMat.emissiveIntensity = 0.4 + pulse * 0.4
+      statusLight.intensity = 8 + pulse * 7
+    } else {
+      // Steady light for completed or no status
+      statusIndicatorMat.emissiveIntensity = 0.6
+      statusLight.intensity = 12
+    }
+
     if (isDockedAt) {
       group.rotation.z = 0
       group.position.y = baseY
@@ -336,10 +396,18 @@ const createVesselModel = ({
     group.position.y = baseY + Math.sin(elapsed * 0.8) * 0.3
   }
 
+  const setOperationalStatus = (newStatus: OperationalStatus) => {
+    const newColor = OPERATIONAL_STATUS_COLORS[newStatus]
+    statusIndicatorMat.color.set(newColor)
+    statusIndicatorMat.emissive.set(newColor)
+    statusLight.color.set(newColor)
+  }
+
   return {
     object: group,
     onHover,
     update,
+    setOperationalStatus,
   }
 }
 

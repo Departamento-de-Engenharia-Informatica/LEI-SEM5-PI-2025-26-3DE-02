@@ -1,4 +1,4 @@
-﻿﻿using Application.VesselVisit.Dtos;
+﻿using Application.VesselVisit.Dtos;
 using Domain.ShippingAgent;
 using Domain.VesselVisit;
 using Domain.Auth;
@@ -25,4 +25,6 @@ public interface IVesselVisitService
     Task<VesselVisitDto> RemoveCargoManifest(int vesselVisitId, ManifestType manifestType, UserId userId);
     
     Task<VesselVisitDto> AddCrewMembers(int vesselVisitId, List<CreateCrewMemberDto> crewMembers, UserId userId);
+    
+    Task<VesselVisitDto> UpdateOperationalStatus(int vesselVisitId, UpdateOperationalStatusDto dto, UserId userId);
 }

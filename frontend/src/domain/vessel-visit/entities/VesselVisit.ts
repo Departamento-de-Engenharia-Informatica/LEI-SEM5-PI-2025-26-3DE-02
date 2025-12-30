@@ -5,6 +5,13 @@
   Rejected = 'Rejected',
 }
 
+export enum OperationalStatus {
+  Waiting = 'Waiting',
+  Loading = 'Loading',
+  Unloading = 'Unloading',
+  Completed = 'Completed',
+}
+
 export enum ManifestType {
   Loading = 'Loading',
   Unloading = 'Unloading',
@@ -60,6 +67,7 @@ export interface VesselVisit {
   estimatedArrival: string;
   estimatedDeparture: string;
   status: VesselVisitStatus;
+  operationalStatus?: OperationalStatus;
   assignedDockId?: number;
   rejectionReason?: string;
   crewMembers: CrewMember[];

@@ -1,4 +1,4 @@
-﻿﻿using Application.VesselVisit;
+﻿using Application.VesselVisit;
 using Application.VesselVisit.Dtos;
 using Domain.ShippingAgent;
 using Domain.VesselVisit;
@@ -167,6 +167,17 @@ public class VesselVisitController : ControllerBase
     {
         var userId = GetUserIdFromContext();
         var updated = await _service.AddCrewMembers(id, crewMembers, userId);
+        return Ok(updated);
+    }
+    
+    [HttpPatch("{id}/operational-status")]
+    [AuthorizeRole("Administrator", "LogisticsOperator", "PortAuthorityOfficer")]
+    public async Task<ActionResult<VesselVisitDto>> UpdateOperationalStatus(
+        int id,
+        [FromBody] UpdateOperationalStatusDto dto)
+    {
+        var userId = GetUserIdFromContext();
+        var updated = await _service.UpdateOperationalStatus(id, dto, userId);
         return Ok(updated);
     }
 }

@@ -8,6 +8,7 @@ public record VesselVisitDto(
     DateTimeOffset EstimatedArrival,
     DateTimeOffset EstimatedDeparture,
     VesselVisitStatus Status,
+    OperationalStatus? OperationalStatus,
     int? AssignedDockId,
     string? RejectionReason,
     List<CrewMemberDto> CrewMembers,
