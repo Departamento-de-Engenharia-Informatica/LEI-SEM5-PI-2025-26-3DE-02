@@ -10,10 +10,22 @@ import { SchedulingLoadingState } from '@/presentation/components/scheduling/Sch
 import { SchedulingErrorState } from '@/presentation/components/scheduling/SchedulingErrorState';
 import { SchedulingStatusFeedback } from '@/presentation/components/scheduling/SchedulingStatusFeedback';
 import { useTranslation } from 'react-i18next';
+import { Button } from '@/presentation/components/ui/button';
+import { Alert, AlertDescription, AlertTitle } from '@/presentation/components/ui/alert';
 
 export function SchedulingPage() {
   const { t } = useTranslation();
-  const { form, isLoading, error, scheduleResult, calculateSchedule } = useScheduling();
+  const {
+    form,
+    isLoading,
+    error,
+    scheduleResult,
+    calculateSchedule,
+    isSaving,
+    saveError,
+    savedPlans,
+    saveOperationPlans
+  } = useScheduling();
 
   const handleSubmit = async () => {
     const data = form.getValues();
@@ -53,6 +65,41 @@ export function SchedulingPage() {
             selectedAlgorithm={scheduleResult.selectedAlgorithm}
             selectionReason={scheduleResult.selectionReason}
           />
+
+          <Card className="shadow-enterprise">
+            <CardContent className="pt-6 space-y-3">
+              <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+                <div className="space-y-1">
+                  <p className="text-sm text-muted-foreground">
+                    Save the generated operation plans to OEM for {form.getValues('date')} using algorithm
+                    {` "${form.getValues('algorithm') || 'heuristic'}"`}.
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Plans are grouped per vessel (VVN) and include assigned resources and time windows.
+                  </p>
+                </div>
+                <Button onClick={() => void saveOperationPlans()} disabled={isSaving}>
+                  {isSaving ? t('common.saving', 'Saving...') : t('scheduling.savePlans', 'Save Operation Plans')}
+                </Button>
+              </div>
+
+              {saveError && (
+                <Alert variant="destructive">
+                  <AlertTitle>{t('common.error', 'Error')}</AlertTitle>
+                  <AlertDescription>{saveError.message}</AlertDescription>
+                </Alert>
+              )}
+
+              {savedPlans !== null && !saveError && (
+                <Alert>
+                  <AlertTitle>{t('common.success', 'Success')}</AlertTitle>
+                  <AlertDescription>
+                    {t('scheduling.savedPlans', 'Saved {{count}} plan(s) to OEM.', { count: savedPlans })}
+                  </AlertDescription>
+                </Alert>
+              )}
+            </CardContent>
+          </Card>
 
           {scheduleResult.mockData && scheduleResult.mockSources && scheduleResult.mockSources.length > 0 && (
             <Card className="border-yellow-500 bg-yellow-50 dark:bg-yellow-950/20">

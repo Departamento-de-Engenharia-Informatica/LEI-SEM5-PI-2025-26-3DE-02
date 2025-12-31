@@ -1,3 +1,4 @@
 {
-  "apiBaseUrl": "https://api.freeportmalta.xyz/api"
+  "apiBaseUrl": "https://api.freeportmalta.xyz/api",
+  "oemApiBaseUrl": "https://api.freeportmalta.xyz/oem/api"
 }

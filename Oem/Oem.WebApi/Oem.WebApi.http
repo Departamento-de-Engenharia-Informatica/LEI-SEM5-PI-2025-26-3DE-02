@@ -1,0 +1,6 @@
+@Oem.WebApi_HostAddress = http://localhost:5160
+
+GET {{Oem.WebApi_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

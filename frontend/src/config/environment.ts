@@ -1,13 +1,16 @@
 interface AppConfig {
   apiBaseUrl: string;
+  oemApiBaseUrl: string;
 }
 
 let config: AppConfig | null = null;
 
 // Initialize with environment variable or fallback immediately
 const initConfig = (): AppConfig => {
+  const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
   return {
-    apiBaseUrl: import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api'
+    apiBaseUrl,
+    oemApiBaseUrl: import.meta.env.VITE_OEM_API_BASE_URL || apiBaseUrl
   };
 };
 
@@ -39,4 +42,11 @@ export const getApiBaseUrl = (): string => {
     config = initConfig();
   }
   return config.apiBaseUrl;
+};
+
+export const getOemApiBaseUrl = (): string => {
+  if (!config) {
+    config = initConfig();
+  }
+  return config.oemApiBaseUrl;
 };
