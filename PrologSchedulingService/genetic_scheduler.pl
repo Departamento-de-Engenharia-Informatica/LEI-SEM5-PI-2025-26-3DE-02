@@ -127,30 +127,87 @@ sequence_allocations([V|Rest], Current, [Alloc|RestAllocs]) :-
 	navio(V, Arrival, DesiredDep, _Priority, BaseOp),
 	vessel(V, _, _, UnloadContainers, LoadContainers, _, _, _),
 	TotalContainers is UnloadContainers + LoadContainers,
-	get_crane_capacity_for_calculation(Capacity),
 	multi_crane_mode(MultiCrane),
-	calculate_operation_duration(TotalContainers, Capacity, MultiCrane, Duration),
+	calculate_duration_and_cranes(TotalContainers, MultiCrane, Duration, CraneIds, NumCranes),
 	Start is max(Arrival, Current),
 	End is Start + Duration,
 	dock_for_vessel(V, DockId),
-	schedule_result(V, DockId, Start, End, DesiredDep, Alloc),
+	schedule_result(V, DockId, CraneIds, NumCranes, Start, End, DesiredDep, Alloc),
 	sequence_allocations(Rest, End, RestAllocs).
 
 dock_for_vessel(V, Dock) :- vessel(V, _, _, _, _, _, _, Dock), !.
 dock_for_vessel(_, 'DOCK-DEFAULT').
 
-% Pattern 1: Get crane capacity from first available crane
+% Calculate duration and determine which cranes to use
+% Single crane mode
+calculate_duration_and_cranes(TotalContainers, false, Duration, ['GA-CRANE'], 1) :-
+	get_crane_capacity_for_calculation(Capacity),
+	TotalContainers > 0,
+	Capacity > 0,
+	Duration is max(1, ceiling(TotalContainers / Capacity)),
+	!.
+
+% Multi-crane mode: find available cranes and calculate reduced duration
+calculate_duration_and_cranes(TotalContainers, true, Duration, CraneIds, NumCranes) :-
+	TotalContainers > 0,
+	findall(crane(CId, Cap), available_crane(CId, _, _, Cap), AllCranes),
+	length(AllCranes, AvailCount),
+	AvailCount > 0,
+	NumCranes is min(AvailCount, 4),
+	extract_crane_ids(AllCranes, AllCraneIds),
+	take_first_n(AllCraneIds, NumCranes, CraneIds),
+	sum_crane_capacities_from_list(AllCranes, NumCranes, TotalCapacity),
+	Duration is max(0.25, TotalContainers / TotalCapacity),
+	!.
+
+% Fallback: no cranes available or multi-crane disabled with no data
+calculate_duration_and_cranes(TotalContainers, _, Duration, ['GA-CRANE'], 1) :-
+	get_crane_capacity_for_calculation(Capacity),
+	Duration is max(1, ceiling(TotalContainers / Capacity)).
+
+% Helper: Get crane capacity from first available crane
 get_crane_capacity_for_calculation(Capacity) :-
 	available_crane(_, _, _, Capacity),
 	!.
-
-% Pattern 2: Fallback to default capacity when no cranes available
 get_crane_capacity_for_calculation(20).
 
-schedule_result(V, Dock, Start, End, DesiredDep, alloc(V, Dock, 'GA-CRANE', 'GA-STAFF', 'STORAGE-DEFAULT', Start, End)) :-
+% Helper: take first N elements from list
+take_first_n(_, 0, []) :- !.
+take_first_n([], _, []) :- !.
+take_first_n([H|T], N, [H|Rest]) :-
+	N > 0,
+	N1 is N - 1,
+	take_first_n(T, N1, Rest).
+
+% Helper: sum capacities of first N cranes
+sum_crane_capacities_from_list([], _, 0).
+sum_crane_capacities_from_list(_, 0, 0) :- !.
+sum_crane_capacities_from_list([crane(_, Cap)|Rest], N, Total) :-
+	N > 0,
+	N1 is N - 1,
+	sum_crane_capacities_from_list(Rest, N1, RestTotal),
+	Total is Cap + RestTotal.
+
+% Create schedule result with crane information - on time
+schedule_result(V, Dock, CraneIds, NumCranes, Start, End, DesiredDep, alloc(V, Dock, CraneOutput, 'GA-STAFF', 'STORAGE-DEFAULT', Start, End)) :-
 	End =< DesiredDep,
+	format_crane_output(CraneIds, NumCranes, CraneOutput),
 	!.
-schedule_result(V, Dock, Start, End, _DesiredDep, alloc_delayed(V, Dock, 'GA-CRANE', 'GA-STAFF', 'STORAGE-DEFAULT', Start, End, 'Delay due to dock queue.')).
+
+% Create delayed result - multi-crane
+schedule_result(V, Dock, CraneIds, NumCranes, Start, End, _DesiredDep, alloc_delayed(V, Dock, CraneOutput, 'GA-STAFF', 'STORAGE-DEFAULT', Start, End, DelayMsg)) :-
+	NumCranes > 1,
+	format_crane_output(CraneIds, NumCranes, CraneOutput),
+	format(atom(DelayMsg), 'Delay due to dock queue (using ~w cranes).', [NumCranes]),
+	!.
+
+% Create delayed result - single crane
+schedule_result(V, Dock, CraneIds, NumCranes, Start, End, _DesiredDep, alloc_delayed(V, Dock, CraneOutput, 'GA-STAFF', 'STORAGE-DEFAULT', Start, End, 'Delay due to dock queue.')) :-
+	format_crane_output(CraneIds, NumCranes, CraneOutput).
+
+% Format crane output: use list if multiple cranes, single ID if one crane
+format_crane_output([SingleCrane], 1, SingleCrane) :- !.
+format_crane_output(CraneIds, _, CraneIds).
 
 % ---------------------------- Population Setup -----------------------------
 
@@ -198,9 +255,8 @@ evaluate([NavioId|Rest], CurrentTime, V) :-
 	navio(NavioId, Arrival, DesiredDep, Priority, BaseOp),
 	vessel(NavioId, _, _, UnloadContainers, LoadContainers, _, _, _),
 	TotalContainers is UnloadContainers + LoadContainers,
-	get_crane_capacity_for_calculation(Capacity),
 	multi_crane_mode(MultiCrane),
-	calculate_operation_duration(TotalContainers, Capacity, MultiCrane, Duration),
+	calculate_duration_and_cranes(TotalContainers, MultiCrane, Duration, _CraneIds, _NumCranes),
 	Start is max(Arrival, CurrentTime),
 	End is Start + Duration,
 	Delay is max(0, End - DesiredDep),
@@ -268,8 +324,21 @@ generate_crossover_points1(P1, P2) :-
 	NTemp is N + 1,
 	random(1, NTemp, P11),
 	random(1, NTemp, P21),
-	P11 =\= P21, !,
-	((P11 < P21, !, P1 = P11, P2 = P21) ; P1 = P21, P2 = P11).
+	P11 =\= P21,
+	P11 < P21,
+	!,
+	P1 = P11,
+	P2 = P21.
+generate_crossover_points1(P1, P2) :-
+	navios_count(N),
+	NTemp is N + 1,
+	random(1, NTemp, P11),
+	random(1, NTemp, P21),
+	P11 =\= P21,
+	P11 >= P21,
+	!,
+	P1 = P21,
+	P2 = P11.
 generate_crossover_points1(P1, P2) :- generate_crossover_points1(P1, P2).
 
 crossover([], []).

@@ -61,12 +61,14 @@
 :- consult('heuristic_scheduler.pl').
 :- consult('scheduler_legacy.pl').
 :- consult('genetic_scheduler.pl').
+:- consult('dock_rebalancer.pl').
 
 % HTTP handlers
 :- http_handler(root('schedule/heuristic'), handle_schedule_heuristic, []).
 :- http_handler(root('schedule/optimal'), handle_schedule_optimal, []).
 :- http_handler(root('schedule/genetic'), handle_schedule_genetic, []).
 :- http_handler(root('schedule/auto'), handle_schedule_auto, []).
+:- http_handler(root('rebalance'), handle_rebalance, []).
 :- http_handler(root(health), handle_health, [method(get)]).
 
 server(Port) :-
@@ -152,10 +154,7 @@ handle_schedule_impl(Request, Algorithm) :-
     ),
     
     % Extract multiCrane parameter (default to false if not provided)
-    (   get_dict(multiCrane, JSONIn, MultiCraneValue)
-    ->  MultiCrane = MultiCraneValue
-    ;   MultiCrane = false
-    ),
+    extract_multi_crane_param(JSONIn, MultiCrane),
 
     % Clear any existing dynamic facts
     retractall(vessel(_,_,_,_,_,_,_,_)),
@@ -362,6 +361,9 @@ build_heuristic_response(DateStr, VesselCount, _DockCount, _CraneCount, _StaffCo
             append_message_notes(Message, Blockers, [], FinalMessage)
         ;   length(Tasks, TaskCount),
             
+            % Calculate multi-crane metrics
+            calculate_multi_crane_metrics(Tasks, Results, MultiCraneMetrics),
+            
             % Calcular atrasos (vessels que começaram depois do ETD desejado)
             findall(DelayInfo, (
                 member(Result, Results),
@@ -386,21 +388,10 @@ build_heuristic_response(DateStr, VesselCount, _DockCount, _CraneCount, _StaffCo
             ), Suggestions),
             sort(Suggestions, UniqueSuggestions), % Remove duplicates
             
-            (   ErrorMessages \= []
-            ->  length(ErrorMessages, ErrorCount),
-                format(atom(Base), 'Heuristic plan with ~w operations (~w vessels not scheduled). Computation time: ~3fs.',
-                       [TaskCount, ErrorCount, ComputationTime])
-            ;   DelayCount > 0
-            ->  (   UniqueSuggestions \= []
-                ->  atomic_list_concat(UniqueSuggestions, ' ', SuggestionText),
-                    format(atom(Base), 'Heuristic plan with ~w operations (~w vessels scheduled with delays). Total Delay: ~w hours. ~w Computation time: ~3fs.',
-                           [TaskCount, DelayCount, TotalDelay, SuggestionText, ComputationTime])
-                ;   format(atom(Base), 'Heuristic plan with ~w operations (~w vessels scheduled with delays after desired departure). Total Delay: ~w hours. Computation time: ~3fs.',
-                           [TaskCount, DelayCount, TotalDelay, ComputationTime])
-                )
-            ;   format(atom(Base), 'Heuristic plan with ~w operations (minimal window for each vessel, all on time). Computation time: ~3fs.',
-                       [TaskCount, ComputationTime])
-            ),
+            % Format message with multi-crane info if applicable
+            format_multi_crane_info(MultiCrane, MultiCraneMetrics, MCInfo),
+            
+            format_heuristic_message(ErrorMessages, DelayCount, UniqueSuggestions, TaskCount, TotalDelay, MCInfo, ComputationTime, Base),
             append_message_notes(Base, Blockers, ErrorMessages, FinalMessage)
         ),
         Message = FinalMessage
@@ -446,13 +437,15 @@ build_optimal_response(DateStr, VesselCount, _DockCount, _CraneCount, _StaffCoun
                 result_to_task(DateStr, Result, Task)
             ), Tasks),
             
+            % Calculate multi-crane metrics
+            calculate_multi_crane_metrics(Tasks, OptimalAllocations, MultiCraneMetrics),
+            
             length(Tasks, TaskCount),
-            (   MinDelay > 0
-            ->  % Analyze what caused the delay
-                analyze_optimal_delay_cause(DayName, OptimalAllocations, Suggestion),
-                format(atom(BaseMessage), 'Optimal plan generated with ~w operations. Total Delay: ~w hours. ~w Computation time: ~3fs.', [TaskCount, MinDelay, Suggestion, ComputationTime])
-            ;   format(atom(BaseMessage), 'Optimal plan generated with ~w operations. Total Delay: ~w hours. Computation time: ~3fs.', [TaskCount, MinDelay, ComputationTime])
-            ),
+            
+            % Format message with multi-crane info if applicable
+            format_multi_crane_info(MultiCrane, MultiCraneMetrics, MCInfo),
+            
+            format_optimal_message(MinDelay, DayName, OptimalAllocations, TaskCount, MCInfo, ComputationTime, BaseMessage),
             append_message_notes(BaseMessage, Blockers, [], Message)
         ;   % Falha
             Message = 'Could not find an optimal schedule (possibly due to resource constraints).',
@@ -464,7 +457,11 @@ build_optimal_response(DateStr, VesselCount, _DockCount, _CraneCount, _StaffCoun
     ->  (   Tasks = [] -> RespStatus = warning ; RespStatus = ok )
     ;   RespStatus = Status
     ),
-    Reply = _{status: RespStatus, message: Message, result: Tasks}.
+    % Include metrics if they were calculated
+    (   var(MultiCraneMetrics)
+    ->  Reply = _{status: RespStatus, message: Message, result: Tasks}
+    ;   Reply = _{status: RespStatus, message: Message, result: Tasks, metrics: MultiCraneMetrics}
+    ).
 
 build_genetic_response(DateStr, VesselCount, _DockCount, CraneCount, _StaffCount, _StorageCount,
                        Blockers, MultiCrane, Reply) :-
@@ -485,17 +482,27 @@ build_genetic_response(DateStr, VesselCount, _DockCount, CraneCount, _StaffCount
             findall(Task, (member(Alloc, Allocations), result_to_task(DateStr, Alloc, Task)), Tasks),
             length(Tasks, TaskCount),
             round(BestVal, TotalDelay),
-            format(atom(BaseMessage), 'Genetic plan generated with ~w operations. Total weighted delay: ~w.', [TaskCount, TotalDelay]),
+            
+            % Calculate multi-crane metrics
+            calculate_multi_crane_metrics(Tasks, Allocations, MultiCraneMetrics),
+            
+            % Format message with multi-crane info
+            format_genetic_message(MultiCrane, MultiCraneMetrics, TaskCount, TotalDelay, BaseMessage),
             append_message_notes(BaseMessage, Blockers, ResourceNotes, Message)
         ;   Message = 'Genetic algorithm could not find a feasible schedule.',
-            Tasks = []
+            Tasks = [],
+            MultiCraneMetrics = _{multiCraneOperations: 0, totalCraneHours: 0, averageCranesPerOperation: 0}
         )
     ),
     (   var(Status)
     ->  (   Tasks = [] -> RespStatus = warning ; RespStatus = ok )
     ;   RespStatus = Status
     ),
-    Reply = _{status: RespStatus, message: Message, result: Tasks}.
+    (   var(MultiCraneMetrics)
+    ->  FinalReply = _{status: RespStatus, message: Message, result: Tasks}
+    ;   FinalReply = _{status: RespStatus, message: Message, result: Tasks, metrics: MultiCraneMetrics}
+    ),
+    Reply = FinalReply.
 
 assert_navios_from_vessels :-
     retractall(navio(_,_,_,_,_)),
@@ -596,6 +603,12 @@ maybe_alloc(_Type, 'GA-CRANE', _S, _E, []).
 maybe_alloc(_Type, 'GA-STAFF', _S, _E, []).
 maybe_alloc(_Type, 'STORAGE-DEFAULT', _S, _E, []).
 maybe_alloc(Type, Id, Start, End, [alloc(Type, Id, Start, End)]).
+
+% Extract multiCrane parameter with default
+extract_multi_crane_param(JSONIn, MultiCrane) :-
+    get_dict(multiCrane, JSONIn, MultiCrane),
+    !.
+extract_multi_crane_param(_, false).
 
 priority_weight(UC, LC, Priority) :-
     W is UC + LC,
@@ -711,6 +724,64 @@ result_to_task(DateStr, alloc_delayed(VesselId, DockId, CraneId, StaffId, Storag
     }.
 % message(...) não gera Task, é apenas ignorado aqui
 result_to_task(_DateStr, message(_Reason, _VesselId), _Task) :- fail.
+
+% Calculate multi-crane usage metrics from tasks and allocations
+calculate_multi_crane_metrics(Tasks, Allocations, Metrics) :-
+    % Count operations using multiple cranes
+    findall(NumCranes, (
+        member(Task, Tasks),
+        get_dict(crane, Task, CraneField),
+        (   is_list(CraneField)
+        ->  length(CraneField, NumCranes)
+        ;   NumCranes = 1
+        )
+    ), CraneCounts),
+    
+    % Count multi-crane operations (using 2+ cranes)
+    findall(1, (
+        member(Count, CraneCounts),
+        Count >= 2
+    ), MultiCraneOps),
+    length(MultiCraneOps, MultiCraneOpCount),
+    
+    % Calculate total crane-hours
+    findall(CraneHours, (
+        member(Task, Tasks),
+        get_dict(crane, Task, CraneField),
+        get_dict(start, Task, StartISO),
+        get_dict(end, Task, EndISO),
+        parse_time(StartISO, StartStamp),
+        parse_time(EndISO, EndStamp),
+        Duration is (EndStamp - StartStamp) / 3600,
+        (   is_list(CraneField)
+        ->  length(CraneField, NumCranes),
+            CraneHours is Duration * NumCranes
+        ;   CraneHours = Duration
+        )
+    ), AllCraneHours),
+    sum_list(AllCraneHours, TotalCraneHours),
+    
+    % Calculate average cranes per operation
+    length(Tasks, TotalOps),
+    (   TotalOps > 0
+    ->  sum_list(CraneCounts, TotalCraneUsage),
+        AvgCranes is TotalCraneUsage / TotalOps
+    ;   AvgCranes = 0
+    ),
+    
+    % Find max cranes used simultaneously
+    (   CraneCounts \= []
+    ->  max_list(CraneCounts, MaxCranes)
+    ;   MaxCranes = 0
+    ),
+    
+    Metrics = _{
+        multiCraneOperations: MultiCraneOpCount,
+        totalCraneHours: TotalCraneHours,
+        averageCranesPerOperation: AvgCranes,
+        maxCranesPerOperation: MaxCranes,
+        totalOperations: TotalOps
+    }.
 
 % Analyze what caused delays in the optimal schedule
 % This examines the schedule to determine which resource type was the bottleneck
@@ -867,6 +938,501 @@ handle_health(Request) :-
     cors_enable(Request, [methods([get, options])]),
     % Allow cross-origin requests for health check
     reply_json(_{status: "ok", service: "Planning & Scheduling Module", version: "1.0"}, [content_type('application/json; charset=utf-8')]).
+
+% =============================================================================
+% Dock Rebalancing Handler - US 4.3.3
+% =============================================================================
+% POST /rebalance
+% Request: {
+%   "date": "YYYY-MM-DD",
+%   "vesselVisits": [
+%     {"id": 123, "imoNumber": "...", "arrivalTime": "...", "departureTime": "...", 
+%      "unloadContainers": 10, "loadContainers": 5, "currentDockId": 1}
+%   ]
+% }
+% Response: {
+%   "status": "ok"|"error",
+%   "proposedAssignments": [...],
+%   "metrics": {
+%     "current": {...},
+%     "proposed": {...},
+%     "improvement": {...}
+%   }
+% }
+% =============================================================================
+
+handle_rebalance(Request) :-
+    memberchk(method(options), Request),
+    !,
+    cors_enable(Request, [methods([post, options])]),
+    reply_json(_{status:"ok"}, [status(204), content_type('application/json; charset=utf-8')]).
+
+handle_rebalance(Request) :-
+    cors_enable(Request, [methods([post])]),
+    catch(
+        handle_rebalance_impl(Request),
+        Error,
+        (   format(user_error, '[ERROR] Rebalance error: ~w~n', [Error]),
+            reply_json(_{status: "error", message: "Internal error during rebalancing"},
+                       [status(500), content_type('application/json; charset=utf-8')])
+        )
+    ).
+
+handle_rebalance_impl(Request) :-
+    % Read JSON body
+    http_read_json_dict(Request, JSONIn),
+    
+    % Validate required fields
+    (   _{date: DateStr, vesselVisits: VesselVisits} :< JSONIn
+    ->  true
+    ;   reply_json(_{status:"error", message:"Missing 'date' or 'vesselVisits' field"}, 
+                   [status(400), content_type('application/json; charset=utf-8')]),
+        !
+    ),
+    
+    % Clear rebalancing facts
+    retractall(rebalance_vessel(_,_,_,_,_,_)),
+    retractall(rebalance_dock(_,_,_)),
+    retractall(vessel_dock_compatible(_,_)),
+    
+    format(user_error, '[INFO] Rebalancing docks for date ~w with ~w vessels~n', 
+           [DateStr, _]),
+    length(VesselVisits, VCount),
+    format(user_error, '[INFO] Processing ~w vessel visits~n', [VCount]),
+    
+    % Capture Authorization header
+    (   extract_auth_header(Request, AuthHeader)
+    ->  assertz(forwarded_auth(AuthHeader))
+    ;   true
+    ),
+    
+    % Fetch docks from backend
+    fetch_and_assert_rebalance_docks(DockCount),
+    
+    % Process vessel visits and assert facts
+    process_vessel_visits_for_rebalance(VesselVisits, DateStr),
+    
+    % Run rebalancing algorithm
+    (   rebalance_docks(ProposedAssignments, Metrics)
+    ->  ReplyBody = _{
+            status: "ok",
+            proposedAssignments: ProposedAssignments,
+            metrics: Metrics,
+            dockCount: DockCount,
+            vesselCount: VCount
+        }
+    ;   ReplyBody = _{
+            status: "error",
+            message: "Failed to compute rebalancing solution"
+        }
+    ),
+    
+    % Cleanup
+    retractall(rebalance_vessel(_,_,_,_,_,_)),
+    retractall(rebalance_dock(_,_,_)),
+    retractall(vessel_dock_compatible(_,_)),
+    retractall(forwarded_auth(_)),
+    
+    reply_json(ReplyBody, [content_type('application/json; charset=utf-8')]).
+
+% Fetch docks and assert as rebalance_dock facts
+fetch_and_assert_rebalance_docks(Count) :-
+    webapi_base_url(Base),
+    format(atom(URL), '~w/api/dock', [Base]),
+    (   catch(
+            ( http_get_with_auth(URL, JSON, Code),
+              Code >= 200, Code < 300,
+              is_list(JSON),
+              JSON \= []
+            ),
+            Err,
+            (format(user_error, '[WARN] HTTP error fetching docks: ~w~n', [Err]), fail)
+        )
+    ->  forall(member(Dock, JSON), (
+            ( get_dict(id, Dock, DId) ; get_dict('Id', Dock, DId) ; DId = 0 ),
+            ( get_dict(name, Dock, DName) ; get_dict('Name', Dock, DName) ; DName = "" ),
+            ( get_dict(numberOfSTSCranes, Dock, Cranes) 
+            ; get_dict('NumberOfSTSCranes', Dock, Cranes) 
+            ; get_dict(numberOfStsCranes, Dock, Cranes)
+            ; get_dict(number_of_sts_cranes, Dock, Cranes)
+            ; Cranes = 1 ),
+            format(atom(DockId), 'DOCK-~w', [DId]),
+            assertz(rebalance_dock(DockId, DName, Cranes))
+        ))
+    ;   % Fallback: use sample docks
+        format(user_error, '[INFO] Using fallback dock data for rebalancing~n', []),
+        assertz(rebalance_dock("DOCK-1", "Main Dock", 2)),
+        assertz(rebalance_dock("DOCK-2", "East Dock", 3)),
+        assertz(rebalance_dock("DOCK-3", "West Dock", 1))
+    ),
+    findall(_, rebalance_dock(_,_,_), AllDocks),
+    length(AllDocks, Count).
+
+% Process vessel visits from request and assert rebalance_vessel facts
+process_vessel_visits_for_rebalance([], _).
+process_vessel_visits_for_rebalance([Visit|Rest], DateStr) :-
+    % Extract vessel visit data
+    ( get_dict(id, Visit, VId) ; get_dict('Id', Visit, VId) ; VId = 0 ),
+    ( get_dict(imoNumber, Visit, ImoNum) ; get_dict('ImoNumber', Visit, ImoNum) ; ImoNum = "" ),
+    ( get_dict(estimatedArrival, Visit, ArrStr) 
+    ; get_dict('EstimatedArrival', Visit, ArrStr) 
+    ; get_dict(estimated_arrival, Visit, ArrStr)
+    ; ArrStr = "" ),
+    ( get_dict(estimatedDeparture, Visit, DepStr) 
+    ; get_dict('EstimatedDeparture', Visit, DepStr)
+    ; get_dict(estimated_departure, Visit, DepStr)
+    ; DepStr = "" ),
+    ( get_dict(assignedDockId, Visit, DockIdNum) 
+    ; get_dict('AssignedDockId', Visit, DockIdNum)
+    ; get_dict(assigned_dock_id, Visit, DockIdNum)
+    ; DockIdNum = 1 ),
+    
+    % Parse timestamps and extract hours
+    parse_datetime_to_stamp(ArrStr, ArrStamp),
+    parse_datetime_to_stamp(DepStr, DepStamp),
+    parse_time(DateStr, DateStamp),
+    ArrHours is (ArrStamp - DateStamp) / 3600,
+    DepHours is (DepStamp - DateStamp) / 3600,
+    
+    % Get container counts from cargo manifests
+    ( get_dict(cargoManifests, Visit, Manifests)
+    ; get_dict('CargoManifests', Visit, Manifests)
+    ; get_dict(cargo_manifests, Visit, Manifests)
+    ; Manifests = [] ),
+    compute_container_counts(Manifests, UnloadContainers, LoadContainers),
+    
+    % Compute operation hours
+    DefaultCapacity = 30,
+    UnloadHours is max(1, ceiling(UnloadContainers / DefaultCapacity)),
+    LoadHours is max(1, ceiling(LoadContainers / DefaultCapacity)),
+    
+    % Format dock ID
+    format(atom(CurrentDock), 'DOCK-~w', [DockIdNum]),
+    
+    % Assert rebalance vessel fact
+    format(atom(VesselId), 'V-~w', [VId]),
+    assertz(rebalance_vessel(VesselId, ArrHours, DepHours, UnloadHours, LoadHours, CurrentDock)),
+    
+    % Fetch vessel details to check compatibility with docks
+    fetch_vessel_details(ImoNum, VesselLength, VesselDraft, VesselType),
+    
+    % Assert vessel-dock compatibility based on physical constraints
+    forall(
+        (rebalance_dock(DId, _, _), 
+         fetch_dock_constraints(DId, MaxLength, MaxDraft, AllowedTypes)),
+        (
+            (vessel_fits_dock(VesselLength, VesselDraft, VesselType, MaxLength, MaxDraft, AllowedTypes) ->
+                assertz(vessel_dock_compatible(VesselId, DId))
+            ;
+                true  % Don't assert if incompatible
+            )
+        )
+    ),
+    
+    process_vessel_visits_for_rebalance(Rest, DateStr).
+
+% Main rebalancing algorithm
+rebalance_docks(ProposedAssignments, Metrics) :-
+    % Collect all vessels and docks
+    findall(vessel(VId, Arr, Dep, Unload, Load, CurDock), 
+            rebalance_vessel(VId, Arr, Dep, Unload, Load, CurDock), 
+            Vessels),
+    findall(dock(DId, Name, Cranes), 
+            rebalance_dock(DId, Name, Cranes), 
+            Docks),
+    
+    % Calculate current metrics
+    calculate_rebalance_metrics(Vessels, Docks, CurrentMetrics),
+    
+    % Generate optimized assignments using greedy algorithm
+    optimize_assignments(Vessels, Docks, NewAssignments),
+    
+    % Apply new assignments to vessels
+    apply_rebalance_assignments(Vessels, NewAssignments, UpdatedVessels),
+    
+    % Calculate proposed metrics
+    calculate_rebalance_metrics(UpdatedVessels, Docks, ProposedMetrics),
+    
+    % Build response
+    format_proposed_assignments(NewAssignments, Vessels, ProposedAssignments),
+    
+    CurrentMetrics = metrics(CurDelay, CurUtil, CurOver, CurUnder),
+    ProposedMetrics = metrics(PropDelay, PropUtil, PropOver, PropUnder),
+    
+    % Calculate improvement percentage
+    (CurDelay > 0 ->
+        Improvement is ((CurDelay - PropDelay) / CurDelay) * 100
+    ;
+        Improvement = 0
+    ),
+    
+    Metrics = _{
+        current: _{
+            totalDelay: CurDelay,
+            avgUtilization: CurUtil,
+            overloadedDocks: CurOver,
+            underutilizedDocks: CurUnder
+        },
+        proposed: _{
+            totalDelay: PropDelay,
+            avgUtilization: PropUtil,
+            overloadedDocks: PropOver,
+            underutilizedDocks: PropUnder
+        },
+        improvement: Improvement
+    }.
+
+% Optimize assignments using a greedy balanced allocation
+optimize_assignments(Vessels, Docks, Assignments) :-
+    % Sort vessels by operation time (larger operations first)
+    sort_vessels_by_workload(Vessels, SortedVessels),
+    % Assign each vessel to best available dock
+    allocate_vessels_greedy(SortedVessels, Docks, [], Assignments).
+
+sort_vessels_by_workload(Vessels, Sorted) :-
+    map_list_to_pairs(vessel_workload, Vessels, Paired),
+    keysort(Paired, Ascending),
+    reverse(Ascending, Descending),
+    pairs_values(Descending, Sorted).
+
+vessel_workload(vessel(_, _, _, Unload, Load, _), Workload) :-
+    Workload is Unload + Load.
+
+allocate_vessels_greedy([], _, Acc, Acc).
+allocate_vessels_greedy([Vessel|Rest], Docks, Acc, Final) :-
+    Vessel = vessel(VId, _, _, Unload, Load, _),
+    Workload is Unload + Load,
+    % Find best dock for this vessel
+    find_best_rebalance_dock(VId, Workload, Docks, Acc, BestDock),
+    % Add assignment
+    NewAcc = [assignment(VId, BestDock)|Acc],
+    allocate_vessels_greedy(Rest, Docks, NewAcc, Final).
+
+find_best_rebalance_dock(VesselId, Workload, Docks, CurrentAssignments, BestDock) :-
+    findall(
+        score(Score, DockId),
+        (
+            member(dock(DockId, _, Cranes), Docks),
+            vessel_dock_compatible(VesselId, DockId),
+            calculate_rebalance_dock_score(DockId, Workload, Cranes, CurrentAssignments, Score)
+        ),
+        Scores
+    ),
+    (Scores \= [] ->
+        sort(Scores, [score(_, BestDock)|_])
+    ;
+        % Fallback to first dock
+        Docks = [dock(BestDock, _, _)|_]
+    ).
+
+calculate_rebalance_dock_score(DockId, NewWorkload, Cranes, Assignments, Score) :-
+    % Count current workload on this dock
+    findall(W, (
+        member(assignment(VId, DockId), Assignments),
+        (rebalance_vessel(VId, _, _, U, L, _) -> W is U + L ; W = 0)
+    ), Workloads),
+    sum_list(Workloads, CurrentWorkload),
+    TotalWorkload is CurrentWorkload + NewWorkload,
+    
+    % Calculate utilization (assuming max capacity of 100 hours)
+    MaxCapacity = 100,
+    Utilization is TotalWorkload / MaxCapacity,
+    
+    % Calculate processing time based on cranes
+    (Cranes > 0 ->
+        ProcessingTime is TotalWorkload / Cranes
+    ;
+        ProcessingTime is TotalWorkload
+    ),
+    
+    % Prefer moderate utilization (50-80%)
+    TargetUtil = 0.65,
+    UtilPenalty is abs(Utilization - TargetUtil) * 100,
+    
+    % Final score (lower is better)
+    Score is UtilPenalty + ProcessingTime.
+
+apply_rebalance_assignments([], _, []).
+apply_rebalance_assignments([Vessel|Rest], Assignments, [Updated|RestUpdated]) :-
+    Vessel = vessel(VId, Arr, Dep, Unload, Load, _OldDock),
+    (member(assignment(VId, NewDock), Assignments) ->
+        Updated = vessel(VId, Arr, Dep, Unload, Load, NewDock)
+    ;
+        Updated = Vessel
+    ),
+    apply_rebalance_assignments(Rest, Assignments, RestUpdated).
+
+calculate_rebalance_metrics(Vessels, Docks, Metrics) :-
+    % Calculate total delay
+    findall(Delay, (
+        member(vessel(VId, _, _, Unload, Load, DockId), Vessels),
+        member(dock(DockId, _, Cranes), Docks),
+        Workload is Unload + Load,
+        (Cranes > 0 -> Delay is Workload / Cranes ; Delay is Workload)
+    ), Delays),
+    sum_list(Delays, TotalDelay),
+    
+    % Calculate average utilization per dock
+    length(Docks, DockCount),
+    (DockCount > 0 ->
+        findall(Util, (
+            member(dock(DId, _, _), Docks),
+            findall(W, (
+                member(vessel(_, _, _, U, L, DId), Vessels),
+                W is U + L
+            ), Workloads),
+            sum_list(Workloads, DockWork),
+            MaxCap = 100,
+            Util is (DockWork / MaxCap) * 100
+        ), Utilizations),
+        sum_list(Utilizations, UtilSum),
+        AvgUtil is UtilSum / DockCount
+    ;
+        AvgUtil = 0
+    ),
+    
+    % Count overloaded (>90%) and underutilized (<30%) docks
+    findall(1, (
+        member(dock(DId, _, _), Docks),
+        findall(W, (
+            member(vessel(_, _, _, U, L, DId), Vessels),
+            W is U + L
+        ), WL),
+        sum_list(WL, DW),
+        U is (DW / 100) * 100,
+        U > 90
+    ), OverList),
+    length(OverList, Overloaded),
+    
+    findall(1, (
+        member(dock(DId, _, _), Docks),
+        findall(W, (
+            member(vessel(_, _, _, U, L, DId), Vessels),
+            W is U + L
+        ), WL),
+        sum_list(WL, DW),
+        U is (DW / 100) * 100,
+        U < 30
+    ), UnderList),
+    length(UnderList, Underutilized),
+    
+    Metrics = metrics(TotalDelay, AvgUtil, Overloaded, Underutilized).
+
+format_proposed_assignments([], _, []).
+format_proposed_assignments([assignment(VId, NewDock)|Rest], Vessels, [Formatted|RestFormatted]) :-
+    member(vessel(VId, _, _, _, _, OldDock), Vessels),
+    format_reassignment(VId, OldDock, NewDock, Formatted),
+    format_proposed_assignments(Rest, Vessels, RestFormatted).
+
+% format_reassignment(+VesselId, +OldDock, +NewDock, -Formatted)
+format_reassignment(VId, OldDock, NewDock, Formatted) :-
+    OldDock \= NewDock,
+    Formatted = _{
+        vesselId: VId,
+        originalDockId: OldDock,
+        newDockId: NewDock,
+        reason: "Dock rebalancing for optimization"
+    }.
+format_reassignment(VId, Dock, Dock, Formatted) :-
+    Formatted = _{
+        vesselId: VId,
+        originalDockId: Dock,
+        newDockId: Dock,
+        reason: "No change needed"
+    }.
+
+% ========================================================================
+% Vessel-Dock Compatibility Validation (US 4.3.3)
+% ========================================================================
+
+% fetch_vessel_details(+ImoNumber, -Length, -Draft, -Type)
+% Fetch vessel characteristics from backend API
+fetch_vessel_details(ImoNum, Length, Draft, Type) :-
+    webapi_base_url(Base),
+    format(atom(URL), '~w/api/vessel-records/~w', [Base, ImoNum]),
+    catch(
+        (http_get_with_auth(URL, VesselData, Code),
+         Code >= 200, Code < 300,
+         extract_vessel_characteristics(VesselData, Length, Draft, Type)),
+        _,
+        % Fallback to default values if fetch fails
+        (Length = 200, Draft = 10, Type = 'CONTAINER_SHIP')
+    ).
+
+% extract_vessel_characteristics(+VesselData, -Length, -Draft, -Type)
+extract_vessel_characteristics(VesselData, Length, Draft, Type) :-
+    get_vessel_measurements(VesselData, Length, Draft),
+    get_vessel_type(VesselData, Type).
+
+% get_vessel_measurements(+VesselData, -Length, -Draft)
+get_vessel_measurements(VesselData, Length, Draft) :-
+    (get_dict(measurements, VesselData, Measurements) ; get_dict('Measurements', VesselData, Measurements)),
+    !,
+    (get_dict(length, Measurements, Length) ; get_dict('Length', Measurements, Length) ; Length = 200),
+    (get_dict(draft, Measurements, Draft) ; get_dict('Draft', Measurements, Draft) ; Draft = 10).
+get_vessel_measurements(_, 200, 10).
+
+% get_vessel_type(+VesselData, -Type)
+get_vessel_type(VesselData, TypeName) :-
+    (get_dict(vesselType, VesselData, TypeData) ; get_dict('VesselType', VesselData, TypeData)),
+    !,
+    (get_dict(name, TypeData, TypeName) ; get_dict('Name', TypeData, TypeName) ; TypeName = 'CONTAINER_SHIP').
+get_vessel_type(_, 'CONTAINER_SHIP').
+
+% fetch_dock_constraints(+DockId, -MaxLength, -MaxDraft, -AllowedTypes)
+% Fetch dock constraints from backend API
+fetch_dock_constraints(DockId, MaxLength, MaxDraft, AllowedTypes) :-
+    atom_string(DockId, DockIdStr),
+    re_matchsub("DOCK-(?<id>\\d+)", DockIdStr, Sub, []),
+    get_dict(id, Sub, DockNumStr),
+    atom_number(DockNumStr, DockNum),
+    webapi_base_url(Base),
+    format(atom(URL), '~w/api/dock/~w', [Base, DockNum]),
+    catch(
+        (http_get_with_auth(URL, DockData, Code),
+         Code >= 200, Code < 300,
+         extract_dock_constraints(DockData, MaxLength, MaxDraft, AllowedTypes)),
+        _,
+        % Fallback to permissive defaults
+        (MaxLength = 400, MaxDraft = 20, AllowedTypes = [])
+    ).
+
+% extract_dock_constraints(+DockData, -MaxLength, -MaxDraft, -AllowedTypes)
+extract_dock_constraints(DockData, MaxLength, MaxDraft, AllowedTypes) :-
+    (get_dict(length, DockData, MaxLength) ; get_dict('Length', DockData, MaxLength) ; MaxLength = 400),
+    (get_dict(maxDraft, DockData, MaxDraft) ; get_dict('MaxDraft', DockData, MaxDraft) ; MaxDraft = 20),
+    extract_allowed_types(DockData, AllowedTypes).
+
+% extract_allowed_types(+DockData, -AllowedTypes)
+extract_allowed_types(DockData, AllowedTypes) :-
+    (get_dict(allowedVesselTypes, DockData, TypesList) ; get_dict('AllowedVesselTypes', DockData, TypesList)),
+    !,
+    is_list(TypesList),
+    extract_type_names(TypesList, AllowedTypes).
+extract_allowed_types(_, []).
+
+% extract_type_names(+TypesList, -Names)
+extract_type_names([], []).
+extract_type_names([TypeData|Rest], [Name|RestNames]) :-
+    (get_dict(name, TypeData, Name) ; get_dict('Name', TypeData, Name)),
+    !,
+    extract_type_names(Rest, RestNames).
+extract_type_names([_|Rest], Names) :-
+    extract_type_names(Rest, Names).
+
+% vessel_fits_dock(+VesselLength, +VesselDraft, +VesselType, +MaxLength, +MaxDraft, +AllowedTypes)
+% Check if vessel physical characteristics fit dock constraints
+vessel_fits_dock(VesselLength, VesselDraft, VesselType, MaxLength, MaxDraft, AllowedTypes) :-
+    VesselLength =< MaxLength,
+    VesselDraft =< MaxDraft,
+    check_type_compatibility(VesselType, AllowedTypes).
+
+% check_type_compatibility(+VesselType, +AllowedTypes)
+% Empty list means all types allowed
+check_type_compatibility(_, []).
+check_type_compatibility(VesselType, AllowedTypes) :-
+    AllowedTypes \= [],
+    member(VesselType, AllowedTypes).
 
 % Fetch approved vessel visits and assert vessel/5 facts
 fetch_and_assert_vessels(DateStr, Count) :-
@@ -1323,6 +1889,79 @@ parse_datetime_to_stamp(Value, Stamp) :-
     ( catch(parse_time(Atom, Stamp), _, fail) -> true
     ; ( atom_concat(Atom, 'Z', AtomZ), catch(parse_time(AtomZ, Stamp), _, fail) )
     ).
+
+% =============================================================================
+% Helper predicates for message formatting without if-then-else
+% =============================================================================
+
+% Format multi-crane info string - when multi-crane is enabled and used
+format_multi_crane_info(true, MultiCraneMetrics, MCInfo) :-
+    get_dict(multiCraneOperations, MultiCraneMetrics, MCOps),
+    MCOps > 0,
+    !,
+    get_dict(totalCraneHours, MultiCraneMetrics, CraneHours),
+    format(atom(MCInfo), ' Multi-crane usage: ~w operations, ~2f crane-hours.', [MCOps, CraneHours]).
+
+% Format multi-crane info string - fallback to empty
+format_multi_crane_info(_, _, '').
+
+% Format heuristic message - with errors
+format_heuristic_message(ErrorMessages, _DelayCount, _Suggestions, TaskCount, _TotalDelay, MCInfo, ComputationTime, Base) :-
+    ErrorMessages \= [],
+    !,
+    length(ErrorMessages, ErrorCount),
+    format(atom(Base), 'Heuristic plan with ~w operations (~w vessels not scheduled).~w Computation time: ~3fs.',
+           [TaskCount, ErrorCount, MCInfo, ComputationTime]).
+
+% Format heuristic message - with delays and suggestions
+format_heuristic_message([], DelayCount, UniqueSuggestions, TaskCount, TotalDelay, MCInfo, ComputationTime, Base) :-
+    DelayCount > 0,
+    UniqueSuggestions \= [],
+    !,
+    atomic_list_concat(UniqueSuggestions, ' ', SuggestionText),
+    format(atom(Base), 'Heuristic plan with ~w operations (~w vessels scheduled with delays). Total Delay: ~w hours.~w ~w Computation time: ~3fs.',
+           [TaskCount, DelayCount, TotalDelay, MCInfo, SuggestionText, ComputationTime]).
+
+% Format heuristic message - with delays no suggestions
+format_heuristic_message([], DelayCount, _, TaskCount, TotalDelay, MCInfo, ComputationTime, Base) :-
+    DelayCount > 0,
+    !,
+    format(atom(Base), 'Heuristic plan with ~w operations (~w vessels scheduled with delays after desired departure). Total Delay: ~w hours.~w Computation time: ~3fs.',
+           [TaskCount, DelayCount, TotalDelay, MCInfo, ComputationTime]).
+
+% Format heuristic message - all on time
+format_heuristic_message([], _, _, TaskCount, _TotalDelay, MCInfo, ComputationTime, Base) :-
+    format(atom(Base), 'Heuristic plan with ~w operations (minimal window for each vessel, all on time).~w Computation time: ~3fs.',
+           [TaskCount, MCInfo, ComputationTime]).
+
+% Format optimal message - with delays
+format_optimal_message(MinDelay, DayName, OptimalAllocations, TaskCount, MCInfo, ComputationTime, BaseMessage) :-
+    MinDelay > 0,
+    !,
+    analyze_optimal_delay_cause(DayName, OptimalAllocations, Suggestion),
+    format(atom(BaseMessage), 'Optimal plan generated with ~w operations. Total Delay: ~w hours.~w ~w Computation time: ~3fs.',
+           [TaskCount, MinDelay, MCInfo, Suggestion, ComputationTime]).
+
+% Format optimal message - no delays
+format_optimal_message(MinDelay, _DayName, _OptimalAllocations, TaskCount, MCInfo, ComputationTime, BaseMessage) :-
+    format(atom(BaseMessage), 'Optimal plan generated with ~w operations. Total Delay: ~w hours.~w Computation time: ~3fs.',
+           [TaskCount, MinDelay, MCInfo, ComputationTime]).
+
+% Format genetic message - with multi-crane
+format_genetic_message(true, MultiCraneMetrics, TaskCount, TotalDelay, BaseMessage) :-
+    get_dict(multiCraneOperations, MultiCraneMetrics, MCOps),
+    MCOps > 0,
+    !,
+    get_dict(totalCraneHours, MultiCraneMetrics, CraneHours),
+    format(atom(BaseMessage), 'Genetic plan with ~w operations. Total delay: ~w hours. Multi-crane usage: ~w operations, ~2f crane-hours total.',
+           [TaskCount, TotalDelay, MCOps, CraneHours]).
+
+% Format genetic message - without multi-crane
+format_genetic_message(_, _, TaskCount, TotalDelay, BaseMessage) :-
+    format(atom(BaseMessage), 'Genetic plan generated with ~w operations. Total weighted delay: ~w.',
+           [TaskCount, TotalDelay]).
+
+% =============================================================================
 
 % Compute container counts from cargo manifests (separate Unload and Load)
 compute_container_counts(Manifests, UnloadContainers, LoadContainers) :-

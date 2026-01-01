@@ -64,16 +64,17 @@ calculate_operation_duration(TotalContainers, SingleCraneCapacity, false, Durati
     SingleCraneCapacity > 0,
     Duration is max(1, ceiling(TotalContainers / SingleCraneCapacity)).
     
-% Pattern 2: Multi-crane mode with 3+ cranes available
+% Pattern 2: Multi-crane mode with 2+ cranes available
 calculate_operation_duration(TotalContainers, SingleCraneCapacity, true, Duration) :-
     TotalContainers > 0,
     SingleCraneCapacity > 0,
     findall(C, available_crane(C, _, _, _), AllCranes),
     length(AllCranes, NumCranes),
-    NumCranes >= 3,
+    NumCranes >= 2,  % Changed from 3 to 2
     EffectiveCranes is min(NumCranes, 4),  % Max 4 cranes
     TotalCapacity is SingleCraneCapacity * EffectiveCranes,
-    Duration is max(1, ceiling(TotalContainers / TotalCapacity)).
+    % Use fractional hours for more accurate duration
+    Duration is max(0.25, TotalContainers / TotalCapacity).
 
 % Pattern 3: Multi-crane mode but not enough cranes - fallback to single
 calculate_operation_duration(TotalContainers, SingleCraneCapacity, true, Duration) :-
@@ -81,7 +82,7 @@ calculate_operation_duration(TotalContainers, SingleCraneCapacity, true, Duratio
     SingleCraneCapacity > 0,
     findall(C, available_crane(C, _, _, _), AllCranes),
     length(AllCranes, NumCranes),
-    NumCranes < 3,
+    NumCranes < 2,  % Changed from 3 to 2
     Duration is max(1, ceiling(TotalContainers / SingleCraneCapacity)).
 
 % Pattern 4: Fallback for zero containers

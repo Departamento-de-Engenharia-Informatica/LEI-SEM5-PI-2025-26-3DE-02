@@ -52,16 +52,17 @@ choose_cranes_for_operation(Start, Day, Allocations, TotalContainers, false, [Cr
     staff_within_availability_window(Start, End, Day, StaffWindows),
     check_staff_available(StaffId, Start, End, Allocations).
 
-% Multi-crane mode
+% Multi-crane mode: try to use multiple cranes (2 or more)
 choose_cranes_for_operation(Start, Day, Allocations, TotalContainers, true, CraneIds, ActualDuration, StaffId) :-
     available_crane(_FirstCrane, _, RequiredQuals, _),
     % Use temporary End for finding cranes
     TempEnd is Start + 24,
     find_multiple_available_cranes(Start, TempEnd, RequiredQuals, Allocations, 4, CraneList, TotalCapacity),
     length(CraneList, NumCranes),
-    NumCranes >= 3,
+    NumCranes >= 2,  % Changed from 3 to 2
     
-    ActualDuration is max(1, ceiling(TotalContainers / TotalCapacity)),
+    % Use fractional hours for more accurate duration
+    ActualDuration is max(0.25, TotalContainers / TotalCapacity),
     End is Start + ActualDuration,
     
     extract_crane_ids(CraneList, CraneIds),
@@ -71,7 +72,7 @@ choose_cranes_for_operation(Start, Day, Allocations, TotalContainers, true, Cran
     staff_within_availability_window(Start, End, Day, StaffWindows),
     check_staff_available(StaffId, Start, End, Allocations).
 
-% Multi-crane fallback
+% Multi-crane fallback: use single crane if not enough available
 choose_cranes_for_operation(Start, Day, Allocations, TotalContainers, true, [CraneId], ActualDuration, StaffId) :-
     choose_cranes_for_operation(Start, Day, Allocations, TotalContainers, false, [CraneId], ActualDuration, StaffId).
 
