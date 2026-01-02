@@ -59,16 +59,21 @@ find_optimal_schedule(_, _, OptimalAllocations, MinDelay) :-
     MinDelay < 1000000.
 
 update_best_solution(Allocations, TotalDelay) :-
+    shortest_delay(_CurrentAlloc, CurrentMin),
+    TotalDelay < CurrentMin,
+    !,
+    retract(shortest_delay(_,_)),
+    asserta(shortest_delay(Allocations, TotalDelay)).
+    
+update_best_solution(Allocations, TotalDelay) :-
     shortest_delay(CurrentAlloc, CurrentMin),
-    (   TotalDelay < CurrentMin
-    ->  retract(shortest_delay(_,_)),
-        asserta(shortest_delay(Allocations, TotalDelay))
-    ;   TotalDelay == CurrentMin,
-        prefer_alloc_by_deadline(Allocations, CurrentAlloc)
-    ->  retract(shortest_delay(_,_)),
-        asserta(shortest_delay(Allocations, TotalDelay))
-    ;   true
-    ).
+    TotalDelay =:= CurrentMin,
+    prefer_alloc_by_deadline(Allocations, CurrentAlloc),
+    !,
+    retract(shortest_delay(_,_)),
+    asserta(shortest_delay(Allocations, TotalDelay)).
+    
+update_best_solution(_Allocations, _TotalDelay).
 
 % Extract the scheduled sequence of vessel ids from Allocations.
 % Allocations contain entries like alloc(VesselId, ...). We ignore resource markers (dock, crane, staff, storage).
@@ -120,8 +125,8 @@ find_best_slot_for_vessel(vessel(VesselId, ETA, DesiredDeparture, UnloadContaine
     MaxStart is ETA + 48,
     between(ETA, MaxStart, Start),
 
-    % Choose cranes based on multi-crane mode
-    choose_cranes_for_slot(Start, Day, Allocations, TotalContainers, MultiCrane, CraneIds, Duration, StaffId, RequiredQuals),
+    % Choose cranes based on multi-crane mode (_RequiredQuals would be needed here for staff matching)
+    choose_cranes_for_slot(Start, Day, Allocations, TotalContainers, MultiCrane, CraneIds, Duration, StaffId, _RequiredQuals),
 
     End is Start + Duration,
 
@@ -130,17 +135,10 @@ find_best_slot_for_vessel(vessel(VesselId, ETA, DesiredDeparture, UnloadContaine
     check_multiple_cranes_available_from_ids(CraneIds, Start, End, Allocations),
 
     % Find storage
-    (   available_storage(StorageId, _),
-        check_storage_available(StorageId, Start, End, Allocations)
-    ->  true
-    ;   StorageId = 'STORAGE-DEFAULT'
-    ),
+    find_storage_for_slot(Start, End, Allocations, StorageId),
 
     % Calculate delay
-    (   End > DesiredDeparture
-    ->  Delay is End - DesiredDeparture
-    ;   Delay = 0
-    ),
+    calculate_delay(End, DesiredDeparture, Delay),
 
     % Create allocation entries for all cranes
     create_crane_allocations(CraneIds, Start, End, CraneAllocs),
@@ -152,14 +150,28 @@ find_best_slot_for_vessel(vessel(VesselId, ETA, DesiredDeparture, UnloadContaine
     ], CraneAllocs, SlotAlloc),
     ! .
 
+% Helper: find storage for slot
+find_storage_for_slot(Start, End, Allocations, StorageId) :-
+    available_storage(StorageId, _),
+    check_storage_available(StorageId, Start, End, Allocations),
+    !.
+find_storage_for_slot(_, _, _, 'STORAGE-DEFAULT').
+
+% Helper: calculate delay
+calculate_delay(End, DesiredDeparture, Delay) :-
+    End > DesiredDeparture,
+    !,
+    Delay is End - DesiredDeparture.
+calculate_delay(_, _, 0).
+
 % Helper: choose cranes for slot - single crane mode
-choose_cranes_for_slot(Start, Day, Allocations, TotalContainers, false, [CraneId], Duration, StaffId, RequiredQuals) :-
-    available_crane(CraneId, _, RequiredQuals, Capacity),
+choose_cranes_for_slot(Start, Day, Allocations, TotalContainers, false, [CraneId], Duration, StaffId, CraneRequiredQuals) :-
+    available_crane(CraneId, _, CraneRequiredQuals, Capacity),
     calculate_operation_duration(TotalContainers, Capacity, false, Duration),
     End is Start + Duration,
     check_crane_available(CraneId, Start, End, Allocations),
     available_staff(StaffId, _, StaffQuals, StaffWindows),
-    staff_has_qualifications(StaffQuals, RequiredQuals),
+    staff_has_qualifications(StaffQuals, CraneRequiredQuals),
     staff_within_availability_window(Start, End, Day, StaffWindows),
     check_staff_available(StaffId, Start, End, Allocations).
 
@@ -169,10 +181,10 @@ choose_cranes_for_slot(Start, Day, Allocations, TotalContainers, true, CraneIds,
     End is Start + 24, % Temporary end for finding cranes
     find_multiple_available_cranes(Start, End, RequiredQuals, Allocations, 4, CraneList, TotalCapacity),
     length(CraneList, NumCranes),
-    NumCranes >= 3,
+    NumCranes >= 2,
     extract_crane_ids(CraneList, CraneIds),
-    ActualDuration is max(1, ceiling(TotalContainers / TotalCapacity)),
-    Duration = ActualDuration,
+    RawDuration is TotalContainers / TotalCapacity,
+    Duration is max(0.25, RawDuration),
     ActualEnd is Start + Duration,
     available_staff(StaffId, _, StaffQuals, StaffWindows),
     staff_has_qualifications(StaffQuals, RequiredQuals),

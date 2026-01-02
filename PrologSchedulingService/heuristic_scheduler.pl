@@ -59,10 +59,11 @@ choose_cranes_for_operation(Start, Day, Allocations, TotalContainers, true, Cran
     TempEnd is Start + 24,
     find_multiple_available_cranes(Start, TempEnd, RequiredQuals, Allocations, 4, CraneList, TotalCapacity),
     length(CraneList, NumCranes),
-    NumCranes >= 2,  % Changed from 3 to 2
+    NumCranes >= 2,
     
     % Use fractional hours for more accurate duration
-    ActualDuration is max(0.25, TotalContainers / TotalCapacity),
+    RawDuration is TotalContainers / TotalCapacity,
+    ActualDuration is max(0.25, RawDuration),
     End is Start + ActualDuration,
     
     extract_crane_ids(CraneList, CraneIds),
@@ -104,40 +105,51 @@ generate_start_times(Start, Max, Current) :-
 
 % Agenda um único vessel, retornando alocação ou mensagem de erro
 % Line 105-146: Update schedule_vessel
+% Success case - found slot
 schedule_vessel(VesselId, ETA, ETD, Day, AssignedDockId, Allocations, MultiCrane, Result, NewAllocations, MinDuration, CraneIds) :-
-    (   find_earliest_slot(VesselId, ETA, ETD, Day, AssignedDockId, Allocations, MultiCrane, Start, End, MinDuration, CraneIds, StaffId)
-    ->  % Success - StaffId is now available! 
-        % CraneIds is now a list, need to format it properly
-        (   CraneIds = [SingleCrane]
-        ->  CraneOutput = SingleCrane
-        ;   CraneOutput = CraneIds
-        ),
-        
-        % Find storage (staff is already found above)
-        (   available_storage(StorageId, _Location),
-            check_storage_available(StorageId, Start, End, Allocations)
-        ->  true
-        ;   StorageId = 'STORAGE-DEFAULT'
-        ),
-        
-        % Check for delay
-        (   End > ETD
-        ->  analyze_delay_cause(ETA, MinDuration, Day, AssignedDockId, Allocations, Suggestion),
-            Result = alloc_delayed(VesselId, AssignedDockId, CraneOutput, StaffId, StorageId, Start, End, Suggestion)
-        ;   Result = alloc(VesselId, AssignedDockId, CraneOutput, StaffId, StorageId, Start, End)
-        ),
-        
-        % Create allocations for all cranes
-        create_crane_allocations_heuristic(CraneIds, Start, End, CraneAllocs),
-        append([
-            alloc(dock, AssignedDockId, Start, End),
-            alloc(staff, StaffId, Start, End),
-            alloc(storage, StorageId, Start, End)
-        ], CraneAllocs, NewAllocations)
-    ;   % Failure
-        Result = message("Unable to schedule vessel (no resources available within 48h horizon)", VesselId),
-        NewAllocations = Allocations
-    ).
+    find_earliest_slot(VesselId, ETA, ETD, Day, AssignedDockId, Allocations, MultiCrane, Start, End, MinDuration, CraneIds, StaffId),
+    % CraneIds is now a list, need to format it properly
+    format_crane_output_for_result(CraneIds, CraneOutput),
+    
+    % Find storage (staff is already found above)
+    find_storage_for_vessel(Start, End, Allocations, StorageId),
+    
+    % Check for delay and create result
+    create_vessel_result(VesselId, ETA, ETD, MinDuration, Day, AssignedDockId, Allocations, CraneOutput, StaffId, StorageId, Start, End, Result),
+    
+    % Create allocations for all cranes
+    create_crane_allocations_heuristic(CraneIds, Start, End, CraneAllocs),
+    append([
+        alloc(dock, AssignedDockId, Start, End),
+        alloc(staff, StaffId, Start, End),
+        alloc(storage, StorageId, Start, End)
+    ], CraneAllocs, NewAllocations),
+    !.
+
+% Failure case - no slot found
+schedule_vessel(VesselId, _ETA, _ETD, _Day, _AssignedDockId, Allocations, _MultiCrane, Result, Allocations, 0, []) :-
+    Result = message("Unable to schedule vessel (no resources available within 48h horizon)", VesselId).
+
+% Helper: format crane output
+format_crane_output_for_result([SingleCrane], SingleCrane) :- !.
+format_crane_output_for_result(CraneIds, CraneIds).
+
+% Helper: find storage
+find_storage_for_vessel(Start, End, Allocations, StorageId) :-
+    available_storage(StorageId, _Location),
+    check_storage_available(StorageId, Start, End, Allocations),
+    !.
+find_storage_for_vessel(_, _, _, 'STORAGE-DEFAULT').
+
+% Helper: create result based on delay
+create_vessel_result(VesselId, _ETA, ETD, MinDuration, Day, AssignedDockId, Allocations, CraneOutput, StaffId, StorageId, Start, End, Result) :-
+    End > ETD,
+    !,
+    analyze_delay_cause(ETD, MinDuration, Day, AssignedDockId, Allocations, Suggestion),
+    Result = alloc_delayed(VesselId, AssignedDockId, CraneOutput, StaffId, StorageId, Start, End, Suggestion).
+
+create_vessel_result(VesselId, _ETA, _ETD, _MinDuration, _Day, AssignedDockId, _Allocations, CraneOutput, StaffId, StorageId, Start, End, Result) :-
+    Result = alloc(VesselId, AssignedDockId, CraneOutput, StaffId, StorageId, Start, End).
 
 create_crane_allocations_heuristic([], _, _, []).
 create_crane_allocations_heuristic([CraneId|Rest], Start, End, [alloc(crane, CraneId, Start, End)|RestAllocs]) :-
@@ -146,39 +158,51 @@ create_crane_allocations_heuristic([CraneId|Rest], Start, End, [alloc(crane, Cra
 % Analisa a causa do atraso verificando a disponibilidade de recursos no ETA
 analyze_delay_cause(ETA, Duration, Day, AssignedDockId, Allocations, Suggestion) :-
     End is ETA + Duration,
+    check_dock_available(AssignedDockId, ETA, End, Allocations),
+    !,
+    analyze_crane_staff_issue(ETA, End, Day, Allocations, Suggestion).
     
-    (   \+ check_dock_available(AssignedDockId, ETA, End, Allocations)
-    ->  Suggestion = "Assigned dock was occupied. Consider adding more docks or reassigning."
-    ;   findall(C, (available_crane(C,_,_,_), check_crane_available(C, ETA, End, Allocations)), FreeCranes),
-        (   FreeCranes == []
-        ->  Suggestion = "All cranes were occupied. Consider adding more cranes."
-        ;   % We have free cranes, so it must be staff
-            findall(S, (
-                member(C, FreeCranes),
-                available_crane(C, _, ReqQuals, _),
-                available_staff(S, _, StaffQuals, StaffWindows),
-                staff_has_qualifications(StaffQuals, ReqQuals),
-                staff_within_availability_window(ETA, End, Day, StaffWindows),
-                check_staff_available(S, ETA, End, Allocations)
-            ), FreeStaff),
-            (   FreeStaff == []
-            ->  % Why no staff?
-                % Check if any staff is occupied
-                findall(S2, (
-                    member(C, FreeCranes), available_crane(C, _, ReqQuals, _),
-                    available_staff(S2, _, StaffQuals, StaffWindows),
-                    staff_has_qualifications(StaffQuals, ReqQuals),
-                    staff_within_availability_window(ETA, End, Day, StaffWindows),
-                    \+ check_staff_available(S2, ETA, End, Allocations)
-                ), OccupiedStaff),
-                (   OccupiedStaff \= []
-                ->  Suggestion = "All qualified staff were occupied. Consider adding more staff."
-                ;   Suggestion = "No staff available during this time window. Consider extending staff shifts."
-                )
-            ;   Suggestion = "Delay due to unknown constraint."
-            )
-        )
-    ).
+analyze_delay_cause(_ETA, _Duration, _Day, _AssignedDockId, _Allocations, "Assigned dock was occupied. Consider adding more docks or reassigning.").
+
+% Helper: analyze crane/staff issues
+analyze_crane_staff_issue(ETA, End, Day, Allocations, Suggestion) :-
+    findall(C, (available_crane(C,_,_,_), check_crane_available(C, ETA, End, Allocations)), FreeCranes),
+    FreeCranes \= [],
+    !,
+    analyze_staff_issue(ETA, End, Day, Allocations, FreeCranes, Suggestion).
+
+analyze_crane_staff_issue(_ETA, _End, _Day, _Allocations, "All cranes were occupied. Consider adding more cranes.").
+
+% Helper: analyze staff issues
+analyze_staff_issue(ETA, End, Day, Allocations, FreeCranes, Suggestion) :-
+    findall(S, (
+        member(C, FreeCranes),
+        available_crane(C, _, ReqQuals, _),
+        available_staff(S, _, StaffQuals, StaffWindows),
+        staff_has_qualifications(StaffQuals, ReqQuals),
+        staff_within_availability_window(ETA, End, Day, StaffWindows),
+        check_staff_available(S, ETA, End, Allocations)
+    ), FreeStaff),
+    FreeStaff = [],
+    !,
+    check_occupied_staff(ETA, End, Day, FreeCranes, Allocations, Suggestion).
+
+analyze_staff_issue(_ETA, _End, _Day, _Allocations, _FreeCranes, "Delay due to unknown constraint.").
+
+% Helper: check if staff is occupied vs unavailable
+check_occupied_staff(ETA, End, Day, FreeCranes, Allocations, "All qualified staff were occupied. Consider adding more staff.") :-
+    findall(S2, (
+        member(C, FreeCranes), 
+        available_crane(C, _, ReqQuals, _),
+        available_staff(S2, _, StaffQuals, StaffWindows),
+        staff_has_qualifications(StaffQuals, ReqQuals),
+        staff_within_availability_window(ETA, End, Day, StaffWindows),
+        \+ check_staff_available(S2, ETA, End, Allocations)
+    ), OccupiedStaff),
+    OccupiedStaff \= [],
+    !.
+
+check_occupied_staff(_ETA, _End, _Day, _FreeCranes, _Allocations, "No staff available during this time window. Consider extending staff shifts.").
 
 % =============================================================================
 % 3. SCHEDULER GLOBAL

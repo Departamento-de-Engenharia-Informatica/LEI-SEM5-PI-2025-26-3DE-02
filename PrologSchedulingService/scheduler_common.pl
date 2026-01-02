@@ -62,31 +62,40 @@ staff_within_availability_window(Start, End, Day, StaffWindows) :-
 calculate_operation_duration(TotalContainers, SingleCraneCapacity, false, Duration) :-
     TotalContainers > 0,
     SingleCraneCapacity > 0,
-    Duration is max(1, ceiling(TotalContainers / SingleCraneCapacity)).
+    Duration is max(1, ceiling(TotalContainers / SingleCraneCapacity)),
+    !.
     
 % Pattern 2: Multi-crane mode with 2+ cranes available
-calculate_operation_duration(TotalContainers, SingleCraneCapacity, true, Duration) :-
+calculate_operation_duration(TotalContainers, _SingleCraneCapacity, true, Duration) :-
     TotalContainers > 0,
-    SingleCraneCapacity > 0,
-    findall(C, available_crane(C, _, _, _), AllCranes),
-    length(AllCranes, NumCranes),
-    NumCranes >= 2,  % Changed from 3 to 2
-    EffectiveCranes is min(NumCranes, 4),  % Max 4 cranes
-    TotalCapacity is SingleCraneCapacity * EffectiveCranes,
-    % Use fractional hours for more accurate duration
-    Duration is max(0.25, TotalContainers / TotalCapacity).
+    findall(Cap, available_crane(_, _, _, Cap), AllCapacities),
+    length(AllCapacities, NumCranes),
+    NumCranes >= 2,
+    EffectiveCranes is min(NumCranes, 4),
+    take_first_n_capacities(AllCapacities, EffectiveCranes, UsedCapacities),
+    sum_list(UsedCapacities, TotalCapacity),
+    TotalCapacity > 0,
+    RawDuration is TotalContainers / TotalCapacity,
+    Duration is max(0.25, RawDuration),
+    !.
 
 % Pattern 3: Multi-crane mode but not enough cranes - fallback to single
 calculate_operation_duration(TotalContainers, SingleCraneCapacity, true, Duration) :-
     TotalContainers > 0,
     SingleCraneCapacity > 0,
-    findall(C, available_crane(C, _, _, _), AllCranes),
-    length(AllCranes, NumCranes),
-    NumCranes < 2,  % Changed from 3 to 2
-    Duration is max(1, ceiling(TotalContainers / SingleCraneCapacity)).
+    Duration is max(1, ceiling(TotalContainers / SingleCraneCapacity)),
+    !.
 
 % Pattern 4: Fallback for zero containers
 calculate_operation_duration(_, _, _, 1).
+
+% Helper: take first N capacities from list
+take_first_n_capacities(_, 0, []) :- !.
+take_first_n_capacities([], _, []) :- !.
+take_first_n_capacities([H|T], N, [H|Rest]) :-
+    N > 0,
+    N1 is N - 1,
+    take_first_n_capacities(T, N1, Rest).
 
 % Find multiple available cranes for a vessel operation
 % Returns a list of crane IDs and their combined capacity

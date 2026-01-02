@@ -35,7 +35,9 @@ set_num_cranes(N)         :- N < 1, !, retractall(num_cranes(_)), asserta(num_cr
 set_num_cranes(N)         :- retractall(num_cranes(_)), asserta(num_cranes(N)).
 set_time_limit_seconds(S) :- retractall(time_limit_seconds(_)),asserta(time_limit_seconds(S)).
 set_stagnation_limit(G)   :- retractall(stagnation_limit(_)),  asserta(stagnation_limit(G)).
-set_multi_crane_mode(Mode) :- retractall(multi_crane_mode(_)), asserta(multi_crane_mode(Mode)).
+set_multi_crane_mode(Mode) :- 
+    retractall(multi_crane_mode(_)), 
+    asserta(multi_crane_mode(Mode)).
 
 ensure_defaults :-
 	ensure_generations,
@@ -68,8 +70,11 @@ ensure_time_limit :- set_time_limit_seconds(5).
 ensure_stagnation_limit :- stagnation_limit(_), !.
 ensure_stagnation_limit :- set_stagnation_limit(10).
 
-ensure_multi_crane_mode :- multi_crane_mode(_), ! .
-ensure_multi_crane_mode :- set_multi_crane_mode(false).
+ensure_multi_crane_mode :- 
+    multi_crane_mode(_), 
+    !.
+ensure_multi_crane_mode :- 
+    set_multi_crane_mode(false).
 
 % ---------------------------- GA Entry Points ------------------------------
 
@@ -125,10 +130,11 @@ sequence_allocations(Seq, Allocations) :- sequence_allocations(Seq, 0, Allocatio
 sequence_allocations([], _, []).
 sequence_allocations([V|Rest], Current, [Alloc|RestAllocs]) :-
 	navio(V, Arrival, DesiredDep, _Priority, BaseOp),
-	vessel(V, _, _, UnloadContainers, LoadContainers, _, _, _),
-	TotalContainers is UnloadContainers + LoadContainers,
+	% Use BaseOp hours for duration calculation
 	multi_crane_mode(MultiCrane),
-	calculate_duration_and_cranes(TotalContainers, MultiCrane, Duration, CraneIds, NumCranes),
+	calculate_duration_for_vessel(BaseOp, MultiCrane, Duration),
+	get_crane_assignment(MultiCrane, CraneIds, NumCranes),
+	format(user_error, '[GA] Vessel ~w: ~w cranes, duration ~2fh (multi-crane: ~w)~n', [V, NumCranes, Duration, MultiCrane]),
 	Start is max(Arrival, Current),
 	End is Start + Duration,
 	dock_for_vessel(V, DockId),
@@ -138,32 +144,43 @@ sequence_allocations([V|Rest], Current, [Alloc|RestAllocs]) :-
 dock_for_vessel(V, Dock) :- vessel(V, _, _, _, _, _, _, Dock), !.
 dock_for_vessel(_, 'DOCK-DEFAULT').
 
-% Calculate duration and determine which cranes to use
-% Single crane mode
-calculate_duration_and_cranes(TotalContainers, false, Duration, ['GA-CRANE'], 1) :-
-	get_crane_capacity_for_calculation(Capacity),
-	TotalContainers > 0,
-	Capacity > 0,
-	Duration is max(1, ceiling(TotalContainers / Capacity)),
+% Calculate duration for vessel based on BaseOp hours
+% Single crane mode - use full BaseOp hours
+calculate_duration_for_vessel(BaseOp, false, Duration) :-
+	Duration is max(1, BaseOp),
 	!.
 
-% Multi-crane mode: find available cranes and calculate reduced duration
-calculate_duration_and_cranes(TotalContainers, true, Duration, CraneIds, NumCranes) :-
-	TotalContainers > 0,
-	findall(crane(CId, Cap), available_crane(CId, _, _, Cap), AllCranes),
-	length(AllCranes, AvailCount),
-	AvailCount > 0,
+% Multi-crane mode - reduce duration based on number of available cranes
+calculate_duration_for_vessel(BaseOp, true, Duration) :-
+	num_cranes(AvailCount),
+	AvailCount >= 2,
+	!,
 	NumCranes is min(AvailCount, 4),
-	extract_crane_ids(AllCranes, AllCraneIds),
-	take_first_n(AllCraneIds, NumCranes, CraneIds),
-	sum_crane_capacities_from_list(AllCranes, NumCranes, TotalCapacity),
-	Duration is max(0.25, TotalContainers / TotalCapacity),
-	!.
+	% Duration is reduced proportionally to number of cranes (up to 4x faster)
+	RawDuration is BaseOp / NumCranes,
+	Duration is max(0.25, RawDuration).
 
-% Fallback: no cranes available or multi-crane disabled with no data
-calculate_duration_and_cranes(TotalContainers, _, Duration, ['GA-CRANE'], 1) :-
-	get_crane_capacity_for_calculation(Capacity),
-	Duration is max(1, ceiling(TotalContainers / Capacity)).
+% Multi-crane fallback - not enough cranes, use single crane duration
+calculate_duration_for_vessel(BaseOp, true, Duration) :-
+	Duration is max(1, BaseOp).
+
+% Get crane assignment based on multi-crane mode
+get_crane_assignment(false, ['GA-CRANE'], 1) :- !.
+get_crane_assignment(true, CraneIds, NumCranes) :-
+	num_cranes(AvailCount),
+	AvailCount >= 2,
+	!,
+	NumCranes is min(AvailCount, 4),
+	create_placeholder_crane_ids(NumCranes, CraneIds).
+get_crane_assignment(true, ['GA-CRANE'], 1).
+
+% Helper: create placeholder crane IDs for evaluation phase
+create_placeholder_crane_ids(0, []) :- !.
+create_placeholder_crane_ids(N, [CraneId|Rest]) :-
+	N > 0,
+	format(atom(CraneId), 'GA-CRANE-~w', [N]),
+	N1 is N - 1,
+	create_placeholder_crane_ids(N1, Rest).
 
 % Helper: Get crane capacity from first available crane
 get_crane_capacity_for_calculation(Capacity) :-
@@ -253,16 +270,16 @@ evaluate(Seq, V) :- evaluate(Seq, 0, V).
 evaluate([], _, 0).
 evaluate([NavioId|Rest], CurrentTime, V) :-
 	navio(NavioId, Arrival, DesiredDep, Priority, BaseOp),
-	vessel(NavioId, _, _, UnloadContainers, LoadContainers, _, _, _),
-	TotalContainers is UnloadContainers + LoadContainers,
+	% Use BaseOp hours directly for duration
 	multi_crane_mode(MultiCrane),
-	calculate_duration_and_cranes(TotalContainers, MultiCrane, Duration, _CraneIds, _NumCranes),
+	calculate_duration_for_vessel(BaseOp, MultiCrane, Duration),
 	Start is max(Arrival, CurrentTime),
 	End is Start + Duration,
 	Delay is max(0, End - DesiredDep),
 	WeightedDelay is Delay * Priority,
 	evaluate(Rest, End, VRest),
 	V is WeightedDelay + VRest.
+
 
 % --------------------------- Ordering & Sorting ----------------------------
 

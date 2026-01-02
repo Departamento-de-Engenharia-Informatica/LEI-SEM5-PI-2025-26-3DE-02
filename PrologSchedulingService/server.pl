@@ -307,13 +307,30 @@ build_auto_response(DateStr, VesselCount, DockCount, CraneCount, StaffCount, Sto
 join_reasons(List, Joined) :-
     atomic_list_concat(List, '; ', Joined).
 
+% Heuristic with multi-crane warning (not enough cranes)
+build_heuristic_response(DateStr, VesselCount, _DockCount, CraneCount, _StaffCount, _StorageCount,
+                       Blockers, true, Reply) :-
+    CraneCount < 2,
+    !,
+    format(user_error, '[WARNING] Multi-crane mode requested but only ~w crane(s) available.~n', [CraneCount]),
+    format(atom(MCWarning), 'Multi-crane mode was requested but there are not enough cranes available (need at least 2, found ~w). Schedule will use single-crane mode.', [CraneCount]),
+    build_heuristic_response_impl(DateStr, VesselCount, Blockers, false, [MCWarning], Reply).
+
+% Heuristic without multi-crane warning
 build_heuristic_response(DateStr, VesselCount, _DockCount, _CraneCount, _StaffCount, _StorageCount,
                        Blockers, MultiCrane, Reply) :-
-    (   VesselCount =:= 0
-    ->  empty_schedule_message(Blockers, [], Message),
-        Tasks = [],
-        Status = warning
-    ;   format(user_error, '[INFO] Running heuristic scheduling algorithm (minimal window search)...~n', []),
+    build_heuristic_response_impl(DateStr, VesselCount, Blockers, MultiCrane, [], Reply).
+
+% Heuristic implementation - no vessels
+build_heuristic_response_impl(_DateStr, 0, Blockers, _MultiCrane, Warnings, Reply) :-
+    !,
+    empty_schedule_message(Blockers, [], Message),
+    add_warnings_to_reply(_{status: warning, message: Message, result: []}, Warnings, Reply).
+
+% Heuristic implementation - with vessels
+build_heuristic_response_impl(DateStr, _VesselCount, Blockers, MultiCrane, Warnings, Reply) :-
+    format(user_error, '[INFO] Running heuristic scheduling algorithm (minimal window search)...~n', []),
+    format(user_error, '[INFO] Running heuristic scheduling algorithm (minimal window search)...~n', []),
         % Start timing
         get_time(StartTime),
         
@@ -322,10 +339,7 @@ build_heuristic_response(DateStr, VesselCount, _DockCount, _CraneCount, _StaffCo
         format_time(atom(DayNumStr), '%u', Stamp), % Get day number (1=Monday, 7=Sunday)
         atom_number(DayNumStr, DayNum),
         % Convert to 0-based (0=Sunday, 1=Monday, ..., 6=Saturday)
-        (   DayNum =:= 7
-        ->  DayIndex = 0  % Sunday
-        ;   DayIndex is DayNum
-        ),
+        day_number_from_iso(DayNum, DayIndex),
         day_number_to_name(DayIndex, DayName),
         
         % Coletar todos os vessels
@@ -352,157 +366,193 @@ build_heuristic_response(DateStr, VesselCount, _DockCount, _CraneCount, _StaffCo
             format(atom(Msg), '~w: ~w', [VId, Reason])
         ), ErrorMessages),
         
-        (   Tasks = []
-        ->  (   ErrorMessages \= []
-            ->  join_reasons(ErrorMessages, ErrorText),
-                format(atom(Message), 'Unable to schedule vessels: ~w', [ErrorText])
-            ;   Message = 'Algorithm could not find a viable schedule with the provided data.'
-            ),
-            append_message_notes(Message, Blockers, [], FinalMessage)
-        ;   length(Tasks, TaskCount),
-            
-            % Calculate multi-crane metrics
-            calculate_multi_crane_metrics(Tasks, Results, MultiCraneMetrics),
-            
-            % Calcular atrasos (vessels que começaram depois do ETD desejado)
-            findall(DelayInfo, (
-                member(Result, Results),
-                (   Result = alloc(VId, _, _, _, _, StartH, _)
-                ;   Result = alloc_delayed(VId, _, _, _, _, StartH, _, _)
-                ),
-                vessel(VId, _, ETD, _, _, _, _, _),
-                StartH > ETD,
-                Delay is StartH - ETD,
-                DelayInfo = VId-Delay
-            ), DelayedVessels),
-            length(DelayedVessels, DelayCount),
-            
-            % Calculate total delay
-            findall(D, member(_-D, DelayedVessels), Delays),
-            sum_list(Delays, TotalDelayRaw),
-            TotalDelay is round(TotalDelayRaw),
-            
-            % Coletar sugestões de atraso
-            findall(Suggestion, (
-                member(alloc_delayed(_, _, _, _, _, _, _, Suggestion), Results)
-            ), Suggestions),
-            sort(Suggestions, UniqueSuggestions), % Remove duplicates
-            
-            % Format message with multi-crane info if applicable
-            format_multi_crane_info(MultiCrane, MultiCraneMetrics, MCInfo),
-            
-            format_heuristic_message(ErrorMessages, DelayCount, UniqueSuggestions, TaskCount, TotalDelay, MCInfo, ComputationTime, Base),
-            append_message_notes(Base, Blockers, ErrorMessages, FinalMessage)
-        ),
-        Message = FinalMessage
-    ),
-    % Determine response status: warning when no tasks were produced
-    (   var(Status)
-    ->  (   Tasks = [] -> RespStatus = warning ; RespStatus = ok )
-    ;   RespStatus = Status
-    ),
-    Reply = _{status: RespStatus, message: Message, result: Tasks}.
+        build_heuristic_final_reply(DateStr, Tasks, Results, ErrorMessages, Blockers, MultiCrane, ComputationTime, Warnings, Reply).
 
-build_optimal_response(DateStr, VesselCount, _DockCount, _CraneCount, _StaffCount, _StorageCount,
+% Helper: convert ISO day number to 0-based index
+day_number_from_iso(7, 0) :- !.  % Sunday
+day_number_from_iso(N, N).
+
+% Build final heuristic reply - no tasks
+build_heuristic_final_reply(_DateStr, [], _Results, ErrorMessages, Blockers, _MultiCrane, _ComputationTime, Warnings, Reply) :-
+    !,
+    build_error_message(ErrorMessages, Blockers, Message),
+    add_warnings_to_reply(_{status: warning, message: Message, result: []}, Warnings, Reply).
+
+% Build final heuristic reply - with tasks
+build_heuristic_final_reply(_DateStr, Tasks, Results, ErrorMessages, Blockers, MultiCrane, ComputationTime, Warnings, Reply) :-
+    length(Tasks, TaskCount),
+    
+    % Calculate multi-crane metrics
+    calculate_multi_crane_metrics(Tasks, Results, MultiCraneMetrics),
+    
+    % Calcular atrasos (vessels que começaram depois do ETD desejado)
+    findall(DelayInfo, (
+        member(Result, Results),
+        extract_vessel_delay(Result, DelayInfo)
+    ), DelayedVessels),
+    length(DelayedVessels, DelayCount),
+    
+    % Calculate total delay
+    findall(D, member(_-D, DelayedVessels), Delays),
+    sum_list(Delays, TotalDelayRaw),
+    TotalDelay is round(TotalDelayRaw),
+    
+    % Coletar sugestões de atraso
+    findall(Suggestion, (
+        member(alloc_delayed(_, _, _, _, _, _, _, Suggestion), Results)
+    ), Suggestions),
+    sort(Suggestions, UniqueSuggestions), % Remove duplicates
+    
+    % Format message with multi-crane info if applicable
+    format_multi_crane_info(MultiCrane, MultiCraneMetrics, MCInfo),
+    
+    format_heuristic_message(ErrorMessages, DelayCount, UniqueSuggestions, TaskCount, TotalDelay, MCInfo, ComputationTime, Base),
+    append_message_notes(Base, Blockers, ErrorMessages, FinalMessage),
+    add_warnings_to_reply(_{status: ok, message: FinalMessage, result: Tasks}, Warnings, Reply).
+
+% Helper: extract vessel delay info from result
+extract_vessel_delay(alloc(VId, _, _, _, _, StartH, _), VId-Delay) :-
+    vessel(VId, _, ETD, _, _, _, _, _),
+    StartH > ETD,
+    Delay is StartH - ETD.
+extract_vessel_delay(alloc_delayed(VId, _, _, _, _, StartH, _, _), VId-Delay) :-
+    vessel(VId, _, ETD, _, _, _, _, _),
+    StartH > ETD,
+    Delay is StartH - ETD.
+
+% Helper: build error message
+build_error_message(ErrorMessages, Blockers, Message) :-
+    ErrorMessages \= [],
+    !,
+    join_reasons(ErrorMessages, ErrorText),
+    format(atom(Message), 'Unable to schedule vessels: ~w', [ErrorText]),
+    append_message_notes(Message, Blockers, [], Message).
+build_error_message(_, Blockers, Message) :-
+    M = 'Algorithm could not find a viable schedule with the provided data.',
+    append_message_notes(M, Blockers, [], Message).
+
+% Helper: add warnings array to reply if non-empty
+add_warnings_to_reply(BaseReply, [], BaseReply) :- !.
+add_warnings_to_reply(BaseReply, Warnings, Reply) :-
+    put_dict(_{warnings: Warnings}, BaseReply, Reply).
+
+build_optimal_response(DateStr, VesselCount, _DockCount, CraneCount, _StaffCount, _StorageCount,
                        Blockers, MultiCrane, Reply) :-
-    (   VesselCount =:= 0
-    ->  empty_schedule_message(Blockers, [], Message),
-        Tasks = [],
-        Status = warning
-    ;   format(user_error, '[INFO] Running optimal scheduling algorithm (permutation)...~n', []),
-        % Start timing
-        get_time(StartTime),
-        
-        % Obter dia da semana para verificação de disponibilidade de staff
-        parse_time(DateStr, Stamp),
-        format_time(atom(DayNumStr), '%u', Stamp), % Get day number (1=Monday, 7=Sunday)
-        atom_number(DayNumStr, DayNum),
-        % Convert to 0-based (0=Sunday, 1=Monday, ..., 6=Saturday)
-        (   DayNum =:= 7
-        ->  DayIndex = 0  % Sunday
-        ;   DayIndex is DayNum
-        ),
-        day_number_to_name(DayIndex, DayName),
-        
-        % Executar o scheduler optimal
-        (   find_optimal_schedule(DayName, MultiCrane, OptimalAllocations, MinDelay)
-        ->  % End timing
-            get_time(EndTime),
-            ComputationTime is EndTime - StartTime,
-            
-            format(user_error, '[INFO] Optimal schedule found with total delay: ~w~n', [MinDelay]),
-            % Converter resultados para formato de Tasks
-            findall(Task, (
-                member(Result, OptimalAllocations),
-                result_to_task(DateStr, Result, Task)
-            ), Tasks),
-            
-            % Calculate multi-crane metrics
-            calculate_multi_crane_metrics(Tasks, OptimalAllocations, MultiCraneMetrics),
-            
-            length(Tasks, TaskCount),
-            
-            % Format message with multi-crane info if applicable
-            format_multi_crane_info(MultiCrane, MultiCraneMetrics, MCInfo),
-            
-            format_optimal_message(MinDelay, DayName, OptimalAllocations, TaskCount, MCInfo, ComputationTime, BaseMessage),
-            append_message_notes(BaseMessage, Blockers, [], Message)
-        ;   % Falha
-            Message = 'Could not find an optimal schedule (possibly due to resource constraints).',
-            Tasks = []
-        )
-    ),
-    % Determine response status: warning when no tasks were produced
-    (   var(Status)
-    ->  (   Tasks = [] -> RespStatus = warning ; RespStatus = ok )
-    ;   RespStatus = Status
-    ),
-    % Include metrics if they were calculated
-    (   var(MultiCraneMetrics)
-    ->  Reply = _{status: RespStatus, message: Message, result: Tasks}
-    ;   Reply = _{status: RespStatus, message: Message, result: Tasks, metrics: MultiCraneMetrics}
-    ).
+    % Check if multi-crane is possible
+    check_multi_crane_warning(MultiCrane, CraneCount, Warnings),
+    build_optimal_response_impl(DateStr, VesselCount, Blockers, MultiCrane, Warnings, Reply).
 
+% Helper: check multi-crane warning for optimal
+check_multi_crane_warning(true, CraneCount, [MCWarning]) :-
+    CraneCount < 2,
+    !,
+    format(user_error, '[WARNING] Multi-crane mode requested but only ~w crane(s) available.~n', [CraneCount]),
+    format(atom(MCWarning), 'Multi-crane mode was requested but there are not enough cranes available (need at least 2, found ~w). Schedule will use single-crane mode.', [CraneCount]).
+check_multi_crane_warning(_, _, []).
+
+% Optimal implementation - no vessels
+build_optimal_response_impl(_DateStr, 0, Blockers, _MultiCrane, Warnings, Reply) :-
+    !,
+    empty_schedule_message(Blockers, [], Message),
+    add_warnings_to_reply(_{status: warning, message: Message, result: []}, Warnings, Reply).
+
+% Optimal implementation - with vessels
+build_optimal_response_impl(DateStr, _VesselCount, Blockers, MultiCrane, Warnings, Reply) :-
+    format(user_error, '[INFO] Running optimal scheduling algorithm (permutation)...~n', []),
+    get_time(StartTime),
+    parse_time(DateStr, Stamp),
+    format_time(atom(DayNumStr), '%u', Stamp),
+    atom_number(DayNumStr, DayNum),
+    day_number_from_iso(DayNum, DayIndex),
+    day_number_to_name(DayIndex, DayName),
+    find_optimal_and_build_reply(DateStr, DayName, MultiCrane, Blockers, StartTime, Warnings, Reply).
+
+% Find optimal and build reply - success
+find_optimal_and_build_reply(DateStr, DayName, MultiCrane, Blockers, StartTime, Warnings, Reply) :-
+    find_optimal_schedule(DayName, MultiCrane, OptimalAllocations, MinDelay),
+    !,
+    get_time(EndTime),
+    ComputationTime is EndTime - StartTime,
+    format(user_error, '[INFO] Optimal schedule found with total delay: ~w~n', [MinDelay]),
+    findall(Task, (
+        member(Result, OptimalAllocations),
+        result_to_task(DateStr, Result, Task)
+    ), Tasks),
+    calculate_multi_crane_metrics(Tasks, OptimalAllocations, MultiCraneMetrics),
+    length(Tasks, TaskCount),
+    format_multi_crane_info(MultiCrane, MultiCraneMetrics, MCInfo),
+    format_optimal_message(MinDelay, DayName, OptimalAllocations, TaskCount, MCInfo, ComputationTime, BaseMessage),
+    append_message_notes(BaseMessage, Blockers, [], Message),
+    BaseReply = _{status: ok, message: Message, result: Tasks, metrics: MultiCraneMetrics},
+    add_warnings_to_reply(BaseReply, Warnings, Reply).
+
+% Find optimal and build reply - failure
+find_optimal_and_build_reply(_DateStr, _DayName, _MultiCrane, _Blockers, _StartTime, Warnings, Reply) :-
+    Message = 'Could not find an optimal schedule (possibly due to resource constraints).',
+    BaseReply = _{status: warning, message: Message, result: []},
+    add_warnings_to_reply(BaseReply, Warnings, Reply).
+
+% Genetic response - no vessels
+build_genetic_response(_DateStr, 0, _DockCount, _CraneCount, _StaffCount, _StorageCount,
+                       Blockers, _MultiCrane, Reply) :-
+    !,
+    empty_schedule_message(Blockers, [], Message),
+    Reply = _{status: warning, message: Message, result: []}.
+
+% Genetic response - multi-crane requested but not enough cranes
+build_genetic_response(DateStr, VesselCount, _DockCount, CraneCount, _StaffCount, _StorageCount,
+                       Blockers, true, Reply) :-
+    CraneCount < 2,
+    !,
+    format(user_error, '[WARNING] Multi-crane requested but only ~w crane(s). Falling back to single-crane.~n', [CraneCount]),
+    format(atom(WarningMsg), 'Multi-crane mode was requested but there are not enough cranes available (need at least 2, found ~w). Schedule uses single-crane mode.', [CraneCount]),
+    build_genetic_response_impl(DateStr, VesselCount, Blockers, false, CraneCount, [WarningMsg], Reply).
+
+% Genetic response - normal case
 build_genetic_response(DateStr, VesselCount, _DockCount, CraneCount, _StaffCount, _StorageCount,
                        Blockers, MultiCrane, Reply) :-
-    (   VesselCount =:= 0
-    ->  empty_schedule_message(Blockers, [], Message),
-        Tasks = [],
-        Status = warning
-    ;   format(user_error, '[INFO] Running genetic scheduling algorithm (GA)...~n', []),
-        % Set multi-crane mode for genetic algorithm
-        set_multi_crane_mode(MultiCrane),
-        % Prepare navio/5 facts from vessel/8
-        assert_navios_from_vessels,
-        % Mirror crane availability into GA parameter
-        set_num_cranes(CraneCount),
-        (   run_genetic_best(BestSeq, BestVal)
-        ->  sequence_allocations(BestSeq, RawAllocations),
-            decorate_genetic_allocations(DateStr, RawAllocations, Allocations, ResourceNotes),
-            findall(Task, (member(Alloc, Allocations), result_to_task(DateStr, Alloc, Task)), Tasks),
-            length(Tasks, TaskCount),
-            round(BestVal, TotalDelay),
-            
-            % Calculate multi-crane metrics
-            calculate_multi_crane_metrics(Tasks, Allocations, MultiCraneMetrics),
-            
-            % Format message with multi-crane info
-            format_genetic_message(MultiCrane, MultiCraneMetrics, TaskCount, TotalDelay, BaseMessage),
-            append_message_notes(BaseMessage, Blockers, ResourceNotes, Message)
-        ;   Message = 'Genetic algorithm could not find a feasible schedule.',
-            Tasks = [],
-            MultiCraneMetrics = _{multiCraneOperations: 0, totalCraneHours: 0, averageCranesPerOperation: 0}
-        )
-    ),
-    (   var(Status)
-    ->  (   Tasks = [] -> RespStatus = warning ; RespStatus = ok )
-    ;   RespStatus = Status
-    ),
-    (   var(MultiCraneMetrics)
-    ->  FinalReply = _{status: RespStatus, message: Message, result: Tasks}
-    ;   FinalReply = _{status: RespStatus, message: Message, result: Tasks, metrics: MultiCraneMetrics}
-    ),
-    Reply = FinalReply.
+    build_genetic_response_impl(DateStr, VesselCount, Blockers, MultiCrane, CraneCount, [], Reply).
+
+% Genetic implementation
+build_genetic_response_impl(DateStr, _VesselCount, Blockers, MultiCrane, CraneCount, Warnings, Reply) :-
+    format(user_error, '[INFO] Running genetic scheduling algorithm (GA)...~n', []),
+    set_multi_crane_mode(MultiCrane),
+    assert_navios_from_vessels,
+    set_num_cranes(CraneCount),
+    run_genetic_and_build_reply(DateStr, Blockers, MultiCrane, Warnings, Reply).
+
+% Run genetic and build reply - success
+run_genetic_and_build_reply(DateStr, Blockers, MultiCrane, Warnings, Reply) :-
+    run_genetic_best(BestSeq, BestVal),
+    !,
+    sequence_allocations(BestSeq, RawAllocations),
+    decorate_genetic_allocations(DateStr, RawAllocations, Allocations, ResourceNotes),
+    findall(Task, (member(Alloc, Allocations), result_to_task(DateStr, Alloc, Task)), Tasks),
+    length(Tasks, TaskCount),
+    round(BestVal, TotalDelay),
+    calculate_multi_crane_metrics(Tasks, Allocations, MultiCraneMetrics),
+    format_genetic_message(MultiCrane, MultiCraneMetrics, TaskCount, TotalDelay, BaseMessage),
+    append_message_notes(BaseMessage, Blockers, ResourceNotes, Message),
+    build_genetic_final_reply(Tasks, Message, MultiCraneMetrics, Warnings, Reply).
+
+% Run genetic and build reply - failure
+run_genetic_and_build_reply(_DateStr, _Blockers, _MultiCrane, Warnings, Reply) :-
+    Message = 'Genetic algorithm could not find a feasible schedule.',
+    EmptyMetrics = _{multiCraneOperations: 0, totalCraneHours: 0, averageCranesPerOperation: 0},
+    build_genetic_final_reply([], Message, EmptyMetrics, Warnings, Reply).
+
+% Build final genetic reply - with tasks
+build_genetic_final_reply(Tasks, Message, MultiCraneMetrics, Warnings, Reply) :-
+    Tasks \= [],
+    !,
+    BaseReply = _{status: ok, message: Message, result: Tasks, metrics: MultiCraneMetrics},
+    add_warnings_to_reply(BaseReply, Warnings, Reply).
+
+% Build final genetic reply - no tasks
+build_genetic_final_reply([], Message, _MultiCraneMetrics, Warnings, Reply) :-
+    BaseReply = _{status: warning, message: Message, result: []},
+    add_warnings_to_reply(BaseReply, Warnings, Reply).
+
 
 assert_navios_from_vessels :-
     retractall(navio(_,_,_,_,_)),
@@ -726,7 +776,7 @@ result_to_task(DateStr, alloc_delayed(VesselId, DockId, CraneId, StaffId, Storag
 result_to_task(_DateStr, message(_Reason, _VesselId), _Task) :- fail.
 
 % Calculate multi-crane usage metrics from tasks and allocations
-calculate_multi_crane_metrics(Tasks, Allocations, Metrics) :-
+calculate_multi_crane_metrics(Tasks, _Allocations, Metrics) :-
     % Count operations using multiple cranes
     findall(NumCranes, (
         member(Task, Tasks),
@@ -862,6 +912,10 @@ run :- server(5182).
 
 % ---------------------- Web API integration ----------------------
 % Base URL for the Web API (adjust if your WebApi runs on a different port)
+% Supports environment variable BACKEND_URL for WSL2 compatibility
+webapi_base_url(URL) :-
+    catch(getenv('BACKEND_URL', URL), _, fail),
+    !.
 webapi_base_url('http://localhost:5000').
 
 % Dynamic fact to hold per-request forwarded Authorization header (if any)
@@ -1265,7 +1319,7 @@ apply_rebalance_assignments([Vessel|Rest], Assignments, [Updated|RestUpdated]) :
 calculate_rebalance_metrics(Vessels, Docks, Metrics) :-
     % Calculate total delay
     findall(Delay, (
-        member(vessel(VId, _, _, Unload, Load, DockId), Vessels),
+        member(vessel(_VId, _, _, Unload, Load, DockId), Vessels),
         member(dock(DockId, _, Cranes), Docks),
         Workload is Unload + Load,
         (Cranes > 0 -> Delay is Workload / Cranes ; Delay is Workload)
@@ -1864,23 +1918,17 @@ visit_to_vessel_fact(VisitDict, DateStr, vessel(IdAtom, ArrivalH, DepartureH, Un
     % Use actual departure time, ensuring it's not before arrival
     DepartureHFloat is max(ArrivalHFloat, HoursD),
     
-    % Use ceiling for arrival (must arrive before start) and floor for departure (must depart after end)
-    % This ensures we don't schedule outside the [Arrival, Departure] window
-    ArrivalH is ceiling(ArrivalHFloat),
+    % Use floor for both to get discrete hour values for scheduling
+    ArrivalH is floor(ArrivalHFloat),
     DepartureH is floor(DepartureHFloat),
 
-    % Extract cargo manifests and compute container counts
-    ( get_dict(cargoManifests, VisitDict, Manifests)
-    ; get_dict('CargoManifests', VisitDict, Manifests)
-    ; get_dict(cargo_manifests, VisitDict, Manifests)
-    ; Manifests = []
-    ),
-    compute_container_counts(Manifests, UnloadContainers, LoadContainers),
+    % Not using cargo manifests for container counting - set to 0
+    UnloadContainers = 0,
+    LoadContainers = 0,
     
-    % Compute operation hours based on default crane capacity (will be recalculated by scheduler with actual crane)
-    DefaultCapacity = 30,
-    UnloadHours is max(1, ceiling(UnloadContainers / DefaultCapacity)),
-    LoadHours is max(1, ceiling(LoadContainers / DefaultCapacity)).
+    % Fixed 1 hour total operation time (0.5h unload + 0.5h load)
+    UnloadHours = 0.5,
+    LoadHours = 0.5.
 
 parse_datetime_to_stamp(Value, Stamp) :-
     % Value might be an atom/date-string or a dict value; convert to atom
@@ -1964,40 +2012,6 @@ format_genetic_message(_, _, TaskCount, TotalDelay, BaseMessage) :-
 % =============================================================================
 
 % Compute container counts from cargo manifests (separate Unload and Load)
-compute_container_counts(Manifests, UnloadContainers, LoadContainers) :-
-    (   is_list(Manifests)
-    ->  compute_containers_from_manifests(Manifests, 0, 0, UnloadContainers, LoadContainers)
-    ;   UnloadContainers = 0, LoadContainers = 0
-    ).
-
-compute_containers_from_manifests([], UnloadAcc, LoadAcc, UnloadAcc, LoadAcc).
-compute_containers_from_manifests([Manifest|Rest], UnloadAcc, LoadAcc, UnloadTotal, LoadTotal) :-
-    % Extract manifest type (Unload=0, Load=1 in C# enum)
-    ( get_dict(manifestType, Manifest, Type)
-    ; get_dict('ManifestType', Manifest, Type)
-    ; get_dict(manifest_type, Manifest, Type)
-    ; Type = 0  % Default to Unload
-    ),
-    % Extract containers list
-    ( get_dict(containers, Manifest, Containers)
-    ; get_dict('Containers', Manifest, Containers)
-    ; Containers = []
-    ),
-    (   is_list(Containers)
-    ->  length(Containers, Count)
-    ;   Count = 0
-    ),
-    % Add to appropriate accumulator based on type
-    (   (Type = 0 ; Type = 'Unload' ; Type = unload)
-    ->  UnloadNext is UnloadAcc + Count,
-        LoadNext = LoadAcc
-    ;   (Type = 1 ; Type = 'Load' ; Type = load)
-    ->  LoadNext is LoadAcc + Count,
-        UnloadNext = UnloadAcc
-    ;   UnloadNext = UnloadAcc,
-        LoadNext = LoadAcc
-    ),
-    compute_containers_from_manifests(Rest, UnloadNext, LoadNext, UnloadTotal, LoadTotal).
 
 % Helper to convert hours offset to ISO string timestamp
 hours_to_iso_string(DateStr, Hours, IsoString) :-
