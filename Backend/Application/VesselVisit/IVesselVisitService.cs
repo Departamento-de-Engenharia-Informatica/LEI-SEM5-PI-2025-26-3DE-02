@@ -27,4 +27,8 @@ public interface IVesselVisitService
     Task<VesselVisitDto> AddCrewMembers(int vesselVisitId, List<CreateCrewMemberDto> crewMembers, UserId userId);
     
     Task<VesselVisitDto> UpdateOperationalStatus(int vesselVisitId, UpdateOperationalStatusDto dto, UserId userId);
+    
+    // US 4.3.3: Dock Rebalancing
+    Task<RebalanceDockResponseDto> GetDockRebalanceProposal(string date, UserId userId, string? authorizationHeader);
+    Task<List<VesselVisitDto>> ApplyDockRebalance(ApplyRebalanceDto dto, UserId userId);
 }

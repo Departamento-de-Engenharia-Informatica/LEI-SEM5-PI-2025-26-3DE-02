@@ -180,4 +180,41 @@ public class VesselVisitController : ControllerBase
         var updated = await _service.UpdateOperationalStatus(id, dto, userId);
         return Ok(updated);
     }
+
+    // ========================================================================
+    // US 4.3.3: Dock Rebalancing
+    // ========================================================================
+
+    /// <summary>
+    /// Get dock rebalancing proposal for approved vessel visits on a given date
+    /// </summary>
+    [HttpPost("rebalance/proposal")]
+    [AuthorizeRole("Administrator", "PortAuthorityOfficer")]
+    public async Task<ActionResult<RebalanceDockResponseDto>> GetRebalanceProposal(
+        [FromBody] RebalanceDockRequestDto dto)
+    {
+        dto.Validate();
+        var userId = GetUserIdFromContext();
+        
+        // Extract Authorization header to forward to Prolog service
+        var authHeader = Request.Headers["Authorization"].FirstOrDefault();
+        
+        var proposal = await _service.GetDockRebalanceProposal(dto.Date, userId, authHeader);
+        return Ok(proposal);
+    }
+
+    /// <summary>
+    /// Apply dock rebalancing reassignments after officer review
+    /// </summary>
+    [HttpPost("rebalance/apply")]
+    [AuthorizeRole("Administrator", "PortAuthorityOfficer")]
+    public async Task<ActionResult<List<VesselVisitDto>>> ApplyRebalance(
+        [FromBody] ApplyRebalanceDto dto)
+    {
+        dto.Validate();
+        var userId = GetUserIdFromContext();
+        var updated = await _service.ApplyDockRebalance(dto, userId);
+        return Ok(updated);
+    }
 }
+
