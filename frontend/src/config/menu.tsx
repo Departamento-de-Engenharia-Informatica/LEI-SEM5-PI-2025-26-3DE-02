@@ -57,6 +57,12 @@ const menu: MenuItem[] = [
     roles: ['Administrator', 'PortAuthorityOfficer'],
   },
   {
+    to: '/officer/dock-rebalancing',
+    labelKey: 'menu.dockRebalancing',
+    icon: <Map className="w-5 h-5" />,
+    roles: ['Administrator', 'PortAuthorityOfficer'],
+  },
+  {
     to: '/officer/storage-areas',
     labelKey: 'menu.storageAreas',
     icon: <Warehouse className="w-5 h-5" />,

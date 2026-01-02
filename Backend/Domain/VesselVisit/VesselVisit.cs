@@ -189,6 +189,40 @@ public class VesselVisit : Entity<VesselVisitId>, IAggregateRoot
             rejectionReason);
         _decisionLog.Add(decision);
     }
+
+    /// <summary>
+    /// Reassigns the vessel visit to a different dock as part of dock rebalancing (US 4.3.3)
+    /// </summary>
+    public void ReassignDock(int officerId, int newDockId, string reason)
+    {
+        if (Status != VesselVisitStatus.Approved)
+            throw new InvalidOperationException("Only approved vessel visits can be reassigned during rebalancing.");
+
+        if (officerId <= 0)
+            throw new ArgumentException("Officer ID must be valid.", nameof(officerId));
+
+        if (newDockId <= 0)
+            throw new ArgumentException("New dock ID must be valid.", nameof(newDockId));
+
+        if (string.IsNullOrWhiteSpace(reason))
+            throw new ArgumentException("Reason for reassignment is required.", nameof(reason));
+
+        if (newDockId == AssignedDockId)
+            throw new InvalidOperationException("New dock must be different from current dock.");
+
+        var previousDockId = AssignedDockId;
+        AssignedDockId = newDockId;
+        UpdatedAt = DateTime.UtcNow;
+
+        // Log the reassignment as a decision
+        var decision = new VesselVisitDecision(
+            Id,
+            DecisionType.Approved,  // Still approved, just reassigned
+            officerId,
+            newDockId,
+            $"Dock rebalanced from {previousDockId} to {newDockId}. Reason: {reason}");
+        _decisionLog.Add(decision);
+    }
     
     public void ChangeStatus(VesselVisitStatus newStatus)
     {

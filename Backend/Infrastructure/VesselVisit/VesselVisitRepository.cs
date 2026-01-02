@@ -41,7 +41,7 @@ public class VesselVisitRepository(ApplicationDbContext context)
     public async Task<IEnumerable<Domain.VesselVisit.VesselVisit>> GetByTimeAsync(DateTime from, DateTime to)
     {
         return await ApplyIncludes(_context.VesselVisits)
-            .Where(v => v.CreatedAt >= from && v.CreatedAt <= to || v.UpdatedAt >= from && v.UpdatedAt <= to)
+            .Where(v => v.EstimatedArrival >= from && v.EstimatedArrival < to)
             .ToListAsync();
     }
     

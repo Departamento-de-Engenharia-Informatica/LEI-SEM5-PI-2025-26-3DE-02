@@ -945,6 +945,7 @@ get_auth_header_option(Opt) :-
 % Wrapper that uses the Authorization header option when calling http_get.
 http_get_with_auth(URL, JSON, Code) :-
     get_auth_header_option(AuthOpts),
+    format(user_error, '[DEBUG] Auth options for HTTP request: ~w~n', [AuthOpts]),
     (   AuthOpts == []
     ->  http_get(URL, JSON, [json_object(dict), status_code(Code)])
     ;   AuthOpts = [request_header('Authorization'=Bearer)],
@@ -1036,13 +1037,8 @@ handle_rebalance_impl(Request) :-
     % Read JSON body
     http_read_json_dict(Request, JSONIn),
     
-    % Validate required fields
-    (   _{date: DateStr, vesselVisits: VesselVisits} :< JSONIn
-    ->  true
-    ;   reply_json(_{status:"error", message:"Missing 'date' or 'vesselVisits' field"}, 
-                   [status(400), content_type('application/json; charset=utf-8')]),
-        !
-    ),
+    % Validate required fields - fail if missing
+    validate_rebalance_request(JSONIn, DateStr, VesselVisits),
     
     % Clear rebalancing facts
     retractall(rebalance_vessel(_,_,_,_,_,_)),
@@ -1055,91 +1051,354 @@ handle_rebalance_impl(Request) :-
     format(user_error, '[INFO] Processing ~w vessel visits~n', [VCount]),
     
     % Capture Authorization header
-    (   extract_auth_header(Request, AuthHeader)
-    ->  assertz(forwarded_auth(AuthHeader))
-    ;   true
-    ),
+    extract_and_assert_auth(Request),
     
     % Fetch docks from backend
-    fetch_and_assert_rebalance_docks(DockCount),
+    fetch_rebalance_docks_or_fail(DockCount),
     
     % Process vessel visits and assert facts
-    process_vessel_visits_for_rebalance(VesselVisits, DateStr),
+    process_vessels_or_fail(VesselVisits, DateStr),
     
-    % Run rebalancing algorithm
-    (   rebalance_docks(ProposedAssignments, Metrics)
-    ->  ReplyBody = _{
-            status: "ok",
-            proposedAssignments: ProposedAssignments,
-            metrics: Metrics,
-            dockCount: DockCount,
-            vesselCount: VCount
-        }
-    ;   ReplyBody = _{
-            status: "error",
-            message: "Failed to compute rebalancing solution"
-        }
-    ),
+    % Collect asserted facts into structures for dock_rebalancer module
+    findall(vessel_visit(VId, _, Arr, Dep, Dock, [], approved),
+            rebalance_vessel(VId, Arr, Dep, _, _, Dock),
+            VesselVisitStructs),
+    length(VesselVisitStructs, VStructCount),
+    
+    findall(dock(DId, 1000, Cranes, Name),
+            rebalance_dock(DId, Name, Cranes),
+            DockStructs),
+    length(DockStructs, DStructCount),
+    
+    format(user_error, '[INFO] Collected ~w vessel structs and ~w dock structs~n', 
+           [VStructCount, DStructCount]),
+    format(user_error, '[INFO] Calling dock_rebalancer with ~w vessels and ~w docks~n', 
+           [VCount, DockCount]),
+    
+    % Run rebalancing algorithm using dock_rebalancer module
+    run_rebalancing_algorithm(VesselVisitStructs, DockStructs, ReplyBody),
     
     % Cleanup
     retractall(rebalance_vessel(_,_,_,_,_,_)),
     retractall(rebalance_dock(_,_,_)),
     retractall(vessel_dock_compatible(_,_)),
+    retractall(vessel_details(_,_,_,_)),
+    retractall(dock_constraints(_,_,_,_)),
     retractall(forwarded_auth(_)),
     
     reply_json(ReplyBody, [content_type('application/json; charset=utf-8')]).
 
-% Fetch docks and assert as rebalance_dock facts
+% validate_rebalance_request(+JSONIn, -DateStr, -VesselVisits)
+% Validate request has required fields
+validate_rebalance_request(JSONIn, DateStr, VesselVisits) :-
+    _{date: DateStr, vesselVisits: VesselVisits} :< JSONIn,
+    !.
+
+validate_rebalance_request(_, _, _) :-
+    reply_json(_{status:"error", message:"Missing 'date' or 'vesselVisits' field"}, 
+               [status(400), content_type('application/json; charset=utf-8')]),
+    fail.
+
+% extract_and_assert_auth(+Request)
+% Extract authorization header if present and assert it
+extract_and_assert_auth(Request) :-
+    extract_auth_header(Request, AuthHeader),
+    !,
+    format(user_error, '[DEBUG] Extracted auth header: ~w~n', [AuthHeader]),
+    assertz(forwarded_auth(AuthHeader)).
+
+extract_and_assert_auth(_) :-
+    format(user_error, '[WARN] No Authorization header found in request~n', []).
+
+% fetch_rebalance_docks_or_fail(-DockCount)
+% Fetch docks or fail with error response
+fetch_rebalance_docks_or_fail(DockCount) :-
+    catch(
+        fetch_and_assert_rebalance_docks(DockCount),
+        ErrorDocks,
+        (format(user_error, '[ERROR] Failed to fetch docks: ~w~n', [ErrorDocks]), fail)
+    ),
+    !.
+
+fetch_rebalance_docks_or_fail(_) :-
+    format(user_error, '[ERROR] Could not fetch docks from backend~n', []),
+    reply_json(_{status: "error", message: "Failed to fetch docks from backend"},
+               [status(500), content_type('application/json; charset=utf-8')]),
+    fail.
+
+% process_vessels_or_fail(+VesselVisits, +DateStr)
+% Process vessels or fail with error response
+process_vessels_or_fail(VesselVisits, DateStr) :-
+    catch(
+        process_vessel_visits_for_rebalance(VesselVisits, DateStr),
+        ErrorVessels,
+        (format(user_error, '[ERROR] Failed to process vessels: ~w~n', [ErrorVessels]), fail)
+    ),
+    !.
+
+process_vessels_or_fail(_, _) :-
+    format(user_error, '[ERROR] Could not process vessel visits~n', []),
+    reply_json(_{status: "error", message: "Failed to process vessel visits"},
+               [status(500), content_type('application/json; charset=utf-8')]),
+    fail.
+
+% run_rebalancing_algorithm(+VesselVisitStructs, +DockStructs, -ReplyBody)
+% Run the algorithm and format response
+run_rebalancing_algorithm(VesselVisitStructs, DockStructs, ReplyBody) :-
+    catch(
+        run_dock_rebalancer(VesselVisitStructs, DockStructs, ReplyBody),
+        ErrorRebalance,
+        (   format(user_error, '[ERROR] Exception during rebalancing: ~w~n', [ErrorRebalance]),
+            ReplyBody = _{
+                status: "error",
+                message: "Exception during rebalancing. Check server logs."
+            }
+        )
+    ).
+
+% run_dock_rebalancer(+VesselVisitStructs, +DockStructs, -ReplyBody)
+% Call dock_rebalancer and format successful result
+run_dock_rebalancer(VesselVisitStructs, DockStructs, ReplyBody) :-
+    dock_rebalancer:rebalance_docks(VesselVisitStructs, DockStructs, RebalanceResult),
+    !,
+    format(user_error, '[INFO] Rebalancing succeeded, processing result~n', []),
+    RebalanceResult = rebalance_result(
+        OriginalAllocations,
+        ProposedAllocations,
+        Reassignments,
+        OriginalMetrics,
+        ProposedMetrics,
+        Improvement),
+    
+    format(user_error, '[INFO] Formatting response~n', []),
+    % Format response
+    format_rebalance_response(
+        OriginalAllocations,
+        ProposedAllocations,
+        Reassignments,
+        OriginalMetrics,
+        ProposedMetrics,
+        Improvement,
+        ReplyBody).
+
+% Algorithm failed
+run_dock_rebalancer(_, _, ReplyBody) :-
+    format(user_error, '[ERROR] Rebalancing algorithm failed~n', []),
+    ReplyBody = _{
+        status: "error",
+        message: "Failed to compute rebalancing solution. Check vessel-dock compatibility."
+    }.
+
+% format_rebalance_response(+OriginalAllocations, +ProposedAllocations, +Reassignments, +OriginalMetrics, +ProposedMetrics, +Improvement, -Response)
+% Format the rebalancing result from dock_rebalancer module into JSON response expected by C# backend
+format_rebalance_response(OriginalAllocations, ProposedAllocations, Reassignments, OriginalMetrics, ProposedMetrics, Improvement, Response) :-
+    format(user_error, '[DEBUG] Formatting response with:~n', []),
+    format(user_error, '  OriginalMetrics: ~w~n', [OriginalMetrics]),
+    format(user_error, '  ProposedMetrics: ~w~n', [ProposedMetrics]),
+    format(user_error, '  Improvement: ~w~n', [Improvement]),
+    length(Reassignments, NumReassignments),
+    format(user_error, '  Reassignments count: ~w~n', [NumReassignments]),
+    
+    % Extract metrics
+    OriginalMetrics = metrics(OrigDelay, OrigUtil, OrigOver, OrigUnder),
+    ProposedMetrics = metrics(PropDelay, PropUtil, PropOver, PropUnder),
+    
+    format(user_error, '[DEBUG] Formatting allocations...~n', []),
+    % Format allocations
+    maplist(format_allocation_for_json, OriginalAllocations, OrigAllocJson),
+    maplist(format_allocation_for_json, ProposedAllocations, PropAllocJson),
+    
+    format(user_error, '[DEBUG] Formatting reassignments...~n', []),
+    % Format reassignments
+    maplist(format_reassignment_for_json, Reassignments, ReassignmentsJson),
+    
+    format(user_error, '[DEBUG] Building response object...~n', []),
+    Response = _{
+        status: "ok",
+        originalAllocations: OrigAllocJson,
+        proposedAllocations: PropAllocJson,
+        reassignments: ReassignmentsJson,
+        originalMetrics: _{
+            totalDelay: OrigDelay,
+            averageUtilization: OrigUtil,
+            overloadedDocks: OrigOver,
+            underutilizedDocks: OrigUnder
+        },
+        proposedMetrics: _{
+            totalDelay: PropDelay,
+            averageUtilization: PropUtil,
+            overloadedDocks: PropOver,
+            underutilizedDocks: PropUnder
+        },
+        improvementPercentage: Improvement
+    },
+    format(user_error, '[DEBUG] Response built successfully!~n', []),
+    format(user_error, '[DEBUG] Response: ~w~n', [Response]).
+
+% format_allocation_for_json(+Allocation, -Json)
+format_allocation_for_json(allocation(DockId, DockName, VesselIds, _TotalHours, Utilization), Json) :-
+    % Extract numeric ID from "DOCK-X" format
+    extract_dock_id_number(DockId, DockIdNum),
+    % Extract numeric IDs from vessel IDs (e.g., "V-10" -> 10)
+    maplist(extract_vessel_id_number, VesselIds, VesselIdNums),
+    Json = _{
+        dockId: DockIdNum,
+        dockName: DockName,
+        vesselVisitIds: VesselIdNums,
+        totalContainers: 0,  % Always 0 as per team decision (1h fixed time)
+        utilizationPercentage: Utilization
+    }.
+
+% extract_dock_id_number(+DockId, -Number)
+% Extract numeric part from "DOCK-X" format - success case
+extract_dock_id_number(DockId, Number) :-
+    atom_string(DockId, DockIdStr),
+    re_matchsub("DOCK-(?<num>\\d+)", DockIdStr, Sub, []),
+    !,
+    get_dict(num, Sub, NumStr),
+    atom_number(NumStr, Number).
+
+% Fallback case
+extract_dock_id_number(_, 0).
+
+% extract_vessel_id_number(+VesselId, -Number)
+% Extract numeric part from "V-X" format - success case
+extract_vessel_id_number(VesselId, Number) :-
+    atom_string(VesselId, VesselIdStr),
+    re_matchsub("V-(?<num>\\d+)", VesselIdStr, Sub, []),
+    !,
+    get_dict(num, Sub, NumStr),
+    atom_number(NumStr, Number).
+
+% Fallback case
+extract_vessel_id_number(_, 0).
+
+% format_reassignment_for_json(+Reassignment, -Json)
+format_reassignment_for_json(reassignment(VesselId, OrigDock, NewDock, Reason), Json) :-
+    % Extract numeric IDs
+    extract_vessel_id_number(VesselId, VesselIdNum),
+    extract_dock_id_number(OrigDock, OrigDockNum),
+    extract_dock_id_number(NewDock, NewDockNum),
+    Json = _{
+        vesselVisitId: VesselIdNum,
+        originalDockId: OrigDockNum,
+        newDockId: NewDockNum,
+        reason: Reason
+    }.
+
+
+% Fetch docks and assert as rebalance_dock facts (using same pattern as scheduler)
+% fetch_and_assert_rebalance_docks(-Count)
+% Case 1: Successfully fetch from API
 fetch_and_assert_rebalance_docks(Count) :-
     webapi_base_url(Base),
     format(atom(URL), '~w/api/dock', [Base]),
-    (   catch(
-            ( http_get_with_auth(URL, JSON, Code),
-              Code >= 200, Code < 300,
-              is_list(JSON),
-              JSON \= []
-            ),
-            Err,
-            (format(user_error, '[WARN] HTTP error fetching docks: ~w~n', [Err]), fail)
-        )
-    ->  forall(member(Dock, JSON), (
-            ( get_dict(id, Dock, DId) ; get_dict('Id', Dock, DId) ; DId = 0 ),
-            ( get_dict(name, Dock, DName) ; get_dict('Name', Dock, DName) ; DName = "" ),
-            ( get_dict(numberOfSTSCranes, Dock, Cranes) 
-            ; get_dict('NumberOfSTSCranes', Dock, Cranes) 
-            ; get_dict(numberOfStsCranes, Dock, Cranes)
-            ; get_dict(number_of_sts_cranes, Dock, Cranes)
-            ; Cranes = 1 ),
-            format(atom(DockId), 'DOCK-~w', [DId]),
-            assertz(rebalance_dock(DockId, DName, Cranes))
-        ))
-    ;   % Fallback: use sample docks
-        format(user_error, '[INFO] Using fallback dock data for rebalancing~n', []),
-        assertz(rebalance_dock("DOCK-1", "Main Dock", 2)),
-        assertz(rebalance_dock("DOCK-2", "East Dock", 3)),
-        assertz(rebalance_dock("DOCK-3", "West Dock", 1))
+    format(user_error, '[DEBUG] Fetching docks from: ~w~n', [URL]),
+    catch(
+        ( http_get_with_auth(URL, JSON, Code),
+          format(user_error, '[DEBUG] Dock API returned code: ~w~n', [Code]),
+          Code >= 200, Code < 300,
+          is_list(JSON),
+          length(JSON, JSONCount),
+          format(user_error, '[DEBUG] Received ~w docks from API~n', [JSONCount]),
+          JSON \= []
+        ),
+        Err,
+        (format(user_error, '[WARN] HTTP error fetching docks: ~w~n', [Err]), fail)
     ),
+    !,
+    forall(member(Dock, JSON), (
+        extract_dock_fields(Dock, DId, DName, Cranes),
+        format(atom(DockId), 'DOCK-~w', [DId]),
+        format(user_error, '[DEBUG] Asserting dock: ~w (~w) with ~w cranes~n', [DockId, DName, Cranes]),
+        assertz(rebalance_dock(DockId, DName, Cranes))
+    )),
     findall(_, rebalance_dock(_,_,_), AllDocks),
-    length(AllDocks, Count).
+    length(AllDocks, Count),
+    format(user_error, '[INFO] Fetched ~w docks for rebalancing~n', [Count]).
+
+% Case 2: API failed, use fallback
+fetch_and_assert_rebalance_docks(Count) :-
+    format(user_error, '[INFO] Using fallback dock data (API returned empty or failed)~n', []),
+    assertz(rebalance_dock("DOCK-1", "Main Dock", 2)),
+    assertz(rebalance_dock("DOCK-2", "East Dock", 3)),
+    assertz(rebalance_dock("DOCK-3", "West Dock", 2)),
+    findall(_, rebalance_dock(_,_,_), AllDocks),
+    length(AllDocks, Count),
+    format(user_error, '[INFO] Fetched ~w docks for rebalancing~n', [Count]).
+
+% extract_dock_fields(+Dock, -DId, -DName, -Cranes)
+% Extract fields from dock dictionary
+extract_dock_fields(Dock, DId, DName, Cranes) :-
+    extract_dock_id_field(Dock, DId),
+    extract_dock_name_field(Dock, DName),
+    extract_dock_cranes_field(Dock, Cranes).
+
+% extract_dock_id_field(+Dock, -DId)
+extract_dock_id_field(Dock, DId) :- get_dict(id, Dock, DId), !.
+extract_dock_id_field(Dock, DId) :- get_dict('Id', Dock, DId), !.
+extract_dock_id_field(_, 0).
+
+% extract_dock_name_field(+Dock, -DName)
+extract_dock_name_field(Dock, DName) :- get_dict(name, Dock, DName), !.
+extract_dock_name_field(Dock, DName) :- get_dict('Name', Dock, DName), !.
+extract_dock_name_field(_, "").
+
+% extract_dock_cranes_field(+Dock, -Cranes)
+extract_dock_cranes_field(Dock, Cranes) :- get_dict(numberOfSTSCranes, Dock, Cranes), !.
+extract_dock_cranes_field(Dock, Cranes) :- get_dict('NumberOfSTSCranes', Dock, Cranes), !.
+extract_dock_cranes_field(Dock, Cranes) :- get_dict(numberOfStsCranes, Dock, Cranes), !.
+extract_dock_cranes_field(Dock, Cranes) :- get_dict(number_of_sts_cranes, Dock, Cranes), !.
+extract_dock_cranes_field(_, 1).
+
+% Extract dock ID from dock dict
+extract_dock_id(Dock, DId) :-
+    get_dict(id, Dock, DId), !.
+extract_dock_id(Dock, DId) :-
+    get_dict('Id', Dock, DId), !.
+extract_dock_id(_, _) :-
+    format(user_error, '[ERROR] Dock missing required field: id~n', []),
+    fail.
+
+% Extract dock name from dock dict
+extract_dock_name(Dock, DName) :-
+    get_dict(name, Dock, DName), !.
+extract_dock_name(Dock, DName) :-
+    get_dict('Name', Dock, DName), !.
+extract_dock_name(_, _) :-
+    format(user_error, '[ERROR] Dock missing required field: name~n', []),
+    fail.
+
+% Extract number of cranes from dock dict
+extract_dock_cranes(Dock, Cranes) :-
+    get_dict(numberOfSTSCranes, Dock, Cranes), !.
+extract_dock_cranes(Dock, Cranes) :-
+    get_dict('NumberOfSTSCranes', Dock, Cranes), !.
+extract_dock_cranes(Dock, Cranes) :-
+    get_dict(numberOfStsCranes, Dock, Cranes), !.
+extract_dock_cranes(Dock, Cranes) :-
+    get_dict(number_of_sts_cranes, Dock, Cranes), !.
+extract_dock_cranes(_, _) :-
+    format(user_error, '[ERROR] Dock missing required field: numberOfSTSCranes~n', []),
+    fail.
 
 % Process vessel visits from request and assert rebalance_vessel facts
 process_vessel_visits_for_rebalance([], _).
 process_vessel_visits_for_rebalance([Visit|Rest], DateStr) :-
-    % Extract vessel visit data
-    ( get_dict(id, Visit, VId) ; get_dict('Id', Visit, VId) ; VId = 0 ),
-    ( get_dict(imoNumber, Visit, ImoNum) ; get_dict('ImoNumber', Visit, ImoNum) ; ImoNum = "" ),
-    ( get_dict(estimatedArrival, Visit, ArrStr) 
-    ; get_dict('EstimatedArrival', Visit, ArrStr) 
-    ; get_dict(estimated_arrival, Visit, ArrStr)
-    ; ArrStr = "" ),
-    ( get_dict(estimatedDeparture, Visit, DepStr) 
-    ; get_dict('EstimatedDeparture', Visit, DepStr)
-    ; get_dict(estimated_departure, Visit, DepStr)
-    ; DepStr = "" ),
-    ( get_dict(assignedDockId, Visit, DockIdNum) 
-    ; get_dict('AssignedDockId', Visit, DockIdNum)
-    ; get_dict(assigned_dock_id, Visit, DockIdNum)
-    ; DockIdNum = 1 ),
+    % Extract vessel visit data using helper predicates
+    extract_visit_id(Visit, VId),
+    extract_visit_imo(Visit, _ImoNum),
+    extract_visit_arrival(Visit, ArrStr),
+    extract_visit_departure(Visit, DepStr),
+    extract_visit_dock_id(Visit, DockIdNum),
+    
+    % Extract vessel physical characteristics from the visit payload
+    extract_vessel_length(Visit, VesselLength),
+    extract_vessel_draft(Visit, VesselDraft),
+    extract_vessel_type_str(Visit, VesselTypeStr),
+    
+    % Convert vessel type string to atom
+    atom_string(VesselType, VesselTypeStr),
     
     % Parse timestamps and extract hours
     parse_datetime_to_stamp(ArrStr, ArrStamp),
@@ -1148,17 +1407,9 @@ process_vessel_visits_for_rebalance([Visit|Rest], DateStr) :-
     ArrHours is (ArrStamp - DateStamp) / 3600,
     DepHours is (DepStamp - DateStamp) / 3600,
     
-    % Get container counts from cargo manifests
-    ( get_dict(cargoManifests, Visit, Manifests)
-    ; get_dict('CargoManifests', Visit, Manifests)
-    ; get_dict(cargo_manifests, Visit, Manifests)
-    ; Manifests = [] ),
-    compute_container_counts(Manifests, UnloadContainers, LoadContainers),
-    
-    % Compute operation hours
-    DefaultCapacity = 30,
-    UnloadHours is max(1, ceiling(UnloadContainers / DefaultCapacity)),
-    LoadHours is max(1, ceiling(LoadContainers / DefaultCapacity)),
+    % Fixed operation time: 1 hour total (0.5h unload + 0.5h load) for single crane
+    UnloadHours = 0.5,
+    LoadHours = 0.5,
     
     % Format dock ID
     format(atom(CurrentDock), 'DOCK-~w', [DockIdNum]),
@@ -1167,23 +1418,98 @@ process_vessel_visits_for_rebalance([Visit|Rest], DateStr) :-
     format(atom(VesselId), 'V-~w', [VId]),
     assertz(rebalance_vessel(VesselId, ArrHours, DepHours, UnloadHours, LoadHours, CurrentDock)),
     
-    % Fetch vessel details to check compatibility with docks
-    fetch_vessel_details(ImoNum, VesselLength, VesselDraft, VesselType),
+    % Assert vessel details for compatibility checking
+    assertz(vessel_details(VesselId, VesselLength, VesselDraft, VesselType)),
     
     % Assert vessel-dock compatibility based on physical constraints
-    forall(
-        (rebalance_dock(DId, _, _), 
-         fetch_dock_constraints(DId, MaxLength, MaxDraft, AllowedTypes)),
-        (
-            (vessel_fits_dock(VesselLength, VesselDraft, VesselType, MaxLength, MaxDraft, AllowedTypes) ->
-                assertz(vessel_dock_compatible(VesselId, DId))
-            ;
-                true  % Don't assert if incompatible
-            )
-        )
-    ),
+    assert_vessel_dock_compatibility(VesselId, VesselLength, VesselDraft, VesselType),
     
     process_vessel_visits_for_rebalance(Rest, DateStr).
+
+% Helper predicates to extract fields from Visit dict
+extract_visit_id(Visit, VId) :- get_dict(id, Visit, VId), !.
+extract_visit_id(Visit, VId) :- get_dict('Id', Visit, VId), !.
+extract_visit_id(_, 0).
+
+extract_visit_imo(Visit, ImoNum) :- get_dict(imoNumber, Visit, ImoNum), !.
+extract_visit_imo(Visit, ImoNum) :- get_dict('ImoNumber', Visit, ImoNum), !.
+extract_visit_imo(_, "").
+
+extract_visit_arrival(Visit, ArrStr) :- get_dict(estimatedArrival, Visit, ArrStr), !.
+extract_visit_arrival(Visit, ArrStr) :- get_dict('EstimatedArrival', Visit, ArrStr), !.
+extract_visit_arrival(Visit, ArrStr) :- get_dict(estimated_arrival, Visit, ArrStr), !.
+extract_visit_arrival(_, "").
+
+extract_visit_departure(Visit, DepStr) :- get_dict(estimatedDeparture, Visit, DepStr), !.
+extract_visit_departure(Visit, DepStr) :- get_dict('EstimatedDeparture', Visit, DepStr), !.
+extract_visit_departure(Visit, DepStr) :- get_dict(estimated_departure, Visit, DepStr), !.
+extract_visit_departure(_, "").
+
+extract_visit_dock_id(Visit, DockIdNum) :- get_dict(assignedDockId, Visit, DockIdNum), !.
+extract_visit_dock_id(Visit, DockIdNum) :- get_dict('AssignedDockId', Visit, DockIdNum), !.
+extract_visit_dock_id(Visit, DockIdNum) :- get_dict(assigned_dock_id, Visit, DockIdNum), !.
+extract_visit_dock_id(_, 1).
+
+extract_vessel_length(Visit, VesselLength) :- get_dict(vesselLength, Visit, VesselLength), !.
+extract_vessel_length(Visit, VesselLength) :- get_dict('VesselLength', Visit, VesselLength), !.
+extract_vessel_length(Visit, VesselLength) :- get_dict(vessel_length, Visit, VesselLength), !.
+extract_vessel_length(_, 200).
+
+extract_vessel_draft(Visit, VesselDraft) :- get_dict(vesselDraft, Visit, VesselDraft), !.
+extract_vessel_draft(Visit, VesselDraft) :- get_dict('VesselDraft', Visit, VesselDraft), !.
+extract_vessel_draft(Visit, VesselDraft) :- get_dict(vessel_draft, Visit, VesselDraft), !.
+extract_vessel_draft(_, 10).
+
+extract_vessel_type_str(Visit, VesselTypeStr) :- get_dict(vesselType, Visit, VesselTypeStr), !.
+extract_vessel_type_str(Visit, VesselTypeStr) :- get_dict('VesselType', Visit, VesselTypeStr), !.
+extract_vessel_type_str(Visit, VesselTypeStr) :- get_dict(vessel_type, Visit, VesselTypeStr), !.
+extract_vessel_type_str(_, "CONTAINER_SHIP").
+
+% assert_vessel_dock_compatibility(+VesselId, +VesselLength, +VesselDraft, +VesselType)
+% Assert compatibility facts for all docks that can accommodate this vessel
+assert_vessel_dock_compatibility(VesselId, VesselLength, VesselDraft, VesselType) :-
+    forall(
+        (rebalance_dock(DId, _, _), 
+         fetch_dock_constraints(DId, MaxLength, MaxDraft, AllowedTypes),
+         vessel_fits_dock(VesselLength, VesselDraft, VesselType, MaxLength, MaxDraft, AllowedTypes)),
+        assertz(vessel_dock_compatible(VesselId, DId))
+    ).
+
+% Compute container counts from cargo manifests (separate Unload and Load)
+% ManifestType: 0 = Unload, 1 = Load
+compute_container_counts(Manifests, UnloadContainers, LoadContainers) :-
+    is_list(Manifests),
+    count_manifests_by_type(Manifests, 0, UnloadContainers),
+    count_manifests_by_type(Manifests, 1, LoadContainers), !.
+compute_container_counts(_, 0, 0).
+
+% Count containers in manifests of specific type
+count_manifests_by_type(Manifests, Type, TotalContainers) :-
+    findall(Count, (
+        member(Manifest, Manifests),
+        manifest_has_type(Manifest, Type),
+        manifest_container_count(Manifest, Count)
+    ), Counts),
+    sum_list(Counts, TotalContainers).
+
+% Check if manifest has specific type
+manifest_has_type(Manifest, Type) :-
+    get_dict(manifestType, Manifest, Type), !.
+manifest_has_type(Manifest, Type) :-
+    get_dict('ManifestType', Manifest, Type), !.
+manifest_has_type(Manifest, Type) :-
+    get_dict(manifest_type, Manifest, Type).
+
+% Get container count from manifest
+manifest_container_count(Manifest, Count) :-
+    get_dict(containers, Manifest, Containers),
+    is_list(Containers),
+    length(Containers, Count), !.
+manifest_container_count(Manifest, Count) :-
+    get_dict('Containers', Manifest, Containers),
+    is_list(Containers),
+    length(Containers, Count), !.
+manifest_container_count(_, 0).
 
 % Main rebalancing algorithm
 rebalance_docks(ProposedAssignments, Metrics) :-
@@ -1214,11 +1540,7 @@ rebalance_docks(ProposedAssignments, Metrics) :-
     ProposedMetrics = metrics(PropDelay, PropUtil, PropOver, PropUnder),
     
     % Calculate improvement percentage
-    (CurDelay > 0 ->
-        Improvement is ((CurDelay - PropDelay) / CurDelay) * 100
-    ;
-        Improvement = 0
-    ),
+    calculate_improvement_percentage(CurDelay, PropDelay, Improvement),
     
     Metrics = _{
         current: _{
@@ -1242,6 +1564,13 @@ optimize_assignments(Vessels, Docks, Assignments) :-
     sort_vessels_by_workload(Vessels, SortedVessels),
     % Assign each vessel to best available dock
     allocate_vessels_greedy(SortedVessels, Docks, [], Assignments).
+
+% calculate_improvement_percentage(+OriginalDelay, +ProposedDelay, -Improvement)
+% Calculate improvement percentage without if-then-else
+calculate_improvement_percentage(0, _, 0).
+calculate_improvement_percentage(CurDelay, PropDelay, Improvement) :-
+    CurDelay > 0,
+    Improvement is ((CurDelay - PropDelay) / CurDelay) * 100.
 
 sort_vessels_by_workload(Vessels, Sorted) :-
     map_list_to_pairs(vessel_workload, Vessels, Paired),
@@ -1272,32 +1601,32 @@ find_best_rebalance_dock(VesselId, Workload, Docks, CurrentAssignments, BestDock
         ),
         Scores
     ),
-    (Scores \= [] ->
-        sort(Scores, [score(_, BestDock)|_])
-    ;
-        % Fallback to first dock
-        Docks = [dock(BestDock, _, _)|_]
-    ).
+    select_best_rebalance_dock(Scores, BestDock).
+
+% select_best_rebalance_dock(+Scores, -BestDock)
+% Select dock with lowest score
+select_best_rebalance_dock([score(_, BestDock)|_], BestDock) :- !.
+select_best_rebalance_dock(Scores, BestDock) :-
+    Scores \= [],
+    sort(Scores, [score(_, BestDock)|_]).
 
 calculate_rebalance_dock_score(DockId, NewWorkload, Cranes, Assignments, Score) :-
     % Count current workload on this dock
     findall(W, (
         member(assignment(VId, DockId), Assignments),
-        (rebalance_vessel(VId, _, _, U, L, _) -> W is U + L ; W = 0)
+        rebalance_vessel(VId, _, _, U, L, _),
+        W is U + L
     ), Workloads),
     sum_list(Workloads, CurrentWorkload),
     TotalWorkload is CurrentWorkload + NewWorkload,
     
-    % Calculate utilization (assuming max capacity of 100 hours)
-    MaxCapacity = 100,
+    % Calculate utilization based on 24-hour daily operational capacity
+    % Each vessel takes 1 hour (single crane) or 0.25 hours (multi-crane)
+    MaxCapacity = 24,
     Utilization is TotalWorkload / MaxCapacity,
     
     % Calculate processing time based on cranes
-    (Cranes > 0 ->
-        ProcessingTime is TotalWorkload / Cranes
-    ;
-        ProcessingTime is TotalWorkload
-    ),
+    calculate_processing_time_rebalance(TotalWorkload, Cranes, ProcessingTime),
     
     % Prefer moderate utilization (50-80%)
     TargetUtil = 0.65,
@@ -1306,15 +1635,25 @@ calculate_rebalance_dock_score(DockId, NewWorkload, Cranes, Assignments, Score) 
     % Final score (lower is better)
     Score is UtilPenalty + ProcessingTime.
 
+% calculate_processing_time_rebalance(+Workload, +Cranes, -Time)
+% Calculate processing time based on crane count
+calculate_processing_time_rebalance(Workload, 0, Workload).
+calculate_processing_time_rebalance(Workload, Cranes, ProcessingTime) :-
+    Cranes > 0,
+    ProcessingTime is Workload / Cranes.
+
 apply_rebalance_assignments([], _, []).
 apply_rebalance_assignments([Vessel|Rest], Assignments, [Updated|RestUpdated]) :-
-    Vessel = vessel(VId, Arr, Dep, Unload, Load, _OldDock),
-    (member(assignment(VId, NewDock), Assignments) ->
-        Updated = vessel(VId, Arr, Dep, Unload, Load, NewDock)
-    ;
-        Updated = Vessel
-    ),
+    Vessel = vessel(VId, Arr, Dep, Unload, Load, OldDock),
+    find_assignment_or_keep(VId, Assignments, OldDock, NewDock),
+    Updated = vessel(VId, Arr, Dep, Unload, Load, NewDock),
     apply_rebalance_assignments(Rest, Assignments, RestUpdated).
+
+% find_assignment_or_keep(+VesselId, +Assignments, +DefaultDock, -ResultDock)
+% Find new assignment or keep the default
+find_assignment_or_keep(VId, Assignments, _, NewDock) :-
+    member(assignment(VId, NewDock), Assignments), !.
+find_assignment_or_keep(_, _, DefaultDock, DefaultDock).
 
 calculate_rebalance_metrics(Vessels, Docks, Metrics) :-
     % Calculate total delay
@@ -1322,28 +1661,13 @@ calculate_rebalance_metrics(Vessels, Docks, Metrics) :-
         member(vessel(_VId, _, _, Unload, Load, DockId), Vessels),
         member(dock(DockId, _, Cranes), Docks),
         Workload is Unload + Load,
-        (Cranes > 0 -> Delay is Workload / Cranes ; Delay is Workload)
+        calculate_delay_for_vessel(Workload, Cranes, Delay)
     ), Delays),
     sum_list(Delays, TotalDelay),
     
     % Calculate average utilization per dock
     length(Docks, DockCount),
-    (DockCount > 0 ->
-        findall(Util, (
-            member(dock(DId, _, _), Docks),
-            findall(W, (
-                member(vessel(_, _, _, U, L, DId), Vessels),
-                W is U + L
-            ), Workloads),
-            sum_list(Workloads, DockWork),
-            MaxCap = 100,
-            Util is (DockWork / MaxCap) * 100
-        ), Utilizations),
-        sum_list(Utilizations, UtilSum),
-        AvgUtil is UtilSum / DockCount
-    ;
-        AvgUtil = 0
-    ),
+    calculate_average_dock_utilization(Vessels, Docks, DockCount, AvgUtil),
     
     % Count overloaded (>90%) and underutilized (<30%) docks
     findall(1, (
@@ -1371,6 +1695,31 @@ calculate_rebalance_metrics(Vessels, Docks, Metrics) :-
     length(UnderList, Underutilized),
     
     Metrics = metrics(TotalDelay, AvgUtil, Overloaded, Underutilized).
+
+% calculate_delay_for_vessel(+Workload, +Cranes, -Delay)
+% Calculate delay based on crane count
+calculate_delay_for_vessel(Workload, 0, Workload).
+calculate_delay_for_vessel(Workload, Cranes, Delay) :-
+    Cranes > 0,
+    Delay is Workload / Cranes.
+
+% calculate_average_dock_utilization(+Vessels, +Docks, +DockCount, -AvgUtil)
+% Calculate average utilization across all docks
+calculate_average_dock_utilization(_, _, 0, 0).
+calculate_average_dock_utilization(Vessels, Docks, DockCount, AvgUtil) :-
+    DockCount > 0,
+    findall(Util, (
+        member(dock(DId, _, _), Docks),
+        findall(W, (
+            member(vessel(_, _, _, U, L, DId), Vessels),
+            W is U + L
+        ), Workloads),
+        sum_list(Workloads, DockWork),
+        MaxCap = 24,  % 24-hour daily operational capacity
+        Util is (DockWork / MaxCap) * 100
+    ), Utilizations),
+    sum_list(Utilizations, UtilSum),
+    AvgUtil is UtilSum / DockCount.
 
 format_proposed_assignments([], _, []).
 format_proposed_assignments([assignment(VId, NewDock)|Rest], Vessels, [Formatted|RestFormatted]) :-
@@ -1404,13 +1753,20 @@ format_reassignment(VId, Dock, Dock, Formatted) :-
 fetch_vessel_details(ImoNum, Length, Draft, Type) :-
     webapi_base_url(Base),
     format(atom(URL), '~w/api/vessel-records/~w', [Base, ImoNum]),
-    catch(
-        (http_get_with_auth(URL, VesselData, Code),
-         Code >= 200, Code < 300,
-         extract_vessel_characteristics(VesselData, Length, Draft, Type)),
-        _,
-        % Fallback to default values if fetch fails
-        (Length = 200, Draft = 10, Type = 'CONTAINER_SHIP')
+    (   catch(
+            ( http_get_with_auth(URL, VesselData, Code),
+              Code >= 200, Code < 300,
+              extract_vessel_characteristics(VesselData, Length, Draft, Type)
+            ),
+            Err,
+            (format(user_error, '[WARN] HTTP error fetching vessel ~w: ~w~n', [ImoNum, Err]), fail)
+        )
+    ->  true
+    ;   % Fallback: use default vessel characteristics
+        format(user_error, '[INFO] Using fallback vessel data for ~w (API failed)~n', [ImoNum]),
+        Length = 200,
+        Draft = 10,
+        Type = 'CONTAINER_SHIP'
     ).
 
 % extract_vessel_characteristics(+VesselData, -Length, -Draft, -Type)
@@ -1421,17 +1777,13 @@ extract_vessel_characteristics(VesselData, Length, Draft, Type) :-
 % get_vessel_measurements(+VesselData, -Length, -Draft)
 get_vessel_measurements(VesselData, Length, Draft) :-
     (get_dict(measurements, VesselData, Measurements) ; get_dict('Measurements', VesselData, Measurements)),
-    !,
-    (get_dict(length, Measurements, Length) ; get_dict('Length', Measurements, Length) ; Length = 200),
-    (get_dict(draft, Measurements, Draft) ; get_dict('Draft', Measurements, Draft) ; Draft = 10).
-get_vessel_measurements(_, 200, 10).
+    (get_dict(length, Measurements, Length) ; get_dict('Length', Measurements, Length)),
+    (get_dict(draft, Measurements, Draft) ; get_dict('Draft', Measurements, Draft)).
 
 % get_vessel_type(+VesselData, -Type)
 get_vessel_type(VesselData, TypeName) :-
     (get_dict(vesselType, VesselData, TypeData) ; get_dict('VesselType', VesselData, TypeData)),
-    !,
-    (get_dict(name, TypeData, TypeName) ; get_dict('Name', TypeData, TypeName) ; TypeName = 'CONTAINER_SHIP').
-get_vessel_type(_, 'CONTAINER_SHIP').
+    (get_dict(name, TypeData, TypeName) ; get_dict('Name', TypeData, TypeName)).
 
 % fetch_dock_constraints(+DockId, -MaxLength, -MaxDraft, -AllowedTypes)
 % Fetch dock constraints from backend API
@@ -1442,19 +1794,26 @@ fetch_dock_constraints(DockId, MaxLength, MaxDraft, AllowedTypes) :-
     atom_number(DockNumStr, DockNum),
     webapi_base_url(Base),
     format(atom(URL), '~w/api/dock/~w', [Base, DockNum]),
-    catch(
-        (http_get_with_auth(URL, DockData, Code),
-         Code >= 200, Code < 300,
-         extract_dock_constraints(DockData, MaxLength, MaxDraft, AllowedTypes)),
-        _,
-        % Fallback to permissive defaults
-        (MaxLength = 400, MaxDraft = 20, AllowedTypes = [])
+    (   catch(
+            ( http_get_with_auth(URL, DockData, Code),
+              Code >= 200, Code < 300,
+              extract_dock_constraints(DockData, MaxLength, MaxDraft, AllowedTypes)
+            ),
+            Err,
+            (format(user_error, '[WARN] HTTP error fetching dock ~w constraints: ~w~n', [DockId, Err]), fail)
+        )
+    ->  true
+    ;   % Fallback: use default dock constraints (permissive)
+        format(user_error, '[INFO] Using fallback dock constraints for ~w (API failed)~n', [DockId]),
+        MaxLength = 400,
+        MaxDraft = 20,
+        AllowedTypes = []  % Empty list means all types allowed
     ).
 
 % extract_dock_constraints(+DockData, -MaxLength, -MaxDraft, -AllowedTypes)
 extract_dock_constraints(DockData, MaxLength, MaxDraft, AllowedTypes) :-
-    (get_dict(length, DockData, MaxLength) ; get_dict('Length', DockData, MaxLength) ; MaxLength = 400),
-    (get_dict(maxDraft, DockData, MaxDraft) ; get_dict('MaxDraft', DockData, MaxDraft) ; MaxDraft = 20),
+    (get_dict(length, DockData, MaxLength) ; get_dict('Length', DockData, MaxLength)),
+    (get_dict(maxDraft, DockData, MaxDraft) ; get_dict('MaxDraft', DockData, MaxDraft)),
     extract_allowed_types(DockData, AllowedTypes).
 
 % extract_allowed_types(+DockData, -AllowedTypes)

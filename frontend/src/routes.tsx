@@ -16,6 +16,7 @@ import StaffMembersPage from '@/modules/staff-member';
 import ResourcesPage from '@/modules/resource';
 import StorageAreasPage from '@/modules/storage-area';
 import SchedulingPage from '@/modules/scheduling';
+import DockRebalancingPage from '@/modules/dock-rebalancing';
 import { PrivacyPolicyPage, PrivacyPolicyAdminPage } from '@/modules/privacy-policy';
 
 const AppRoutes: React.FC = () => {
@@ -134,6 +135,16 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute allowedRoles={['Administrator', 'LogisticsOperator']}>
             <SchedulingPage />
+          </ProtectedRoute>
+        }
+      />
+
+      {/* Dock Rebalancing: admin and officer (US 4.3.3) */}
+      <Route
+        path="/officer/dock-rebalancing"
+        element={
+          <ProtectedRoute allowedRoles={['Administrator', 'PortAuthorityOfficer']}>
+            <DockRebalancingPage />
           </ProtectedRoute>
         }
       />
