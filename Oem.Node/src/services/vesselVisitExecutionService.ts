@@ -3,8 +3,7 @@ import createError from 'http-errors';
 import {
     VesselVisitExecutionModel,
     getNextVveId,
-    VveStatus,
-    type VesselVisitExecutionDoc
+    VveStatus
 } from '../models/VesselVisitExecution.js';
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
@@ -19,6 +18,10 @@ export type CreateVveRequest = {
     notes?: string;
     createdByUserId: string;
     createdByName: string;
+    // Cached VVN data for metrics
+    estimatedArrival?: string;
+    estimatedDeparture?: string;
+    assignedDockId?: number;
 };
 
 /**
@@ -28,6 +31,9 @@ export type UpdateVveRequest = {
     status?: string;
     notes?: string;
     actualArrivalTime?: string;
+    berthingTime?: string;
+    unberthingTime?: string;
+    actualDepartureTime?: string;
 };
 
 /**
@@ -36,8 +42,42 @@ export type UpdateVveRequest = {
 export type VveQuery = {
     status?: string;
     vvnId?: number;
+    vesselIdentifier?: string;
     fromDate?: string;
     toDate?: string;
+};
+
+/**
+ * Execution metrics calculated in real-time
+ */
+export type VveMetrics = {
+    turnaroundTimeMinutes: number | null;
+    arrivalDelayMinutes: number | null;
+    departureDelayMinutes: number | null;
+    waitingForBerthingMinutes: number | null;
+    berthOccupancyMinutes: number | null;
+};
+
+/**
+ * VVE with calculated metrics
+ */
+export type VveWithMetrics = {
+    id: string;
+    vvnId: number;
+    vesselIdentifier: string;
+    actualArrivalTime: string;
+    berthingTime: string | null;
+    unberthingTime: string | null;
+    actualDepartureTime: string | null;
+    estimatedArrival: string | null;
+    estimatedDeparture: string | null;
+    assignedDockId: number | null;
+    status: string;
+    createdByUserId: string;
+    createdByName: string;
+    createdAt: string;
+    notes: string;
+    metrics: VveMetrics;
 };
 
 /**
@@ -70,6 +110,11 @@ export async function createVesselVisitExecution(payload: CreateVveRequest): Pro
         vvnId: payload.vvnId,
         vesselIdentifier: payload.vesselIdentifier,
         actualArrivalTime: new Date(payload.actualArrivalTime),
+        actualDepartureTime: null,
+        // Cache VVN data for metrics
+        estimatedArrival: payload.estimatedArrival ? new Date(payload.estimatedArrival) : null,
+        estimatedDeparture: payload.estimatedDeparture ? new Date(payload.estimatedDeparture) : null,
+        assignedDockId: payload.assignedDockId ?? null,
         status: VveStatus.InProgress,
         createdByUserId: payload.createdByUserId,
         createdByName: payload.createdByName,
@@ -88,9 +133,66 @@ export async function getVesselVisitExecution(id: string): Promise<any | null> {
 }
 
 /**
+ * Calculate metrics for a VVE
+ */
+function calculateMetrics(vve: any): VveMetrics {
+    const metrics: VveMetrics = {
+        turnaroundTimeMinutes: null,
+        arrivalDelayMinutes: null,
+        departureDelayMinutes: null,
+        waitingForBerthingMinutes: null,
+        berthOccupancyMinutes: null
+    };
+
+    const actualArrival = vve.actualArrivalTime ? new Date(vve.actualArrivalTime).getTime() : null;
+    const berthingTime = vve.berthingTime ? new Date(vve.berthingTime).getTime() : null;
+    const unberthingTime = vve.unberthingTime ? new Date(vve.unberthingTime).getTime() : null;
+    const actualDeparture = vve.actualDepartureTime ? new Date(vve.actualDepartureTime).getTime() : null;
+    const estimatedArrival = vve.estimatedArrival ? new Date(vve.estimatedArrival).getTime() : null;
+    const estimatedDeparture = vve.estimatedDeparture ? new Date(vve.estimatedDeparture).getTime() : null;
+
+    // Total turnaround time (arrival to departure)
+    if (actualArrival && actualDeparture) {
+        metrics.turnaroundTimeMinutes = Math.round((actualDeparture - actualArrival) / 60000);
+    }
+
+    // Arrival delay (positive = late, negative = early)
+    if (actualArrival && estimatedArrival) {
+        metrics.arrivalDelayMinutes = Math.round((actualArrival - estimatedArrival) / 60000);
+    }
+
+    // Departure delay (positive = late, negative = early)
+    if (actualDeparture && estimatedDeparture) {
+        metrics.departureDelayMinutes = Math.round((actualDeparture - estimatedDeparture) / 60000);
+    }
+
+    // Waiting time for berthing (arrival to berthing)
+    if (actualArrival && berthingTime) {
+        metrics.waitingForBerthingMinutes = Math.round((berthingTime - actualArrival) / 60000);
+    }
+
+    // Berth occupancy time (berthing to unberthing)
+    if (berthingTime && unberthingTime) {
+        metrics.berthOccupancyMinutes = Math.round((unberthingTime - berthingTime) / 60000);
+    }
+
+    return metrics;
+}
+
+/**
+ * Enrich VVE with calculated metrics
+ */
+function enrichWithMetrics(vve: any): VveWithMetrics {
+    return {
+        ...vve,
+        metrics: calculateMetrics(vve)
+    };
+}
+
+/**
  * Query VVEs with optional filters
  */
-export async function queryVesselVisitExecutions(query: VveQuery): Promise<any[]> {
+export async function queryVesselVisitExecutions(query: VveQuery): Promise<VveWithMetrics[]> {
     const filter: Record<string, unknown> = {};
 
     if (query.status) {
@@ -99,6 +201,11 @@ export async function queryVesselVisitExecutions(query: VveQuery): Promise<any[]
 
     if (query.vvnId) {
         filter.vvnId = query.vvnId;
+    }
+
+    if (query.vesselIdentifier) {
+        // Case-insensitive partial match on vessel identifier (IMO)
+        filter.vesselIdentifier = { $regex: query.vesselIdentifier, $options: 'i' };
     }
 
     if (query.fromDate || query.toDate) {
@@ -111,7 +218,8 @@ export async function queryVesselVisitExecutions(query: VveQuery): Promise<any[]
         }
     }
 
-    return VesselVisitExecutionModel.find(filter).sort({ createdAt: -1 }).lean();
+    const results = await VesselVisitExecutionModel.find(filter).sort({ actualArrivalTime: -1 }).lean();
+    return results.map(enrichWithMetrics);
 }
 
 /**
@@ -120,7 +228,7 @@ export async function queryVesselVisitExecutions(query: VveQuery): Promise<any[]
 export async function updateVesselVisitExecution(
     id: string,
     payload: UpdateVveRequest
-): Promise<any | null> {
+): Promise<VveWithMetrics | null> {
     const vve = await VesselVisitExecutionModel.findOne({ id });
     if (!vve) return null;
 
@@ -133,10 +241,29 @@ export async function updateVesselVisitExecution(
     if (payload.actualArrivalTime !== undefined) {
         vve.actualArrivalTime = new Date(payload.actualArrivalTime);
     }
+    if (payload.berthingTime !== undefined) {
+        (vve as any).berthingTime = new Date(payload.berthingTime);
+    }
+    if (payload.unberthingTime !== undefined) {
+        (vve as any).unberthingTime = new Date(payload.unberthingTime);
+    }
+    if (payload.actualDepartureTime !== undefined) {
+        (vve as any).actualDepartureTime = new Date(payload.actualDepartureTime);
+    }
 
     await vve.save();
     logger.info({ vveId: id }, 'Updated VVE');
-    return vve.toObject();
+    return enrichWithMetrics(vve.toObject());
+}
+
+
+/**
+ * Get a VVE by ID with metrics
+ */
+export async function getVesselVisitExecutionWithMetrics(id: string): Promise<VveWithMetrics | null> {
+    const vve = await VesselVisitExecutionModel.findOne({ id }).lean();
+    if (!vve) return null;
+    return enrichWithMetrics(vve);
 }
 
 

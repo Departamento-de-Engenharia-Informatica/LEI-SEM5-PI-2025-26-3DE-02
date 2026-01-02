@@ -569,7 +569,8 @@
     "edit": "Editar",
     "back": "Voltar",
     "save": "Guardar",
-    "error": "Ocorreu um erro"
+    "error": "Ocorreu um erro",
+    "clearFilters": "Limpar Filtros"
   },
   "dock": {
     "title": "Gestão de Docas",
@@ -659,11 +660,26 @@
     "selectVvn": "Selecionar Notificação de Visita",
     "noApprovedVvns": "Nenhuma visita de embarcação aprovada disponível para execução.",
     "noRecords": "Nenhuma execução de visita encontrada.",
+    "resultsCount": "{{count}} resultado(s) encontrado(s)",
+    "filtering": "A aplicar filtros...",
+    "filterByVessel": "Filtrar por embarcação (IMO)",
+    "fromDate": "Data início",
+    "toDate": "Data fim",
+    "tableView": "Tabela",
+    "timelineView": "Cronologia",
+    "timeTracking": "Registo de Tempos",
+    "timeTrackingHelp": "Registe os tempos à medida que os eventos ocorrem: chegada → atracação → desatracação → partida",
     "fields": {
       "id": "ID VVE",
       "vvnId": "Referência VVN",
       "vesselIdentifier": "Embarcação (IMO)",
-      "actualArrivalTime": "Hora Real de Chegada",
+      "actualArrivalTime": "Chegada Real",
+      "berthingTime": "Hora de Atracação",
+      "unberthingTime": "Hora de Desatracação",
+      "actualDepartureTime": "Partida Real",
+      "estimatedArrival": "Chegada Estimada",
+      "estimatedDeparture": "Partida Estimada",
+      "dock": "Doca",
       "status": "Estado",
       "createdBy": "Criado Por",
       "createdAt": "Criado Em",
@@ -673,6 +689,27 @@
       "InProgress": "Em Progresso",
       "Completed": "Concluído",
       "Cancelled": "Cancelado"
+    },
+    "metrics": {
+      "turnaround": "Rotação",
+      "turnaroundTooltip": "Tempo total da chegada à partida",
+      "waitingForBerthing": "Espera",
+      "waitingForBerthingTooltip": "Tempo de espera para atracação (chegada até atracação)",
+      "berthOccupancy": "Tempo Cais",
+      "berthOccupancyTooltip": "Tempo de ocupação do cais (atracação até desatracação)",
+      "arrivalDelay": "Δ Chegada",
+      "departureDelay": "Δ Partida",
+      "arrival": "Chegada",
+      "departure": "Partida",
+      "onTime": "No horário",
+      "arrivedLate": "Chegou atrasado",
+      "arrivedEarly": "Chegou adiantado",
+      "departedLate": "Partiu atrasado",
+      "departedEarly": "Partiu adiantado",
+      "arrivedLateBy": "Chegou atrasado {{time}}",
+      "arrivedEarlyBy": "Chegou adiantado {{time}}",
+      "departedLateBy": "Partiu atrasado {{time}}",
+      "departedEarlyBy": "Partiu adiantado {{time}}"
     }
   }
 }

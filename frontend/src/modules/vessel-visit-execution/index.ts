@@ -5,6 +5,7 @@ export type {
     CreateVveData,
     UpdateVveData,
     AvailableVvn,
+    VveMetrics,
 } from '@/domain/vessel-visit-execution/entities/VesselVisitExecution';
 
 
@@ -27,6 +28,7 @@ export {
 
 // Components
 export { VesselVisitExecutionTable } from '@/presentation/components/vessel-visit-execution/VesselVisitExecutionTable';
+export { VveTimelineView } from '@/presentation/components/vessel-visit-execution/VveTimelineView';
 export { CreateVveFromVvnDialog } from '@/presentation/components/vessel-visit-execution/CreateVveFromVvnDialog';
 export { EditVveDialog } from '@/presentation/components/vessel-visit-execution/EditVveDialog';
 
