@@ -15,8 +15,10 @@ import {
   Calendar,
   CalendarClock,
   FileText,
+  ClipboardCheck,
 } from 'lucide-react';
 import { Role } from '@/domain/auth/entities/User';
+
 
 export type MenuItem = {
   to: string;
@@ -105,6 +107,13 @@ const menu: MenuItem[] = [
     roles: ['Administrator', 'LogisticsOperator'],
   },
   {
+    to: '/operator/vessel-visit-executions',
+    labelKey: 'menu.vesselVisitExecutions',
+    icon: <ClipboardCheck className="w-5 h-5" />,
+    roles: ['Administrator', 'LogisticsOperator'],
+  },
+  {
+
     to: '/admin/users',
     labelKey: 'menu.userManagement',
     icon: <ShieldCheck className="w-5 h-5" />,

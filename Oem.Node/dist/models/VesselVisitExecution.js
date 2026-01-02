@@ -1,0 +1,51 @@
+import { Schema, model } from 'mongoose';
+/**
+ * Counter schema for generating sequential VVE IDs
+ */
+const CounterSchema = new Schema({
+    _id: { type: String, required: true },
+    seq: { type: Number, default: 0 }
+});
+export const CounterModel = model('Counter', CounterSchema);
+/**
+ * VVE Status enum
+ */
+export const VveStatus = {
+    InProgress: 'InProgress',
+    Completed: 'Completed',
+    Cancelled: 'Cancelled'
+};
+/**
+ * Vessel Visit Execution Schema
+ *
+ * Records actual vessel arrivals at the port, referencing approved VVNs.
+ */
+const VesselVisitExecutionSchema = new Schema({
+    id: { type: String, required: true, unique: true, index: true },
+    vvnId: { type: Number, required: true, index: true },
+    vesselIdentifier: { type: String, required: true },
+    actualArrivalTime: { type: Date, required: true },
+    status: {
+        type: String,
+        required: true,
+        enum: Object.values(VveStatus),
+        default: VveStatus.InProgress
+    },
+    createdByUserId: { type: String, required: true },
+    createdByName: { type: String, required: true },
+    createdAt: { type: Date, default: () => new Date() },
+    notes: { type: String, default: '' }
+}, { timestamps: false });
+// Indexes for common queries
+VesselVisitExecutionSchema.index({ status: 1 });
+VesselVisitExecutionSchema.index({ createdAt: -1 });
+VesselVisitExecutionSchema.index({ actualArrivalTime: -1 });
+export const VesselVisitExecutionModel = model('VesselVisitExecution', VesselVisitExecutionSchema);
+/**
+ * Generate the next VVE ID in sequence (VVE-0001, VVE-0002, etc.)
+ */
+export async function getNextVveId() {
+    const counter = await CounterModel.findByIdAndUpdate('vve', { $inc: { seq: 1 } }, { new: true, upsert: true });
+    const seq = counter?.seq ?? 1;
+    return `VVE-${seq.toString().padStart(4, '0')}`;
+}

@@ -8,6 +8,7 @@ import Forbidden from '@/presentation/pages/Forbidden';
 import ProtectedRoute from '@/presentation/components/ProtectedRoute';
 import VesselTypesPage from '@/modules/vessel-type';
 import VesselVisitsPage from '@/modules/vessel-visit';
+import VesselVisitExecutionsPage from '@/modules/vessel-visit-execution';
 import DocksPage from '@/modules/dock';
 import RepresentativesPage from '@/modules/representative';
 import OrganizationsPage from '@/modules/organization';
@@ -18,6 +19,7 @@ import StorageAreasPage from '@/modules/storage-area';
 import SchedulingPage from '@/modules/scheduling';
 import DockRebalancingPage from '@/modules/dock-rebalancing';
 import { PrivacyPolicyPage, PrivacyPolicyAdminPage } from '@/modules/privacy-policy';
+
 
 const AppRoutes: React.FC = () => {
   return (
@@ -139,8 +141,19 @@ const AppRoutes: React.FC = () => {
         }
       />
 
+      {/* Vessel Visit Executions: admin and logistics operator (US 4.1.7) */}
+      <Route
+        path="/operator/vessel-visit-executions"
+        element={
+          <ProtectedRoute allowedRoles={['Administrator', 'LogisticsOperator']}>
+            <VesselVisitExecutionsPage />
+          </ProtectedRoute>
+        }
+      />
+
       {/* Dock Rebalancing: admin and officer (US 4.3.3) */}
       <Route
+
         path="/officer/dock-rebalancing"
         element={
           <ProtectedRoute allowedRoles={['Administrator', 'PortAuthorityOfficer']}>

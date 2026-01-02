@@ -13,6 +13,7 @@
     "port3d": "3D Port View",
     "vesselTypes": "Vessel Types",
     "vesselVisits": "Vessel Visits",
+    "vesselVisitExecutions": "Vessel Visit Executions",
     "docks": "Docks",
     "dockRebalancing": "Dock Rebalancing",
     "storageAreas": "Storage Areas",
@@ -391,7 +392,7 @@
     "description": "Calculate and view the daily schedule for vessel operations",
     "calculateButton": "Calculate Schedule",
     "calculating": "Calculating...",
-    "form":  {
+    "form": {
       "targetDate": "Target Date",
       "selectDate": "Select date",
       "algorithm": "Scheduling Algorithm",
@@ -472,7 +473,15 @@
     "saving": "Saving...",
     "yes": "Yes",
     "no": "No",
-    "note": "Note"
+    "note": "Note",
+    "actions": "Actions",
+    "search": "Search...",
+    "filter": "Filter",
+    "all": "All",
+    "edit": "Edit",
+    "back": "Back",
+    "save": "Save",
+    "error": "An error occurred"
   },
   "vesselVisit": {
     "title": "Vessel Visit Management",
@@ -898,5 +907,28 @@
     "legend.roads": "Roads (no-build zone)",
     "restart": "Restart Placement",
     "confirm": "Confirm Position"
+  },
+  "vve": {
+    "title": "Vessel Visit Executions",
+    "create": "Create VVE",
+    "edit": "Edit VVE",
+    "selectVvn": "Select Vessel Visit Notification",
+    "noApprovedVvns": "No approved vessel visits available for execution.",
+    "noRecords": "No vessel visit executions found.",
+    "fields": {
+      "id": "VVE ID",
+      "vvnId": "VVN Reference",
+      "vesselIdentifier": "Vessel (IMO)",
+      "actualArrivalTime": "Actual Arrival Time",
+      "status": "Status",
+      "createdBy": "Created By",
+      "createdAt": "Created At",
+      "notes": "Notes"
+    },
+    "status": {
+      "InProgress": "In Progress",
+      "Completed": "Completed",
+      "Cancelled": "Cancelled"
+    }
   }
 }
