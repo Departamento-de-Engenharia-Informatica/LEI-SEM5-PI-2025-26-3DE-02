@@ -2,8 +2,6 @@ import axios from 'axios';
 import createError from 'http-errors';
 import { v4 as uuid } from 'uuid';
 import { OperationPlanModel, type OperationPlanDoc, type OperationTaskDoc, type AssignedResourceDoc } from '../models/OperationPlan.js';
-import { VvnMappingModel } from '../models/VvnMapping.js';
-import { ResourceModel } from '../models/Resource.js';
 import { parseDateOnly } from '../utils/date.js';
 import { env } from '../config/env.js';
 
@@ -275,17 +273,4 @@ export async function generateOperationPlans(payload: GenerateOperationPlansRequ
   return plans;
 }
 
-export async function resolveVvn(externalVesselId: string): Promise<string> {
-  const existing = await VvnMappingModel.findOne({ externalVesselId }).lean();
-  if (existing) return String(existing.vvnId);
-  const vvnId = uuid();
-  await VvnMappingModel.create({ externalVesselId, vvnId });
-  return vvnId;
-}
-
-export async function resolveResource(externalId: string, resourceType: string, metadata?: string): Promise<string> {
-  const existing = await ResourceModel.findOne({ externalId, resourceType }).lean();
-  if (existing) return String(existing.id);
-  const created = await ResourceModel.create({ externalId, resourceType, metadata: metadata ?? '' });
-  return String(created.id);
-}
+// VVN/resource lookup collections removed; resources and vessel IDs remain inline in OperationPlan tasks.
