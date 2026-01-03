@@ -826,7 +826,9 @@
     "noTasks": "Nenhuma tarefa neste plano",
     "tabs": {
       "tasks": "Tarefas",
-      "history": "Histórico de Alterações"
+      "history": "Histórico de Alterações",
+      "existing": "Planos Existentes",
+      "missing": "Planos em Falta"
     },
     "edit": {
       "taskTitle": "Editar Tarefa",
@@ -880,6 +882,54 @@
       "arrivedEarlyBy": "Chegou adiantado {{time}}",
       "departedLateBy": "Partiu atrasado {{time}}",
       "departedEarlyBy": "Partiu adiantado {{time}}"
+    },
+    "missingPlans": {
+      "title": "Planos em Falta",
+      "description": "VVNs sem Plano de Operação associado",
+      "selectDate": "Selecionar Data",
+      "selectAlgorithm": "Selecionar Algoritmo",
+      "regenerate": "Regenerar Planos",
+      "noMissing": "Todos os VVNs têm Planos de Operação",
+      "allCovered": "Todos os {{count}} VVN(s) aprovados para esta data têm planos de operação associados.",
+      "found": "Encontrados {{count}} VVN(s) sem Plano de Operação",
+      "algorithms": {
+        "auto": "Auto (Melhor)",
+        "heuristic": "Heurístico (Rápido)",
+        "genetic": "Genético (Otimizado)",
+        "optimal": "Ótimo (Exaustivo)"
+      },
+      "stats": {
+        "totalVvns": "Total de VVNs",
+        "withPlan": "Com Plano",
+        "withoutPlan": "Sem Plano"
+      },
+      "table": {
+        "vvnId": "ID VVN",
+        "vessel": "Embarcação (IMO)",
+        "arrival": "Chegada Est.",
+        "departure": "Partida Est.",
+        "dock": "Doca Atribuída",
+        "status": "Estado"
+      }
+    },
+    "regeneration": {
+      "confirmTitle": "Confirmar Regeneração",
+      "confirmMessage": "Isto irá substituir {{count}} plano(s) existente(s) para {{date}}. Esta ação não pode ser desfeita.",
+      "warning": "⚠️ Todos os planos existentes para este dia serão substituídos",
+      "regenerating": "A regenerar...",
+      "confirmButton": "Sim, Regenerar",
+      "success": "Regenerados com sucesso {{count}} plano(s)",
+      "metadata": {
+        "algorithm": "Algoritmo Utilizado",
+        "regeneratedBy": "Regenerado Por",
+        "regeneratedAt": "Regenerado Em",
+        "overwrittenCount": "Planos Substituídos"
+      },
+      "details": {
+        "date": "Data",
+        "algorithm": "Algoritmo",
+        "existingPlans": "Planos Existentes"
+      }
     }
   }
 }
