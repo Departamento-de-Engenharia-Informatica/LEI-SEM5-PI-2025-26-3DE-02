@@ -24,8 +24,46 @@
     "resources": "Resources",
     "scheduling": "Scheduling",
     "operationPlans": "Operation Plans",
+    "incidents": "Incidents",
     "userManagement": "User Management",
     "privacyPolicy": "Privacy Policy"
+  },
+  "incident": {
+    "title": "Incident Management",
+    "description": "Track and manage operational incidents and disruptions.",
+    "create": "Report Incident",
+    "edit": "Edit Incident",
+    "form": {
+      "title": "Title",
+      "titlePlaceholder": "Short summary of the incident",
+      "severity": "Severity",
+      "status": "Status",
+      "description": "Description",
+      "descriptionPlaceholder": "Detailed description...",
+      "startTime": "Start Time",
+      "endTime": "End Time (Resolution)"
+    },
+    "table": {
+      "status": "Status",
+      "severity": "Severity",
+      "title": "Title",
+      "time": "Time",
+      "duration": "Duration",
+      "reportedBy": "Reported By"
+    },
+    "filter": {
+      "status": "Status: All",
+      "severity": "Severity: All"
+    },
+    "severity": {
+      "Minor": "Minor",
+      "Major": "Major",
+      "Critical": "Critical"
+    },
+    "status": {
+      "Active": "Active",
+      "Resolved": "Resolved"
+    }
   },
   "dashboard": {
     "quickAccess": "Quick Access",

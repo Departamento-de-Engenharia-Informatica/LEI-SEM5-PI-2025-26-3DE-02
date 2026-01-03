@@ -14,6 +14,8 @@ interface FormInputFieldProps<T extends FieldValues> {
   required?: boolean;
   type?: string;
   step?: string;
+  min?: string;
+  max?: string;
   rows?: number;
   className?: string;
 }
@@ -27,6 +29,8 @@ export function FormInputField<T extends FieldValues>({
   required = false,
   type = 'text',
   step,
+  min,
+  max,
   rows,
   className = '',
 }: FormInputFieldProps<T>) {
@@ -56,6 +60,8 @@ export function FormInputField<T extends FieldValues>({
                 value={field.value ?? ''}
                 type={type}
                 step={step}
+                min={min}
+                max={max}
                 placeholder={placeholder}
                 disabled={disabled}
               />

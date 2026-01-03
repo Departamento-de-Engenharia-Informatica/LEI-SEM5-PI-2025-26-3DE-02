@@ -17,6 +17,7 @@ import {
   ClipboardList,
   FileText,
   ClipboardCheck,
+  AlertOctagon,
 } from 'lucide-react';
 import { Role } from '@/domain/auth/entities/User';
 
@@ -118,6 +119,12 @@ const menu: MenuItem[] = [
     to: '/operator/vessel-visit-executions',
     labelKey: 'menu.vesselVisitExecutions',
     icon: <ClipboardCheck className="w-5 h-5" />,
+    roles: ['Administrator', 'LogisticsOperator'],
+  },
+  {
+    to: '/operator/incidents',
+    labelKey: 'menu.incidents',
+    icon: <AlertOctagon className="w-5 h-5" />,
     roles: ['Administrator', 'LogisticsOperator'],
   },
   {

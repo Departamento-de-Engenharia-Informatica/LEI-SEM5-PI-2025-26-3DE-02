@@ -55,7 +55,7 @@ const VesselVisitExecutionSchema = new Schema({
 VesselVisitExecutionSchema.index({ status: 1 });
 VesselVisitExecutionSchema.index({ createdAt: -1 });
 VesselVisitExecutionSchema.index({ actualArrivalTime: -1 });
-VesselVisitExecutionSchema.index({ vesselIdentifier: 1 });
+
 
 export type VesselVisitExecutionDoc = InferSchemaType<typeof VesselVisitExecutionSchema>;
 

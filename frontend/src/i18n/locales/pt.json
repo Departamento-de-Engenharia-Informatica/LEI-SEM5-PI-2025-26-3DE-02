@@ -25,8 +25,71 @@
     "resources": "Recursos",
     "scheduling": "Agendamento",
     "operationPlans": "Planos de Operação",
+    "incidents": "Incidentes",
     "userManagement": "Gestão de Utilizadores",
     "privacyPolicy": "Política de Privacidade"
+  },
+  "incident": {
+    "title": "Gestão de Incidentes",
+    "description": "Acompanhar e gerir incidentes operacionais e interrupções.",
+    "create": "Reportar Incidente",
+    "edit": "Editar Incidente",
+    "form": {
+      "title": "Título",
+      "titlePlaceholder": "Breve resumo do incidente",
+      "severity": "Gravidade",
+      "status": "Estado",
+      "description": "Descrição",
+      "descriptionPlaceholder": "Descrição detalhada...",
+      "startTime": "Hora de Início",
+      "endTime": "Hora de Fim (Resolução)",
+      "incidentType": "Tipo de Incidente",
+      "affectedVVEs": "VVEs Afetadas",
+      "selectVVEs": "Selecionar VVEs...",
+      "noVVEsFound": "Nenhuma VVE encontrada."
+    },
+    "table": {
+      "status": "Estado",
+      "severity": "Gravidade",
+      "title": "Título",
+      "time": "Hora",
+      "duration": "Duração",
+      "reportedBy": "Reportado Por"
+    },
+    "types": {
+      "general": "Geral",
+      "safety": "Segurança (Safety)",
+      "security": "Segurança (Security)",
+      "equipment": "Falha de Equipamento",
+      "vessel": "Problema com Embarcação",
+      "pollution": "Poluição / Ambiental"
+    },
+    "filter": {
+      "status": "Estado: Todos",
+      "severity": "Gravidade: Todas"
+    },
+    "severity": {
+      "Minor": "Menor",
+      "Major": "Major",
+      "Critical": "Crítico"
+    },
+    "status": {
+      "Active": "Ativo",
+      "Resolved": "Resolvido"
+    },
+    "actions": {
+      "resolve": "Resolver Incidente"
+    },
+    "confirmResolve": "Tem certeza que deseja resolver este incidente? Isso definirá a hora de término para agora.",
+    "resolve": {
+      "title": "Resolver Incidente",
+      "description": "Por favor, confirme a hora de resolução deste incidente."
+    },
+    "validation": {
+      "startBeforeVve": "O incidente não pode começar antes da chegada real da EVE mais antiga",
+      "endAfterVve": "O incidente não pode terminar após a partida real da EVE mais recente",
+      "endBeforeStart": "A hora de término não pode ser anterior à hora de início"
+    }
   },
   "dashboard": {
     "quickAccess": "Acesso Rápido",
