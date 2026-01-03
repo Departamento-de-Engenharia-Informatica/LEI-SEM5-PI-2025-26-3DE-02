@@ -631,12 +631,40 @@ export async function generateOperationPlans(payload: GenerateOperationPlansRequ
   const schedule = response.data;
   const selectedAlgorithm = schedule.selectedAlgorithm ?? algorithm;
 
+  // Fetch approved VVNs for this date to get real VVN IDs
+  const approvedVvns = await fetchApprovedVvnsForDate(payload.targetDate);
+
+  // Create a map of IMO -> VVN for quick lookup
+  // If multiple VVNs have same IMO on same day, we'll track which ones are already used
+  const vvnsByImo = new Map<string, VvnDto[]>();
+  for (const vvn of approvedVvns) {
+    const imoUpper = (vvn.imoNumber ?? '').toUpperCase();
+    if (!vvnsByImo.has(imoUpper)) {
+      vvnsByImo.set(imoUpper, []);
+    }
+    vvnsByImo.get(imoUpper)!.push(vvn);
+  }
+
+  // Track which VVN IDs have been assigned to plans
+  const assignedVvnIds = new Set<number>();
+
   const groups = new Map<string, OperationTaskDoc[]>();
   schedule.result.forEach((op, idx) => {
     const key = (op.vesselId ?? '').trim().toUpperCase();
     const planId = groups.get(key)?.[0]?.operationPlanId ?? uuid();
-    const vvnId = uuid();
-    const task = mapScheduledOperation(op, planId, vvnId, idx + 1);
+
+    // Try to find a real VVN ID for this vessel
+    let realVvnId: string = uuid(); // fallback to UUID if no matching VVN found
+    const matchingVvns = vvnsByImo.get(key) ?? [];
+    for (const vvn of matchingVvns) {
+      if (!assignedVvnIds.has(vvn.id)) {
+        realVvnId = String(vvn.id);
+        assignedVvnIds.add(vvn.id);
+        break;
+      }
+    }
+
+    const task = mapScheduledOperation(op, planId, realVvnId, idx + 1);
     const arr = groups.get(key) ?? [];
     arr.push(task);
     groups.set(key, arr);
@@ -668,3 +696,231 @@ export async function generateOperationPlans(payload: GenerateOperationPlansRequ
 
   return plans;
 }
+
+// =====================================================================
+// US 4.1.5 - VVNs Without Operation Plan (Missing Plans)
+// =====================================================================
+
+/**
+ * VVN DTO from Backend API
+ */
+export type VvnDto = {
+  id: number;
+  imoNumber: string;
+  estimatedArrival: string;
+  estimatedDeparture: string;
+  status: string;
+  operationalStatus?: string;
+  assignedDockId?: number;
+};
+
+/**
+ * VVN without an operation plan
+ */
+export type VvnWithoutPlan = VvnDto & {
+  hasOperationPlan: false;
+};
+
+/**
+ * Response for missing plans query
+ */
+export type MissingPlansResponse = {
+  date: string;
+  totalVvns: number;
+  vvnsWithPlan: number;
+  vvnsWithoutPlan: number;
+  missingPlans: VvnWithoutPlan[];
+};
+
+/**
+ * Request for regenerating operation plans
+ */
+export type RegenerateOperationPlansRequest = {
+  targetDate: string;
+  algorithm?: string;
+  confirmOverwrite: boolean;
+  requestedByUserId: string;
+  requestedByName: string;
+};
+
+/**
+ * Response for regeneration
+ */
+export type RegenerateOperationPlansResponse = {
+  success: boolean;
+  regeneratedAt: string;
+  regeneratedByUserId: string;
+  regeneratedByName: string;
+  algorithm: string;
+  overwrittenPlanCount: number;
+  newPlanCount: number;
+  plans: OperationPlanDoc[];
+};
+
+/**
+ * Fetch approved VVNs for a specific date from the backend API
+ */
+async function fetchApprovedVvnsForDate(targetDate: string): Promise<VvnDto[]> {
+  try {
+    const date = parseDateOnly(targetDate);
+    const nextDay = new Date(date);
+    nextDay.setUTCDate(date.getUTCDate() + 1);
+
+    const client = axios.create({ baseURL: env.backendApiUrl.replace(/\/+$/, '') });
+
+    // Fetch VVNs with Approved status that fall within the date range
+    const response = await client.get<VvnDto[]>('/vessel-visits', {
+      params: {
+        status: 'Approved',
+        from: date.toISOString(),
+        to: nextDay.toISOString()
+      }
+    });
+
+    return response.data ?? [];
+  } catch (err: any) {
+    console.warn('[OEM] Failed to fetch VVNs for date', targetDate, err?.message);
+    return [];
+  }
+}
+
+/**
+ * Get VVNs that don't have an associated Operation Plan for a given date
+ * US 4.1.5 - Acceptance Criteria: REST API endpoint returning VVNs without an associated Operation Plan
+ */
+export async function getVvnsWithoutOperationPlan(targetDate: string): Promise<MissingPlansResponse> {
+  const date = parseDateOnly(targetDate);
+  const nextDay = new Date(date);
+  nextDay.setUTCDate(date.getUTCDate() + 1);
+
+  // 1. Get all approved VVNs for the target date
+  const approvedVvns = await fetchApprovedVvnsForDate(targetDate);
+
+  // 2. Get all operation plans for the target date
+  const existingPlans = await OperationPlanModel.find({
+    targetDate: { $gte: date, $lt: nextDay }
+  }).lean();
+
+  // 3. Extract VVN IDs that have plans
+  // We also collect vvnIds from tasks for plans that might not have a top-level vvnId
+  const vvnIdsWithPlan = new Set<string>();
+
+  for (const plan of existingPlans) {
+    // Add top-level vvnId if present
+    if (plan.vvnId) vvnIdsWithPlan.add(String(plan.vvnId));
+    // Also add vvnIds from tasks (some plans might associate VVNs at task level)
+    for (const task of plan.tasks ?? []) {
+      if (task.vvnId) vvnIdsWithPlan.add(String(task.vvnId));
+    }
+  }
+
+  // 4. Filter VVNs that don't have a plan (by VVN ID only)
+  // A VVN is considered to have a plan if its ID is associated with any operation plan
+  const vvnsWithoutPlan: VvnWithoutPlan[] = approvedVvns
+    .filter(vvn => {
+      const vvnIdStr = String(vvn.id);
+      return !vvnIdsWithPlan.has(vvnIdStr);
+    })
+    .map(vvn => ({
+      ...vvn,
+      hasOperationPlan: false as const
+    }));
+
+  return {
+    date: targetDate,
+    totalVvns: approvedVvns.length,
+    vvnsWithPlan: approvedVvns.length - vvnsWithoutPlan.length,
+    vvnsWithoutPlan: vvnsWithoutPlan.length,
+    missingPlans: vvnsWithoutPlan
+  };
+}
+
+/**
+ * Get the count of existing operation plans for a date
+ * Useful for showing warning before regeneration
+ */
+export async function getOperationPlanCountForDate(targetDate: string): Promise<number> {
+  const date = parseDateOnly(targetDate);
+  const nextDay = new Date(date);
+  nextDay.setUTCDate(date.getUTCDate() + 1);
+
+  return OperationPlanModel.countDocuments({
+    targetDate: { $gte: date, $lt: nextDay }
+  });
+}
+
+/**
+ * Delete all operation plans for a specific date
+ */
+async function deleteOperationPlansForDate(targetDate: string): Promise<number> {
+  const date = parseDateOnly(targetDate);
+  const nextDay = new Date(date);
+  nextDay.setUTCDate(date.getUTCDate() + 1);
+
+  const result = await OperationPlanModel.deleteMany({
+    targetDate: { $gte: date, $lt: nextDay }
+  });
+
+  return result.deletedCount ?? 0;
+}
+
+/**
+ * Regenerate all operation plans for a specific date
+ * US 4.1.5 - Acceptance Criteria:
+ * - Operators can trigger regeneration of all Operation Plans for a day
+ * - System records metadata: creation date, author, algorithm used
+ * - Warning about overwriting existing plans
+ */
+export async function regenerateOperationPlans(
+  payload: RegenerateOperationPlansRequest
+): Promise<RegenerateOperationPlansResponse> {
+  // Check if overwrite is confirmed
+  if (!payload.confirmOverwrite) {
+    throw createError(400, 'Overwrite confirmation required. Set confirmOverwrite to true to proceed.');
+  }
+
+  const date = parseDateOnly(payload.targetDate);
+  const regeneratedAt = new Date().toISOString();
+
+  // 1. Count existing plans before deletion
+  const existingPlanCount = await getOperationPlanCountForDate(payload.targetDate);
+
+  // 2. Delete existing plans for the date
+  const deletedCount = await deleteOperationPlansForDate(payload.targetDate);
+
+  // 3. Generate new plans
+  const newPlans = await generateOperationPlans({
+    targetDate: payload.targetDate,
+    algorithm: payload.algorithm ?? 'auto',
+    previewOnly: false,
+    requestedByUserId: payload.requestedByUserId,
+    requestedByName: payload.requestedByName
+  });
+
+  // 4. Update all new plans with regeneration metadata
+  const regenerationNote = `Regenerated on ${regeneratedAt} by ${payload.requestedByName}. Previous plan count: ${existingPlanCount}. Algorithm: ${payload.algorithm ?? 'auto'}.`;
+
+  for (const plan of newPlans) {
+    await OperationPlanModel.updateOne(
+      { id: plan.id },
+      {
+        $set: {
+          notes: plan.notes ? `${plan.notes}\n\n${regenerationNote}` : regenerationNote
+        }
+      }
+    );
+  }
+
+  return {
+    success: true,
+    regeneratedAt,
+    regeneratedByUserId: payload.requestedByUserId,
+    regeneratedByName: payload.requestedByName,
+    algorithm: payload.algorithm ?? 'auto',
+    overwrittenPlanCount: deletedCount,
+    newPlanCount: newPlans.length,
+    plans: newPlans
+  };
+}
+
+
