@@ -631,12 +631,40 @@ export async function generateOperationPlans(payload: GenerateOperationPlansRequ
   const schedule = response.data;
   const selectedAlgorithm = schedule.selectedAlgorithm ?? algorithm;
 
+  // Fetch approved VVNs for this date to get real VVN IDs
+  const approvedVvns = await fetchApprovedVvnsForDate(payload.targetDate);
+
+  // Create a map of IMO -> VVN for quick lookup
+  // If multiple VVNs have same IMO on same day, we'll track which ones are already used
+  const vvnsByImo = new Map<string, VvnDto[]>();
+  for (const vvn of approvedVvns) {
+    const imoUpper = (vvn.imoNumber ?? '').toUpperCase();
+    if (!vvnsByImo.has(imoUpper)) {
+      vvnsByImo.set(imoUpper, []);
+    }
+    vvnsByImo.get(imoUpper)!.push(vvn);
+  }
+
+  // Track which VVN IDs have been assigned to plans
+  const assignedVvnIds = new Set<number>();
+
   const groups = new Map<string, OperationTaskDoc[]>();
   schedule.result.forEach((op, idx) => {
     const key = (op.vesselId ?? '').trim().toUpperCase();
     const planId = groups.get(key)?.[0]?.operationPlanId ?? uuid();
-    const vvnId = uuid();
-    const task = mapScheduledOperation(op, planId, vvnId, idx + 1);
+
+    // Try to find a real VVN ID for this vessel
+    let realVvnId: string = uuid(); // fallback to UUID if no matching VVN found
+    const matchingVvns = vvnsByImo.get(key) ?? [];
+    for (const vvn of matchingVvns) {
+      if (!assignedVvnIds.has(vvn.id)) {
+        realVvnId = String(vvn.id);
+        assignedVvnIds.add(vvn.id);
+        break;
+      }
+    }
+
+    const task = mapScheduledOperation(op, planId, realVvnId, idx + 1);
     const arr = groups.get(key) ?? [];
     arr.push(task);
     groups.set(key, arr);
@@ -773,23 +801,25 @@ export async function getVvnsWithoutOperationPlan(targetDate: string): Promise<M
     targetDate: { $gte: date, $lt: nextDay }
   }).lean();
 
-  // 3. Extract VVN IDs and vessel IDs that have plans
+  // 3. Extract VVN IDs that have plans
+  // We also collect vvnIds from tasks for plans that might not have a top-level vvnId
   const vvnIdsWithPlan = new Set<string>();
-  const vesselIdsWithPlan = new Set<string>();
 
   for (const plan of existingPlans) {
+    // Add top-level vvnId if present
     if (plan.vvnId) vvnIdsWithPlan.add(String(plan.vvnId));
+    // Also add vvnIds from tasks (some plans might associate VVNs at task level)
     for (const task of plan.tasks ?? []) {
-      if (task.vesselExternalId) vesselIdsWithPlan.add(task.vesselExternalId.toUpperCase());
+      if (task.vvnId) vvnIdsWithPlan.add(String(task.vvnId));
     }
   }
 
-  // 4. Filter VVNs that don't have a plan (by VVN ID or by vessel IMO)
+  // 4. Filter VVNs that don't have a plan (by VVN ID only)
+  // A VVN is considered to have a plan if its ID is associated with any operation plan
   const vvnsWithoutPlan: VvnWithoutPlan[] = approvedVvns
     .filter(vvn => {
       const vvnIdStr = String(vvn.id);
-      const imoUpper = vvn.imoNumber?.toUpperCase() ?? '';
-      return !vvnIdsWithPlan.has(vvnIdStr) && !vesselIdsWithPlan.has(imoUpper);
+      return !vvnIdsWithPlan.has(vvnIdStr);
     })
     .map(vvn => ({
       ...vvn,
