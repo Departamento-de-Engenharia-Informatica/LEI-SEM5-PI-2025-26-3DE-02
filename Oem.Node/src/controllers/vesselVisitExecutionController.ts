@@ -126,10 +126,19 @@ export async function getById(req: Request, res: Response, next: NextFunction) {
 /**
  * Update VVE
  * PUT /api/vessel-visit-executions/:id
+ * US 4.1.8: Extract user info from token for audit logging
  */
 export async function update(req: Request, res: Response, next: NextFunction) {
     try {
-        const vve = await updateVesselVisitExecution(req.params.id, req.body);
+        // Extract user info from decoded token (if available)
+        const tokenData = (req as any).tokenData;
+        const payload = {
+            ...req.body,
+            userId: tokenData?.email || 'anonymous',
+            userName: tokenData?.name || tokenData?.email || 'Anonymous User'
+        };
+
+        const vve = await updateVesselVisitExecution(req.params.id, payload);
         if (!vve) return next(createError(404, 'VVE not found'));
         res.json(vve);
     } catch (err) {

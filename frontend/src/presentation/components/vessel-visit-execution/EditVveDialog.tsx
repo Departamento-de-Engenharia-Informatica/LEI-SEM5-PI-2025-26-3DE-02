@@ -16,7 +16,8 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/presentation/components/ui/select';
-import { Loader2, Ship } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '@/presentation/components/ui/alert';
+import { Loader2, Ship, AlertTriangle } from 'lucide-react';
 import { format } from 'date-fns';
 import { useTranslation } from 'react-i18next';
 import {
@@ -25,6 +26,7 @@ import {
     UpdateVveData,
 } from '@/domain/vessel-visit-execution/entities/VesselVisitExecution';
 import { useUpdateVve } from '@/presentation/hooks/vessel-visit-execution/useVesselVisitExecution';
+import { useDockList } from '@/presentation/hooks/dock/useDockList';
 import { displayImo } from '@/presentation/utils/format';
 
 interface EditVveDialogProps {
@@ -36,11 +38,13 @@ interface EditVveDialogProps {
 export function EditVveDialog({ open, onOpenChange, vve }: EditVveDialogProps) {
     const { t } = useTranslation();
     const { updateVve, isLoading } = useUpdateVve();
+    const { allDocks, isLoading: isLoadingDocks } = useDockList();
     const [status, setStatus] = useState<VveStatus>(VveStatus.InProgress);
     const [notes, setNotes] = useState('');
     const [berthingTime, setBerthingTime] = useState('');
     const [unberthingTime, setUnberthingTime] = useState('');
     const [actualDepartureTime, setActualDepartureTime] = useState('');
+    const [actualUsedDockId, setActualUsedDockId] = useState<number | null>(null);
 
     // Sync state with vve prop when it changes or dialog opens
     useEffect(() => {
@@ -62,6 +66,8 @@ export function EditVveDialog({ open, onOpenChange, vve }: EditVveDialogProps) {
                     ? format(new Date(vve.actualDepartureTime), "yyyy-MM-dd'T'HH:mm")
                     : ''
             );
+            // Safely access actualUsedDockId (might not exist in old VVEs)
+            setActualUsedDockId(vve.actualUsedDockId ?? null);
         }
     }, [vve, open]);
 
@@ -105,6 +111,11 @@ export function EditVveDialog({ open, onOpenChange, vve }: EditVveDialogProps) {
             data.actualDepartureTime = actualDepartureTime
                 ? new Date(actualDepartureTime).toISOString()
                 : undefined;
+        }
+
+        // US 4.1.8: Handle actual dock used
+        if (actualUsedDockId !== vve.actualUsedDockId) {
+            data.actualUsedDockId = actualUsedDockId ?? undefined;
         }
 
         // Only update if there are changes
@@ -160,12 +171,29 @@ export function EditVveDialog({ open, onOpenChange, vve }: EditVveDialogProps) {
                                     {format(new Date(vve.estimatedDeparture), 'MMM dd, yyyy HH:mm')}
                                 </div>
                             )}
+                            {vve.assignedDockId && (
+                                <div className="col-span-2">
+                                    <span className="font-medium">{t('vve.fields.assignedDockId')}:</span>{' '}
+                                    Dock {vve.assignedDockId}
+                                </div>
+                            )}
                             <div className="col-span-2">
                                 <span className="font-medium">{t('vve.fields.createdBy')}:</span>{' '}
                                 {vve.createdByName}
                             </div>
                         </div>
                     </div>
+
+                    {/* Dock Discrepancy Warning (US 4.1.8) */}
+                    {vve.dockDiscrepancyNote && vve.dockDiscrepancyNote.trim() !== '' && (
+                        <Alert variant="destructive">
+                            <AlertTriangle className="h-4 w-4" />
+                            <AlertTitle>{t('vve.dockDiscrepancy')}</AlertTitle>
+                            <AlertDescription className="whitespace-pre-wrap">
+                                {vve.dockDiscrepancyNote}
+                            </AlertDescription>
+                        </Alert>
+                    )}
 
                     {/* Status */}
                     <div className="space-y-2">
@@ -191,9 +219,14 @@ export function EditVveDialog({ open, onOpenChange, vve }: EditVveDialogProps) {
                     <div className="space-y-3 border rounded-lg p-4">
                         <h4 className="font-medium text-sm">{t('vve.timeTracking')}</h4>
 
-                        {/* Berthing Time */}
+                        {/* Berthing Time (US 4.1.8) */}
                         <div className="space-y-1">
-                            <Label htmlFor="berthingTime">{t('vve.fields.berthingTime')}</Label>
+                            <Label htmlFor="berthingTime">
+                                {t('vve.fields.berthingTime')}
+                                <span className="text-xs text-muted-foreground ml-2">
+                                    ({t('vve.fields.berthingTimeHelp')})
+                                </span>
+                            </Label>
                             <Input
                                 id="berthingTime"
                                 type="datetime-local"
@@ -201,6 +234,46 @@ export function EditVveDialog({ open, onOpenChange, vve }: EditVveDialogProps) {
                                 onChange={(e) => setBerthingTime(e.target.value)}
                                 min={arrivalDateTime}
                             />
+                        </div>
+
+                        {/* Actual Dock Used (US 4.1.8) */}
+                        <div className="space-y-1">
+                            <Label htmlFor="actualUsedDockId">
+                                {t('vve.fields.actualUsedDockId')}
+                                <span className="text-xs text-muted-foreground ml-2">
+                                    ({t('vve.fields.actualUsedDockIdHelp')})
+                                </span>
+                            </Label>
+                            <Select
+                                value={actualUsedDockId?.toString() || 'none'}
+                                onValueChange={(value) => setActualUsedDockId(value === 'none' ? null : Number(value))}
+                                disabled={isLoadingDocks}
+                            >
+                                <SelectTrigger className="bg-background">
+                                    <SelectValue placeholder={t('vve.fields.selectDock')} />
+                                </SelectTrigger>
+                                <SelectContent className="bg-background z-[100]">
+                                    <SelectItem value="none">
+                                        {t('vve.fields.noDock')}
+                                    </SelectItem>
+                                    {allDocks && allDocks.length > 0 && (
+                                        allDocks.map((dock) => (
+                                            <SelectItem key={dock.id ?? 'unknown'} value={dock.id?.toString() ?? 'none'}>
+                                                Dock {dock.id} - {dock.name} ({dock.terminal})
+                                            </SelectItem>
+                                        ))
+                                    )}
+                                </SelectContent>
+                            </Select>
+                            {vve.assignedDockId && actualUsedDockId && vve.assignedDockId !== actualUsedDockId && (
+                                <p className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1 mt-1">
+                                    <AlertTriangle className="h-3 w-3" />
+                                    {t('vve.dockDifferentFromPlanned', {
+                                        planned: vve.assignedDockId,
+                                        actual: actualUsedDockId
+                                    })}
+                                </p>
+                            )}
                         </div>
 
                         {/* Unberthing Time */}

@@ -22,6 +22,19 @@ export const VveStatus = {
 export type VveStatusType = typeof VveStatus[keyof typeof VveStatus];
 
 /**
+ * Update Log Entry for auditability
+ */
+const UpdateLogEntrySchema = new Schema({
+    timestamp: { type: Date, required: true },
+    userId: { type: String, required: true },
+    userName: { type: String, required: true },
+    field: { type: String, required: true },
+    oldValue: { type: Schema.Types.Mixed },
+    newValue: { type: Schema.Types.Mixed },
+    note: { type: String, default: '' }
+}, { _id: false });
+
+/**
  * Vessel Visit Execution Schema
  * 
  * Records actual vessel arrivals at the port, referencing approved VVNs.
@@ -32,13 +45,18 @@ const VesselVisitExecutionSchema = new Schema({
     vesselIdentifier: { type: String, required: true, index: true },
     // Time tracking fields
     actualArrivalTime: { type: Date, required: true },
-    berthingTime: { type: Date, default: null },        // When vessel berthed
+    berthingTime: { type: Date, default: null },        // When vessel berthed (US 4.1.8)
     unberthingTime: { type: Date, default: null },      // When vessel unberthed
     actualDepartureTime: { type: Date, default: null },
     // Cached VVN data for metrics calculation
     estimatedArrival: { type: Date, default: null },
     estimatedDeparture: { type: Date, default: null },
-    assignedDockId: { type: Number, default: null },
+    assignedDockId: { type: Number, default: null },    // Planned dock from VVN
+    // US 4.1.8: Actual execution data
+    actualUsedDockId: { type: Number, default: null },  // Actual dock used during berthing
+    dockDiscrepancyNote: { type: String, default: '' }, // Auto-generated note for dock differences
+    // Audit trail
+    updateLog: { type: [UpdateLogEntrySchema], default: [] },
     status: {
         type: String,
         required: true,

@@ -26,6 +26,7 @@ export type CreateVveRequest = {
 
 /**
  * Request payload for updating a VVE
+ * US 4.1.8: Support for updating actual berth time and dock
  */
 export type UpdateVveRequest = {
     status?: string;
@@ -34,6 +35,10 @@ export type UpdateVveRequest = {
     berthingTime?: string;
     unberthingTime?: string;
     actualDepartureTime?: string;
+    actualUsedDockId?: number;  // US 4.1.8: Actual dock used
+    // For audit trail
+    userId?: string;
+    userName?: string;
 };
 
 /**
@@ -224,6 +229,7 @@ export async function queryVesselVisitExecutions(query: VveQuery): Promise<VveWi
 
 /**
  * Update a VVE
+ * US 4.1.8: Support for updating berthing time and actual dock with audit logging
  */
 export async function updateVesselVisitExecution(
     id: string,
@@ -232,27 +238,107 @@ export async function updateVesselVisitExecution(
     const vve = await VesselVisitExecutionModel.findOne({ id });
     if (!vve) return null;
 
-    if (payload.status !== undefined) {
+    const updateLog: any[] = [];
+    const timestamp = new Date();
+    const userId = payload.userId || 'system';
+    const userName = payload.userName || 'System';
+
+    // Helper to log changes
+    const logChange = (field: string, oldValue: any, newValue: any, note: string = '') => {
+        if (oldValue !== newValue) {
+            updateLog.push({
+                timestamp,
+                userId,
+                userName,
+                field,
+                oldValue,
+                newValue,
+                note
+            });
+        }
+    };
+
+    if (payload.status !== undefined && payload.status !== vve.status) {
+        logChange('status', vve.status, payload.status);
         vve.status = payload.status as any;
     }
-    if (payload.notes !== undefined) {
+
+    if (payload.notes !== undefined && payload.notes !== vve.notes) {
+        logChange('notes', vve.notes, payload.notes);
         vve.notes = payload.notes;
     }
+
     if (payload.actualArrivalTime !== undefined) {
-        vve.actualArrivalTime = new Date(payload.actualArrivalTime);
+        const newArrival = new Date(payload.actualArrivalTime);
+        if (vve.actualArrivalTime.getTime() !== newArrival.getTime()) {
+            logChange('actualArrivalTime', vve.actualArrivalTime, newArrival);
+            vve.actualArrivalTime = newArrival;
+        }
     }
+
+    // US 4.1.8: Update berthing time
     if (payload.berthingTime !== undefined) {
-        (vve as any).berthingTime = new Date(payload.berthingTime);
+        const newBerthing = new Date(payload.berthingTime);
+        const oldBerthing = (vve as any).berthingTime;
+        if (!oldBerthing || oldBerthing.getTime() !== newBerthing.getTime()) {
+            logChange('berthingTime', oldBerthing, newBerthing, 'Berthing time updated');
+            (vve as any).berthingTime = newBerthing;
+        }
     }
+
     if (payload.unberthingTime !== undefined) {
-        (vve as any).unberthingTime = new Date(payload.unberthingTime);
+        const newUnberthing = new Date(payload.unberthingTime);
+        const oldUnberthing = (vve as any).unberthingTime;
+        if (!oldUnberthing || oldUnberthing.getTime() !== newUnberthing.getTime()) {
+            logChange('unberthingTime', oldUnberthing, newUnberthing);
+            (vve as any).unberthingTime = newUnberthing;
+        }
     }
+
     if (payload.actualDepartureTime !== undefined) {
-        (vve as any).actualDepartureTime = new Date(payload.actualDepartureTime);
+        const newDeparture = new Date(payload.actualDepartureTime);
+        const oldDeparture = (vve as any).actualDepartureTime;
+        if (!oldDeparture || oldDeparture.getTime() !== newDeparture.getTime()) {
+            logChange('actualDepartureTime', oldDeparture, newDeparture);
+            (vve as any).actualDepartureTime = newDeparture;
+        }
+    }
+
+    // US 4.1.8: Update actual dock used and check for discrepancy
+    if (payload.actualUsedDockId !== undefined) {
+        const oldDock = (vve as any).actualUsedDockId;
+        if (oldDock !== payload.actualUsedDockId) {
+            logChange('actualUsedDockId', oldDock, payload.actualUsedDockId, 'Actual dock assignment updated');
+            (vve as any).actualUsedDockId = payload.actualUsedDockId;
+
+            // Check for discrepancy with planned dock
+            const plannedDock = (vve as any).assignedDockId;
+            if (plannedDock && plannedDock !== payload.actualUsedDockId) {
+                const discrepancyNote = `⚠️ DOCK DISCREPANCY: Vessel was assigned to Dock ${plannedDock} but actually used Dock ${payload.actualUsedDockId}. Logged at ${timestamp.toISOString()} by ${userName}.`;
+                (vve as any).dockDiscrepancyNote = discrepancyNote;
+                logChange('dockDiscrepancyNote', '', discrepancyNote, 'Automatic warning for dock discrepancy');
+                logger.warn({
+                    vveId: id,
+                    plannedDock,
+                    actualDock: payload.actualUsedDockId
+                }, 'Dock discrepancy detected');
+            } else if (plannedDock === payload.actualUsedDockId && (vve as any).dockDiscrepancyNote) {
+                // Clear discrepancy note if docks now match
+                (vve as any).dockDiscrepancyNote = '';
+            }
+        }
+    }
+
+    // Append update log entries
+    if (updateLog.length > 0) {
+        if (!(vve as any).updateLog) {
+            (vve as any).updateLog = [];
+        }
+        (vve as any).updateLog.push(...updateLog);
     }
 
     await vve.save();
-    logger.info({ vveId: id }, 'Updated VVE');
+    logger.info({ vveId: id, updatesCount: updateLog.length }, 'Updated VVE');
     return enrichWithMetrics(vve.toObject());
 }
 

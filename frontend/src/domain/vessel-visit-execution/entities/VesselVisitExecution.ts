@@ -19,6 +19,19 @@ export interface VveMetrics {
 }
 
 /**
+ * Update Log Entry for auditability (US 4.1.8)
+ */
+export interface UpdateLogEntry {
+    timestamp: string;
+    userId: string;
+    userName: string;
+    field: string;
+    oldValue: any;
+    newValue: any;
+    note?: string;
+}
+
+/**
  * Vessel Visit Execution entity
  * Records actual vessel arrivals at the port
  */
@@ -35,6 +48,10 @@ export interface VesselVisitExecution {
     estimatedArrival: string | null;
     estimatedDeparture: string | null;
     assignedDockId: number | null;
+    // US 4.1.8: Actual execution data (optional for backward compatibility)
+    actualUsedDockId?: number | null;
+    dockDiscrepancyNote?: string;
+    updateLog?: UpdateLogEntry[];
     status: VveStatus;
     createdByUserId: string;
     createdByName: string;
@@ -56,6 +73,7 @@ export interface CreateVveData {
 
 /**
  * Data for updating a VVE
+ * US 4.1.8: Support for updating actual dock used
  */
 export interface UpdateVveData {
     status?: VveStatus;
@@ -64,6 +82,7 @@ export interface UpdateVveData {
     berthingTime?: string;
     unberthingTime?: string;
     actualDepartureTime?: string;
+    actualUsedDockId?: number;
 }
 
 /**
