@@ -3,6 +3,7 @@ import createError from 'http-errors';
 import {
     createVesselVisitExecution,
     getVesselVisitExecution,
+    getVesselVisitExecutionWithMetrics,
     queryVesselVisitExecutions,
     updateVesselVisitExecution,
     deleteVesselVisitExecution,
@@ -76,7 +77,11 @@ export async function create(req: Request, res: Response, next: NextFunction) {
             actualArrivalTime: req.body.actualArrivalTime || new Date().toISOString(),
             notes: req.body.notes,
             createdByUserId: String(userId),
-            createdByName: String(userName)
+            createdByName: String(userName),
+            // Cache VVN data for metrics calculation
+            estimatedArrival: vvn.estimatedArrival,
+            estimatedDeparture: vvn.estimatedDeparture,
+            assignedDockId: vvn.assignedDockId
         });
 
         res.status(201).json(vve);
@@ -94,6 +99,7 @@ export async function query(req: Request, res: Response, next: NextFunction) {
         const vves = await queryVesselVisitExecutions({
             status: req.query.status as string | undefined,
             vvnId: req.query.vvnId ? Number(req.query.vvnId) : undefined,
+            vesselIdentifier: req.query.vesselIdentifier as string | undefined,
             fromDate: req.query.fromDate as string | undefined,
             toDate: req.query.toDate as string | undefined
         });
@@ -109,7 +115,7 @@ export async function query(req: Request, res: Response, next: NextFunction) {
  */
 export async function getById(req: Request, res: Response, next: NextFunction) {
     try {
-        const vve = await getVesselVisitExecution(req.params.id);
+        const vve = await getVesselVisitExecutionWithMetrics(req.params.id);
         if (!vve) return next(createError(404, 'VVE not found'));
         res.json(vve);
     } catch (err) {

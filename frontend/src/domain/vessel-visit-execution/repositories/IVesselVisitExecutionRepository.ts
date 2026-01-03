@@ -12,6 +12,7 @@ import {
 export interface VveQueryParams {
     status?: VveStatus;
     vvnId?: number;
+    vesselIdentifier?: string;
     fromDate?: string;
     toDate?: string;
 }

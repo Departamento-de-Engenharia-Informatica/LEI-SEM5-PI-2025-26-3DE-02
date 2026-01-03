@@ -7,6 +7,7 @@ import {
 } from '@/presentation/components/ui/dialog';
 import { Button } from '@/presentation/components/ui/button';
 import { Label } from '@/presentation/components/ui/label';
+import { Input } from '@/presentation/components/ui/input';
 import { Textarea } from '@/presentation/components/ui/textarea';
 import {
     Select,
@@ -37,12 +38,30 @@ export function EditVveDialog({ open, onOpenChange, vve }: EditVveDialogProps) {
     const { updateVve, isLoading } = useUpdateVve();
     const [status, setStatus] = useState<VveStatus>(VveStatus.InProgress);
     const [notes, setNotes] = useState('');
+    const [berthingTime, setBerthingTime] = useState('');
+    const [unberthingTime, setUnberthingTime] = useState('');
+    const [actualDepartureTime, setActualDepartureTime] = useState('');
 
     // Sync state with vve prop when it changes or dialog opens
     useEffect(() => {
         if (vve && open) {
             setStatus(vve.status);
             setNotes(vve.notes || '');
+            setBerthingTime(
+                vve.berthingTime
+                    ? format(new Date(vve.berthingTime), "yyyy-MM-dd'T'HH:mm")
+                    : ''
+            );
+            setUnberthingTime(
+                vve.unberthingTime
+                    ? format(new Date(vve.unberthingTime), "yyyy-MM-dd'T'HH:mm")
+                    : ''
+            );
+            setActualDepartureTime(
+                vve.actualDepartureTime
+                    ? format(new Date(vve.actualDepartureTime), "yyyy-MM-dd'T'HH:mm")
+                    : ''
+            );
         }
     }, [vve, open]);
 
@@ -56,6 +75,36 @@ export function EditVveDialog({ open, onOpenChange, vve }: EditVveDialogProps) {
         }
         if (notes !== (vve.notes || '')) {
             data.notes = notes;
+        }
+
+        // Handle berthing time
+        const currentBerthing = vve.berthingTime
+            ? format(new Date(vve.berthingTime), "yyyy-MM-dd'T'HH:mm")
+            : '';
+        if (berthingTime !== currentBerthing) {
+            data.berthingTime = berthingTime
+                ? new Date(berthingTime).toISOString()
+                : undefined;
+        }
+
+        // Handle unberthing time
+        const currentUnberthing = vve.unberthingTime
+            ? format(new Date(vve.unberthingTime), "yyyy-MM-dd'T'HH:mm")
+            : '';
+        if (unberthingTime !== currentUnberthing) {
+            data.unberthingTime = unberthingTime
+                ? new Date(unberthingTime).toISOString()
+                : undefined;
+        }
+
+        // Handle departure time
+        const currentDeparture = vve.actualDepartureTime
+            ? format(new Date(vve.actualDepartureTime), "yyyy-MM-dd'T'HH:mm")
+            : '';
+        if (actualDepartureTime !== currentDeparture) {
+            data.actualDepartureTime = actualDepartureTime
+                ? new Date(actualDepartureTime).toISOString()
+                : undefined;
         }
 
         // Only update if there are changes
@@ -72,9 +121,11 @@ export function EditVveDialog({ open, onOpenChange, vve }: EditVveDialogProps) {
 
     if (!vve) return null;
 
+    const arrivalDateTime = format(new Date(vve.actualArrivalTime), "yyyy-MM-dd'T'HH:mm");
+
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-w-md">
+            <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2">
                         <Ship className="h-5 w-5" />
@@ -97,6 +148,18 @@ export function EditVveDialog({ open, onOpenChange, vve }: EditVveDialogProps) {
                                 <span className="font-medium">{t('vve.fields.actualArrivalTime')}:</span>{' '}
                                 {format(new Date(vve.actualArrivalTime), 'MMM dd, yyyy HH:mm')}
                             </div>
+                            {vve.estimatedArrival && (
+                                <div className="col-span-2 text-muted-foreground">
+                                    <span className="font-medium">{t('vve.fields.estimatedArrival')}:</span>{' '}
+                                    {format(new Date(vve.estimatedArrival), 'MMM dd, yyyy HH:mm')}
+                                </div>
+                            )}
+                            {vve.estimatedDeparture && (
+                                <div className="col-span-2 text-muted-foreground">
+                                    <span className="font-medium">{t('vve.fields.estimatedDeparture')}:</span>{' '}
+                                    {format(new Date(vve.estimatedDeparture), 'MMM dd, yyyy HH:mm')}
+                                </div>
+                            )}
                             <div className="col-span-2">
                                 <span className="font-medium">{t('vve.fields.createdBy')}:</span>{' '}
                                 {vve.createdByName}
@@ -124,6 +187,50 @@ export function EditVveDialog({ open, onOpenChange, vve }: EditVveDialogProps) {
                         </Select>
                     </div>
 
+                    {/* Time Tracking Section */}
+                    <div className="space-y-3 border rounded-lg p-4">
+                        <h4 className="font-medium text-sm">{t('vve.timeTracking')}</h4>
+
+                        {/* Berthing Time */}
+                        <div className="space-y-1">
+                            <Label htmlFor="berthingTime">{t('vve.fields.berthingTime')}</Label>
+                            <Input
+                                id="berthingTime"
+                                type="datetime-local"
+                                value={berthingTime}
+                                onChange={(e) => setBerthingTime(e.target.value)}
+                                min={arrivalDateTime}
+                            />
+                        </div>
+
+                        {/* Unberthing Time */}
+                        <div className="space-y-1">
+                            <Label htmlFor="unberthingTime">{t('vve.fields.unberthingTime')}</Label>
+                            <Input
+                                id="unberthingTime"
+                                type="datetime-local"
+                                value={unberthingTime}
+                                onChange={(e) => setUnberthingTime(e.target.value)}
+                                min={berthingTime || arrivalDateTime}
+                            />
+                        </div>
+
+                        {/* Actual Departure Time */}
+                        <div className="space-y-1">
+                            <Label htmlFor="actualDepartureTime">{t('vve.fields.actualDepartureTime')}</Label>
+                            <Input
+                                id="actualDepartureTime"
+                                type="datetime-local"
+                                value={actualDepartureTime}
+                                onChange={(e) => setActualDepartureTime(e.target.value)}
+                                min={unberthingTime || berthingTime || arrivalDateTime}
+                            />
+                        </div>
+
+                        <p className="text-xs text-muted-foreground">
+                            {t('vve.timeTrackingHelp')}
+                        </p>
+                    </div>
 
                     {/* Notes */}
                     <div className="space-y-2">

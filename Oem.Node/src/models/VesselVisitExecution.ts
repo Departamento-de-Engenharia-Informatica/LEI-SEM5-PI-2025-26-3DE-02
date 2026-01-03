@@ -29,8 +29,16 @@ export type VveStatusType = typeof VveStatus[keyof typeof VveStatus];
 const VesselVisitExecutionSchema = new Schema({
     id: { type: String, required: true, unique: true, index: true },
     vvnId: { type: Number, required: true, index: true },
-    vesselIdentifier: { type: String, required: true },
+    vesselIdentifier: { type: String, required: true, index: true },
+    // Time tracking fields
     actualArrivalTime: { type: Date, required: true },
+    berthingTime: { type: Date, default: null },        // When vessel berthed
+    unberthingTime: { type: Date, default: null },      // When vessel unberthed
+    actualDepartureTime: { type: Date, default: null },
+    // Cached VVN data for metrics calculation
+    estimatedArrival: { type: Date, default: null },
+    estimatedDeparture: { type: Date, default: null },
+    assignedDockId: { type: Number, default: null },
     status: {
         type: String,
         required: true,
@@ -47,6 +55,7 @@ const VesselVisitExecutionSchema = new Schema({
 VesselVisitExecutionSchema.index({ status: 1 });
 VesselVisitExecutionSchema.index({ createdAt: -1 });
 VesselVisitExecutionSchema.index({ actualArrivalTime: -1 });
+VesselVisitExecutionSchema.index({ vesselIdentifier: 1 });
 
 export type VesselVisitExecutionDoc = InferSchemaType<typeof VesselVisitExecutionSchema>;
 
