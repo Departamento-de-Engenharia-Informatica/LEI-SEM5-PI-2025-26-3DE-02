@@ -754,6 +754,27 @@
       "InProgress": "Em Progresso",
       "Completed": "Concluído",
       "Cancelled": "Cancelado"
+    },
+    "metrics": {
+      "turnaround": "Rotação",
+      "turnaroundTooltip": "Tempo total da chegada à partida",
+      "waitingForBerthing": "Espera",
+      "waitingForBerthingTooltip": "Tempo de espera para atracação (chegada até atracação)",
+      "berthOccupancy": "Tempo Cais",
+      "berthOccupancyTooltip": "Tempo de ocupação do cais (atracação até desatracação)",
+      "arrivalDelay": "Δ Chegada",
+      "departureDelay": "Δ Partida",
+      "arrival": "Chegada",
+      "departure": "Partida",
+      "onTime": "No horário",
+      "arrivedLate": "Chegou atrasado",
+      "arrivedEarly": "Chegou adiantado",
+      "departedLate": "Partiu atrasado",
+      "departedEarly": "Partiu adiantado",
+      "arrivedLateBy": "Chegou atrasado {{time}}",
+      "arrivedEarlyBy": "Chegou adiantado {{time}}",
+      "departedLateBy": "Partiu atrasado {{time}}",
+      "departedEarlyBy": "Partiu adiantado {{time}}"
     }
   },
   "operationPlan": {
