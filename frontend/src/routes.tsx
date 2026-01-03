@@ -22,6 +22,7 @@ import DockRebalancingPage from '@/modules/dock-rebalancing';
 import { PrivacyPolicyPage, PrivacyPolicyAdminPage } from '@/modules/privacy-policy';
 import { IncidentsPage } from '@/presentation/pages/IncidentsPage';
 import ComplementaryTaskCategoriesPage from '@/modules/complementary-task-category';
+import { ComplementaryTasksPage } from '@/presentation/pages/complementary-task/ComplementaryTasksPage';
 import { IncidentTypesPage } from '@/presentation/pages/incident-type/IncidentTypesPage';
 
 
@@ -181,6 +182,16 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute allowedRoles={['Administrator', 'PortAuthorityOfficer']}>
             <ComplementaryTaskCategoriesPage />
+          </ProtectedRoute>
+        }
+      />
+
+      {/* Complementary Tasks: admin and logistics operator (US 4.1.15) */}
+      <Route
+        path="/operator/complementary-tasks"
+        element={
+          <ProtectedRoute allowedRoles={['Administrator', 'LogisticsOperator']}>
+            <ComplementaryTasksPage />
           </ProtectedRoute>
         }
       />
