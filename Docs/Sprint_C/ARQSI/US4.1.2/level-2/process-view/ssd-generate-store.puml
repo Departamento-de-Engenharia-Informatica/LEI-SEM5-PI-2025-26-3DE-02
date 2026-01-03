@@ -1,0 +1,62 @@
+@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 2 - Process View: Generate & Store Operation Plans (Containers)
+
+actor "Logistics Operator" as User #7ACFF5
+participant "Frontend\n(React SPA)" as SPA #7ACFF5
+participant "Planning & Scheduling\nService (Prolog)" as Prolog #7ACFF5
+participant "Backend\n(API - C#)" as Api #7ACFF5
+participant "OEM\n(API - Node.js)" as OEM #7ACFF5
+participant "SQL Server" as SQL #7ACFF5
+participant "MongoDB" as Mongo #7ACFF5
+
+== Preview generation ==
+User -> SPA : Choose date + algorithm\nClick "Calculate"
+activate SPA #7ACFF5
+
+SPA -> Prolog : POST http://localhost:5182/schedule/{algorithm}\n{ date, multiCrane }
+activate Prolog #7ACFF5
+
+Prolog -> Api : Fetch VVNs + resources\n(vessels, docks, cranes, staff, storage)
+activate Api #7ACFF5
+Api -> SQL : Query operational data
+activate SQL #7ACFF5
+SQL --> Api : Data
+deactivate SQL
+Api --> Prolog : Data
+deactivate Api
+
+Prolog --> SPA : Schedule result (tasks)
+deactivate Prolog
+
+SPA --> User : Display preview (table/timeline)
+
+== Persist to OEM ==
+User -> SPA : Click "Save Operation Plans"
+
+SPA -> Api : GET resources/docks/staff/storage\n(for mapping resource types/labels)
+activate Api #7ACFF5
+Api -> SQL : Query catalogs
+activate SQL #7ACFF5
+SQL --> Api : Catalog data
+deactivate SQL
+Api --> SPA : Catalog data
+deactivate Api
+
+loop For each vessel/VVN group
+  SPA -> OEM : POST /api/operationplans\n(plan + tasks + metadata)
+  activate OEM #7ACFF5
+  OEM -> Mongo : Insert/Update OperationPlan (Draft)
+  activate Mongo #7ACFF5
+  Mongo --> OEM : OK
+  deactivate Mongo
+  OEM --> SPA : 201 Created
+  deactivate OEM
+end
+
+SPA --> User : Show confirmation (count saved)
+deactivate SPA
+
+@enduml

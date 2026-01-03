@@ -1,0 +1,42 @@
+@startuml
+skinparam folder {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+folder "frontend/src" {
+    folder "presentation/pages/operation-plan/" {
+        folder "OperationPlansPage.tsx"
+    }
+
+    folder "presentation/components/operation-plan/" {
+        folder "OperationPlanTable.tsx"
+        folder "OperationPlanDetailsDialog.tsx"
+        folder "EditOperationTaskDialog.tsx"
+    }
+
+    folder "presentation/hooks/operation-plan/" {
+        folder "useOperationPlanList.ts"
+        folder "useOperationPlanMutations.ts"
+    }
+
+    folder "infrastructure/operation-plan/" {
+        folder "api/" {
+            folder "OperationPlanApiRepository.ts"
+        }
+        folder "di/" {
+            folder "operationPlanContainer.ts"
+        }
+    }
+
+    folder "domain/operation-plan/" {
+        folder "entities/" {
+            folder "OperationPlan.ts"
+        }
+        folder "repositories/" {
+            folder "IOperationPlanRepository.ts"
+        }
+    }
+}
+
+@enduml

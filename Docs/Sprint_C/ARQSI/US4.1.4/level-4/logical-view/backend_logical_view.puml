@@ -1,0 +1,62 @@
+@startuml
+
+skinparam component {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+() "HTTP/REST API" as RestAPI #00ddffff
+
+component "<<component>>\n<<C4 Container>>\nOEM Module (Node.js API)" as OemBackend {
+    folder "Routes" #0fffffff {
+        component "<<component>>\nPUT /operationplans/{id}" as PutPlan #00c8ffff
+        component "<<component>>\nPUT /operationplans/{id}/tasks/{taskId}" as PutTask #00c8ffff
+    }
+    folder "Controllers" #0fffffff {
+        component "<<component>>\noperationPlansController" as OemController #00c8ffff
+    }
+    folder "Services" #ff134eff {
+        component "<<component>>\nupdateOperationPlan" as UpdatePlanSvc #00c8ffff
+        component "<<component>>\nupdateOperationTask" as UpdateTaskSvc #00c8ffff
+        component "<<component>>\ncheckResourceConflicts" as ConflictsSvc #00c8ffff
+        component "<<component>>\ncheckVVNConsistency" as VvnConsistencySvc #00c8ffff
+    }
+    folder "Persistence" #0fffafff {
+        component "<<component>>\nOperationPlanModel (Mongoose)" as OemModel #00c8ffff
+        component "<<component>>\nMongoDB" as Mongo #00c8ffff
+    }
+}
+
+component "<<component>>\n<<C4 Container>>\nBackend API (C# WebApi)" as CsBackend {
+    folder "Controllers" #0fffffff {
+        component "<<component>>\nVesselVisitController" as VesselVisitController #00c8ffff
+    }
+    folder "Database" #0fffffff {
+        component "<<component>>\nMicrosoft SQL Server" as SqlServer #00c8ffff
+    }
+}
+
+RestAPI -- PutPlan
+RestAPI -- PutTask
+RestAPI -- VesselVisitController
+
+PutTask -- OemController
+PutPlan -- OemController
+
+OemController --> UpdateTaskSvc : uses
+OemController --> UpdatePlanSvc : uses
+
+UpdateTaskSvc --> ConflictsSvc : uses
+UpdateTaskSvc --> VvnConsistencySvc : uses
+UpdatePlanSvc --> ConflictsSvc : uses
+UpdatePlanSvc --> VvnConsistencySvc : uses
+
+ConflictsSvc --> OemModel : queries day plans
+UpdateTaskSvc --> OemModel : loads/saves plan
+UpdatePlanSvc --> OemModel : loads/saves plan
+OemModel --> Mongo
+
+VvnConsistencySvc --> CsBackend : GET /vessel-visits
+VesselVisitController --> SqlServer
+
+@enduml

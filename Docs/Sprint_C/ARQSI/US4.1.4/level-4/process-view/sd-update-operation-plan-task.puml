@@ -1,0 +1,67 @@
+@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 4 - Sequence: Update Operation Plan Task
+
+actor "Logistics Operator" as User #7ACFF5
+participant "OperationPlanDetailsDialog" as Details #7ACFF5
+participant "EditOperationTaskDialog" as EditDialog #7ACFF5
+participant "useUpdateOperationTask" as UpdateHook #7ACFF5
+participant "OperationPlanApiRepository" as Repo #7ACFF5
+participant "operationPlansController" as Controller #7ACFF5
+participant "operationPlanService" as Service #7ACFF5
+participant "MongoDB" as Mongo #7ACFF5
+participant "C# Backend API" as Api #7ACFF5
+
+User -> Details : Click edit task
+activate Details #7ACFF5
+Details -> EditDialog : open(task)
+activate EditDialog #7ACFF5
+
+User -> EditDialog : Change start/end, dock, resources\nProvide reason
+
+EditDialog -> UpdateHook : updateTask(planId, taskId, data+reason)
+activate UpdateHook #7ACFF5
+UpdateHook -> Repo : PUT /operationplans/{id}/tasks/{taskId}\n(updatedBy from auth context)
+activate Repo #7ACFF5
+
+Repo -> Controller : HTTP PUT
+activate Controller #7ACFF5
+Controller -> Service : updateOperationTask(planId, payload)
+activate Service #7ACFF5
+
+Service -> Mongo : load plan
+activate Mongo #7ACFF5
+Mongo --> Service : plan
+
+Service -> Service : Validate time window\n(end >= start)
+Service -> Service : checkResourceConflicts\n(other plans same day)
+Service -> Api : checkVVNConsistency\n(GET /vessel-visits arrival/departure)
+activate Api #7ACFF5
+Api --> Service : vessel arrival/departure
+deactivate Api
+
+alt Conflicts detected
+  Service --> Controller : conflicts
+  Controller --> Repo : 409 Conflict + list
+  Repo --> UpdateHook : { plan:null, conflicts }
+  UpdateHook --> EditDialog : Show conflict alert
+else OK
+  Service -> Mongo : append changeLog + persist plan
+  Mongo --> Service : OK
+  Service --> Controller : updated plan
+  Controller --> Repo : 200 OK
+  Repo --> UpdateHook : { plan, conflicts:[] }
+  UpdateHook --> EditDialog : Close dialog + refresh list
+end
+
+deactivate Mongo
+deactivate Service
+deactivate Controller
+deactivate Repo
+deactivate UpdateHook
+deactivate EditDialog
+deactivate Details
+
+@enduml

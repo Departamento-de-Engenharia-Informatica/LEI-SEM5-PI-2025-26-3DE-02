@@ -1,0 +1,89 @@
+@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 3 - Process View: Generate & Store Operation Plans (Components)
+
+actor "Logistics Operator" as User #7ACFF5
+
+participant "SchedulingPage" as SchedulingPage #7ACFF5
+participant "useScheduling()" as UseScheduling #7ACFF5
+participant "CalculateDailyScheduleUseCase" as CalcUseCase #7ACFF5
+participant "SchedulingApiRepository" as SchedulingRepo #7ACFF5
+participant "Prolog Scheduling Service" as Prolog #7ACFF5
+
+participant "Resource/Dock/Staff/Storage\nUseCases" as CatalogUseCases #7ACFF5
+participant "C# Backend API" as BackendApi #7ACFF5
+
+participant "OEM OperationPlanApi" as OemApi #7ACFF5
+participant "Node operationPlansController" as OemController #7ACFF5
+participant "operationPlanService" as OemService #7ACFF5
+participant "OperationPlanModel (Mongoose)" as OemModel #7ACFF5
+participant "MongoDB" as Mongo #7ACFF5
+
+== Calculate daily schedule (preview) ==
+User -> SchedulingPage : Select date + algorithm\nSubmit
+activate SchedulingPage #7ACFF5
+
+SchedulingPage -> UseScheduling : calculateSchedule()
+activate UseScheduling #7ACFF5
+UseScheduling -> CalcUseCase : execute({date, algorithm, multiCrane})
+activate CalcUseCase #7ACFF5
+CalcUseCase -> SchedulingRepo : calculateDailySchedule(request)
+activate SchedulingRepo #7ACFF5
+SchedulingRepo -> Prolog : POST /schedule/{algorithm}
+activate Prolog #7ACFF5
+Prolog --> SchedulingRepo : ScheduleResponse
+deactivate Prolog
+SchedulingRepo --> CalcUseCase : ScheduleResponse (Date parsed)
+deactivate SchedulingRepo
+CalcUseCase --> UseScheduling : result
+deactivate CalcUseCase
+UseScheduling --> SchedulingPage : setScheduleResult(result)
+deactivate UseScheduling
+
+SchedulingPage --> User : Preview schedule (table/timeline)
+deactivate SchedulingPage
+
+== Save to OEM (store plans) ==
+User -> SchedulingPage : Click "Save Operation Plans"
+activate SchedulingPage #7ACFF5
+SchedulingPage -> UseScheduling : saveOperationPlans()
+activate UseScheduling #7ACFF5
+
+UseScheduling -> CatalogUseCases : getAllResources(), getAllDocks(),\ngetAllStaffMembers(), getAllStorageAreas()
+activate CatalogUseCases #7ACFF5
+CatalogUseCases -> BackendApi : REST calls (catalog data)
+activate BackendApi #7ACFF5
+BackendApi --> CatalogUseCases : catalog data
+deactivate BackendApi
+CatalogUseCases --> UseScheduling : catalog data
+deactivate CatalogUseCases
+
+UseScheduling -> OemApi : POST /api/operationplans\n(per vessel group)
+activate OemApi #7ACFF5
+OemApi -> OemController : create()
+activate OemController #7ACFF5
+OemController -> OemService : createOperationPlan(payload)
+activate OemService #7ACFF5
+OemService -> OemModel : create/findOne + save
+activate OemModel #7ACFF5
+OemModel -> Mongo : persist OperationPlan + tasks\n(createdAt, createdBy, algorithm)
+activate Mongo #7ACFF5
+Mongo --> OemModel : OK
+deactivate Mongo
+OemModel --> OemService : plan
+deactivate OemModel
+OemService --> OemController : plan
+deactivate OemService
+OemController --> OemApi : 201 Created
+deactivate OemController
+OemApi --> UseScheduling : success
+deactivate OemApi
+
+UseScheduling --> SchedulingPage : savedPlans=count
+deactivate UseScheduling
+SchedulingPage --> User : Show confirmation
+deactivate SchedulingPage
+
+@enduml

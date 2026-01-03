@@ -1,0 +1,71 @@
+@startuml
+
+skinparam component {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+() "HTTP/REST API" as RestAPI #00ddffff
+
+component "<<component>>\n<<C4 Container>>\nPlanning & Scheduling Service (Prolog)" as PrologService {
+    folder "REST Handlers" #0fffffff {
+        component "<<component>>\n/schedule/{algorithm}" as PrologEndpoints #00c8ffff
+    }
+    folder "Algorithms" #ff134eff {
+        component "<<component>>\nheuristic_scheduler.pl" as Heuristic #00c8ffff
+        component "<<component>>\noptimal (permutation)" as Optimal #00c8ffff
+        component "<<component>>\ngenetic_scheduler.pl" as Genetic #00c8ffff
+        component "<<component>>\nauto (dispatcher)" as Auto #00c8ffff
+    }
+}
+
+component "<<component>>\n<<C4 Container>>\nBackend API (C# WebApi)" as CsBackend {
+    folder "Controllers" #0fffffff {
+        component "<<component>>\nVesselVisitController" as VesselVisitController #00c8ffff
+        component "<<component>>\nResourceController" as ResourceController #00c8ffff
+        component "<<component>>\nStaffMemberController" as StaffMemberController #00c8ffff
+        component "<<component>>\nDockController" as DockController #00c8ffff
+        component "<<component>>\nStorageAreaController" as StorageAreaController #00c8ffff
+    }
+    folder "Database" #0fffffff {
+        component "<<component>>\nMicrosoft SQL Server" as SqlServer #00c8ffff
+    }
+}
+
+component "<<component>>\n<<C4 Container>>\nOEM Module (Node.js API)" as OemBackend {
+    folder "Routes/Controllers" #0fffffff {
+        component "<<component>>\noperationPlans.ts" as OemRoutes #00c8ffff
+        component "<<component>>\noperationPlansController" as OemController #00c8ffff
+    }
+    folder "Services" #ff134eff {
+        component "<<component>>\noperationPlanService" as OemService #00c8ffff
+    }
+    folder "Persistence" #0fffafff {
+        component "<<component>>\nOperationPlanModel (Mongoose)" as OemModel #00c8ffff
+        component "<<component>>\nMongoDB" as Mongo #00c8ffff
+    }
+}
+
+RestAPI -- PrologEndpoints
+RestAPI -- VesselVisitController
+RestAPI -- OemRoutes
+
+PrologEndpoints --> CsBackend : consumes operational data
+OemService --> CsBackend : optional validation\n(VVN consistency via /vessel-visits)
+
+VesselVisitController --> SqlServer
+ResourceController --> SqlServer
+StaffMemberController --> SqlServer
+DockController --> SqlServer
+StorageAreaController --> SqlServer
+
+OemRoutes -- OemController
+OemController --> OemService : uses
+OemService --> OemModel : stores/queries
+OemModel --> Mongo
+
+Auto --> Heuristic
+Auto --> Optimal
+Auto --> Genetic
+
+@enduml

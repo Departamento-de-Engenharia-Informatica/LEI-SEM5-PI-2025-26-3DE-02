@@ -1,0 +1,67 @@
+@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 2 - Process View: Update Operation Plan (Containers)
+
+actor "Logistics Operator" as User #7ACFF5
+participant "Frontend\n(React SPA)" as SPA #7ACFF5
+participant "OEM\n(API - Node.js)" as OEM #7ACFF5
+participant "Backend\n(API - C#)" as Api #7ACFF5
+participant "MongoDB" as Mongo #7ACFF5
+participant "SQL Server" as SQL #7ACFF5
+
+== Open plan ==
+User -> SPA : View Operation Plans
+activate SPA #7ACFF5
+SPA -> OEM : GET /api/operationplans?filters
+activate OEM #7ACFF5
+OEM -> Mongo : Query plans
+activate Mongo #7ACFF5
+Mongo --> OEM : Plans
+deactivate Mongo
+OEM --> SPA : Plans
+deactivate OEM
+
+User -> SPA : Open plan details
+SPA -> OEM : GET /api/operationplans/{id}
+activate OEM #7ACFF5
+OEM -> Mongo : Load plan
+activate Mongo #7ACFF5
+Mongo --> OEM : Plan
+deactivate Mongo
+OEM --> SPA : Plan
+deactivate OEM
+
+== Edit and save ==
+User -> SPA : Edit task (time/dock/resources)\nProvide change reason
+
+SPA -> OEM : PUT /api/operationplans/{id}/tasks/{taskId}
+activate OEM #7ACFF5
+OEM -> Mongo : Validate time + check overlaps\n(other plans on same day)
+activate Mongo #7ACFF5
+
+OEM -> Api : GET /vessel-visits/{vvnId}\n(check arrival/departure window)
+activate Api #7ACFF5
+Api -> SQL : Lookup VVN
+activate SQL #7ACFF5
+SQL --> Api : VVN timing
+deactivate SQL
+Api --> OEM : VVN timing
+deactivate Api
+
+alt Conflict detected
+  Mongo --> OEM : Conflict(s)
+  OEM --> SPA : 409 Conflict + conflict list
+else OK
+  Mongo --> OEM : Persist update + append changeLog
+  OEM --> SPA : 200 OK (updated plan)
+end
+
+deactivate Mongo
+deactivate OEM
+
+SPA --> User : Show success or conflicts
+deactivate SPA
+
+@enduml

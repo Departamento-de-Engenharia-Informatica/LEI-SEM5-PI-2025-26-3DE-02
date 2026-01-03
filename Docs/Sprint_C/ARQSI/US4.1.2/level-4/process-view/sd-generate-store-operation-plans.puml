@@ -1,0 +1,69 @@
+@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 4 - Sequence: Generate (Preview) and Store Operation Plans
+
+actor "Logistics Operator" as User #7ACFF5
+participant "SchedulingPage" as Page #7ACFF5
+participant "useScheduling" as Hook #7ACFF5
+participant "SchedulingApiRepository" as SRepo #7ACFF5
+participant "Prolog Scheduling Service" as Prolog #7ACFF5
+participant "C# Backend API" as Api #7ACFF5
+participant "OEM Node API" as Oem #7ACFF5
+participant "MongoDB" as Mongo #7ACFF5
+
+== Preview generation ==
+User -> Page : Select date + algorithm\nClick Calculate
+activate Page #7ACFF5
+Page -> Hook : calculateSchedule(date, algorithm, multiCrane)
+activate Hook #7ACFF5
+
+Hook -> SRepo : POST /schedule/{algorithm}
+activate SRepo #7ACFF5
+SRepo -> Prolog : http://localhost:5182/schedule/{algorithm}\n{ date, multiCrane }
+activate Prolog #7ACFF5
+
+Prolog -> Api : Fetch VVNs/resources\n(vessels, docks, cranes, staff, storage)
+activate Api #7ACFF5
+Api --> Prolog : Operational data
+deactivate Api
+
+Prolog --> SRepo : ScheduleResponse
+deactivate Prolog
+SRepo --> Hook : ScheduleResponse (parsed)
+deactivate SRepo
+
+Hook --> Page : setScheduleResult(result)
+deactivate Hook
+Page --> User : Show preview (tasks grouped per vessel/VVN)
+deactivate Page
+
+== Persist to OEM ==
+User -> Page : Click Save Operation Plans
+activate Page #7ACFF5
+Page -> Hook : saveOperationPlans()
+activate Hook #7ACFF5
+
+Hook -> Api : GET resources/docks/staff/storage\n(mapping for types/labels)
+activate Api #7ACFF5
+Api --> Hook : Catalog data
+deactivate Api
+
+loop For each vessel/VVN group
+  Hook -> Oem : POST /api/operationplans\n{ targetDate, algorithm, createdBy*, tasks[] }
+  activate Oem #7ACFF5
+  Oem -> Mongo : upsert OperationPlan (Draft)\n+ createdAt/createdBy/algorithm
+  activate Mongo #7ACFF5
+  Mongo --> Oem : 201 Created
+  deactivate Mongo
+  Oem --> Hook : plan stored
+  deactivate Oem
+end
+
+Hook --> Page : savedPlans=count
+deactivate Hook
+Page --> User : Show confirmation
+deactivate Page
+
+@enduml

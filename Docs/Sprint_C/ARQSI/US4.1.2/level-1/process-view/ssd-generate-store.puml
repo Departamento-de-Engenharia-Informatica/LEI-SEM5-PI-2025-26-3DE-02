@@ -1,0 +1,37 @@
+@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 1 - Process View: Generate & Store Operation Plans (Daily)
+
+actor "Logistics Operator" as User #7ACFF5
+participant "Port Management\nSystem" as System #7ACFF5
+participant "Planning & Scheduling\nService (Prolog)" as Prolog #7ACFF5
+participant "OEM Module\n(Node.js API)" as OEM #7ACFF5
+participant "Databases\n(SQL Server + MongoDB)" as DB #7ACFF5
+
+User -> System : Select target day + algorithm\nRequest daily plan generation
+activate System #7ACFF5
+
+System -> Prolog : Compute daily schedule\n(algorithm-specific endpoint)
+activate Prolog #7ACFF5
+Prolog --> System : Schedule result (tasks per vessel)
+deactivate Prolog
+
+System --> User : Show preview of generated plans\n(grouped per vessel/VVN)
+
+User -> System : Save generated plans to OEM
+
+System -> OEM : Store operation plans + metadata\n(createdAt, author, algorithm)
+activate OEM #7ACFF5
+OEM -> DB : Persist plans (MongoDB)
+activate DB #7ACFF5
+DB --> OEM : Success
+deactivate DB
+OEM --> System : 201 Created
+deactivate OEM
+
+System --> User : Confirmation (plans stored)
+deactivate System
+
+@enduml

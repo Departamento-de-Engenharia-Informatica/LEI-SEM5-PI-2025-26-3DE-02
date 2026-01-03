@@ -1,0 +1,44 @@
+@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 1 - Process View: Update Operation Plan
+
+actor "Logistics Operator" as User #7ACFF5
+participant "Port Management\nSystem" as System #7ACFF5
+participant "OEM Module\n(Node.js API)" as OEM #7ACFF5
+participant "Databases\n(MongoDB + SQL Server)" as DB #7ACFF5
+
+User -> System : Open operation plan for a VVN
+activate System #7ACFF5
+
+System -> OEM : Retrieve plan and tasks
+activate OEM #7ACFF5
+OEM -> DB : Load plan (MongoDB)
+activate DB #7ACFF5
+DB --> OEM : Plan
+deactivate DB
+OEM --> System : Plan data
+deactivate OEM
+
+User -> System : Edit timing/resources\nProvide reason for change
+
+System -> OEM : Update plan/task
+activate OEM #7ACFF5
+OEM -> DB : Validate, log changes, persist
+activate DB #7ACFF5
+DB --> OEM : Success or Conflict
+deactivate DB
+
+alt Conflicts detected
+  OEM --> System : 409 Conflict + conflict list
+  System --> User : Show conflict warning
+else Update accepted
+  OEM --> System : Updated plan
+  System --> User : Show success
+end
+
+deactivate OEM
+deactivate System
+
+@enduml

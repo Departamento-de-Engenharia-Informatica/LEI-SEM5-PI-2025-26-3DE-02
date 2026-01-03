@@ -1,0 +1,100 @@
+@startuml
+skinparam folder {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+folder "frontend/src" {
+    folder "presentation/pages/" {
+        folder "scheduling/" {
+            folder "SchedulingPage.tsx"
+        }
+        folder "operation-plan/" {
+            folder "OperationPlansPage.tsx"
+        }
+    }
+
+    folder "presentation/hooks/" {
+        folder "scheduling/" {
+            folder "useScheduling.ts"
+        }
+        folder "operation-plan/" {
+            folder "useOperationPlanList.ts"
+            folder "useOperationPlanMutations.ts"
+        }
+    }
+
+    folder "presentation/components/" {
+        folder "scheduling/" {
+            folder "SchedulingHeader.tsx"
+            folder "SchedulingFormFields.tsx"
+            folder "SchedulingResultTable.tsx"
+            folder "SchedulingTimeline.tsx"
+        }
+        folder "operation-plan/" {
+            folder "OperationPlanTable.tsx"
+            folder "OperationPlanDetailsDialog.tsx"
+            folder "EditOperationTaskDialog.tsx"
+            folder "MissingPlansTab.tsx"
+            folder "RegenerationConfirmDialog.tsx"
+        }
+    }
+
+    folder "application/" {
+        folder "scheduling/use-cases/" {
+            folder "CalculateDailySchedule.ts"
+        }
+        folder "operation-plan/use-cases/" {
+            folder "GetOperationPlans.ts"
+            folder "GetOperationPlanById.ts"
+            folder "UpdateOperationPlan.ts"
+            folder "UpdateOperationTask.ts"
+        }
+    }
+
+    folder "infrastructure/" {
+        folder "scheduling/" {
+            folder "api/" {
+                folder "SchedulingApiRepository.ts"
+            }
+            folder "di/" {
+                folder "schedulingContainer.ts"
+            }
+        }
+        folder "operation-plan/" {
+            folder "api/" {
+                folder "OperationPlanApiRepository.ts"
+            }
+            folder "di/" {
+                folder "operationPlanContainer.ts"
+            }
+        }
+        folder "oem/" {
+            folder "OperationPlanApi.ts"
+        }
+    }
+
+    folder "domain/" {
+        folder "scheduling/" {
+            folder "entities/" {
+                folder "ScheduleTask.ts"
+            }
+            folder "repositories/" {
+                folder "ISchedulingRepository.ts"
+            }
+            folder "validation/" {
+                folder "schedulingValidation.ts"
+            }
+        }
+        folder "operation-plan/" {
+            folder "entities/" {
+                folder "OperationPlan.ts"
+            }
+            folder "repositories/" {
+                folder "IOperationPlanRepository.ts"
+            }
+        }
+    }
+}
+
+@enduml

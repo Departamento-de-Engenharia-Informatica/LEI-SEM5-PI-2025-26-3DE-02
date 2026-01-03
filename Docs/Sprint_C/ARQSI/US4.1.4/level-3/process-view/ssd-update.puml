@@ -1,0 +1,98 @@
+@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 3 - Process View: Update Operation Plan (Components)
+
+actor "Logistics Operator" as User #7ACFF5
+
+participant "OperationPlansPage" as PlansPage #7ACFF5
+participant "useOperationPlanList" as ListHook #7ACFF5
+participant "OperationPlanApiRepository" as Repo #7ACFF5
+participant "OEM Node API" as OemApi #7ACFF5
+
+participant "OperationPlanDetailsDialog" as DetailsDialog #7ACFF5
+participant "EditOperationTaskDialog" as EditDialog #7ACFF5
+participant "useUpdateOperationTask" as UpdateHook #7ACFF5
+
+participant "operationPlansController" as Controller #7ACFF5
+participant "operationPlanService" as Service #7ACFF5
+participant "OperationPlanModel" as Model #7ACFF5
+participant "MongoDB" as Mongo #7ACFF5
+participant "C# Backend API" as BackendApi #7ACFF5
+
+== List and open plan ==
+User -> PlansPage : Open Operation Plans
+activate PlansPage #7ACFF5
+PlansPage -> ListHook : fetch plans
+activate ListHook #7ACFF5
+ListHook -> Repo : GET /operationplans
+activate Repo #7ACFF5
+Repo -> OemApi : HTTP GET
+activate OemApi #7ACFF5
+OemApi --> Repo : plans
+deactivate OemApi
+Repo --> ListHook : plans
+deactivate Repo
+ListHook --> PlansPage : plans
+deactivate ListHook
+
+User -> PlansPage : Click a plan row
+PlansPage -> DetailsDialog : open(plan)
+activate DetailsDialog #7ACFF5
+
+== Edit task ==
+User -> DetailsDialog : Click edit on task
+DetailsDialog -> EditDialog : open(task)
+activate EditDialog #7ACFF5
+
+User -> EditDialog : Update fields + reason
+EditDialog -> UpdateHook : updateTask(planId, taskId, data)
+activate UpdateHook #7ACFF5
+UpdateHook -> Repo : PUT /operationplans/{id}/tasks/{taskId}
+activate Repo #7ACFF5
+Repo -> OemApi : HTTP PUT
+activate OemApi #7ACFF5
+
+OemApi -> Controller : updateTask()
+activate Controller #7ACFF5
+Controller -> Service : updateOperationTask()
+activate Service #7ACFF5
+Service -> Model : load plan
+activate Model #7ACFF5
+Model -> Mongo : read plan
+activate Mongo #7ACFF5
+Mongo --> Model : plan
+deactivate Mongo
+
+Service -> Service : validate time window
+Service -> Service : checkResourceConflicts()\n(other plans same day)
+Service -> BackendApi : checkVVNConsistency()\n(GET /vessel-visits)
+
+alt Conflicts
+  Service --> Controller : conflicts
+  Controller --> OemApi : 409 + conflicts
+else OK
+  Service -> Model : persist update + append changeLog
+  Model -> Mongo : save
+  Mongo --> Model : OK
+  Service --> Controller : updated plan
+  Controller --> OemApi : 200 OK
+end
+
+deactivate Model
+deactivate Service
+deactivate Controller
+
+OemApi --> Repo : result
+deactivate OemApi
+Repo --> UpdateHook : UpdateOperationPlanResult
+deactivate Repo
+UpdateHook --> EditDialog : show success or conflicts
+deactivate UpdateHook
+
+deactivate EditDialog
+deactivate DetailsDialog
+deactivate PlansPage
+
+@enduml
