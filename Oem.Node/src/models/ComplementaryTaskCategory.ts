@@ -33,7 +33,6 @@ const ComplementaryTaskCategorySchema: Schema = new Schema({
 });
 
 // Create indexes for efficient filtering
-ComplementaryTaskCategorySchema.index({ code: 1 }, { unique: true });
 ComplementaryTaskCategorySchema.index({ categoryType: 1 });
 ComplementaryTaskCategorySchema.index({ isActive: 1 });
 ComplementaryTaskCategorySchema.index({ name: 'text', description: 'text' });

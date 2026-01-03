@@ -25,6 +25,7 @@
     "scheduling": "Scheduling",
     "operationPlans": "Operation Plans",
     "incidents": "Incidents",
+    "incidentTypes": "Incident Types",
     "complementaryTaskCategories": "Task Categories",
     "userManagement": "User Management",
     "privacyPolicy": "Privacy Policy"
@@ -127,6 +128,68 @@
       "updateSuccessDesc": "The complementary task category has been updated successfully.",
       "deleteSuccess": "✅ Category Deleted",
       "deleteSuccessDesc": "The complementary task category has been deleted successfully."
+    }
+  },
+  "incidentType": {
+    "title": "Incident Types",
+    "description": "Manage the catalog of incident types for classification of operational disruptions.",
+    "create": "Add Incident Type",
+    "confirmDelete": "Are you sure you want to delete this incident type?",
+    "results": "Showing {{count}} incident type(s)",
+    "noRecords": "No incident types found.",
+    "searchPlaceholder": "Search by code, name or description...",
+    "viewFlat": "Flat View",
+    "viewHierarchy": "Hierarchy View",
+    "dialog": {
+      "createTitle": "New Incident Type",
+      "createDescription": "Create a new incident type for classification of operational disruptions.",
+      "editTitle": "Edit Incident Type",
+      "editDescription": "Update the incident type details."
+    },
+    "sections": {
+      "basic": "Basic Information",
+      "hierarchy": "Hierarchy",
+      "status": "Status"
+    },
+    "fields": {
+      "code": "Code",
+      "name": "Name",
+      "namePlaceholder": "e.g., Fog, Crane Malfunction, Security Alert",
+      "description": "Description",
+      "descriptionPlaceholder": "Detailed description of this incident type...",
+      "severity": "Severity",
+      "parentType": "Parent Type",
+      "parentTypePlaceholder": "None (Top-level type)",
+      "parentTypeDescription": "Optional: Select a parent type to create a hierarchical structure (e.g., \"Fog\" under \"Environmental Conditions\")",
+      "isActive": "Active",
+      "isActiveDescription": "Inactive incident types will not be available for selection."
+    },
+    "table": {
+      "code": "Code",
+      "name": "Name",
+      "severity": "Severity",
+      "description": "Description",
+      "status": "Status"
+    },
+    "filter": {
+      "severity": "Severity",
+      "status": "Status"
+    },
+    "severity": {
+      "Minor": "Minor",
+      "Major": "Major",
+      "Critical": "Critical"
+    },
+    "validation": {
+      "codeFormat": "Code must follow the pattern T-INC followed by 3 digits (e.g., T-INC001)"
+    },
+    "toast": {
+      "createSuccess": "✅ Incident Type Created",
+      "createSuccessDesc": "The incident type has been created successfully.",
+      "updateSuccess": "✅ Incident Type Updated",
+      "updateSuccessDesc": "The incident type has been updated successfully.",
+      "deleteSuccess": "✅ Incident Type Deleted",
+      "deleteSuccessDesc": "The incident type has been deleted successfully."
     }
   },
   "dashboard": {
