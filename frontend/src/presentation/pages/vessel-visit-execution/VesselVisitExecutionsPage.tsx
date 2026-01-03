@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/presentation/components/ui/card';
 import { Button } from '@/presentation/components/ui/button';
 import { Input } from '@/presentation/components/ui/input';
 import {
@@ -8,7 +9,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/presentation/components/ui/select';
-import { Plus, Search } from 'lucide-react';
+import { Ship, Plus, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
     VesselVisitExecution,
@@ -68,51 +69,84 @@ export function VesselVisitExecutionsPage() {
 
     return (
         <div className="space-y-6">
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
-                <h1 className="text-2xl font-bold">{t('vve.title')}</h1>
-                <Button onClick={() => setCreateDialogOpen(true)}>
-                    <Plus className="h-4 w-4 mr-2" />
-                    {t('vve.create')}
-                </Button>
-            </div>
+            {/* Header Card */}
+            <Card className="shadow-enterprise">
+                <CardHeader className="pb-4">
+                    <div className="flex items-center justify-between">
+                        <CardTitle className="flex items-center gap-2">
+                            <Ship className="h-5 w-5 text-primary" />
+                            {t('vve.title')}
+                        </CardTitle>
+                        <Button
+                            className="gap-2 bg-blue-600 text-white hover:bg-blue-700"
+                            onClick={() => setCreateDialogOpen(true)}
+                        >
+                            <Plus className="h-4 w-4" />
+                            {t('vve.create')}
+                        </Button>
+                    </div>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    {/* Filters Grid */}
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                        {/* Search */}
+                        <div className="md:col-span-2">
+                            <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+                                {t('common.search')}
+                            </label>
+                            <div className="relative">
+                                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                                <Input
+                                    placeholder={t('common.search')}
+                                    value={searchQuery}
+                                    onChange={(e) => setSearchQuery(e.target.value)}
+                                    className="pl-9"
+                                />
+                            </div>
+                        </div>
 
-            {/* Filters */}
-            <div className="flex flex-col sm:flex-row gap-4">
-                <div className="relative flex-1">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input
-                        placeholder={t('common.search')}
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        className="pl-9"
+                        {/* Status Filter */}
+                        <div>
+                            <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+                                {t('common.status', 'Status')}
+                            </label>
+                            <Select
+                                value={statusFilter || 'all'}
+                                onValueChange={(value) =>
+                                    setStatusFilter(value === 'all' ? undefined : (value as VveStatus))
+                                }
+                            >
+                                <SelectTrigger className="bg-background">
+                                    <SelectValue placeholder={t('common.filter')} />
+                                </SelectTrigger>
+                                <SelectContent className="bg-background z-[100]">
+                                    <SelectItem value="all">{t('common.all')}</SelectItem>
+                                    {Object.values(VveStatus).map((status) => (
+                                        <SelectItem key={status} value={status}>
+                                            {t(`vve.status.${status}`)}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    </div>
+                </CardContent>
+            </Card>
+
+            {/* Results Card */}
+            <Card className="shadow-enterprise">
+                <CardContent className="pt-6">
+                    <div className="text-sm text-muted-foreground mb-4">
+                        {t('vve.results', 'Showing {{count}} vessel visit execution(s)', {
+                            count: vves.length,
+                        })}
+                    </div>
+                    <VesselVisitExecutionTable
+                        vves={vves}
+                        onEdit={handleEdit}
                     />
-                </div>
-                <Select
-                    value={statusFilter || 'all'}
-                    onValueChange={(value) =>
-                        setStatusFilter(value === 'all' ? undefined : (value as VveStatus))
-                    }
-                >
-                    <SelectTrigger className="w-[180px]">
-                        <SelectValue placeholder={t('common.filter')} />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="all">{t('common.all')}</SelectItem>
-                        {Object.values(VveStatus).map((status) => (
-                            <SelectItem key={status} value={status}>
-                                {t(`vve.status.${status}`)}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-            </div>
-
-            {/* Table */}
-            <VesselVisitExecutionTable
-                vves={vves}
-                onEdit={handleEdit}
-            />
+                </CardContent>
+            </Card>
 
             {/* Dialogs */}
             <CreateVveFromVvnDialog

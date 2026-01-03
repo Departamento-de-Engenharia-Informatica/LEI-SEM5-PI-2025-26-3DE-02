@@ -24,6 +24,7 @@
     "staffMembers": "Membros da Equipa",
     "resources": "Recursos",
     "scheduling": "Agendamento",
+    "operationPlans": "Planos de Operação",
     "userManagement": "Gestão de Utilizadores",
     "privacyPolicy": "Política de Privacidade"
   },
@@ -654,11 +655,13 @@
   },
   "vve": {
     "title": "Execuções de Visitas de Embarcações",
+    "description": "Acompanhar e gerir execuções reais de visitas de embarcações",
     "create": "Criar VVE",
     "edit": "Editar VVE",
     "selectVvn": "Selecionar Notificação de Visita",
     "noApprovedVvns": "Nenhuma visita de embarcação aprovada disponível para execução.",
     "noRecords": "Nenhuma execução de visita encontrada.",
+    "results": "A mostrar {{count}} execução(ões) de visita",
     "fields": {
       "id": "ID VVE",
       "vvnId": "Referência VVN",
@@ -673,6 +676,90 @@
       "InProgress": "Em Progresso",
       "Completed": "Concluído",
       "Cancelled": "Cancelado"
+    }
+  },
+  "operationPlan": {
+    "title": "Planos de Operação",
+    "description": "Pesquisar e rever planos de operação agendados para visitas de embarcações",
+    "noRecords": "Nenhum plano de operação encontrado",
+    "results": "A mostrar {{count}} plano(s) de operação",
+    "filters": {
+      "title": "Filtros",
+      "startDate": "Data de Início",
+      "endDate": "Data de Fim",
+      "vessel": "Embarcação",
+      "vesselPlaceholder": "Pesquisar por ID da embarcação...",
+      "status": "Estado",
+      "clear": "Limpar"
+    },
+    "table": {
+      "targetDate": "Data Alvo",
+      "vessels": "Embarcações",
+      "docks": "Docas",
+      "timeWindow": "Janela de Tempo",
+      "status": "Estado",
+      "algorithm": "Algoritmo",
+      "tasks": "Tarefas"
+    },
+    "status": {
+      "Draft": "Rascunho",
+      "Approved": "Aprovado",
+      "InProgress": "Em Progresso",
+      "Completed": "Concluído",
+      "Cancelled": "Cancelado"
+    },
+    "details": {
+      "createdBy": "Criado Por",
+      "createdAt": "Criado Em",
+      "notes": "Notas"
+    },
+    "task": {
+      "sequence": "#",
+      "vessel": "Embarcação",
+      "operation": "Operação",
+      "location": "Localização",
+      "timeWindow": "Janela de Tempo",
+      "resources": "Recursos"
+    },
+    "detailsDialog": {
+      "title": "Detalhes do Plano de Operação"
+    },
+    "noTasks": "Nenhuma tarefa neste plano",
+    "tabs": {
+      "tasks": "Tarefas",
+      "history": "Histórico de Alterações"
+    },
+    "edit": {
+      "taskTitle": "Editar Tarefa",
+      "startTime": "Hora de Início",
+      "endTime": "Hora de Fim",
+      "timeWindow": "Janela de Tempo",
+      "location": "Localização / Doca",
+      "selectDock": "Selecionar uma doca",
+      "resources": "Recursos Atribuídos",
+      "addCrane": "Adicionar Grua",
+      "selectCrane": "Selecionar uma grua",
+      "addTruck": "Adicionar Camião",
+      "selectTruck": "Selecionar um camião",
+      "addOther": "Adicionar Outro Equipamento",
+      "selectEquipment": "Selecionar equipamento",
+      "remarks": "Observações",
+      "remarksPlaceholder": "Notas opcionais sobre esta tarefa...",
+      "changeReason": "Motivo da Alteração",
+      "changeReasonPlaceholder": "ex. Avaria da grua, ajuste de horário...",
+      "changeReasonHelp": "Este será registado no histórico de alterações para fins de auditoria.",
+      "conflictTitle": "Conflitos de Recursos Detetados",
+      "success": "Plano de operação atualizado com sucesso",
+      "error": "Falha ao atualizar plano de operação",
+      "taskSuccess": "Tarefa atualizada com sucesso",
+      "taskError": "Falha ao atualizar tarefa"
+    },
+    "history": {
+      "date": "Data",
+      "user": "Utilizador",
+      "changes": "Alterações",
+      "reason": "Motivo",
+      "empty": "Ainda não foram feitas alterações a este plano"
     }
   }
 }

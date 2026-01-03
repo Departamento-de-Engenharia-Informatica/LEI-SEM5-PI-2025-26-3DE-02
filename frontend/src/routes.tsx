@@ -17,6 +17,7 @@ import StaffMembersPage from '@/modules/staff-member';
 import ResourcesPage from '@/modules/resource';
 import StorageAreasPage from '@/modules/storage-area';
 import SchedulingPage from '@/modules/scheduling';
+import OperationPlansPage from '@/modules/operation-plan';
 import DockRebalancingPage from '@/modules/dock-rebalancing';
 import { PrivacyPolicyPage, PrivacyPolicyAdminPage } from '@/modules/privacy-policy';
 
@@ -137,6 +138,16 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute allowedRoles={['Administrator', 'LogisticsOperator']}>
             <SchedulingPage />
+          </ProtectedRoute>
+        }
+      />
+
+      {/* Operation Plans: admin and logistics operator (US 4.1.3) */}
+      <Route
+        path="/operator/operation-plans"
+        element={
+          <ProtectedRoute allowedRoles={['Administrator', 'LogisticsOperator']}>
+            <OperationPlansPage />
           </ProtectedRoute>
         }
       />

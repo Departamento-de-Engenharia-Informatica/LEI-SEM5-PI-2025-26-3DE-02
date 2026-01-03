@@ -6,6 +6,8 @@ export type OperationPlanCreateRequest = {
   targetDate: string; // ISO date YYYY-MM-DD
   algorithm: string;
   notes?: string;
+  createdByName?: string;
+  createdByUserId?: string;
   tasks: Array<OperationTaskCreateRequest>;
 };
 

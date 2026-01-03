@@ -23,6 +23,7 @@
     "staffMembers": "Staff Members",
     "resources": "Resources",
     "scheduling": "Scheduling",
+    "operationPlans": "Operation Plans",
     "userManagement": "User Management",
     "privacyPolicy": "Privacy Policy"
   },
@@ -910,11 +911,13 @@
   },
   "vve": {
     "title": "Vessel Visit Executions",
+    "description": "Track and manage actual vessel visit executions",
     "create": "Create VVE",
     "edit": "Edit VVE",
     "selectVvn": "Select Vessel Visit Notification",
     "noApprovedVvns": "No approved vessel visits available for execution.",
     "noRecords": "No vessel visit executions found.",
+    "results": "Showing {{count}} vessel visit execution(s)",
     "fields": {
       "id": "VVE ID",
       "vvnId": "VVN Reference",
@@ -929,6 +932,90 @@
       "InProgress": "In Progress",
       "Completed": "Completed",
       "Cancelled": "Cancelled"
+    }
+  },
+  "operationPlan": {
+    "title": "Operation Plans",
+    "description": "Search and review scheduled operation plans for vessel visits",
+    "noRecords": "No operation plans found",
+    "results": "Showing {{count}} operation plan(s)",
+    "filters": {
+      "title": "Filters",
+      "startDate": "Start Date",
+      "endDate": "End Date",
+      "vessel": "Vessel",
+      "vesselPlaceholder": "Search by vessel ID...",
+      "status": "Status",
+      "clear": "Clear"
+    },
+    "table": {
+      "targetDate": "Target Date",
+      "vessels": "Vessels",
+      "docks": "Docks",
+      "timeWindow": "Time Window",
+      "status": "Status",
+      "algorithm": "Algorithm",
+      "tasks": "Tasks"
+    },
+    "status": {
+      "Draft": "Draft",
+      "Approved": "Approved",
+      "InProgress": "In Progress",
+      "Completed": "Completed",
+      "Cancelled": "Cancelled"
+    },
+    "details": {
+      "createdBy": "Created By",
+      "createdAt": "Created At",
+      "notes": "Notes"
+    },
+    "task": {
+      "sequence": "#",
+      "vessel": "Vessel",
+      "operation": "Operation",
+      "location": "Location",
+      "timeWindow": "Time Window",
+      "resources": "Resources"
+    },
+    "detailsDialog": {
+      "title": "Operation Plan Details"
+    },
+    "noTasks": "No tasks in this plan",
+    "tabs": {
+      "tasks": "Tasks",
+      "history": "Change History"
+    },
+    "edit": {
+      "taskTitle": "Edit Task",
+      "startTime": "Start Time",
+      "endTime": "End Time",
+      "timeWindow": "Time Window",
+      "location": "Location / Dock",
+      "selectDock": "Select a dock",
+      "resources": "Assigned Resources",
+      "addCrane": "Add Crane",
+      "selectCrane": "Select a crane",
+      "addTruck": "Add Truck",
+      "selectTruck": "Select a truck",
+      "addOther": "Add Other Equipment",
+      "selectEquipment": "Select equipment",
+      "remarks": "Remarks",
+      "remarksPlaceholder": "Optional notes about this task...",
+      "changeReason": "Reason for Change",
+      "changeReasonPlaceholder": "e.g., Crane malfunction, schedule adjustment...",
+      "changeReasonHelp": "This will be recorded in the change history for audit purposes.",
+      "conflictTitle": "Resource Conflicts Detected",
+      "success": "Operation plan updated successfully",
+      "error": "Failed to update operation plan",
+      "taskSuccess": "Task updated successfully",
+      "taskError": "Failed to update task"
+    },
+    "history": {
+      "date": "Date",
+      "user": "User",
+      "changes": "Changes",
+      "reason": "Reason",
+      "empty": "No changes have been made to this plan yet"
     }
   }
 }

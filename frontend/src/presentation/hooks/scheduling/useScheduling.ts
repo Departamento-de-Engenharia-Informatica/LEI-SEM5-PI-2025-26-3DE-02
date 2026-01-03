@@ -10,6 +10,8 @@ import {
 import { ScheduleResponse } from '@/domain/scheduling/entities/ScheduleTask';
 import { createOperationPlan } from '@/infrastructure/oem/OperationPlanApi';
 
+import { useAuth } from '@/contexts/AuthContext';
+
 /**
  * Hook for managing the scheduling form and calculation
  */
@@ -20,6 +22,7 @@ export function useScheduling() {
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<Error | null>(null);
   const [savedPlans, setSavedPlans] = useState<number | null>(null);
+  const { user } = useAuth();
 
   const form = useForm<SchedulingValidationData>({
     resolver: zodResolver(schedulingValidationSchema) as any,
@@ -83,6 +86,35 @@ export function useScheduling() {
         return acc;
       }, {});
 
+      // Fetch all resource metadata to link correct types
+      const [allResources, allStaff, allDocks, allStorage] = await Promise.all([
+        import('@/infrastructure/resource/di/resourceContainer').then(m => m.resourceContainer.getAllResourcesUseCase().execute()),
+        import('@/infrastructure/staff-member/di/staffMemberContainer').then(m => m.staffMemberContainer.getAllStaffMembersUseCase().execute()),
+        import('@/infrastructure/dock/di/dockContainer').then(m => m.dockContainer.getAllDocksUseCase().execute()),
+        import('@/infrastructure/storage-area/di/storageAreaContainer').then(m => m.storageAreaContainer.getAllStorageAreasUseCase().execute())
+      ]);
+
+      const getResourceKind = (id: string, defaultType: string) => {
+        const res = allResources.find(r => r.id.toString() === id);
+        return res ? res.kind : defaultType; // e.g. Crane_Fixed, Truck, etc.
+      };
+
+      // For Staff, Dock, Storage currently mostly generic, but we lookup to be safe/future-proof
+      const getStaffType = (id: string) => {
+        const s = allStaff.find(s => s.id === id);
+        return 'Staff'; // Staff entity doesn't have subtype yet, but we have the object if needed
+      };
+
+      const getDockType = (id: string) => {
+        const d = allDocks.find(d => d.id?.toString() === id);
+        return 'Dock';
+      };
+
+      const getStorageType = (id: string) => {
+        const s = allStorage.find(s => s.id?.toString() === id);
+        return 'StorageArea';
+      };
+
       let savedCount = 0;
 
       for (const [, group] of Object.entries(plansByVessel)) {
@@ -109,6 +141,8 @@ export function useScheduling() {
           targetDate: date,
           algorithm: algorithmUsed,
           notes: `Generated via SPA on ${new Date().toISOString()} (requested: ${requestedAlgorithm || 'heuristic'}, used: ${algorithmUsed})`,
+          createdByName: user?.name || user?.email,
+          createdByUserId: user?.id,
           tasks: tasks.map((task, idx) => ({
             vvnId: task.vesselId ?? '',
             vesselId: task.vesselId ?? '',
@@ -121,28 +155,28 @@ export function useScheduling() {
             resources: [
               task.crane ? {
                 resourceId: task.crane,
-                resourceType: 'Crane',
+                resourceType: getResourceKind(task.crane, 'Crane'),
                 startWindow: task.start.toISOString(),
                 endWindow: task.end.toISOString(),
                 metadata: ''
               } : null,
               ...task.staff.map(staffId => ({
                 resourceId: staffId,
-                resourceType: 'Staff',
+                resourceType: getStaffType(staffId),
                 startWindow: task.start.toISOString(),
                 endWindow: task.end.toISOString(),
                 metadata: ''
               })),
               task.storageArea ? {
                 resourceId: task.storageArea,
-                resourceType: 'StorageArea',
+                resourceType: getStorageType(task.storageArea),
                 startWindow: task.start.toISOString(),
                 endWindow: task.end.toISOString(),
                 metadata: ''
               } : null,
               task.dock ? {
                 resourceId: task.dock,
-                resourceType: 'Dock',
+                resourceType: getDockType(task.dock),
                 startWindow: task.start.toISOString(),
                 endWindow: task.end.toISOString(),
                 metadata: ''

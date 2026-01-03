@@ -8,6 +8,7 @@ router.post('/', controller.create);
 router.get('/', controller.query);
 router.get('/:id', controller.getById);
 router.put('/:id', controller.update);
+router.put('/:id/tasks/:taskId', controller.updateTask);
 router.delete('/:id', controller.remove);
 
 export default router;

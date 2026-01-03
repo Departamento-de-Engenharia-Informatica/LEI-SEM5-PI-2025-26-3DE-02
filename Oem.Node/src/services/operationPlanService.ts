@@ -1,13 +1,13 @@
 import axios from 'axios';
 import createError from 'http-errors';
 import { v4 as uuid } from 'uuid';
-import { OperationPlanModel, type OperationPlanDoc, type OperationTaskDoc, type AssignedResourceDoc } from '../models/OperationPlan.js';
+import { OperationPlanModel, type OperationPlanDoc, type OperationTaskDoc, type AssignedResourceDoc, type ChangeLogEntryDoc } from '../models/OperationPlan.js';
 import { parseDateOnly } from '../utils/date.js';
 import { env } from '../config/env.js';
 
 export type CreateOperationPlanRequest = {
   vvnId: string;
-  targetDate: string; // YYYY-MM-DD
+  targetDate: string;
   algorithm: string;
   notes?: string;
   createdByUserId: string;
@@ -39,12 +39,43 @@ export type UpdateOperationPlanRequest = {
   notes?: string;
   status?: string;
   tasks?: Array<Partial<CreateOperationTaskRequest>>;
+  changeReason: string;
+  updatedByUserId: string;
+  updatedByEmail: string;
+};
+
+export type UpdateOperationTaskRequest = {
+  taskId: string;
+  startWindow?: string;
+  endWindow?: string;
+  location?: string;
+  operationType?: string;
+  remarks?: string;
+  resources?: CreateAssignedResourceRequest[];
+  changeReason: string;
+  updatedByUserId: string;
+  updatedByEmail: string;
+};
+
+export type ResourceConflict = {
+  resourceId: string;
+  resourceType: string;
+  conflictingPlanId: string;
+  conflictingTaskId: string;
+  overlapStart: string;
+  overlapEnd: string;
+  message: string;
 };
 
 export type OperationPlanQuery = {
   targetDate?: string;
+  startDate?: string;
+  endDate?: string;
   vvnId?: string;
+  vesselId?: string;
   status?: string;
+  sortBy?: 'targetDate' | 'createdAt' | 'status' | 'algorithm';
+  sortOrder?: 'asc' | 'desc';
 };
 
 function mapTask(req: CreateOperationTaskRequest, planId: string): OperationTaskDoc {
@@ -77,7 +108,6 @@ function mapTask(req: CreateOperationTaskRequest, planId: string): OperationTask
 export async function createOperationPlan(payload: CreateOperationPlanRequest): Promise<any> {
   const targetDate = parseDateOnly(payload.targetDate);
 
-  // Try to reuse an existing draft plan for the same day+algorithm+user
   const nextDay = new Date(targetDate);
   nextDay.setUTCDate(targetDate.getUTCDate() + 1);
 
@@ -118,39 +148,404 @@ export async function createOperationPlan(payload: CreateOperationPlanRequest): 
 }
 
 export async function getOperationPlan(id: string): Promise<any | null> {
-  return OperationPlanModel.findOne({ id }).lean();
+  const plan = await OperationPlanModel.findOne({ id }).lean();
+  if (plan && plan.tasks) {
+    plan.tasks.sort((a, b) => new Date(a.startWindow).getTime() - new Date(b.startWindow).getTime());
+  }
+  return plan;
 }
 
 export async function queryOperationPlans(query: OperationPlanQuery): Promise<any[]> {
   const filter: Record<string, unknown> = {};
-  if (query.targetDate) {
+
+  if (query.startDate && query.endDate) {
+    const start = parseDateOnly(query.startDate);
+    const end = parseDateOnly(query.endDate);
+    end.setUTCDate(end.getUTCDate() + 1);
+    filter.targetDate = { $gte: start, $lt: end };
+  } else if (query.targetDate) {
     const date = parseDateOnly(query.targetDate);
     const next = new Date(date);
     next.setUTCDate(date.getUTCDate() + 1);
     filter.targetDate = { $gte: date, $lt: next };
   }
+
   if (query.vvnId) filter.vvnId = query.vvnId;
   if (query.status) filter.status = query.status;
-  return OperationPlanModel.find(filter).lean();
-}
 
-export async function updateOperationPlan(id: string, payload: UpdateOperationPlanRequest): Promise<any | null> {
-  const plan = await OperationPlanModel.findOne({ id });
-  if (!plan) return null;
-
-  if (payload.notes !== undefined) plan.notes = payload.notes;
-  if (payload.status) plan.status = payload.status;
-
-  if (payload.tasks && payload.tasks.length) {
-    const tasks: OperationTaskDoc[] = payload.tasks.map((t, idx) => {
-      const base = t as CreateOperationTaskRequest;
-      return mapTask({ ...base, sequenceNo: base.sequenceNo ?? idx + 1 }, plan.id);
-    });
-    plan.tasks = tasks as any;
+  if (query.vesselId) {
+    filter['tasks.vesselExternalId'] = { $regex: query.vesselId, $options: 'i' };
   }
 
+  let dbQuery = OperationPlanModel.find(filter);
+
+  if (query.sortBy) {
+    const sortOrder = query.sortOrder === 'desc' ? -1 : 1;
+    dbQuery = dbQuery.sort({ [query.sortBy]: sortOrder });
+  } else {
+    dbQuery = dbQuery.sort({ targetDate: -1 });
+  }
+
+  return dbQuery.lean();
+}
+
+export async function checkResourceConflicts(
+  planId: string,
+  targetDate: Date,
+  resources: { resourceId: string; resourceType: string; startWindow: Date; endWindow: Date }[],
+  excludeTaskId?: string
+): Promise<ResourceConflict[]> {
+  const conflicts: ResourceConflict[] = [];
+
+  const nextDay = new Date(targetDate);
+  nextDay.setUTCDate(targetDate.getUTCDate() + 1);
+
+  const plansOnDate = await OperationPlanModel.find({
+    targetDate: { $gte: targetDate, $lt: nextDay }
+  }).lean();
+
+  for (const resource of resources) {
+    for (const otherPlan of plansOnDate) {
+
+      if (otherPlan.id === planId && !excludeTaskId) {
+        continue;
+      }
+
+      for (const task of otherPlan.tasks) {
+        if (otherPlan.id === planId && excludeTaskId && task.id === excludeTaskId) {
+          continue;
+        }
+
+        for (const otherRes of task.resources) {
+          if (otherRes.resourceId === resource.resourceId) {
+            const start1 = resource.startWindow.getTime();
+            const end1 = resource.endWindow.getTime();
+            const start2 = new Date(otherRes.startWindow).getTime();
+            const end2 = new Date(otherRes.endWindow).getTime();
+
+            if (start1 < end2 && start2 < end1) {
+              conflicts.push({
+                resourceId: resource.resourceId,
+                resourceType: resource.resourceType,
+                conflictingPlanId: otherPlan.id ?? '',
+                conflictingTaskId: task.id ?? '',
+                overlapStart: new Date(Math.max(start1, start2)).toISOString(),
+                overlapEnd: new Date(Math.min(end1, end2)).toISOString(),
+                message: `${resource.resourceType} "${resource.resourceId}" is already assigned to another task from ${new Date(start2).toLocaleTimeString()} to ${new Date(end2).toLocaleTimeString()}`
+              });
+            }
+          }
+        }
+      }
+    }
+  }
+
+  return conflicts;
+}
+
+async function getVesselVisit(vvnId: string): Promise<{ estimatedArrival: string; estimatedDeparture: string } | null> {
+  try {
+    const client = axios.create({ baseURL: env.backendApiUrl.replace(/\/+$/, '') });
+    const response = await client.get(`/vessel-visits/${vvnId}`);
+    return response.data;
+  } catch (err) {
+    return null;
+  }
+}
+
+async function findVesselVisitByImo(imo: string, date: Date): Promise<{ estimatedArrival: string; estimatedDeparture: string } | null> {
+  try {
+    const client = axios.create({ baseURL: env.backendApiUrl.replace(/\/+$/, '') });
+    const response = await client.get(`/vessel-visits`, { params: { imoNumber: imo } });
+    const visits = response.data as any[];
+
+    const target = new Date(date).getTime();
+    return visits.find((v: any) => {
+      const arr = new Date(v.estimatedArrival).getTime();
+      const dep = new Date(v.estimatedDeparture).getTime();
+      return (target >= arr && target <= dep) || (arr >= target && arr < target + 86400000);
+    }) || null;
+  } catch (err) {
+    console.warn(`[OEM] Failed to lookup VVN by IMO ${imo}`, err);
+    return null;
+  }
+}
+
+export async function checkVVNConsistency(
+  vvnId: string,
+  vesselId: string,
+  targetDate: Date,
+  tasks: { taskId: string; startWindow: Date; endWindow: Date }[]
+): Promise<ResourceConflict[]> {
+  const conflicts: ResourceConflict[] = [];
+  let vvn = await getVesselVisit(vvnId);
+
+  if (!vvn && vesselId) {
+    vvn = await findVesselVisitByImo(vesselId, targetDate);
+  }
+
+  if (!vvn) {
+    return [];
+  }
+
+  const arrival = new Date(vvn.estimatedArrival).getTime();
+  const departure = new Date(vvn.estimatedDeparture).getTime();
+
+  for (const task of tasks) {
+    const start = task.startWindow.getTime();
+    const end = task.endWindow.getTime();
+
+    if (start < arrival) {
+      conflicts.push({
+        resourceId: vvnId || vesselId,
+        resourceType: 'VesselVisit',
+        conflictingPlanId: '',
+        conflictingTaskId: task.taskId,
+        overlapStart: task.startWindow.toISOString(),
+        overlapEnd: new Date(arrival).toISOString(),
+        message: `Task starts before vessel arrival (${new Date(vvn.estimatedArrival).toLocaleString()})`
+      });
+    }
+
+    if (end > departure) {
+      conflicts.push({
+        resourceId: vvnId || vesselId,
+        resourceType: 'VesselVisit',
+        conflictingPlanId: '',
+        conflictingTaskId: task.taskId,
+        overlapStart: new Date(departure).toISOString(),
+        overlapEnd: task.endWindow.toISOString(),
+        message: `Task ends after vessel departure (${new Date(vvn.estimatedDeparture).toLocaleString()})`
+      });
+    }
+  }
+
+  return conflicts;
+}
+
+export type UpdateOperationPlanResult = {
+  plan: OperationPlanDoc | null;
+  conflicts: ResourceConflict[];
+};
+
+export async function updateOperationPlan(id: string, payload: UpdateOperationPlanRequest): Promise<UpdateOperationPlanResult> {
+  const plan = await OperationPlanModel.findOne({ id });
+  if (!plan) return { plan: null, conflicts: [] };
+
+  const changes: string[] = [];
+
+  if (payload.notes !== undefined && payload.notes !== plan.notes) {
+    changes.push(`Notes updated`);
+    plan.notes = payload.notes;
+  }
+  if (payload.status && payload.status !== plan.status) {
+    changes.push(`Status changed from "${plan.status}" to "${payload.status}"`);
+    plan.status = payload.status;
+  }
+
+  if (payload.tasks && payload.tasks.length) {
+    const allResources: { resourceId: string; resourceType: string; startWindow: Date; endWindow: Date }[] = [];
+    const tasksForVVNCheck: { taskId: string; startWindow: Date; endWindow: Date }[] = [];
+
+    const newTasks: OperationTaskDoc[] = payload.tasks.map((t, idx) => {
+      const base = t as CreateOperationTaskRequest;
+      const task = mapTask({ ...base, sequenceNo: base.sequenceNo ?? idx + 1 }, plan.id);
+
+      task.resources.forEach(r => {
+        allResources.push({
+          resourceId: r.resourceId,
+          resourceType: r.resourceType,
+          startWindow: r.startWindow,
+          endWindow: r.endWindow
+        });
+      });
+
+      tasksForVVNCheck.push({
+        taskId: task.id ?? '',
+        startWindow: task.startWindow,
+        endWindow: task.endWindow
+      });
+
+      return task;
+    });
+
+    const resourceConflicts = await checkResourceConflicts(plan.id, plan.targetDate, allResources);
+    if (resourceConflicts.length > 0) {
+      return { plan: null, conflicts: resourceConflicts };
+    }
+
+    const vesselId = newTasks[0]?.vesselExternalId || '';
+    const vvnConflicts = await checkVVNConsistency(plan.vvnId, vesselId, plan.targetDate, tasksForVVNCheck);
+    if (vvnConflicts.length > 0) {
+      return { plan: null, conflicts: vvnConflicts };
+    }
+
+    changes.push(`Tasks updated (${newTasks.length} tasks)`);
+    plan.tasks = newTasks as any;
+  }
+
+  if (changes.length > 0) {
+    const logEntry: ChangeLogEntryDoc = {
+      id: uuid(),
+      changedAt: new Date(),
+      changedByUserId: payload.updatedByUserId,
+      changedByEmail: payload.updatedByEmail,
+      reason: payload.changeReason,
+      changes: changes.join('; '),
+      fieldChanges: {}
+    } as ChangeLogEntryDoc;
+
+    plan.changeLog = [...(plan.changeLog || []), logEntry] as any;
+    plan.lastModifiedByUserId = payload.updatedByUserId;
+    plan.lastModifiedByEmail = payload.updatedByEmail;
+
+    plan.markModified('tasks');
+    plan.markModified('changeLog');
+  }
+
+  plan.tasks.sort((a, b) => new Date(a.startWindow).getTime() - new Date(b.startWindow).getTime());
+
   await plan.save();
-  return plan.toObject();
+  return { plan: plan.toObject(), conflicts: [] };
+}
+
+export async function updateOperationTask(
+  planId: string,
+  payload: UpdateOperationTaskRequest
+): Promise<UpdateOperationPlanResult> {
+  const plan = await OperationPlanModel.findOne({ id: planId });
+  if (!plan) return { plan: null, conflicts: [] };
+
+  const taskIndex = plan.tasks.findIndex(t => t.id === payload.taskId);
+  if (taskIndex === -1) return { plan: null, conflicts: [] };
+
+  const task = plan.tasks[taskIndex];
+  const changes: string[] = [];
+
+  if (payload.startWindow) {
+    const newStart = new Date(payload.startWindow);
+    if (newStart.getTime() !== task.startWindow.getTime()) {
+      changes.push(`Start time changed from ${task.startWindow.toISOString()} to ${newStart.toISOString()}`);
+      task.startWindow = newStart;
+    }
+  }
+  if (payload.endWindow) {
+    const newEnd = new Date(payload.endWindow);
+    if (newEnd.getTime() !== task.endWindow.getTime()) {
+      changes.push(`End time changed from ${task.endWindow.toISOString()} to ${newEnd.toISOString()}`);
+      task.endWindow = newEnd;
+    }
+  }
+
+  if (task.endWindow.getTime() < task.startWindow.getTime()) {
+    return {
+      plan: null,
+      conflicts: [{
+        resourceId: task.id ?? '',
+        resourceType: 'OperationTask',
+        conflictingPlanId: plan.id,
+        conflictingTaskId: task.id ?? '',
+        overlapStart: task.startWindow.toISOString(),
+        overlapEnd: task.endWindow.toISOString(),
+        message: 'End time cannot be before start time'
+      }]
+    };
+  }
+
+  if (payload.location !== undefined) {
+    if (task.location !== payload.location) {
+      changes.push(`Location changed from "${task.location}" to "${payload.location}"`);
+      task.location = payload.location;
+
+      const dockIndex = task.resources.findIndex(r => r.resourceType === 'Dock');
+      if (dockIndex >= 0) {
+        task.resources[dockIndex].resourceId = payload.location;
+        task.resources[dockIndex].metadata = payload.location;
+      } else {
+        task.resources.push({
+          id: uuid(),
+          operationTaskId: task.id ?? '',
+          resourceId: payload.location,
+          resourceType: 'Dock',
+          startWindow: task.startWindow,
+          endWindow: task.endWindow,
+          metadata: payload.location
+        } as AssignedResourceDoc);
+      }
+    }
+  }
+
+  if (payload.operationType) {
+    if (task.operationType !== payload.operationType) {
+      changes.push(`Operation type changed from "${task.operationType}" to "${payload.operationType}"`);
+      task.operationType = payload.operationType;
+    }
+  }
+  if (payload.remarks !== undefined) {
+    task.remarks = payload.remarks;
+  }
+
+  if (payload.resources) {
+    const newResources: AssignedResourceDoc[] = payload.resources.map(r => ({
+      id: uuid(),
+      operationTaskId: task.id,
+      resourceId: r.resourceId,
+      resourceType: r.resourceType,
+      startWindow: new Date(r.startWindow),
+      endWindow: new Date(r.endWindow),
+      metadata: r.metadata ?? ''
+    } as AssignedResourceDoc));
+
+    changes.push(`Resources updated (${newResources.length} resources)`);
+    task.resources = newResources as any;
+  }
+
+  const currentResourcesToCheck = task.resources.map(r => ({
+    resourceId: r.resourceId,
+    resourceType: r.resourceType,
+    startWindow: r.startWindow,
+    endWindow: r.endWindow
+  }));
+
+  const resourceConflicts = await checkResourceConflicts(plan.id, plan.targetDate, currentResourcesToCheck, task.id);
+  if (resourceConflicts.length > 0) {
+    return { plan: null, conflicts: resourceConflicts };
+  }
+
+  const vvnConflicts = await checkVVNConsistency(plan.vvnId, task.vesselExternalId, plan.targetDate, [{
+    taskId: task.id ?? '',
+    startWindow: task.startWindow,
+    endWindow: task.endWindow
+  }]);
+
+  if (vvnConflicts.length > 0) {
+    return { plan: null, conflicts: vvnConflicts };
+  }
+
+  if (changes.length > 0) {
+    const logEntry: ChangeLogEntryDoc = {
+      id: uuid(),
+      changedAt: new Date(),
+      changedByUserId: payload.updatedByUserId,
+      changedByEmail: payload.updatedByEmail,
+      reason: payload.changeReason,
+      changes: `Task #${task.sequenceNo}: ${changes.join('; ')}`,
+      fieldChanges: {}
+    } as ChangeLogEntryDoc;
+
+    plan.changeLog = [...(plan.changeLog || []), logEntry] as any;
+    plan.lastModifiedByUserId = payload.updatedByUserId;
+    plan.lastModifiedByEmail = payload.updatedByEmail;
+
+    plan.markModified('tasks');
+    plan.markModified('changeLog');
+
+    plan.tasks.sort((a, b) => new Date(a.startWindow).getTime() - new Date(b.startWindow).getTime());
+
+    await plan.save();
+  }
+
+  return { plan: plan.toObject(), conflicts: [] };
 }
 
 export async function deleteOperationPlan(id: string): Promise<boolean> {
@@ -158,8 +553,9 @@ export async function deleteOperationPlan(id: string): Promise<boolean> {
   return res.deletedCount === 1;
 }
 
+
 export type GenerateOperationPlansRequest = {
-  targetDate: string; // YYYY-MM-DD
+  targetDate: string;
   algorithm?: string;
   previewOnly?: boolean;
   requestedByUserId: string;
@@ -239,7 +635,7 @@ export async function generateOperationPlans(payload: GenerateOperationPlansRequ
   schedule.result.forEach((op, idx) => {
     const key = (op.vesselId ?? '').trim().toUpperCase();
     const planId = groups.get(key)?.[0]?.operationPlanId ?? uuid();
-    const vvnId = uuid(); // placeholder mapping; will be resolved if mappings exist
+    const vvnId = uuid();
     const task = mapScheduledOperation(op, planId, vvnId, idx + 1);
     const arr = groups.get(key) ?? [];
     arr.push(task);
@@ -272,5 +668,3 @@ export async function generateOperationPlans(payload: GenerateOperationPlansRequ
 
   return plans;
 }
-
-// VVN/resource lookup collections removed; resources and vessel IDs remain inline in OperationPlan tasks.
