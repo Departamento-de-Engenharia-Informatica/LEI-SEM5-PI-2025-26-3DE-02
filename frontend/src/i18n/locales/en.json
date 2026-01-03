@@ -25,6 +25,7 @@
     "scheduling": "Scheduling",
     "operationPlans": "Operation Plans",
     "incidents": "Incidents",
+    "complementaryTaskCategories": "Task Categories",
     "userManagement": "User Management",
     "privacyPolicy": "Privacy Policy"
   },
@@ -63,6 +64,69 @@
     "status": {
       "Active": "Active",
       "Resolved": "Resolved"
+    }
+  },
+  "complementaryTaskCategory": {
+    "title": "Complementary Task Categories",
+    "description": "Manage categories for non-cargo-related activities during vessel visits.",
+    "create": "Add Category",
+    "confirmDelete": "Are you sure you want to delete this category?",
+    "results": "Showing {{count}} category(ies)",
+    "noRecords": "No categories found.",
+    "searchPlaceholder": "Search by code, name or description...",
+    "dialog": {
+      "createTitle": "New Category",
+      "createDescription": "Create a new complementary task category.",
+      "editTitle": "Edit Category",
+      "editDescription": "Update the complementary task category details."
+    },
+    "sections": {
+      "basic": "Basic Information",
+      "operational": "Operational Details",
+      "status": "Status"
+    },
+    "fields": {
+      "code": "Code",
+      "name": "Name",
+      "namePlaceholder": "e.g., Security Check, Hull Maintenance",
+      "description": "Description",
+      "descriptionPlaceholder": "Brief description of the task type or context...",
+      "categoryType": "Category Type",
+      "defaultDuration": "Default Duration (minutes)",
+      "expectedImpact": "Expected Impact",
+      "expectedImpactPlaceholder": "e.g., typically 1h delay",
+      "isActive": "Active",
+      "isActiveDescription": "Inactive categories will not be available for selection."
+    },
+    "table": {
+      "code": "Code",
+      "name": "Name",
+      "type": "Type",
+      "duration": "Default Duration",
+      "impact": "Expected Impact",
+      "status": "Status"
+    },
+    "filter": {
+      "categoryType": "Category Type",
+      "status": "Status"
+    },
+    "type": {
+      "SafetyAndSecurity": "Safety & Security",
+      "Maintenance": "Maintenance",
+      "CleaningAndHousekeeping": "Cleaning & Housekeeping",
+      "Other": "Other"
+    },
+    "validation": {
+      "codeFormat": "Code must follow the pattern CTC followed by 3 digits (e.g., CTC001)",
+      "durationPositive": "Duration must be a positive number"
+    },
+    "toast": {
+      "createSuccess": "✅ Category Created",
+      "createSuccessDesc": "The complementary task category has been created successfully.",
+      "updateSuccess": "✅ Category Updated",
+      "updateSuccessDesc": "The complementary task category has been updated successfully.",
+      "deleteSuccess": "✅ Category Deleted",
+      "deleteSuccessDesc": "The complementary task category has been deleted successfully."
     }
   },
   "dashboard": {

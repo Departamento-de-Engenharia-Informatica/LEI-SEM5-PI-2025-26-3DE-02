@@ -18,6 +18,7 @@ import {
   FileText,
   ClipboardCheck,
   AlertOctagon,
+  Tags,
 } from 'lucide-react';
 import { Role } from '@/domain/auth/entities/User';
 
@@ -126,6 +127,12 @@ const menu: MenuItem[] = [
     labelKey: 'menu.incidents',
     icon: <AlertOctagon className="w-5 h-5" />,
     roles: ['Administrator', 'LogisticsOperator'],
+  },
+  {
+    to: '/supervisor/complementary-task-categories',
+    labelKey: 'menu.complementaryTaskCategories',
+    icon: <Tags className="w-5 h-5" />,
+    roles: ['Administrator', 'PortAuthorityOfficer'],
   },
   {
 

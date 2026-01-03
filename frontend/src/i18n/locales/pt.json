@@ -26,6 +26,7 @@
     "scheduling": "Agendamento",
     "operationPlans": "Planos de Operação",
     "incidents": "Incidentes",
+    "complementaryTaskCategories": "Categorias de Tarefas",
     "userManagement": "Gestão de Utilizadores",
     "privacyPolicy": "Política de Privacidade"
   },
@@ -89,6 +90,69 @@
       "startBeforeVve": "O incidente não pode começar antes da chegada real da EVE mais antiga",
       "endAfterVve": "O incidente não pode terminar após a partida real da EVE mais recente",
       "endBeforeStart": "A hora de término não pode ser anterior à hora de início"
+    }
+  },
+  "complementaryTaskCategory": {
+    "title": "Categorias de Tarefas Complementares",
+    "description": "Gerir categorias para atividades não relacionadas a carga durante visitas de embarcações.",
+    "create": "Adicionar Categoria",
+    "confirmDelete": "Tem certeza que deseja eliminar esta categoria?",
+    "results": "A mostrar {{count}} categoria(s)",
+    "noRecords": "Nenhuma categoria encontrada.",
+    "searchPlaceholder": "Pesquisar por código, nome ou descrição...",
+    "dialog": {
+      "createTitle": "Nova Categoria",
+      "createDescription": "Criar uma nova categoria de tarefa complementar.",
+      "editTitle": "Editar Categoria",
+      "editDescription": "Atualizar os detalhes da categoria de tarefa complementar."
+    },
+    "sections": {
+      "basic": "Informações Básicas",
+      "operational": "Detalhes Operacionais",
+      "status": "Estado"
+    },
+    "fields": {
+      "code": "Código",
+      "name": "Nome",
+      "namePlaceholder": "ex: Verificação de Segurança, Manutenção do Casco",
+      "description": "Descrição",
+      "descriptionPlaceholder": "Breve descrição do tipo de tarefa ou contexto...",
+      "categoryType": "Tipo de Categoria",
+      "defaultDuration": "Duração Padrão (minutos)",
+      "expectedImpact": "Impacto Esperado",
+      "expectedImpactPlaceholder": "ex: tipicamente 1h de atraso",
+      "isActive": "Ativo",
+      "isActiveDescription": "Categorias inativas não estarão disponíveis para seleção."
+    },
+    "table": {
+      "code": "Código",
+      "name": "Nome",
+      "type": "Tipo",
+      "duration": "Duração Padrão",
+      "impact": "Impacto Esperado",
+      "status": "Estado"
+    },
+    "filter": {
+      "categoryType": "Tipo de Categoria",
+      "status": "Estado"
+    },
+    "type": {
+      "SafetyAndSecurity": "Segurança e Proteção",
+      "Maintenance": "Manutenção",
+      "CleaningAndHousekeeping": "Limpeza e Conservação",
+      "Other": "Outro"
+    },
+    "validation": {
+      "codeFormat": "O código deve seguir o padrão CTC seguido de 3 dígitos (ex: CTC001)",
+      "durationPositive": "A duração deve ser um número positivo"
+    },
+    "toast": {
+      "createSuccess": "✅ Categoria Criada",
+      "createSuccessDesc": "A categoria de tarefa complementar foi criada com sucesso.",
+      "updateSuccess": "✅ Categoria Atualizada",
+      "updateSuccessDesc": "A categoria de tarefa complementar foi atualizada com sucesso.",
+      "deleteSuccess": "✅ Categoria Eliminada",
+      "deleteSuccessDesc": "A categoria de tarefa complementar foi eliminada com sucesso."
     }
   },
   "dashboard": {
