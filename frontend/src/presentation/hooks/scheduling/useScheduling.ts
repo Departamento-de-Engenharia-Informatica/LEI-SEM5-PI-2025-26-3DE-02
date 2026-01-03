@@ -110,6 +110,11 @@ export function useScheduling() {
         return 'Dock';
       };
 
+      const getDockName = (id: string) => {
+        const d = allDocks.find(d => d.id?.toString() === id);
+        return d ? d.name : id; // Return name if found, fallback to id
+      };
+
       const getStorageType = (id: string) => {
         const s = allStorage.find(s => s.id?.toString() === id);
         return 'StorageArea';
@@ -148,10 +153,10 @@ export function useScheduling() {
             vesselId: task.vesselId ?? '',
             sequenceNo: idx + 1,
             operationType: 'Loading/Unloading',
-            location: task.dock,
+            location: getDockName(task.dock),
             startWindow: task.start.toISOString(),
             endWindow: task.end.toISOString(),
-            remarks: `Crane: ${task.crane || 'N/A'}`,
+            remarks: '',
             resources: [
               task.crane ? {
                 resourceId: task.crane,
@@ -170,13 +175,6 @@ export function useScheduling() {
               task.storageArea ? {
                 resourceId: task.storageArea,
                 resourceType: getStorageType(task.storageArea),
-                startWindow: task.start.toISOString(),
-                endWindow: task.end.toISOString(),
-                metadata: ''
-              } : null,
-              task.dock ? {
-                resourceId: task.dock,
-                resourceType: getDockType(task.dock),
                 startWindow: task.start.toISOString(),
                 endWindow: task.end.toISOString(),
                 metadata: ''

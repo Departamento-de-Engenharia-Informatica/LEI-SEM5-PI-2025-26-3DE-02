@@ -32,6 +32,8 @@ import {
 import { useUpdateOperationTask } from '@/presentation/hooks/operation-plan/useOperationPlanMutations';
 import { resourceContainer } from '@/infrastructure/resource/di/resourceContainer';
 import { dockContainer } from '@/infrastructure/dock/di/dockContainer';
+import { staffMemberContainer } from '@/infrastructure/staff-member/di/staffMemberContainer';
+import { storageAreaContainer } from '@/infrastructure/storage-area/di/storageAreaContainer';
 import { Resource } from '@/domain/resource/entities/Resource';
 import { Dock } from '@/domain/dock/entities/Dock';
 
@@ -76,11 +78,29 @@ export function EditOperationTaskDialog({
         enabled: open,
     });
 
+    // Fetch staff members
+    const { data: staffMembers = [] } = useQuery({
+        queryKey: ['staff-members'],
+        queryFn: () => staffMemberContainer.getAllStaffMembersUseCase().execute(),
+        enabled: open,
+    });
+
+    // Fetch storage areas
+    const { data: storageAreas = [] } = useQuery({
+        queryKey: ['storage-areas'],
+        queryFn: () => storageAreaContainer.getAllStorageAreasUseCase().execute(),
+        enabled: open,
+    });
+
     // Filter resources by type
     const cranes = resources.filter((r: Resource) => r.kind.startsWith('Crane') && r.status === 'Active');
     const trucks = resources.filter((r: Resource) => r.kind === 'Truck' && r.status === 'Active');
     const otherResources = resources.filter((r: Resource) => r.kind === 'Other' && r.status === 'Active');
     const activeDocks = docks;
+    // Staff status from backend: AVAILABLE, UNAVAILABLE, INACTIVE
+    const activeStaff = staffMembers.filter((s: any) => s.status === 'AVAILABLE');
+    // StorageArea doesn't have status field, show all
+    const activeStorageAreas = storageAreas;
 
     // Sync state with task prop
     useEffect(() => {
@@ -377,6 +397,74 @@ export function EditOperationTaskDialog({
                                     </div>
                                 </div>
                             )}
+
+                            {/* Add Staff */}
+                            <div className="space-y-2">
+                                <Label className="text-xs text-muted-foreground flex items-center gap-1">
+                                    <Users className="h-3 w-3" />
+                                    {t('operationPlan.edit.addStaff', 'Add Staff')}
+                                </Label>
+                                <div className="flex gap-2">
+                                    <Select
+                                        onValueChange={(value) => {
+                                            const staff = activeStaff.find((s: any) => s.id.toString() === value);
+                                            if (staff) {
+                                                handleAddResource(staff.id.toString(), 'Staff', staff.shortName || staff.email);
+                                            }
+                                        }}
+                                        disabled={activeStaff.length === 0}
+                                    >
+                                        <SelectTrigger className="bg-background flex-1">
+                                            <SelectValue placeholder={activeStaff.length === 0 ? t('operationPlan.edit.noStaff', 'No active staff available') : t('operationPlan.edit.selectStaff', 'Select staff member')} />
+                                        </SelectTrigger>
+                                        <SelectContent className="bg-background z-[200]">
+                                            {activeStaff.map((staff: any) => (
+                                                <SelectItem
+                                                    key={staff.id}
+                                                    value={staff.id.toString()}
+                                                    disabled={assignedResources.some((r) => r.resourceId === staff.id.toString())}
+                                                >
+                                                    {staff.shortName} - {staff.email}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            </div>
+
+                            {/* Add Storage Area */}
+                            <div className="space-y-2">
+                                <Label className="text-xs text-muted-foreground flex items-center gap-1">
+                                    <MapPin className="h-3 w-3" />
+                                    {t('operationPlan.edit.addStorageArea', 'Add Storage Area')}
+                                </Label>
+                                <div className="flex gap-2">
+                                    <Select
+                                        onValueChange={(value) => {
+                                            const area = activeStorageAreas.find((sa: any) => sa.id.toString() === value);
+                                            if (area) {
+                                                handleAddResource(area.id.toString(), 'StorageArea', area.location || area.id);
+                                            }
+                                        }}
+                                        disabled={activeStorageAreas.length === 0}
+                                    >
+                                        <SelectTrigger className="bg-background flex-1">
+                                            <SelectValue placeholder={activeStorageAreas.length === 0 ? t('operationPlan.edit.noStorageAreas', 'No active storage areas available') : t('operationPlan.edit.selectStorageArea', 'Select storage area')} />
+                                        </SelectTrigger>
+                                        <SelectContent className="bg-background z-[200]">
+                                            {activeStorageAreas.map((area: any) => (
+                                                <SelectItem
+                                                    key={area.id}
+                                                    value={area.id.toString()}
+                                                    disabled={assignedResources.some((r) => r.resourceId === area.id.toString())}
+                                                >
+                                                    {area.location || area.id} ({area.type}) - {area.currentOccupancyTEU}/{area.maxCapacityTEU} TEU
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            </div>
                         </CardContent>
                     </Card>
 
