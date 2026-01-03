@@ -26,6 +26,7 @@
     "scheduling": "Agendamento",
     "operationPlans": "Planos de Operação",
     "incidents": "Incidentes",
+    "complementaryTaskCategories": "Categorias de Tarefas",
     "userManagement": "Gestão de Utilizadores",
     "privacyPolicy": "Política de Privacidade"
   },
@@ -89,6 +90,69 @@
       "startBeforeVve": "O incidente não pode começar antes da chegada real da EVE mais antiga",
       "endAfterVve": "O incidente não pode terminar após a partida real da EVE mais recente",
       "endBeforeStart": "A hora de término não pode ser anterior à hora de início"
+    }
+  },
+  "complementaryTaskCategory": {
+    "title": "Categorias de Tarefas Complementares",
+    "description": "Gerir categorias para atividades não relacionadas a carga durante visitas de embarcações.",
+    "create": "Adicionar Categoria",
+    "confirmDelete": "Tem certeza que deseja eliminar esta categoria?",
+    "results": "A mostrar {{count}} categoria(s)",
+    "noRecords": "Nenhuma categoria encontrada.",
+    "searchPlaceholder": "Pesquisar por código, nome ou descrição...",
+    "dialog": {
+      "createTitle": "Nova Categoria",
+      "createDescription": "Criar uma nova categoria de tarefa complementar.",
+      "editTitle": "Editar Categoria",
+      "editDescription": "Atualizar os detalhes da categoria de tarefa complementar."
+    },
+    "sections": {
+      "basic": "Informações Básicas",
+      "operational": "Detalhes Operacionais",
+      "status": "Estado"
+    },
+    "fields": {
+      "code": "Código",
+      "name": "Nome",
+      "namePlaceholder": "ex: Verificação de Segurança, Manutenção do Casco",
+      "description": "Descrição",
+      "descriptionPlaceholder": "Breve descrição do tipo de tarefa ou contexto...",
+      "categoryType": "Tipo de Categoria",
+      "defaultDuration": "Duração Padrão (minutos)",
+      "expectedImpact": "Impacto Esperado",
+      "expectedImpactPlaceholder": "ex: tipicamente 1h de atraso",
+      "isActive": "Ativo",
+      "isActiveDescription": "Categorias inativas não estarão disponíveis para seleção."
+    },
+    "table": {
+      "code": "Código",
+      "name": "Nome",
+      "type": "Tipo",
+      "duration": "Duração Padrão",
+      "impact": "Impacto Esperado",
+      "status": "Estado"
+    },
+    "filter": {
+      "categoryType": "Tipo de Categoria",
+      "status": "Estado"
+    },
+    "type": {
+      "SafetyAndSecurity": "Segurança e Proteção",
+      "Maintenance": "Manutenção",
+      "CleaningAndHousekeeping": "Limpeza e Conservação",
+      "Other": "Outro"
+    },
+    "validation": {
+      "codeFormat": "O código deve seguir o padrão CTC seguido de 3 dígitos (ex: CTC001)",
+      "durationPositive": "A duração deve ser um número positivo"
+    },
+    "toast": {
+      "createSuccess": "✅ Categoria Criada",
+      "createSuccessDesc": "A categoria de tarefa complementar foi criada com sucesso.",
+      "updateSuccess": "✅ Categoria Atualizada",
+      "updateSuccessDesc": "A categoria de tarefa complementar foi atualizada com sucesso.",
+      "deleteSuccess": "✅ Categoria Eliminada",
+      "deleteSuccessDesc": "A categoria de tarefa complementar foi eliminada com sucesso."
     }
   },
   "dashboard": {
@@ -762,6 +826,27 @@
       "InProgress": "Em Progresso",
       "Completed": "Concluído",
       "Cancelled": "Cancelado"
+    },
+    "metrics": {
+      "turnaround": "Rotação",
+      "turnaroundTooltip": "Tempo total da chegada à partida",
+      "waitingForBerthing": "Espera",
+      "waitingForBerthingTooltip": "Tempo de espera para atracação (chegada até atracação)",
+      "berthOccupancy": "Tempo Cais",
+      "berthOccupancyTooltip": "Tempo de ocupação do cais (atracação até desatracação)",
+      "arrivalDelay": "Δ Chegada",
+      "departureDelay": "Δ Partida",
+      "arrival": "Chegada",
+      "departure": "Partida",
+      "onTime": "No horário",
+      "arrivedLate": "Chegou atrasado",
+      "arrivedEarly": "Chegou adiantado",
+      "departedLate": "Partiu atrasado",
+      "departedEarly": "Partiu adiantado",
+      "arrivedLateBy": "Chegou atrasado {{time}}",
+      "arrivedEarlyBy": "Chegou adiantado {{time}}",
+      "departedLateBy": "Partiu atrasado {{time}}",
+      "departedEarlyBy": "Partiu adiantado {{time}}"
     }
   },
   "operationPlan": {
@@ -813,7 +898,9 @@
     "noTasks": "Nenhuma tarefa neste plano",
     "tabs": {
       "tasks": "Tarefas",
-      "history": "Histórico de Alterações"
+      "history": "Histórico de Alterações",
+      "existing": "Planos Existentes",
+      "missing": "Planos em Falta"
     },
     "edit": {
       "taskTitle": "Editar Tarefa",
@@ -867,6 +954,54 @@
       "arrivedEarlyBy": "Chegou adiantado {{time}}",
       "departedLateBy": "Partiu atrasado {{time}}",
       "departedEarlyBy": "Partiu adiantado {{time}}"
+    },
+    "missingPlans": {
+      "title": "Planos em Falta",
+      "description": "VVNs sem Plano de Operação associado",
+      "selectDate": "Selecionar Data",
+      "selectAlgorithm": "Selecionar Algoritmo",
+      "regenerate": "Regenerar Planos",
+      "noMissing": "Todos os VVNs têm Planos de Operação",
+      "allCovered": "Todos os {{count}} VVN(s) aprovados para esta data têm planos de operação associados.",
+      "found": "Encontrados {{count}} VVN(s) sem Plano de Operação",
+      "algorithms": {
+        "auto": "Auto (Melhor)",
+        "heuristic": "Heurístico (Rápido)",
+        "genetic": "Genético (Otimizado)",
+        "optimal": "Ótimo (Exaustivo)"
+      },
+      "stats": {
+        "totalVvns": "Total de VVNs",
+        "withPlan": "Com Plano",
+        "withoutPlan": "Sem Plano"
+      },
+      "table": {
+        "vvnId": "ID VVN",
+        "vessel": "Embarcação (IMO)",
+        "arrival": "Chegada Est.",
+        "departure": "Partida Est.",
+        "dock": "Doca Atribuída",
+        "status": "Estado"
+      }
+    },
+    "regeneration": {
+      "confirmTitle": "Confirmar Regeneração",
+      "confirmMessage": "Isto irá substituir {{count}} plano(s) existente(s) para {{date}}. Esta ação não pode ser desfeita.",
+      "warning": "⚠️ Todos os planos existentes para este dia serão substituídos",
+      "regenerating": "A regenerar...",
+      "confirmButton": "Sim, Regenerar",
+      "success": "Regenerados com sucesso {{count}} plano(s)",
+      "metadata": {
+        "algorithm": "Algoritmo Utilizado",
+        "regeneratedBy": "Regenerado Por",
+        "regeneratedAt": "Regenerado Em",
+        "overwrittenCount": "Planos Substituídos"
+      },
+      "details": {
+        "date": "Data",
+        "algorithm": "Algoritmo",
+        "existingPlans": "Planos Existentes"
+      }
     }
   }
 }

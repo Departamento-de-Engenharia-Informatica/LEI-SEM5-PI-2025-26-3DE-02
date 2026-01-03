@@ -169,3 +169,71 @@ export function getPlanDocks(plan: OperationPlan): string[] {
     const docks = new Set(plan.tasks.map((t) => t.location).filter(Boolean));
     return Array.from(docks);
 }
+
+// =====================================================================
+// US 4.1.5 - Missing Plans Types
+// =====================================================================
+
+/**
+ * VVN without an associated Operation Plan
+ */
+export interface VvnWithoutPlan {
+    id: number;
+    imoNumber: string;
+    estimatedArrival: string;
+    estimatedDeparture: string;
+    status: string;
+    operationalStatus?: string;
+    assignedDockId?: number;
+    hasOperationPlan: false;
+}
+
+/**
+ * Response from the missing plans endpoint
+ */
+export interface MissingPlansResponse {
+    date: string;
+    totalVvns: number;
+    vvnsWithPlan: number;
+    vvnsWithoutPlan: number;
+    missingPlans: VvnWithoutPlan[];
+}
+
+/**
+ * Request for regenerating operation plans
+ */
+export interface RegenerateOperationPlansRequest {
+    targetDate: string;
+    algorithm: string;
+    confirmOverwrite: boolean;
+}
+
+/**
+ * Response after checking if regeneration requires confirmation
+ */
+export interface RegenerationCheckResponse {
+    requiresConfirmation: true;
+    targetDate: string;
+    existingPlanCount: number;
+    message: string;
+}
+
+/**
+ * Response after successful regeneration
+ */
+export interface RegenerationSuccessResponse {
+    success: true;
+    regeneratedAt: string;
+    regeneratedByUserId: string;
+    regeneratedByName: string;
+    algorithm: string;
+    overwrittenPlanCount: number;
+    newPlanCount: number;
+    plans: OperationPlan[];
+}
+
+/**
+ * Scheduling algorithm options
+ */
+export type SchedulingAlgorithm = 'auto' | 'heuristic' | 'genetic' | 'optimal';
+

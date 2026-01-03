@@ -21,6 +21,7 @@ import OperationPlansPage from '@/modules/operation-plan';
 import DockRebalancingPage from '@/modules/dock-rebalancing';
 import { PrivacyPolicyPage, PrivacyPolicyAdminPage } from '@/modules/privacy-policy';
 import { IncidentsPage } from '@/presentation/pages/IncidentsPage';
+import ComplementaryTaskCategoriesPage from '@/modules/complementary-task-category';
 
 
 const AppRoutes: React.FC = () => {
@@ -169,6 +170,16 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute allowedRoles={['Administrator', 'LogisticsOperator']}>
             <IncidentsPage />
+          </ProtectedRoute>
+        }
+      />
+
+      {/* Complementary Task Categories: admin and supervisor (US 4.1.14) */}
+      <Route
+        path="/supervisor/complementary-task-categories"
+        element={
+          <ProtectedRoute allowedRoles={['Administrator', 'PortAuthorityOfficer']}>
+            <ComplementaryTaskCategoriesPage />
           </ProtectedRoute>
         }
       />

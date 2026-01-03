@@ -9,7 +9,8 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/presentation/components/ui/select';
-import { Ship, Plus, Search } from 'lucide-react';
+import { Tabs, TabsList, TabsTrigger } from '@/presentation/components/ui/tabs';
+import { Ship, Plus, Search, Table as TableIcon, CalendarDays, Loader2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
     VesselVisitExecution,
@@ -19,6 +20,7 @@ import {
     useVesselVisitExecutionList,
 } from '@/presentation/hooks/vessel-visit-execution/useVesselVisitExecution';
 import { VesselVisitExecutionTable } from '@/presentation/components/vessel-visit-execution/VesselVisitExecutionTable';
+import { VveTimelineView } from '@/presentation/components/vessel-visit-execution/VveTimelineView';
 import { CreateVveFromVvnDialog } from '@/presentation/components/vessel-visit-execution/CreateVveFromVvnDialog';
 import { EditVveDialog } from '@/presentation/components/vessel-visit-execution/EditVveDialog';
 
@@ -27,17 +29,33 @@ export function VesselVisitExecutionsPage() {
     const {
         vves,
         isLoading,
+        isFiltering,
         isError,
         error,
         searchQuery,
         setSearchQuery,
         statusFilter,
         setStatusFilter,
+        vesselFilter,
+        setVesselFilter,
+        dateRange,
+        setDateRange,
     } = useVesselVisitExecutionList();
 
+    const [viewMode, setViewMode] = useState<'table' | 'timeline'>('table');
     const [createDialogOpen, setCreateDialogOpen] = useState(false);
     const [editDialogOpen, setEditDialogOpen] = useState(false);
     const [selectedVve, setSelectedVve] = useState<VesselVisitExecution | null>(null);
+
+    // Check if any filter is active
+    const hasActiveFilters = searchQuery || vesselFilter || statusFilter || dateRange.from || dateRange.to;
+
+    const handleClearFilters = () => {
+        setSearchQuery('');
+        setVesselFilter('');
+        setStatusFilter(undefined);
+        setDateRange({});
+    };
 
     const handleEdit = (vve: VesselVisitExecution) => {
         setSelectedVve(vve);
@@ -88,9 +106,9 @@ export function VesselVisitExecutionsPage() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                     {/* Filters Grid */}
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
                         {/* Search */}
-                        <div className="md:col-span-2">
+                        <div className="md:col-span-1">
                             <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
                                 {t('common.search')}
                             </label>
@@ -103,6 +121,48 @@ export function VesselVisitExecutionsPage() {
                                     className="pl-9"
                                 />
                             </div>
+                        </div>
+
+                        {/* Vessel Filter */}
+                        <div>
+                            <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+                                {t('vve.filterByVessel')}
+                            </label>
+                            <div className="relative">
+                                <Ship className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                                <Input
+                                    placeholder={t('vve.filterByVessel')}
+                                    value={vesselFilter}
+                                    onChange={(e) => setVesselFilter(e.target.value)}
+                                    className="pl-9"
+                                />
+                            </div>
+                        </div>
+
+                        {/* From Date */}
+                        <div>
+                            <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+                                {t('vve.fromDate')}
+                            </label>
+                            <Input
+                                type="date"
+                                value={dateRange.from || ''}
+                                onChange={(e) => setDateRange({ ...dateRange, from: e.target.value || undefined })}
+                                className="bg-background"
+                            />
+                        </div>
+
+                        {/* To Date */}
+                        <div>
+                            <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+                                {t('vve.toDate')}
+                            </label>
+                            <Input
+                                type="date"
+                                value={dateRange.to || ''}
+                                onChange={(e) => setDateRange({ ...dateRange, to: e.target.value || undefined })}
+                                className="bg-background"
+                            />
                         </div>
 
                         {/* Status Filter */}
@@ -130,21 +190,62 @@ export function VesselVisitExecutionsPage() {
                             </Select>
                         </div>
                     </div>
+
+                    {/* Clear Filters Button */}
+                    {hasActiveFilters && (
+                        <div className="flex justify-end">
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={handleClearFilters}
+                                className="gap-1.5 text-muted-foreground hover:text-foreground"
+                            >
+                                <X className="h-4 w-4" />
+                                {t('common.clearFilters')}
+                            </Button>
+                        </div>
+                    )}
                 </CardContent>
             </Card>
 
             {/* Results Card */}
             <Card className="shadow-enterprise">
                 <CardContent className="pt-6">
-                    <div className="text-sm text-muted-foreground mb-4">
-                        {t('vve.results', 'Showing {{count}} vessel visit execution(s)', {
-                            count: vves.length,
-                        })}
+                    <div className="flex items-center justify-between mb-4">
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                            {isFiltering && (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                            )}
+                            <span>
+                                {isFiltering
+                                    ? t('vve.filtering')
+                                    : t('vve.results', 'Showing {{count}} vessel visit execution(s)', {
+                                        count: vves.length,
+                                    })}
+                            </span>
+                        </div>
+                        <Tabs value={viewMode} onValueChange={(v) => setViewMode(v as 'table' | 'timeline')}>
+                            <TabsList className="grid w-[200px] grid-cols-2">
+                                <TabsTrigger value="table" className="gap-1.5">
+                                    <TableIcon className="h-4 w-4" />
+                                    {t('vve.tableView')}
+                                </TabsTrigger>
+                                <TabsTrigger value="timeline" className="gap-1.5">
+                                    <CalendarDays className="h-4 w-4" />
+                                    {t('vve.timelineView')}
+                                </TabsTrigger>
+                            </TabsList>
+                        </Tabs>
                     </div>
-                    <VesselVisitExecutionTable
-                        vves={vves}
-                        onEdit={handleEdit}
-                    />
+
+                    {viewMode === 'table' ? (
+                        <VesselVisitExecutionTable
+                            vves={vves}
+                            onEdit={handleEdit}
+                        />
+                    ) : (
+                        <VveTimelineView vves={vves} />
+                    )}
                 </CardContent>
             </Card>
 
