@@ -39,6 +39,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<ActivationToken> ActivationTokens { get; set; } = null!;
     public DbSet<UserCredential> UserCredentials { get; set; } = null!;
     public DbSet<PrivacyPolicyEntity> PrivacyPolicies { get; set; } = null!;
+    public DbSet<DataRequest> DataRequests { get; set; } = null!;
 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -62,6 +63,7 @@ public class ApplicationDbContext : DbContext
         modelBuilder.ApplyConfiguration(new Infrastructure.Staff.StaffMemberConfiguration());
 
         modelBuilder.ApplyConfiguration(new Infrastructure.PrivacyPolicy.PrivacyPolicyConfiguration());
+        modelBuilder.ApplyConfiguration(new Infrastructure.Auth.DataRequestConfiguration());
         
     // StorageArea mapping
     modelBuilder.ApplyConfiguration(new Infrastructure.StorageArea.StorageAreaConfiguration());

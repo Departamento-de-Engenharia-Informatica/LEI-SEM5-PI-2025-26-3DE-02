@@ -24,6 +24,7 @@ import { IncidentsPage } from '@/presentation/pages/IncidentsPage';
 import ComplementaryTaskCategoriesPage from '@/modules/complementary-task-category';
 import { ComplementaryTasksPage } from '@/presentation/pages/complementary-task/ComplementaryTasksPage';
 import { IncidentTypesPage } from '@/presentation/pages/incident-type/IncidentTypesPage';
+import DataRightsPage from '@/presentation/pages/user-profile/DataRightsPage';
 
 
 const AppRoutes: React.FC = () => {
@@ -33,6 +34,14 @@ const AppRoutes: React.FC = () => {
       <Route path="/auth/callback" element={<GoogleCallbackPage />} />
       <Route path="/activate" element={<ActivationPage />} />
       <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+      <Route
+        path="/data-rights"
+        element={
+          <ProtectedRoute>
+            <DataRightsPage />
+          </ProtectedRoute>
+        }
+      />
 
       {/* Dashboard: any authenticated role */}
       <Route

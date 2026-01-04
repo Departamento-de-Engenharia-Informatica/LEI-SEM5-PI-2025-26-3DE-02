@@ -66,7 +66,7 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
                                 color: 'hsl(215 18% 35%)',
                                 fontWeight: 500
                             }}
-                            className="hidden sm:inline"
+                                className="hidden sm:inline"
                             >
                                 {user ? `Hello, ${user.name}` : ''}
                             </span>
@@ -80,7 +80,7 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
                                 border: '1px solid hsl(210 90% 48% / 0.2)',
                                 letterSpacing: '0.02em'
                             }}
-                            className="hidden md:inline"
+                                className="hidden md:inline"
                             >
                                 {user?.role}
                             </span>
@@ -111,6 +111,18 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
                                 <LogOut className="inline w-4 h-4 mr-1 mb-0.5" />
                                 {t('app.logout')}
                             </button>
+                            <Link
+                                to="/data-rights"
+                                style={{
+                                    fontSize: '14px',
+                                    fontWeight: 500,
+                                    color: 'hsl(215 18% 35%)',
+                                    textDecoration: 'none',
+                                    marginLeft: '10px'
+                                }}
+                            >
+                                Data Rights
+                            </Link>
                         </div>
                     ) : (
                         <Link

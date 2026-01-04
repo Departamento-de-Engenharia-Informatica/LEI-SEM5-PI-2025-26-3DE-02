@@ -151,6 +151,9 @@ builder.Configuration.AddJsonFile("visualization.json", optional: true, reloadOn
     
     builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 
+    builder.Services.AddScoped<IDataRequestRepository, DataRequestRepository>();
+    builder.Services.AddScoped<IDataRightsService, DataRightsService>();
+
     builder.Services.AddScoped<IPrivacyPolicyRepository, PrivacyPolicyRepository>();
     builder.Services.AddScoped<IPrivacyPolicyService, PrivacyPolicyService>();
     
