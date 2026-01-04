@@ -15,7 +15,7 @@ import {
   updateOperationPlan,
   updateOperationTask,
   checkResourceConflicts,
-  type CreateOperationPlanRequest,
+  queryOperationPlans,
   type UpdateOperationPlanRequest,
   type UpdateOperationTaskRequest,
 } from '@/services/operationPlanService';
@@ -229,6 +229,9 @@ describe('Operation Plan Service + Model - Black Box Tests (SUT = Aggregate)', (
         ],
       });
 
+      // Verify first plan was created
+      expect(plan1.id).toBeDefined();
+
       const plan2 = await createOperationPlan({
         vvnId: 'VVN-CONFLICT-UPD-2',
         targetDate: '2026-02-06',
@@ -347,9 +350,9 @@ describe('Operation Plan Service + Model - Black Box Tests (SUT = Aggregate)', (
 
       // Assert - Location updated, dock resource added
       expect(result.plan).toBeDefined();
-      const updatedTask = result.plan?.tasks.find((t) => t.id === taskId);
+      const updatedTask = result.plan?.tasks.find((t: any) => t.id === taskId);
       expect(updatedTask?.location).toBe('Dock-I2');
-      const dockResource = updatedTask?.resources.find((r) => r.resourceType === 'Dock');
+      const dockResource = updatedTask?.resources.find((r: any) => r.resourceType === 'Dock');
       expect(dockResource).toBeDefined();
       expect(dockResource?.resourceId).toBe('Dock-I2');
     });
@@ -452,11 +455,11 @@ describe('Operation Plan Service + Model - Black Box Tests (SUT = Aggregate)', (
 
       // Assert - Resources updated
       expect(result.plan).toBeDefined();
-      const updatedTask = result.plan?.tasks.find((t) => t.id === taskId);
+      const updatedTask = result.plan?.tasks.find((t: any) => t.id === taskId);
       expect(updatedTask?.resources).toHaveLength(2);
-      expect(updatedTask?.resources.some((r) => r.resourceId === 'crane-new')).toBe(true);
-      expect(updatedTask?.resources.some((r) => r.resourceId === 'truck-001')).toBe(true);
-      expect(updatedTask?.resources.some((r) => r.resourceId === 'crane-old')).toBe(false);
+      expect(updatedTask?.resources.some((r: any) => r.resourceId === 'crane-new')).toBe(true);
+      expect(updatedTask?.resources.some((r: any) => r.resourceId === 'truck-001')).toBe(true);
+      expect(updatedTask?.resources.some((r: any) => r.resourceId === 'crane-old')).toBe(false);
     });
   });
 
@@ -523,11 +526,255 @@ describe('Operation Plan Service + Model - Black Box Tests (SUT = Aggregate)', (
       // Assert - All data persisted correctly
       expect(fromDb).toBeDefined();
       expect(fromDb?.vvnId).toBe('VVN-PERSIST');
-      expect(fromDb?.tasks).toHaveLength(2);
-      expect(fromDb?.tasks[0].remarks).toBe('First task remarks');
-      expect(fromDb?.tasks[0].resources).toHaveLength(1);
-      expect(fromDb?.tasks[1].resources).toHaveLength(2);
+      expect((fromDb as any)?.tasks).toHaveLength(2);
+      expect((fromDb as any)?.tasks[0].remarks).toBe('First task remarks');
+      expect((fromDb as any)?.tasks[0].resources).toHaveLength(1);
+      expect((fromDb as any)?.tasks[1].resources).toHaveLength(2);
       expect(fromDb?.notes).toBe('Complex plan for persistence test');
+    });
+  });
+
+  // User Story 4.1.3: Search and list Operation Plans - Aggregate level
+  describe('US 4.1.3 - Query plans with persistence and business logic', () => {
+    beforeEach(async () => {
+      // Setup - Create realistic test scenario with multiple plans
+      await createOperationPlan({
+        vvnId: 'VVN-US-4.1.3-AGG-1',
+        targetDate: '2026-06-01',
+        algorithm: 'genetic',
+        createdByUserId: 'logistics-op-1',
+        createdByName: 'Logistics Operator 1',
+        tasks: [
+          {
+            vvnId: 'VVN-US-4.1.3-AGG-1',
+            vesselId: 'VESSEL-CARGO-100',
+            sequenceNo: 1,
+            operationType: 'Loading',
+            location: 'Dock-North-1',
+            startWindow: '2026-06-01T06:00:00Z',
+            endWindow: '2026-06-01T09:00:00Z',
+            resources: [
+              {
+                resourceId: 'crane-north-1',
+                resourceType: 'Crane',
+                startWindow: '2026-06-01T06:00:00Z',
+                endWindow: '2026-06-01T09:00:00Z',
+              },
+            ],
+          },
+        ],
+      });
+
+      await createOperationPlan({
+        vvnId: 'VVN-US-4.1.3-AGG-2',
+        targetDate: '2026-06-01',
+        algorithm: 'heuristic',
+        createdByUserId: 'logistics-op-2',
+        createdByName: 'Logistics Operator 2',
+        tasks: [
+          {
+            vvnId: 'VVN-US-4.1.3-AGG-2',
+            vesselId: 'VESSEL-TANKER-200',
+            sequenceNo: 1,
+            operationType: 'Unloading',
+            location: 'Dock-South-1',
+            startWindow: '2026-06-01T10:00:00Z',
+            endWindow: '2026-06-01T13:00:00Z',
+            resources: [],
+          },
+        ],
+      });
+
+      await createOperationPlan({
+        vvnId: 'VVN-US-4.1.3-AGG-3',
+        targetDate: '2026-06-02',
+        algorithm: 'genetic',
+        createdByUserId: 'logistics-op-1',
+        createdByName: 'Logistics Operator 1',
+        tasks: [
+          {
+            vvnId: 'VVN-US-4.1.3-AGG-3',
+            vesselId: 'VESSEL-CARGO-100',
+            sequenceNo: 1,
+            operationType: 'Unloading',
+            location: 'Dock-North-2',
+            startWindow: '2026-06-02T07:00:00Z',
+            endWindow: '2026-06-02T10:00:00Z',
+            resources: [],
+          },
+        ],
+      });
+    });
+
+    it('should query plans by single day and verify data integrity from database', async () => {
+      // Act
+      const plans = await queryOperationPlans({ targetDate: '2026-06-01' });
+
+      // Assert - Data from database
+      expect(plans.length).toBeGreaterThanOrEqual(2);
+      
+      // Verify each plan has complete data structure
+      plans.forEach((plan) => {
+        expect(plan.id).toBeDefined();
+        expect(plan.vvnId).toBeDefined();
+        expect(plan.targetDate).toBeDefined();
+        expect(plan.algorithm).toBeDefined();
+        expect(plan.status).toBeDefined();
+        expect(plan.createdByUserId).toBeDefined();
+        expect(plan.createdByName).toBeDefined();
+        expect(Array.isArray(plan.tasks)).toBe(true);
+        
+        // Verify nested task structure
+        plan.tasks.forEach((task: any) => {
+          expect(task.id).toBeDefined();
+          expect(task.vesselExternalId).toBeDefined();
+          expect(task.operationType).toBeDefined();
+          expect(task.location).toBeDefined();
+          expect(task.startWindow).toBeDefined();
+          expect(task.endWindow).toBeDefined();
+          expect(Array.isArray(task.resources)).toBe(true);
+        });
+      });
+    });
+
+    it('should query plans by date range and ensure correct persistence', async () => {
+      // Act
+      const plans = await queryOperationPlans({
+        startDate: '2026-06-01',
+        endDate: '2026-06-02',
+      });
+
+      // Assert
+      expect(plans.length).toBeGreaterThanOrEqual(3);
+
+      // Verify persistence - all plans should be findable in DB
+      for (const plan of plans) {
+        const dbPlan = await OperationPlanModel.findOne({ id: plan.id }).lean();
+        expect(dbPlan).toBeDefined();
+        expect(dbPlan?.id).toBe(plan.id);
+      }
+    });
+
+    it('should filter by vessel identifier across multiple dates', async () => {
+      // Act
+      const plans = await queryOperationPlans({ vesselId: 'VESSEL-CARGO-100' });
+
+      // Assert
+      expect(plans.length).toBeGreaterThanOrEqual(2);
+      
+      // Verify all plans contain the vessel
+      plans.forEach((plan) => {
+        const hasVessel = plan.tasks.some((t: any) => 
+          t.vesselExternalId.includes('VESSEL-CARGO-100')
+        );
+        expect(hasVessel).toBe(true);
+      });
+
+      // Verify different dates
+      const dates = plans.map((p) => new Date(p.targetDate).toISOString().split('T')[0]);
+      const uniqueDates = new Set(dates);
+      expect(uniqueDates.size).toBeGreaterThan(1);
+    });
+
+    it('should combine filters and validate business logic consistency', async () => {
+      // Act - Complex query combining date and vessel
+      const plans = await queryOperationPlans({
+        startDate: '2026-06-01',
+        endDate: '2026-06-01',
+        vesselId: 'CARGO',
+      });
+
+      // Assert
+      expect(plans.length).toBeGreaterThanOrEqual(1);
+
+      // Verify business logic - all plans meet both criteria
+      const targetDate = new Date('2026-06-01');
+      const nextDay = new Date('2026-06-02');
+      
+      plans.forEach((plan) => {
+        const planDate = new Date(plan.targetDate);
+        expect(planDate >= targetDate && planDate < nextDay).toBe(true);
+        
+        const hasCargoVessel = plan.tasks.some((t: any) => 
+          t.vesselExternalId.toLowerCase().includes('cargo')
+        );
+        expect(hasCargoVessel).toBe(true);
+      });
+    });
+
+    it('should retrieve plan summaries with all required information for logistics operator', async () => {
+      // Act
+      const plans = await queryOperationPlans({ targetDate: '2026-06-01' });
+
+      // Assert - Verify all summary information is available
+      plans.forEach((plan) => {
+        // Required summary fields per acceptance criteria
+        expect(plan.id).toBeDefined(); // Plan identifier
+        
+        // Vessel information (from tasks)
+        expect(plan.tasks.length).toBeGreaterThan(0);
+        const vessel = plan.tasks[0].vesselExternalId;
+        expect(vessel).toBeDefined();
+        
+        // Dock/location information
+        const location = plan.tasks[0].location;
+        expect(location).toBeDefined();
+        
+        // Start/end time
+        const startTime = plan.tasks[0].startWindow;
+        const endTime = plan.tasks[0].endWindow;
+        expect(startTime).toBeDefined();
+        expect(endTime).toBeDefined();
+        expect(new Date(startTime) < new Date(endTime)).toBe(true);
+        
+        // Assigned resources
+        expect(Array.isArray(plan.tasks[0].resources)).toBe(true);
+      });
+    });
+
+    it('should maintain data integrity when querying with sorting', async () => {
+      // Act
+      const ascPlans = await queryOperationPlans({
+        startDate: '2026-06-01',
+        endDate: '2026-06-02',
+        sortBy: 'targetDate',
+        sortOrder: 'asc',
+      });
+
+      const descPlans = await queryOperationPlans({
+        startDate: '2026-06-01',
+        endDate: '2026-06-02',
+        sortBy: 'targetDate',
+        sortOrder: 'desc',
+      });
+
+      // Assert - Same plans, different order
+      expect(ascPlans.length).toBe(descPlans.length);
+      expect(ascPlans.length).toBeGreaterThan(0);
+
+      // Verify sorting
+      for (let i = 0; i < ascPlans.length - 1; i++) {
+        const curr = new Date(ascPlans[i].targetDate).getTime();
+        const next = new Date(ascPlans[i + 1].targetDate).getTime();
+        expect(curr).toBeLessThanOrEqual(next);
+      }
+
+      // Verify all plan IDs exist in both results
+      const ascIds = new Set(ascPlans.map((p) => p.id));
+      const descIds = new Set(descPlans.map((p) => p.id));
+      expect(ascIds).toEqual(descIds);
+    });
+
+    it('should handle edge case of no results gracefully', async () => {
+      // Act
+      const plans = await queryOperationPlans({
+        targetDate: '2099-12-31',
+        vesselId: 'NON-EXISTENT-VESSEL-XYZ',
+      });
+
+      // Assert
+      expect(Array.isArray(plans)).toBe(true);
+      expect(plans).toHaveLength(0);
     });
   });
 });

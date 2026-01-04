@@ -325,6 +325,199 @@ describe('Operation Plan Service - Black Box Tests (SUT = Class)', () => {
         expect(current.getTime()).toBeLessThanOrEqual(next.getTime());
       }
     });
+
+    // User Story 4.1.3: Search and list Operation Plans for a given day or period
+    describe('US 4.1.3 - Search and list by date/vessel with sorting', () => {
+      beforeEach(async () => {
+        // Setup - Create test plans with different vessels and dates
+        await createOperationPlan({
+          vvnId: 'VVN-US-4.1.3-A',
+          targetDate: '2026-05-01',
+          algorithm: 'genetic',
+          createdByUserId: 'user-us-a',
+          createdByName: 'User A',
+          tasks: [
+            {
+              vvnId: 'VVN-US-4.1.3-A',
+              vesselId: 'VESSEL-ALPHA',
+              sequenceNo: 1,
+              operationType: 'Loading',
+              location: 'Dock-A1',
+              startWindow: '2026-05-01T08:00:00Z',
+              endWindow: '2026-05-01T10:00:00Z',
+              resources: [],
+            },
+          ],
+        });
+
+        await createOperationPlan({
+          vvnId: 'VVN-US-4.1.3-B',
+          targetDate: '2026-05-01',
+          algorithm: 'heuristic',
+          createdByUserId: 'user-us-b',
+          createdByName: 'User B',
+          tasks: [
+            {
+              vvnId: 'VVN-US-4.1.3-B',
+              vesselId: 'VESSEL-BETA',
+              sequenceNo: 1,
+              operationType: 'Unloading',
+              location: 'Dock-B1',
+              startWindow: '2026-05-01T12:00:00Z',
+              endWindow: '2026-05-01T14:00:00Z',
+              resources: [],
+            },
+          ],
+        });
+
+        await createOperationPlan({
+          vvnId: 'VVN-US-4.1.3-C',
+          targetDate: '2026-05-02',
+          algorithm: 'genetic',
+          createdByUserId: 'user-us-c',
+          createdByName: 'User C',
+          tasks: [
+            {
+              vvnId: 'VVN-US-4.1.3-C',
+              vesselId: 'VESSEL-ALPHA',
+              sequenceNo: 1,
+              operationType: 'Loading',
+              location: 'Dock-C1',
+              startWindow: '2026-05-02T08:00:00Z',
+              endWindow: '2026-05-02T10:00:00Z',
+              resources: [],
+            },
+          ],
+        });
+      });
+
+      it('should filter operation plans by specific date (single day)', async () => {
+        // Act
+        const result = await queryOperationPlans({ targetDate: '2026-05-01' });
+
+        // Assert
+        expect(result.length).toBeGreaterThanOrEqual(2);
+        const targetDate = new Date('2026-05-01');
+        const nextDay = new Date('2026-05-02');
+        expect(
+          result.every((p) => {
+            const planDate = new Date(p.targetDate);
+            return planDate >= targetDate && planDate < nextDay;
+          })
+        ).toBe(true);
+      });
+
+      it('should filter operation plans by date range (period)', async () => {
+        // Act
+        const result = await queryOperationPlans({
+          startDate: '2026-05-01',
+          endDate: '2026-05-02',
+        });
+
+        // Assert
+        expect(result.length).toBeGreaterThanOrEqual(3);
+        const startDate = new Date('2026-05-01');
+        const endDate = new Date('2026-05-03'); // endDate is inclusive
+        expect(
+          result.every((p) => {
+            const planDate = new Date(p.targetDate);
+            return planDate >= startDate && planDate < endDate;
+          })
+        ).toBe(true);
+      });
+
+      it('should filter operation plans by vessel identifier', async () => {
+        // Act
+        const result = await queryOperationPlans({ vesselId: 'VESSEL-ALPHA' });
+
+        // Assert
+        expect(result.length).toBeGreaterThanOrEqual(2);
+        expect(
+          result.every((p) =>
+            p.tasks.some((t: any) => t.vesselExternalId.includes('VESSEL-ALPHA'))
+          )
+        ).toBe(true);
+      });
+
+      it('should combine date range and vessel identifier filters', async () => {
+        // Act
+        const result = await queryOperationPlans({
+          startDate: '2026-05-01',
+          endDate: '2026-05-01',
+          vesselId: 'VESSEL-ALPHA',
+        });
+
+        // Assert
+        expect(result.length).toBeGreaterThanOrEqual(1);
+        const targetDate = new Date('2026-05-01');
+        const nextDay = new Date('2026-05-02');
+        expect(
+          result.every((p) => {
+            const planDate = new Date(p.targetDate);
+            const hasVessel = p.tasks.some((t: any) => t.vesselExternalId.includes('VESSEL-ALPHA'));
+            return planDate >= targetDate && planDate < nextDay && hasVessel;
+          })
+        ).toBe(true);
+      });
+
+      it('should sort results by start time (ascending)', async () => {
+        // Act
+        const result = await queryOperationPlans({
+          targetDate: '2026-05-01',
+          sortBy: 'targetDate',
+          sortOrder: 'asc',
+        });
+
+        // Assert
+        expect(result.length).toBeGreaterThan(0);
+        for (let i = 0; i < result.length - 1; i++) {
+          const currentTime = new Date(result[i].targetDate).getTime();
+          const nextTime = new Date(result[i + 1].targetDate).getTime();
+          expect(currentTime).toBeLessThanOrEqual(nextTime);
+        }
+      });
+
+      it('should sort results by start time (descending)', async () => {
+        // Act
+        const result = await queryOperationPlans({
+          targetDate: '2026-05-01',
+          sortBy: 'targetDate',
+          sortOrder: 'desc',
+        });
+
+        // Assert
+        expect(result.length).toBeGreaterThan(0);
+        for (let i = 0; i < result.length - 1; i++) {
+          const currentTime = new Date(result[i].targetDate).getTime();
+          const nextTime = new Date(result[i + 1].targetDate).getTime();
+          expect(currentTime).toBeGreaterThanOrEqual(nextTime);
+        }
+      });
+
+      it('should return empty array when no plans match filters', async () => {
+        // Act
+        const result = await queryOperationPlans({
+          targetDate: '2099-12-31',
+          vesselId: 'NON-EXISTENT-VESSEL',
+        });
+
+        // Assert
+        expect(result).toHaveLength(0);
+      });
+
+      it('should handle partial vessel identifier match', async () => {
+        // Act
+        const result = await queryOperationPlans({ vesselId: 'ALPHA' });
+
+        // Assert
+        expect(result.length).toBeGreaterThanOrEqual(2);
+        expect(
+          result.every((p) =>
+            p.tasks.some((t: any) => t.vesselExternalId.toLowerCase().includes('alpha'))
+          )
+        ).toBe(true);
+      });
+    });
   });
 
   describe('deleteOperationPlan - Deletion behavior', () => {
