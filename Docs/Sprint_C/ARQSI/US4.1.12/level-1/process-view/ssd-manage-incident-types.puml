@@ -1,0 +1,102 @@
+﻿@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 1 - Process View: Manage Incident Types Catalog
+
+actor "Port Authority\nOfficer" as User #7ACFF5
+participant "Port Management\nSystem" as System #7ACFF5
+participant "OEM Module\n(Node.js API)" as OEM #7ACFF5
+participant "Database\n(MongoDB)" as DB #7ACFF5
+
+== Create Incident Type ==
+User -> System : Define new incident type\n(code, name, description, severity, parent)
+activate System #7ACFF5
+
+System -> OEM : Create incident type\n+ Validation
+activate OEM #7ACFF5
+
+OEM -> OEM : Validate code format (T-INC###)\nCheck uniqueness
+
+OEM -> DB : Check if parent exists\n(if parentId provided)
+activate DB #7ACFF5
+DB --> OEM : Parent validation result
+deactivate DB
+
+OEM -> DB : Create incident type
+activate DB #7ACFF5
+DB --> OEM : Created type
+deactivate DB
+
+OEM --> System : Incident type created
+deactivate OEM
+
+System --> User : Confirmation with details
+deactivate System
+
+== View Hierarchy ==
+User -> System : Request hierarchy view
+activate System #7ACFF5
+
+System -> OEM : Get hierarchy
+activate OEM #7ACFF5
+
+OEM -> DB : Fetch all incident types
+activate DB #7ACFF5
+DB --> OEM : All types
+deactivate DB
+
+OEM --> System : Hierarchical data
+deactivate OEM
+
+System --> User : Display tree structure\n(grouped by parent-child)
+deactivate System
+
+== Update with Parent Change ==
+User -> System : Update incident type\n(change parent)
+activate System #7ACFF5
+
+System -> OEM : Update with new parentId
+activate OEM #7ACFF5
+
+OEM -> OEM : Check circular reference\n(traverse parent chain)
+
+OEM -> DB : Update if valid
+activate DB #7ACFF5
+DB --> OEM : Updated type
+deactivate DB
+
+OEM --> System : Updated incident type
+deactivate OEM
+
+System --> User : Confirmation\n(or circular ref error)
+deactivate System
+
+== Delete Incident Type ==
+User -> System : Delete incident type
+activate System #7ACFF5
+
+System -> OEM : Delete request
+activate OEM #7ACFF5
+
+OEM -> DB : Check for children
+activate DB #7ACFF5
+DB --> OEM : Children check result
+deactivate DB
+
+alt Has children
+    OEM --> System : Error: Cannot delete\n(has children)
+else No children
+    OEM -> DB : Delete type
+    activate DB #7ACFF5
+    DB --> OEM : Deleted
+    deactivate DB
+    OEM --> System : Success
+end
+
+deactivate OEM
+System --> User : Result
+deactivate System
+
+@enduml
+

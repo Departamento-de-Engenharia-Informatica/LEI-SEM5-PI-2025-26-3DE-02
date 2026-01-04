@@ -1,0 +1,173 @@
+﻿@startuml
+skinparam component {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+package "frontend/src" {
+    package "presentation/pages/vve" {
+        component "VVEManagementPage.tsx" as VVEManagementPage #00c8ffff
+    }
+    
+    package "presentation/components/vve" {
+        component "VVETable.tsx" as VVETable #00c8ffff
+        component "UpdateVVEDialog.tsx" as UpdateVVEDialog #00c8ffff
+        component "VVEDetailsCard.tsx" as VVEDetailsCard #00c8ffff
+        component "DiscrepancyWarningBadge.tsx" as DiscrepancyBadge #00c8ffff
+        component "AuditLogViewer.tsx" as AuditLogViewer #00c8ffff
+    }
+    
+    package "presentation/hooks/vve" {
+        component "useVVEList.ts" as UseVVEList #00c8ffff
+        component "useVVEMutations.ts" as UseVVEMutations #00c8ffff
+        component "useVVEById.ts" as UseVVEById #00c8ffff
+    }
+    
+    package "infrastructure/vve" {
+        component "VVEApiRepository.ts" as VVEApiRepository #00c8ffff
+        component "vveContainer.ts" as VVEContainer #00c8ffff
+    }
+    
+    package "infrastructure/oem" {
+        component "VVEApi.ts" as VVEApi #00c8ffff
+    }
+    
+    package "domain/vve" {
+        component "VesselVisitExecution.ts" as VVE #00c8ffff
+        component "IVVERepository.ts" as IVVERepository #00c8ffff
+    }
+}
+
+note right of VVEManagementPage
+  Main page:
+  - Lists in-progress VVEs
+  - Opens UpdateVVEDialog
+  - Shows VVE details
+  - Uses useVVEList hook
+end note
+
+note right of UpdateVVEDialog
+  **US 4.1.8 Update Dialog:**
+  
+  Form fields:
+  - Berth Time (datetime picker)
+  - Actual Dock Used (selector)
+  - Planned Dock (read-only reference)
+  
+  Validation:
+  - Berth time must be >= arrival time
+  - Dock ID must exist
+  
+  On submit:
+  - Calls updateVVE mutation
+  - Shows success/error toast
+  - Displays discrepancy warning if applicable
+end note
+
+note right of DiscrepancyBadge
+  **Discrepancy Warning Component:**
+  
+  Displays when:
+  actualUsedDockId != assignedDockId
+  
+  Shows:
+  - ⚠️ Warning icon
+  - "Dock discrepancy detected"
+  - Details in tooltip
+end note
+
+note right of AuditLogViewer
+  **Audit Log Display:**
+  
+  Shows updateLog entries:
+  - Timestamp
+  - User who made change
+  - Field changed
+  - Old → New value
+  - Notes
+  
+  Highlights discrepancy warnings
+end note
+
+note right of UseVVEMutations
+  **Update Mutation Hook:**
+  
+  const { updateVVE } = useVVEMutations()
+  
+  updateVVE.mutate({
+    id,
+    berthingTime,
+    actualUsedDockId
+  })
+  
+  Features:
+  - Optimistic updates
+  - Error handling
+  - Cache invalidation
+  - Success callbacks
+end note
+
+note right of VVEApiRepository
+  **API Repository Methods:**
+  
+  - getVVEs(query): Promise<VVE[]>
+  - getVVEById(id): Promise<VVE>
+  - updateVVE(id, payload): Promise<VVE>
+  - createVVE(payload): Promise<VVE>
+  
+  US 4.1.8:
+  updateVVE includes berthingTime
+  and actualUsedDockId
+end note
+
+note right of VVE
+  **Domain Entity:**
+  
+  interface VesselVisitExecution {
+    id: string
+    vvnId: number
+    vesselIdentifier: string
+    actualArrivalTime: string
+    berthingTime?: string
+    actualUsedDockId?: number
+    assignedDockId?: number
+    dockDiscrepancyNote?: string
+    updateLog: UpdateLogEntry[]
+    metrics: VVEMetrics
+    status: VVEStatus
+  }
+  
+  interface UpdateLogEntry {
+    timestamp: string
+    userId: string
+    userName: string
+    field: string
+    oldValue: any
+    newValue: any
+    note: string
+  }
+end note
+
+VVEManagementPage --> UseVVEList : uses
+VVEManagementPage --> VVETable : renders
+VVEManagementPage --> UpdateVVEDialog : opens
+
+UpdateVVEDialog --> UseVVEMutations : uses
+UpdateVVEDialog --> DiscrepancyBadge : shows if mismatch
+
+VVEDetailsCard --> AuditLogViewer : includes
+VVEDetailsCard --> DiscrepancyBadge : shows if mismatch
+
+UseVVEList --> VVEApiRepository : calls
+UseVVEMutations --> VVEApiRepository : calls
+UseVVEById --> VVEApiRepository : calls
+
+VVEApiRepository --> VVEApi : uses axios client
+VVEApiRepository ..|> IVVERepository : implements
+
+VVETable --> VVE : displays data
+UpdateVVEDialog --> VVE : edits data
+VVEDetailsCard --> VVE : displays data
+
+@enduml
+

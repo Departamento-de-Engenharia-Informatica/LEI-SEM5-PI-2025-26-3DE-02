@@ -1,0 +1,91 @@
+﻿@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 4 - Sequence: Create Incident Type with Full Validation
+
+actor "Port Authority Officer" as User #7ACFF5
+participant "Dialog" as Dialog #7ACFF5
+participant "useIncidentTypeMutations" as Hook #7ACFF5
+participant "Repo" as Repo #7ACFF5
+participant "API" as Api #7ACFF5
+participant "Controller" as Ctrl #7ACFF5
+participant "Service" as Svc #7ACFF5
+participant "Model" as Mdl #7ACFF5
+participant "MongoDB" as DB #7ACFF5
+
+User -> Dialog : Fill form:\ncode="T-INC001"\nname="Environmental Conditions"\ndescription="..."\nseverity="Major"
+activate Dialog #7ACFF5
+
+Dialog -> Hook : createIncidentType.mutate(payload)
+activate Hook #7ACFF5
+
+Hook -> Repo : createIncidentType(payload)
+activate Repo #7ACFF5
+
+Repo -> Api : POST /api/incident-types\nBody: {code, name, description, severity}
+activate Api #7ACFF5
+
+Api -> Ctrl : createIncidentType(req, res)
+activate Ctrl #7ACFF5
+
+Ctrl -> Svc : createIncidentType(payload)
+activate Svc #7ACFF5
+
+Svc -> Svc : **validateCode("T-INC001")**\nRegex check: /^T-INC\\d{3}$/\n✓ Matches pattern
+
+Svc -> Mdl : FindOne({ code: "T-INC001" })
+activate Mdl #7ACFF5
+Mdl -> DB : Query by code
+activate DB #7ACFF5
+DB --> Mdl : null (doesn't exist)
+deactivate DB
+Mdl --> Svc : null (unique ✓)
+deactivate Mdl
+
+Svc -> Svc : **validateName("Environmental Conditions")**\nCheck not empty ✓\nTrim whitespace
+
+Svc -> Mdl : FindOne({ name: "Environmental Conditions" })
+activate Mdl #7ACFF5
+Mdl -> DB : Query by name
+activate DB #7ACFF5
+DB --> Mdl : null
+deactivate DB
+Mdl --> Svc : null (unique ✓)
+deactivate Mdl
+
+Svc -> Svc : Validate description not empty ✓
+
+Svc -> Svc : Generate UUID:\nid = uuid()
+
+Svc -> Mdl : IncidentTypeModel.create({\n  id,\n  code: "T-INC001",\n  name: "Environmental Conditions",\n  description: "...",\n  severity: "Major",\n  parentId: null,\n  isActive: true,\n  createdAt: now,\n  updatedAt: now\n})
+activate Mdl #7ACFF5
+
+Mdl -> DB : Insert document
+activate DB #7ACFF5
+DB --> Mdl : Created document
+deactivate DB
+
+Mdl --> Svc : IncidentType object
+deactivate Mdl
+
+Svc --> Ctrl : Created type
+deactivate Svc
+
+Ctrl --> Api : res.status(201).json(type)
+deactivate Ctrl
+
+Api --> Repo : 201 Created + type data
+deactivate Api
+
+Repo --> Hook : IncidentType
+deactivate Repo
+
+Hook --> Dialog : onSuccess(type)
+deactivate Hook
+
+Dialog --> User : "✓ Incident type created successfully"\nClose dialog + refresh list
+deactivate Dialog
+
+@enduml
+

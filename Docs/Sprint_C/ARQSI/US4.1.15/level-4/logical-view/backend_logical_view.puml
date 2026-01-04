@@ -1,0 +1,160 @@
+﻿@startuml
+
+skinparam component {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+() "HTTP/REST API" as RestAPI #00ddffff
+
+component "<<component>>\n<<C4 Container>>\nOEM Module (Node.js API)" as OemBackend {
+    folder "Routes/Controllers" #0fffffff {
+        component "<<component>>\ncomplementaryTasks.ts (routes)" as Routes #00c8ffff
+        component "<<component>>\ncomplementaryTaskController.handleCreateTask" as CreateCtrl #00c8ffff
+        component "<<component>>\ncomplementaryTaskController.handleQueryTasks" as QueryCtrl #00c8ffff
+        component "<<component>>\ncomplementaryTaskController.handleGetOngoingImpactingTasks" as HighlightCtrl #00c8ffff
+        component "<<component>>\ncomplementaryTaskController.handleUpdateTask" as UpdateCtrl #00c8ffff
+        component "<<component>>\ncomplementaryTaskController.handleDeleteTask" as DeleteCtrl #00c8ffff
+    }
+    
+    folder "Services" #ff134eff {
+        component "<<component>>\ncomplementaryTaskService.createTask" as CreateSvc #00c8ffff
+        component "<<component>>\ncomplementaryTaskService.updateTask" as UpdateSvc #00c8ffff
+        component "<<component>>\ncomplementaryTaskService.queryTasks" as QuerySvc #00c8ffff
+        component "<<component>>\ncomplementaryTaskService.getOngoingImpactingTasks" as HighlightSvc #00c8ffff
+        component "<<component>>\ncomplementaryTaskService.deleteTask" as DeleteSvc #00c8ffff
+    }
+    
+    folder "Validation Logic" #ff134eff {
+        component "<<component>>\nvalidateTaskData" as Validate #00c8ffff
+    }
+    
+    folder "Persistence" #0fffafff {
+        component "<<component>>\nComplementaryTaskModel (Mongoose)" as TaskModel #00c8ffff
+        component "<<component>>\nVesselVisitExecutionModel" as VVEModel #00c8ffff
+        component "<<component>>\nComplementaryTaskCategoryModel" as CategoryModel #00c8ffff
+        component "<<component>>\nMongoDB" as Mongo #00c8ffff
+    }
+}
+
+RestAPI -- Routes : "CRUD endpoints"
+
+Routes --> CreateCtrl : "POST /"
+Routes --> QueryCtrl : "GET /"
+Routes --> HighlightCtrl : "GET /impacting/ongoing"
+Routes --> UpdateCtrl : "PUT /:id"
+Routes --> DeleteCtrl : "DELETE /:id"
+
+CreateCtrl --> CreateSvc : "uses"
+QueryCtrl --> QuerySvc : "uses"
+HighlightCtrl --> HighlightSvc : "uses"
+UpdateCtrl --> UpdateSvc : "uses"
+DeleteCtrl --> DeleteSvc : "uses"
+
+CreateSvc --> Validate : "validates VVE, category, time window"
+UpdateSvc --> Validate : "validates updated data"
+
+CreateSvc --> TaskModel : "creates"
+UpdateSvc --> TaskModel : "updates"
+QuerySvc --> TaskModel : "queries with filters"
+HighlightSvc --> TaskModel : "queries impacting tasks"
+DeleteSvc --> TaskModel : "deletes"
+
+Validate --> VVEModel : "checks VVE exists"
+Validate --> CategoryModel : "checks category active"
+
+TaskModel --> Mongo : "executes operations"
+VVEModel --> Mongo : "queries VVE"
+CategoryModel --> Mongo : "queries categories"
+
+note right of Validate
+  **Validation Rules (US 4.1.15):**
+  
+  1. VVE must exist
+  2. Category must exist & isActive
+  3. Time window validation:
+     - endTime >= startTime
+     - startTime >= vve.actualArrivalTime
+     - endTime <= vve.actualDepartureTime
+  
+  Ensures tasks are logically consistent
+  with vessel visit timeline.
+end note
+
+note right of HighlightSvc
+  **Highlighting Logic (US 4.1.15):**
+  
+  Query:
+  {
+    completionStatus: 'Ongoing',
+    impactsOperations: true
+  }
+  
+  Returns tasks currently suspending
+  cargo operations for UI highlighting.
+  
+  Compound index optimizes this query:
+  { impactsOperations: 1, completionStatus: 1 }
+end note
+
+note right of TaskModel
+  **MongoDB Schema:**
+  
+  {
+    id: String (UUID) - unique
+    categoryId: String (ref)
+    vveId: String (ref)
+    responsibleTeam: String
+    startTime: Date
+    endTime: Date (nullable)
+    completionStatus: Enum
+      (Ongoing/Completed/Cancelled)
+    impactsOperations: Boolean
+      **true = suspends cargo ops**
+      **false = runs in parallel**
+    notes: String
+    createdByUserId: String
+    createdByName: String
+    createdAt: Date
+    updatedAt: Date
+  }
+  
+  Indexes:
+  - id (unique)
+  - categoryId, vveId
+  - completionStatus
+  - { impactsOperations, completionStatus }
+  - startTime (desc)
+  - { vveId, completionStatus }
+end note
+
+note right of CreateSvc
+  **Auto-Status Logic:**
+  
+  if (endTime) {
+    status = endTime <= now() 
+      ? 'Completed' 
+      : 'Ongoing'
+  } else {
+    status = 'Ongoing'
+  }
+  
+  Automatically determines completion
+  status based on end time.
+end note
+
+note right of QuerySvc
+  **Query Capabilities:**
+  
+  - Filter by vveId
+  - Filter by completionStatus
+  - Filter by impactsOperations
+  - Date range (fromDate/toDate)
+  - Vessel identifier (joins VVE)
+  
+  Sort: startTime descending
+  (most recent first)
+end note
+
+@enduml
+

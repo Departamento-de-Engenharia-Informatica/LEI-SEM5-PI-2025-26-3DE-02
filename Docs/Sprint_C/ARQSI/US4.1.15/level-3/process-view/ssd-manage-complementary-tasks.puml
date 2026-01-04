@@ -1,0 +1,216 @@
+﻿@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 3 - Process View: Record & Manage Complementary Tasks (Components)
+
+actor "Logistics Operator" as User #7ACFF5
+
+participant "ComplementaryTasksPage" as Page #7ACFF5
+participant "CreateTaskDialog" as Dialog #7ACFF5
+participant "TaskHighlightPanel" as Panel #7ACFF5
+participant "useComplementaryTaskMutations()" as Mutations #7ACFF5
+participant "useComplementaryTaskList()" as ListHook #7ACFF5
+participant "ComplementaryTaskApiRepository" as Repo #7ACFF5
+participant "OEM Complementary Tasks API" as Api #7ACFF5
+
+participant "complementaryTaskController" as Controller #7ACFF5
+participant "complementaryTaskService" as Service #7ACFF5
+participant "ComplementaryTaskModel" as Model #7ACFF5
+participant "VesselVisitExecutionModel" as VVEModel #7ACFF5
+participant "ComplementaryTaskCategoryModel" as CategoryModel #7ACFF5
+participant "MongoDB" as Mongo #7ACFF5
+
+== Load Tasks & Highlight Impacting ==
+User -> Page : Navigate to Complementary Tasks
+activate Page #7ACFF5
+
+Page -> ListHook : useComplementaryTaskList({ vveId })
+activate ListHook #7ACFF5
+
+ListHook -> Repo : getComplementaryTasks(query)
+activate Repo #7ACFF5
+
+Repo -> Api : GET /api/complementary-tasks?vveId=...
+activate Api #7ACFF5
+
+Api -> Controller : handleQueryTasks(req, res)
+activate Controller #7ACFF5
+
+Controller -> Service : queryTasks({ vveId })
+activate Service #7ACFF5
+
+Service -> Model : Find({ vveId })\n.sort({ startTime: -1 })
+activate Model #7ACFF5
+
+Model -> Mongo : Query
+activate Mongo #7ACFF5
+Mongo --> Model : Tasks
+deactivate Mongo
+
+Model --> Service : Tasks array
+deactivate Model
+
+Service --> Controller : Tasks
+deactivate Service
+
+Controller --> Api : res.json(tasks)
+deactivate Controller
+
+Api --> Repo : 200 OK
+deactivate Api
+
+Repo --> ListHook : Tasks
+deactivate Repo
+
+ListHook --> Page : { tasks, isLoading: false }
+deactivate ListHook
+
+Page -> Panel : <TaskHighlightPanel />\n(fetch impacting tasks)
+activate Panel #7ACFF5
+
+Panel -> Repo : getOngoingImpactingTasks()
+activate Repo #7ACFF5
+
+Repo -> Api : GET /api/complementary-tasks/impacting/ongoing
+activate Api #7ACFF5
+
+Api -> Controller : handleGetOngoingImpactingTasks(req, res)
+activate Controller #7ACFF5
+
+Controller -> Service : getOngoingImpactingTasks()
+activate Service #7ACFF5
+
+Service -> Model : Find({\n  completionStatus: 'Ongoing',\n  impactsOperations: true\n})
+activate Model #7ACFF5
+
+Model -> Mongo : Query with compound index
+activate Mongo #7ACFF5
+Mongo --> Model : Impacting tasks
+deactivate Mongo
+
+Model --> Service : Tasks
+deactivate Model
+
+Service --> Controller : Impacting tasks
+deactivate Service
+
+Controller --> Api : res.json(tasks)
+deactivate Controller
+
+Api --> Repo : 200 OK
+deactivate Api
+
+Repo --> Panel : Impacting tasks
+deactivate Repo
+
+Panel --> User : **Display highlighted section:**\n"⚠️ Currently Suspending Operations"\nRed/Orange cards
+deactivate Panel
+
+Page --> User : Show task list + highlighting
+deactivate Page
+
+== Create Complementary Task ==
+User -> Page : Click "Create Task"
+activate Page #7ACFF5
+
+Page -> Dialog : Open dialog
+activate Dialog #7ACFF5
+
+Dialog --> User : Show form
+deactivate Dialog
+deactivate Page
+
+User -> Dialog : Fill form:\ncategory, team, startTime,\nimpactsOperations=true
+activate Dialog #7ACFF5
+
+Dialog -> Mutations : createTask.mutate(payload)
+activate Mutations #7ACFF5
+
+Mutations -> Repo : createComplementaryTask(payload)
+activate Repo #7ACFF5
+
+Repo -> Api : POST /api/complementary-tasks
+activate Api #7ACFF5
+
+Api -> Controller : handleCreateTask(req, res)
+activate Controller #7ACFF5
+
+Controller -> Controller : Validate required fields:\ncategoryId, vveId, responsibleTeam,\nstartTime, impactsOperations
+
+Controller -> Service : createTask(payload)
+activate Service #7ACFF5
+
+Service -> Service : **validateTaskData**:\nconst startTime = new Date(payload.startTime)
+
+Service -> VVEModel : FindOne({ id: vveId })
+activate VVEModel #7ACFF5
+
+VVEModel -> Mongo : Query VVE
+activate Mongo #7ACFF5
+Mongo --> VVEModel : VVE doc
+deactivate Mongo
+
+VVEModel --> Service : VVE exists
+deactivate VVEModel
+
+Service -> Service : Validate:\nstartTime >= vve.actualArrivalTime
+
+Service -> CategoryModel : FindOne({ id: categoryId })
+activate CategoryModel #7ACFF5
+
+CategoryModel -> Mongo : Query category
+activate Mongo #7ACFF5
+Mongo --> CategoryModel : Category doc
+deactivate Mongo
+
+CategoryModel --> Service : Category
+deactivate CategoryModel
+
+Service -> Service : Validate:\ncategory.isActive === true
+
+Service -> Service : Generate UUID for id
+
+Service -> Service : Determine completionStatus:\nif endTime && endTime <= now\n  → 'Completed'\nelse\n  → 'Ongoing'
+
+Service -> Model : ComplementaryTaskModel.create({\n  id,\n  categoryId,\n  vveId,\n  responsibleTeam,\n  startTime,\n  endTime,\n  completionStatus,\n  impactsOperations,\n  notes,\n  createdByUserId,\n  createdByName,\n  createdAt,\n  updatedAt\n})
+activate Model #7ACFF5
+
+Model -> Mongo : Insert document
+activate Mongo #7ACFF5
+Mongo --> Model : Created task
+deactivate Mongo
+
+Model --> Service : Task object
+deactivate Model
+
+Service --> Controller : Created task
+deactivate Service
+
+Controller --> Api : res.status(201).json(task)
+deactivate Controller
+
+Api --> Repo : 201 Created
+deactivate Api
+
+Repo --> Mutations : Created task
+deactivate Repo
+
+Mutations --> Dialog : onSuccess
+deactivate Mutations
+
+Dialog --> Page : Close dialog + refresh
+activate Page #7ACFF5
+deactivate Dialog
+
+Page -> Panel : Refresh impacting tasks\n(if task.impactsOperations)
+activate Panel #7ACFF5
+
+Panel --> User : **Add to highlighted section**\n(if ongoing & impacting)
+deactivate Panel
+
+Page --> User : Show success toast\n+ Updated task list
+deactivate Page
+
+@enduml
+

@@ -1,0 +1,99 @@
+﻿@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 4 - Sequence: Create Complementary Task with Validation
+
+actor "Logistics Operator" as User #7ACFF5
+participant "Dialog" as Dialog #7ACFF5
+participant "Mutations" as Hook #7ACFF5
+participant "Repo" as Repo #7ACFF5
+participant "API" as Api #7ACFF5
+participant "Controller" as Ctrl #7ACFF5
+participant "Service" as Svc #7ACFF5
+participant "VVEModel" as VVE #7ACFF5
+participant "CategoryModel" as Cat #7ACFF5
+participant "TaskModel" as Task #7ACFF5
+participant "MongoDB" as DB #7ACFF5
+
+User -> Dialog : Fill form:\ncategory="Maintenance"\nteam="Port Maintenance"\nstartTime=now\nimpactsOperations=true
+activate Dialog #7ACFF5
+
+Dialog -> Hook : createTask.mutate({\n  categoryId,\n  vveId,\n  responsibleTeam,\n  startTime,\n  impactsOperations: true,\n  createdByUserId,\n  createdByName\n})
+activate Hook #7ACFF5
+
+Hook -> Repo : createComplementaryTask(payload)
+activate Repo #7ACFF5
+
+Repo -> Api : POST /api/complementary-tasks
+activate Api #7ACFF5
+
+Api -> Ctrl : handleCreateTask(req, res)
+activate Ctrl #7ACFF5
+
+Ctrl -> Ctrl : Validate required fields
+
+Ctrl -> Svc : createTask(payload)
+activate Svc #7ACFF5
+
+Svc -> Svc : Parse dates:\nstartTime = new Date(payload.startTime)
+
+Svc -> Svc : **validateTaskData(vveId, categoryId, startTime)**
+
+Svc -> VVE : FindOne({ id: vveId })
+activate VVE #7ACFF5
+VVE -> DB : Query VVE
+activate DB #7ACFF5
+DB --> VVE : VVE document
+deactivate DB
+VVE --> Svc : VVE found ✓
+deactivate VVE
+
+Svc -> Cat : FindOne({ id: categoryId })
+activate Cat #7ACFF5
+Cat -> DB : Query category
+activate DB #7ACFF5
+DB --> Cat : Category document
+deactivate DB
+Cat --> Svc : Category found
+deactivate Cat
+
+Svc -> Svc : Validate:\nif (!category.isActive)\n  throw "Category not active"
+
+Svc -> Svc : Validate time window:\nif (startTime < vve.actualArrivalTime)\n  throw "Task cannot start before VVE arrival"
+
+Svc -> Svc : Generate id = uuid()
+
+Svc -> Svc : Determine completionStatus:\nno endTime provided\n→ completionStatus = 'Ongoing'
+
+Svc -> Task : ComplementaryTaskModel.create({\n  id,\n  categoryId,\n  vveId,\n  responsibleTeam,\n  startTime,\n  endTime: undefined,\n  completionStatus: 'Ongoing',\n  impactsOperations: true,\n  notes,\n  createdByUserId,\n  createdByName,\n  createdAt: now,\n  updatedAt: now\n})
+activate Task #7ACFF5
+
+Task -> DB : Insert document
+activate DB #7ACFF5
+DB --> Task : Created document
+deactivate DB
+
+Task --> Svc : Task object
+deactivate Task
+
+Svc --> Ctrl : Created task
+deactivate Svc
+
+Ctrl --> Api : res.status(201).json(task)
+deactivate Ctrl
+
+Api --> Repo : 201 Created
+deactivate Api
+
+Repo --> Hook : ComplementaryTask
+deactivate Repo
+
+Hook --> Dialog : onSuccess(task)
+deactivate Hook
+
+Dialog --> User : "✓ Task created successfully"\n"⚠️ Cargo operations suspended\nuntil task is completed"\n\nClose dialog + refresh list
+deactivate Dialog
+
+@enduml
+

@@ -1,0 +1,273 @@
+﻿@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 3 - Process View: Manage Incident Types (Components)
+
+actor "Port Authority\nOfficer" as User #7ACFF5
+
+participant "IncidentTypesPage" as Page #7ACFF5
+participant "CreateIncidentTypeDialog" as Dialog #7ACFF5
+participant "IncidentTypeTree" as Tree #7ACFF5
+participant "useIncidentTypeMutations()" as Mutations #7ACFF5
+participant "IncidentTypeApiRepository" as Repo #7ACFF5
+participant "OEM Incident Types API" as Api #7ACFF5
+
+participant "incidentTypeController" as Controller #7ACFF5
+participant "incidentTypeService" as Service #7ACFF5
+participant "IncidentTypeModel" as Model #7ACFF5
+participant "MongoDB" as Mongo #7ACFF5
+
+== Load Hierarchy ==
+User -> Page : Navigate to Incident Types
+activate Page #7ACFF5
+
+Page -> Repo : getHierarchy()
+activate Repo #7ACFF5
+
+Repo -> Api : GET /api/incident-types/hierarchy
+activate Api #7ACFF5
+
+Api -> Controller : getHierarchy(req, res)
+activate Controller #7ACFF5
+
+Controller -> Service : getHierarchy()
+activate Service #7ACFF5
+
+Service -> Model : IncidentTypeModel.find()\n.sort({ code: 1 })
+activate Model #7ACFF5
+
+Model -> Mongo : Query all types
+activate Mongo #7ACFF5
+Mongo --> Model : All incident types
+deactivate Mongo
+
+Model --> Service : Array of types
+deactivate Model
+
+Service --> Controller : types[]
+deactivate Service
+
+Controller --> Api : res.json(types)
+deactivate Controller
+
+Api --> Repo : 200 OK [types]
+deactivate Api
+
+Repo --> Page : IncidentType[]
+deactivate Repo
+
+Page -> Tree : Render tree from flat array\n(build hierarchy by parentId)
+activate Tree #7ACFF5
+
+Tree --> User : Display hierarchical tree
+deactivate Tree
+deactivate Page
+
+== Create Incident Type ==
+User -> Page : Click "Create" button
+activate Page #7ACFF5
+
+Page -> Dialog : Open dialog
+activate Dialog #7ACFF5
+
+Dialog -> Api : GET /api/incident-types/next-code
+activate Api #7ACFF5
+Api --> Dialog : { code: "T-INC010" }
+deactivate Api
+
+Dialog --> User : Show form (pre-filled code)
+deactivate Dialog
+deactivate Page
+
+User -> Dialog : Fill form + Submit\n(name, description, severity, parent)
+activate Dialog #7ACFF5
+
+Dialog -> Mutations : createIncidentType.mutate(payload)
+activate Mutations #7ACFF5
+
+Mutations -> Repo : createIncidentType(payload)
+activate Repo #7ACFF5
+
+Repo -> Api : POST /api/incident-types
+activate Api #7ACFF5
+
+Api -> Controller : createIncidentType(req, res)
+activate Controller #7ACFF5
+
+Controller -> Service : createIncidentType({\n  code, name, description,\n  severity, parentId\n})
+activate Service #7ACFF5
+
+Service -> Service : validateCode(code):\nCheck regex /^T-INC\\d{3}$/\nCheck uniqueness
+
+Service -> Model : FindOne({ code })\nCheck uniqueness
+activate Model #7ACFF5
+Model -> Mongo : Query
+activate Mongo #7ACFF5
+Mongo --> Model : null (not exists)
+deactivate Mongo
+Model --> Service : null
+deactivate Model
+
+Service -> Service : validateName(name):\nCheck not empty\nCheck uniqueness
+
+Service -> Model : FindOne({ name })
+activate Model #7ACFF5
+Model -> Mongo : Query
+activate Mongo #7ACFF5
+Mongo --> Model : null
+deactivate Mongo
+Model --> Service : null
+deactivate Model
+
+alt parentId provided
+    Service -> Service : validateParent(parentId)
+    
+    Service -> Model : FindOne({ id: parentId })
+    activate Model #7ACFF5
+    Model -> Mongo : Query
+    activate Mongo #7ACFF5
+    Mongo --> Model : Parent type
+    deactivate Mongo
+    Model --> Service : Parent exists
+    deactivate Model
+end
+
+Service -> Service : Generate UUID for id
+
+Service -> Model : IncidentTypeModel.create({\n  id, code, name, description,\n  severity, parentId,\n  isActive: true,\n  createdAt, updatedAt\n})
+activate Model #7ACFF5
+
+Model -> Mongo : Insert document
+activate Mongo #7ACFF5
+Mongo --> Model : Created document
+deactivate Mongo
+
+Model --> Service : Created type
+deactivate Model
+
+Service --> Controller : IncidentType
+deactivate Service
+
+Controller --> Api : res.status(201).json(type)
+deactivate Controller
+
+Api --> Repo : 201 Created
+deactivate Api
+
+Repo --> Mutations : Created type
+deactivate Repo
+
+Mutations --> Dialog : onSuccess
+deactivate Mutations
+
+Dialog --> Page : Close dialog + refresh
+activate Page #7ACFF5
+deactivate Dialog
+
+Page -> Tree : Update tree with new type
+activate Tree #7ACFF5
+Tree --> User : Show updated hierarchy
+deactivate Tree
+deactivate Page
+
+== Update with Circular Reference Check ==
+User -> Page : Edit type, change parent
+activate Page #7ACFF5
+
+Page -> Dialog : Open edit dialog
+activate Dialog #7ACFF5
+
+Dialog --> User : Show form (current values)
+deactivate Dialog
+
+User -> Dialog : Select new parent + Submit
+activate Dialog #7ACFF5
+
+Dialog -> Mutations : updateIncidentType.mutate({\n  id, parentId: newParentId\n})
+activate Mutations #7ACFF5
+
+Mutations -> Repo : updateIncidentType(id, { parentId })
+activate Repo #7ACFF5
+
+Repo -> Api : PUT /api/incident-types/{id}
+activate Api #7ACFF5
+
+Api -> Controller : updateIncidentType(req, res)
+activate Controller #7ACFF5
+
+Controller -> Service : updateIncidentType(id, {\n  parentId: newParentId\n})
+activate Service #7ACFF5
+
+Service -> Model : FindOne({ id })
+activate Model #7ACFF5
+Model -> Mongo : Query
+activate Mongo #7ACFF5
+Mongo --> Model : Current type
+deactivate Mongo
+Model --> Service : type
+deactivate Model
+
+Service -> Service : validateParent(newParentId)
+
+Service -> Service : **checkCircularReference(id, newParentId)**:\nvisited = Set([id])\ncurrentParentId = newParentId\nwhile currentParentId:\n  if visited.has(currentParentId)\n    → throw "Circular reference"\n  visited.add(currentParentId)\n  parent = find(currentParentId)\n  currentParentId = parent.parentId
+
+loop Traverse parent chain
+    Service -> Model : FindOne({ id: currentParentId })
+    activate Model #7ACFF5
+    Model -> Mongo : Query parent
+    activate Mongo #7ACFF5
+    Mongo --> Model : Parent
+    deactivate Mongo
+    Model --> Service : Parent
+    deactivate Model
+end
+
+alt Circular reference found
+    Service --> Controller : throw Error("Circular reference detected")
+    Controller --> Api : res.status(400).json({error})
+    Api --> Repo : 400 Bad Request
+    Repo --> Mutations : Error
+    Mutations --> Dialog : onError
+    Dialog --> User : Show error message
+else Valid (no cycle)
+    Service -> Service : Update type.parentId = newParentId\ntype.updatedAt = now
+    
+    Service -> Model : type.save()
+    activate Model #7ACFF5
+    Model -> Mongo : Update document
+    activate Mongo #7ACFF5
+    Mongo --> Model : Updated
+    deactivate Mongo
+    Model --> Service : Updated type
+    deactivate Model
+    
+    Service --> Controller : Updated type
+    deactivate Service
+    
+    Controller --> Api : res.json(type)
+    deactivate Controller
+    
+    Api --> Repo : 200 OK
+    deactivate Api
+    
+    Repo --> Mutations : Updated type
+    deactivate Repo
+    
+    Mutations --> Dialog : onSuccess
+    deactivate Mutations
+    
+    Dialog --> Page : Close + refresh
+    activate Page #7ACFF5
+    deactivate Dialog
+    
+    Page -> Tree : Update tree
+    activate Tree #7ACFF5
+    Tree --> User : Show updated hierarchy
+    deactivate Tree
+end
+
+deactivate Page
+
+@enduml
+

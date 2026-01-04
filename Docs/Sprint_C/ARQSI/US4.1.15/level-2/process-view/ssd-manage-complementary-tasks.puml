@@ -1,0 +1,126 @@
+﻿@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 2 - Process View: Record & Manage Complementary Tasks (Containers)
+
+actor "Logistics Operator" as User #7ACFF5
+participant "Frontend\n(React SPA)" as SPA #7ACFF5
+participant "OEM\n(API - Node.js)" as OEM #7ACFF5
+participant "MongoDB" as Mongo #7ACFF5
+
+== Create Task (Suspending Operations) ==
+User -> SPA : Fill form:\ncategory=Maintenance\nteam="Port Maintenance"\nstartTime=now\nimpactsOperations=true
+activate SPA #7ACFF5
+
+SPA -> OEM : POST /api/complementary-tasks\n{\n  categoryId,\n  vveId,\n  responsibleTeam,\n  startTime,\n  impactsOperations: true,\n  createdByUserId,\n  createdByName\n}
+activate OEM #7ACFF5
+
+OEM -> Mongo : Validate VVE exists
+activate Mongo #7ACFF5
+Mongo --> OEM : VVE found
+deactivate Mongo
+
+OEM -> Mongo : Validate category exists & isActive
+activate Mongo #7ACFF5
+Mongo --> OEM : Category valid
+deactivate Mongo
+
+OEM -> OEM : Validate time window:\nstartTime >= vve.actualArrivalTime
+
+OEM -> OEM : Set completionStatus = 'Ongoing'\n(no endTime provided)
+
+OEM -> Mongo : Insert complementary task\n(id=UUID, impactsOperations=true)
+activate Mongo #7ACFF5
+Mongo --> OEM : Created task
+deactivate Mongo
+
+OEM --> SPA : 201 Created\n{\n  id,\n  completionStatus: "Ongoing",\n  impactsOperations: true,\n  ...\n}
+deactivate OEM
+
+SPA --> User : "✓ Task created"\nShow warning: "⚠️ Cargo operations suspended"
+deactivate SPA
+
+== Query Tasks for Vessel ==
+User -> SPA : Select VVE, view tasks
+activate SPA #7ACFF5
+
+SPA -> OEM : GET /api/complementary-tasks?vveId={id}
+activate OEM #7ACFF5
+
+OEM -> Mongo : Find({ vveId })\n.sort({ startTime: -1 })
+activate Mongo #7ACFF5
+Mongo --> OEM : Tasks for VVE
+deactivate Mongo
+
+OEM --> SPA : 200 OK [tasks]
+deactivate OEM
+
+SPA --> User : Display task list
+deactivate SPA
+
+== Get Ongoing Impacting Tasks (Highlighting) ==
+User -> SPA : Open dashboard / task overview
+activate SPA #7ACFF5
+
+SPA -> OEM : GET /api/complementary-tasks/impacting/ongoing
+activate OEM #7ACFF5
+
+OEM -> Mongo : Find({\n  completionStatus: 'Ongoing',\n  impactsOperations: true\n}).sort({ startTime: -1 })
+activate Mongo #7ACFF5
+Mongo --> OEM : Ongoing impacting tasks
+deactivate Mongo
+
+OEM --> SPA : 200 OK [impacting tasks]
+deactivate OEM
+
+SPA --> User : **Highlight section:**\n"Currently Suspending Operations"\nRed/Orange background\n⚠️ Warning icons
+deactivate SPA
+
+== Update Task - Mark Completed ==
+User -> SPA : Complete task\n(set end time)
+activate SPA #7ACFF5
+
+SPA -> OEM : PUT /api/complementary-tasks/{id}\n{\n  endTime: now,\n  completionStatus: "Completed"\n}
+activate OEM #7ACFF5
+
+OEM -> Mongo : FindOne({ id })
+activate Mongo #7ACFF5
+Mongo --> OEM : Current task
+deactivate Mongo
+
+OEM -> OEM : Validate time window:\nendTime >= startTime\nendTime <= vve.actualDepartureTime
+
+OEM -> OEM : Auto-set status:\nif endTime <= now → 'Completed'
+
+OEM -> Mongo : Update task\n(endTime, completionStatus, updatedAt)
+activate Mongo #7ACFF5
+Mongo --> OEM : Updated task
+deactivate Mongo
+
+OEM --> SPA : 200 OK (updated task)
+deactivate OEM
+
+SPA --> User : "✓ Task completed"\n(removed from impacting list)
+deactivate SPA
+
+== Filter by Impact & Status ==
+User -> SPA : Filter:\nimpactsOperations=true\nstatus=Ongoing
+activate SPA #7ACFF5
+
+SPA -> OEM : GET /api/complementary-tasks\n?impactsOperations=true\n&completionStatus=Ongoing
+activate OEM #7ACFF5
+
+OEM -> Mongo : Find({\n  impactsOperations: true,\n  completionStatus: 'Ongoing'\n})
+activate Mongo #7ACFF5
+Mongo --> OEM : Filtered tasks
+deactivate Mongo
+
+OEM --> SPA : 200 OK [filtered tasks]
+deactivate OEM
+
+SPA --> User : Show only ongoing\nsuspending tasks
+deactivate SPA
+
+@enduml
+

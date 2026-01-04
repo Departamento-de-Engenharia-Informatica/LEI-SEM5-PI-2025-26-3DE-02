@@ -1,0 +1,97 @@
+﻿@startuml
+skinparam component {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+package "frontend/src" {
+    package "presentation/pages/operation-plan" {
+        component "OperationPlansPage.tsx" as OperationPlansPage #00c8ffff
+    }
+    
+    package "presentation/hooks/operation-plan" {
+        component "useOperationPlanList.ts" as UseOperationPlanList #00c8ffff
+        component "useOperationPlanMutations.ts" as UseOperationPlanMutations #00c8ffff
+        component "useMissingPlans.ts" as UseMissingPlans #00c8ffff
+    }
+    
+    package "presentation/components/operation-plan" {
+        component "OperationPlanTable.tsx" as OperationPlanTable #00c8ffff
+        component "OperationPlanDetailsDialog.tsx" as OperationPlanDetailsDialog #00c8ffff
+        component "EditOperationTaskDialog.tsx" as EditOperationTaskDialog #00c8ffff
+        component "MissingPlansTab.tsx" as MissingPlansTab #00c8ffff
+    }
+    
+    package "infrastructure/operation-plan" {
+        component "OperationPlanApiRepository.ts" as OperationPlanApiRepository #00c8ffff
+        component "operationPlanContainer.ts" as OperationPlanContainer #00c8ffff
+    }
+    
+    package "infrastructure/oem" {
+        component "OperationPlanApi.ts" as OperationPlanApi #00c8ffff
+    }
+    
+    package "domain/operation-plan" {
+        component "OperationPlan.ts" as OperationPlan #00c8ffff
+        component "IOperationPlanRepository.ts" as IOperationPlanRepository #00c8ffff
+    }
+}
+
+note right of OperationPlansPage
+  Main page component:
+  - Manages tabs (Existing/Missing Plans)
+  - Renders search/filter controls
+  - Displays OperationPlanTable
+  - Opens OperationPlanDetailsDialog
+  - Uses useOperationPlanList hook
+end note
+
+note right of UseOperationPlanList
+  Custom hook for search & list:
+  - Manages filter state
+  - Builds query parameters
+  - Fetches data via React Query
+  - Provides sort functionality
+  - clearFilters utility
+end note
+
+note right of OperationPlanTable
+  Table component:
+  - Displays plan summaries
+  - Sortable columns
+  - Row click handler
+  - Status badges
+  - Quick actions
+end note
+
+note right of OperationPlanApiRepository
+  API Repository:
+  - getOperationPlans(params)
+  - getOperationPlanById(id)
+  - updateOperationPlan(...)
+  - updateOperationTask(...)
+end note
+
+note right of OperationPlan
+  Domain entities:
+  - OperationPlan
+  - OperationTask
+  - AssignedResource
+  - ChangeLogEntry
+  - Query params interface
+end note
+
+OperationPlansPage --> UseOperationPlanList : uses
+OperationPlansPage --> OperationPlanTable : renders
+OperationPlansPage --> OperationPlanDetailsDialog : conditionally renders
+
+UseOperationPlanList --> OperationPlanApiRepository : calls via DI
+
+OperationPlanApiRepository --> OperationPlanApi : uses axios client
+OperationPlanApiRepository ..|> IOperationPlanRepository : implements
+
+OperationPlanTable --> OperationPlan : displays data
+OperationPlanDetailsDialog --> OperationPlan : displays data
+
+@enduml
+

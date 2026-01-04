@@ -537,4 +537,295 @@ describe('Operation Plan Application - Black Box Tests (SUT = Application)', () 
       expect(error.status).toBe(404);
     });
   });
+
+  // User Story 4.1.3: Search and list Operation Plans - Application level
+  describe('US 4.1.3 - Query operation plans through application layer', () => {
+    beforeEach(async () => {
+      // Setup - Create test plans
+      await createOperationPlan({
+        vvnId: 'VVN-US-4.1.3-APP-1',
+        targetDate: '2026-07-01',
+        algorithm: 'genetic',
+        createdByUserId: 'logistics-app-1',
+        createdByName: 'Logistics App User 1',
+        tasks: [
+          {
+            vvnId: 'VVN-US-4.1.3-APP-1',
+            vesselId: 'SHIP-ATLANTIC-500',
+            sequenceNo: 1,
+            operationType: 'Loading',
+            location: 'Dock-West-1',
+            startWindow: '2026-07-01T07:00:00Z',
+            endWindow: '2026-07-01T10:00:00Z',
+            resources: [
+              {
+                resourceId: 'crane-west-1',
+                resourceType: 'Crane',
+                startWindow: '2026-07-01T07:00:00Z',
+                endWindow: '2026-07-01T10:00:00Z',
+              },
+            ],
+          },
+        ],
+      });
+
+      await createOperationPlan({
+        vvnId: 'VVN-US-4.1.3-APP-2',
+        targetDate: '2026-07-01',
+        algorithm: 'heuristic',
+        createdByUserId: 'logistics-app-2',
+        createdByName: 'Logistics App User 2',
+        tasks: [
+          {
+            vvnId: 'VVN-US-4.1.3-APP-2',
+            vesselId: 'SHIP-PACIFIC-300',
+            sequenceNo: 1,
+            operationType: 'Unloading',
+            location: 'Dock-East-1',
+            startWindow: '2026-07-01T11:00:00Z',
+            endWindow: '2026-07-01T14:00:00Z',
+            resources: [],
+          },
+        ],
+      });
+
+      await createOperationPlan({
+        vvnId: 'VVN-US-4.1.3-APP-3',
+        targetDate: '2026-07-02',
+        algorithm: 'genetic',
+        createdByUserId: 'logistics-app-1',
+        createdByName: 'Logistics App User 1',
+        tasks: [
+          {
+            vvnId: 'VVN-US-4.1.3-APP-3',
+            vesselId: 'SHIP-ATLANTIC-500',
+            sequenceNo: 1,
+            operationType: 'Unloading',
+            location: 'Dock-West-2',
+            startWindow: '2026-07-02T08:00:00Z',
+            endWindow: '2026-07-02T11:00:00Z',
+            resources: [],
+          },
+        ],
+      });
+    });
+
+    it('should query plans for a specific day through controller', async () => {
+      // Arrange
+      mockReq.query = { targetDate: '2026-07-01' };
+
+      // Act
+      await controller.query(mockReq as Request, mockRes as Response, mockNext);
+
+      // Assert
+      expect(jsonSpy).toHaveBeenCalled();
+      const result = jsonSpy.mock.calls[0][0];
+      expect(Array.isArray(result)).toBe(true);
+      expect(result.length).toBeGreaterThanOrEqual(2);
+      
+      // Verify all results are from the same day
+      result.forEach((plan: any) => {
+        const planDate = new Date(plan.targetDate).toISOString().split('T')[0];
+        expect(planDate).toBe('2026-07-01');
+      });
+    });
+
+    it('should query plans for a date range (period) through controller', async () => {
+      // Arrange
+      mockReq.query = {
+        startDate: '2026-07-01',
+        endDate: '2026-07-02',
+      };
+
+      // Act
+      await controller.query(mockReq as Request, mockRes as Response, mockNext);
+
+      // Assert
+      expect(jsonSpy).toHaveBeenCalled();
+      const result = jsonSpy.mock.calls[0][0];
+      expect(Array.isArray(result)).toBe(true);
+      expect(result.length).toBeGreaterThanOrEqual(3);
+      
+      // Verify all results are within range
+      result.forEach((plan: any) => {
+        const planDate = new Date(plan.targetDate);
+        expect(planDate >= new Date('2026-07-01')).toBe(true);
+        expect(planDate <= new Date('2026-07-03')).toBe(true);
+      });
+    });
+
+    it('should filter plans by vessel identifier through controller', async () => {
+      // Arrange
+      mockReq.query = { vesselId: 'ATLANTIC' };
+
+      // Act
+      await controller.query(mockReq as Request, mockRes as Response, mockNext);
+
+      // Assert
+      expect(jsonSpy).toHaveBeenCalled();
+      const result = jsonSpy.mock.calls[0][0];
+      expect(Array.isArray(result)).toBe(true);
+      expect(result.length).toBeGreaterThanOrEqual(2);
+      
+      // Verify all results contain the vessel
+      result.forEach((plan: any) => {
+        const hasVessel = plan.tasks.some((t: any) =>
+          t.vesselExternalId.toUpperCase().includes('ATLANTIC')
+        );
+        expect(hasVessel).toBe(true);
+      });
+    });
+
+    it('should combine date and vessel filters through controller', async () => {
+      // Arrange
+      mockReq.query = {
+        targetDate: '2026-07-01',
+        vesselId: 'ATLANTIC',
+      };
+
+      // Act
+      await controller.query(mockReq as Request, mockRes as Response, mockNext);
+
+      // Assert
+      expect(jsonSpy).toHaveBeenCalled();
+      const result = jsonSpy.mock.calls[0][0];
+      expect(Array.isArray(result)).toBe(true);
+      expect(result.length).toBeGreaterThanOrEqual(1);
+      
+      // Verify results meet both criteria
+      result.forEach((plan: any) => {
+        const planDate = new Date(plan.targetDate).toISOString().split('T')[0];
+        expect(planDate).toBe('2026-07-01');
+        
+        const hasVessel = plan.tasks.some((t: any) =>
+          t.vesselExternalId.toUpperCase().includes('ATLANTIC')
+        );
+        expect(hasVessel).toBe(true);
+      });
+    });
+
+    it('should return plan summaries with all required fields for logistics operator', async () => {
+      // Arrange
+      mockReq.query = { targetDate: '2026-07-01' };
+
+      // Act
+      await controller.query(mockReq as Request, mockRes as Response, mockNext);
+
+      // Assert
+      expect(jsonSpy).toHaveBeenCalled();
+      const result = jsonSpy.mock.calls[0][0];
+      
+      // Verify each plan has summary information per acceptance criteria
+      result.forEach((plan: any) => {
+        // Plan identifier
+        expect(plan.id).toBeDefined();
+        expect(typeof plan.id).toBe('string');
+        
+        // Status
+        expect(plan.status).toBeDefined();
+        
+        // Tasks with vessel, dock, time info
+        expect(plan.tasks).toBeDefined();
+        expect(Array.isArray(plan.tasks)).toBe(true);
+        
+        if (plan.tasks.length > 0) {
+          const task = plan.tasks[0];
+          
+          // Vessel
+          expect(task.vesselExternalId).toBeDefined();
+          
+          // Dock
+          expect(task.location).toBeDefined();
+          
+          // Start/end time
+          expect(task.startWindow).toBeDefined();
+          expect(task.endWindow).toBeDefined();
+          
+          // Assigned resources
+          expect(Array.isArray(task.resources)).toBe(true);
+        }
+      });
+    });
+
+    it('should sort results by start time in ascending order', async () => {
+      // Arrange
+      mockReq.query = {
+        startDate: '2026-07-01',
+        endDate: '2026-07-02',
+        sortBy: 'targetDate',
+        sortOrder: 'asc',
+      };
+
+      // Act
+      await controller.query(mockReq as Request, mockRes as Response, mockNext);
+
+      // Assert
+      expect(jsonSpy).toHaveBeenCalled();
+      const result = jsonSpy.mock.calls[0][0];
+      expect(result.length).toBeGreaterThan(0);
+      
+      // Verify ascending order
+      for (let i = 0; i < result.length - 1; i++) {
+        const currentTime = new Date(result[i].targetDate).getTime();
+        const nextTime = new Date(result[i + 1].targetDate).getTime();
+        expect(currentTime).toBeLessThanOrEqual(nextTime);
+      }
+    });
+
+    it('should sort results by start time in descending order', async () => {
+      // Arrange
+      mockReq.query = {
+        startDate: '2026-07-01',
+        endDate: '2026-07-02',
+        sortBy: 'targetDate',
+        sortOrder: 'desc',
+      };
+
+      // Act
+      await controller.query(mockReq as Request, mockRes as Response, mockNext);
+
+      // Assert
+      expect(jsonSpy).toHaveBeenCalled();
+      const result = jsonSpy.mock.calls[0][0];
+      expect(result.length).toBeGreaterThan(0);
+      
+      // Verify descending order
+      for (let i = 0; i < result.length - 1; i++) {
+        const currentTime = new Date(result[i].targetDate).getTime();
+        const nextTime = new Date(result[i + 1].targetDate).getTime();
+        expect(currentTime).toBeGreaterThanOrEqual(nextTime);
+      }
+    });
+
+    it('should return empty array when no plans match criteria', async () => {
+      // Arrange
+      mockReq.query = {
+        targetDate: '2099-12-31',
+        vesselId: 'NON-EXISTENT-VESSEL',
+      };
+
+      // Act
+      await controller.query(mockReq as Request, mockRes as Response, mockNext);
+
+      // Assert
+      expect(jsonSpy).toHaveBeenCalled();
+      const result = jsonSpy.mock.calls[0][0];
+      expect(Array.isArray(result)).toBe(true);
+      expect(result).toHaveLength(0);
+    });
+
+    it('should handle missing query parameters and return all plans', async () => {
+      // Arrange
+      mockReq.query = {};
+
+      // Act
+      await controller.query(mockReq as Request, mockRes as Response, mockNext);
+
+      // Assert
+      expect(jsonSpy).toHaveBeenCalled();
+      const result = jsonSpy.mock.calls[0][0];
+      expect(Array.isArray(result)).toBe(true);
+      expect(result.length).toBeGreaterThan(0);
+    });
+  });
 });

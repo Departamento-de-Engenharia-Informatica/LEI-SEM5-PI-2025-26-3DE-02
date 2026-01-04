@@ -1,0 +1,218 @@
+﻿@startuml
+skinparam component {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+package "frontend/src" {
+    package "presentation/pages/incident-types" {
+        component "IncidentTypesPage.tsx" as Page #00c8ffff
+    }
+    
+    package "presentation/components/incident-types" {
+        component "IncidentTypeTree.tsx" as Tree #00c8ffff
+        component "CreateIncidentTypeDialog.tsx" as CreateDialog #00c8ffff
+        component "EditIncidentTypeDialog.tsx" as EditDialog #00c8ffff
+        component "IncidentTypeCard.tsx" as Card #00c8ffff
+        component "SeverityBadge.tsx" as SeverityBadge #00c8ffff
+        component "HierarchyBreadcrumb.tsx" as Breadcrumb #00c8ffff
+        component "ParentSelector.tsx" as ParentSelector #00c8ffff
+    }
+    
+    package "presentation/hooks/incident-types" {
+        component "useIncidentTypeList.ts" as UseList #00c8ffff
+        component "useIncidentTypeMutations.ts" as UseMutations #00c8ffff
+        component "useIncidentTypeHierarchy.ts" as UseHierarchy #00c8ffff
+    }
+    
+    package "infrastructure/incident-types" {
+        component "IncidentTypeApiRepository.ts" as Repository #00c8ffff
+        component "incidentTypeContainer.ts" as Container #00c8ffff
+    }
+    
+    package "infrastructure/oem" {
+        component "IncidentTypeApi.ts" as ApiClient #00c8ffff
+    }
+    
+    package "domain/incident-types" {
+        component "IncidentType.ts" as Entity #00c8ffff
+        component "IIncidentTypeRepository.ts" as IRepository #00c8ffff
+    }
+}
+
+note right of Page
+  **Main Management Page:**
+  
+  - Tree view of hierarchy
+  - Search/filter controls
+  - Create/Edit/Delete actions
+  - Breadcrumb navigation
+  - Uses useIncidentTypeHierarchy hook
+end note
+
+note right of Tree
+  **Hierarchical Tree Component:**
+  
+  Features:
+  - Expandable/collapsible nodes
+  - Drag-and-drop to reassign parent
+  - Color-coded severity badges
+  - Context menu (Edit/Delete/Add Child)
+  - Shows children count
+  
+  Recursively builds tree from flat array:
+  buildTree(types, parentId = null)
+end note
+
+note right of CreateDialog
+  **US 4.1.12 Create Dialog:**
+  
+  Form fields:
+  - Code (auto-generated or manual)
+  - Name (unique, required)
+  - Description (required)
+  - Severity (Minor/Major/Critical)
+  - Parent (optional, searchable tree)
+  
+  Validation:
+  - Code format: T-INC###
+  - Name uniqueness
+  - Parent exists (if selected)
+  
+  Auto-fetches next code on mount
+end note
+
+note right of EditDialog
+  **Edit Dialog:**
+  
+  Allows updating:
+  - Name
+  - Description
+  - Severity
+  - Parent (with circular ref check)
+  - Active status
+  
+  Code is immutable (read-only)
+  
+  Shows validation errors:
+  - Circular reference warning
+  - Name already exists
+end note
+
+note right of ParentSelector
+  **Parent Selector Component:**
+  
+  - Searchable dropdown
+  - Shows hierarchy breadcrumb
+  - Excludes current type (prevent self-parent)
+  - Excludes descendants (prevent cycles)
+  - "None (Root Type)" option
+end note
+
+note right of UseHierarchy
+  **Hierarchy Hook:**
+  
+  const { hierarchy, buildTree } = useIncidentTypeHierarchy()
+  
+  hierarchy: flat array from API
+  buildTree(parentId?): tree structure
+  
+  Builds nested tree:
+  {
+    id, code, name, ...,
+    children: IncidentType[]
+  }
+  
+  Memoized for performance
+end note
+
+note right of UseMutations
+  **Mutation Hooks:**
+  
+  const {
+    createIncidentType,
+    updateIncidentType,
+    deleteIncidentType
+  } = useIncidentTypeMutations()
+  
+  Features:
+  - Optimistic updates
+  - Error handling
+  - Cache invalidation
+  - Success/error callbacks
+  
+  Handles validation errors:
+  - Circular reference
+  - Duplicate code/name
+  - Children exist on delete
+end note
+
+note right of Repository
+  **API Repository Methods:**
+  
+  - getIncidentTypes(query): Promise<IncidentType[]>
+  - getHierarchy(): Promise<IncidentType[]>
+  - getNextCode(): Promise<string>
+  - getChildren(id): Promise<IncidentType[]>
+  - createIncidentType(payload): Promise<IncidentType>
+  - updateIncidentType(id, payload): Promise<IncidentType>
+  - deleteIncidentType(id): Promise<void>
+  
+  Query params:
+  - parentId, severity, isActive, search
+end note
+
+note right of Entity
+  **Domain Entity:**
+  
+  interface IncidentType {
+    id: string
+    code: string // T-INC###
+    name: string
+    description: string
+    severity: IncidentSeverity
+    parentId?: string
+    isActive: boolean
+    createdAt: string
+    updatedAt: string
+  }
+  
+  type IncidentSeverity = 
+    'Minor' | 'Major' | 'Critical'
+  
+  Hierarchy helper:
+  children?: IncidentType[]
+end note
+
+Page --> UseHierarchy : uses
+Page --> Tree : renders
+Page --> CreateDialog : opens
+Page --> EditDialog : opens
+
+Tree --> Card : renders for each node
+Tree --> SeverityBadge : shows severity
+Tree --> Breadcrumb : shows path
+
+CreateDialog --> UseMutations : uses
+CreateDialog --> ParentSelector : includes
+CreateDialog --> UseList : fetches parents
+
+EditDialog --> UseMutations : uses
+EditDialog --> ParentSelector : includes
+
+ParentSelector --> UseHierarchy : gets tree structure
+
+UseList --> Repository : calls
+UseMutations --> Repository : calls
+UseHierarchy --> Repository : calls
+
+Repository --> ApiClient : uses axios
+Repository ..|> IRepository : implements
+
+Tree --> Entity : displays data
+Card --> Entity : displays data
+CreateDialog --> Entity : creates data
+EditDialog --> Entity : edits data
+
+@enduml
+

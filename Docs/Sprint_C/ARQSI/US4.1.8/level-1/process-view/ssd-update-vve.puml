@@ -1,0 +1,39 @@
+﻿@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 1 - Process View: Update VVE with Actual Berth Time and Dock
+
+actor "Logistics Operator" as User #7ACFF5
+participant "Port Management\nSystem" as System #7ACFF5
+participant "OEM Module\n(Node.js API)" as OEM #7ACFF5
+participant "Database\n(MongoDB)" as DB #7ACFF5
+
+User -> System : Select in-progress VVE\nEnter actual berth time & dock
+activate System #7ACFF5
+
+System -> OEM : Update VVE\n(berthingTime, actualUsedDockId, userId)
+activate OEM #7ACFF5
+
+OEM -> DB : Fetch current VVE
+activate DB #7ACFF5
+DB --> OEM : VVE data (with assignedDockId)
+deactivate DB
+
+OEM -> OEM : Compare actual vs. planned dock\nGenerate discrepancy note if different
+
+OEM -> OEM : Build audit log entries\n(timestamp, user, field changes)
+
+OEM -> DB : Save updated VVE\n(new fields + updateLog + discrepancyNote)
+activate DB #7ACFF5
+DB --> OEM : Success
+deactivate DB
+
+OEM --> System : Updated VVE with metrics\n+ discrepancy warning (if any)
+deactivate OEM
+
+System --> User : Display confirmation\nShow warning if dock mismatch\nShow updated metrics
+deactivate System
+
+@enduml
+

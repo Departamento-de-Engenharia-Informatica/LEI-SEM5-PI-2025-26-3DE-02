@@ -1,0 +1,155 @@
+﻿@startuml
+
+skinparam component {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+() "HTTP/REST API" as RestAPI #00ddffff
+
+component "<<component>>\n<<C4 Container>>\nOEM Module (Node.js API)" as OemBackend {
+    folder "Routes/Controllers" #0fffffff {
+        component "<<component>>\nincidentTypes.ts (routes)" as Routes #00c8ffff
+        component "<<component>>\nincidentTypeController.createIncidentType" as CreateCtrl #00c8ffff
+        component "<<component>>\nincidentTypeController.updateIncidentType" as UpdateCtrl #00c8ffff
+        component "<<component>>\nincidentTypeController.getIncidentTypes" as QueryCtrl #00c8ffff
+        component "<<component>>\nincidentTypeController.deleteIncidentType" as DeleteCtrl #00c8ffff
+        component "<<component>>\nincidentTypeController.getHierarchy" as HierarchyCtrl #00c8ffff
+    }
+    
+    folder "Services" #ff134eff {
+        component "<<component>>\nincidentTypeService.createIncidentType" as CreateSvc #00c8ffff
+        component "<<component>>\nincidentTypeService.updateIncidentType" as UpdateSvc #00c8ffff
+        component "<<component>>\nincidentTypeService.queryIncidentTypes" as QuerySvc #00c8ffff
+        component "<<component>>\nincidentTypeService.deleteIncidentType" as DeleteSvc #00c8ffff
+        component "<<component>>\nincidentTypeService.getHierarchy" as HierarchySvc #00c8ffff
+    }
+    
+    folder "Validation Logic" #ff134eff {
+        component "<<component>>\nvalidateCode" as ValidateCode #00c8ffff
+        component "<<component>>\nvalidateName" as ValidateName #00c8ffff
+        component "<<component>>\nvalidateParent" as ValidateParent #00c8ffff
+        component "<<component>>\ncheckCircularReference" as CircularCheck #00c8ffff
+    }
+    
+    folder "Persistence" #0fffafff {
+        component "<<component>>\nIncidentTypeModel (Mongoose)" as TypeModel #00c8ffff
+        component "<<component>>\nMongoDB" as Mongo #00c8ffff
+    }
+}
+
+RestAPI -- Routes : "CRUD endpoints"
+
+Routes --> CreateCtrl : "POST /"
+Routes --> UpdateCtrl : "PUT /:id"
+Routes --> QueryCtrl : "GET /"
+Routes --> DeleteCtrl : "DELETE /:id"
+Routes --> HierarchyCtrl : "GET /hierarchy"
+
+CreateCtrl --> CreateSvc : "uses"
+UpdateCtrl --> UpdateSvc : "uses"
+QueryCtrl --> QuerySvc : "uses"
+DeleteCtrl --> DeleteSvc : "uses"
+HierarchyCtrl --> HierarchySvc : "uses"
+
+CreateSvc --> ValidateCode : "validates format & uniqueness"
+CreateSvc --> ValidateName : "validates uniqueness"
+CreateSvc --> ValidateParent : "validates existence"
+
+UpdateSvc --> ValidateName : "validates uniqueness"
+UpdateSvc --> ValidateParent : "validates existence"
+UpdateSvc --> CircularCheck : "prevents cycles"
+
+DeleteSvc --> TypeModel : "checks children before delete"
+
+CreateSvc --> TypeModel : "creates"
+UpdateSvc --> TypeModel : "updates"
+QuerySvc --> TypeModel : "queries with filters"
+DeleteSvc --> TypeModel : "deletes"
+HierarchySvc --> TypeModel : "fetches all"
+
+TypeModel --> Mongo : "executes operations"
+
+note right of ValidateCode
+  **Code Validation (US 4.1.12):**
+  
+  Pattern: /^T-INC\\d{3}$/
+  Examples: T-INC001, T-INC002, ..., T-INC999
+  
+  Uniqueness check:
+  FindOne({ code })
+  
+  Auto-generation endpoint:
+  GET /next-code
+  → Returns next available code
+end note
+
+note right of CircularCheck
+  **Circular Reference Prevention:**
+  
+  Algorithm:
+  visited = Set([typeId])
+  currentParentId = newParentId
+  
+  while currentParentId:
+    if visited.has(currentParentId):
+      throw "Circular reference detected"
+    
+    visited.add(currentParentId)
+    parent = FindOne({ id: currentParentId })
+    currentParentId = parent?.parentId
+  
+  Ensures no cycles in hierarchy tree.
+end note
+
+note right of DeleteSvc
+  **Delete Protection:**
+  
+  Before deleting:
+  children = FindOne({ parentId: id })
+  
+  if children exists:
+    throw "Cannot delete type with children.
+           Remove or reassign children first."
+  
+  Preserves hierarchy integrity.
+end note
+
+note right of TypeModel
+  **MongoDB Schema:**
+  
+  {
+    id: String (UUID) - unique
+    code: String (T-INC###) - unique
+    name: String - unique
+    description: String
+    severity: Enum (Minor/Major/Critical)
+    parentId: String (UUID) - nullable
+    isActive: Boolean
+    createdAt: Date
+    updatedAt: Date
+  }
+  
+  Indexes:
+  - id, code (unique)
+  - parentId (hierarchy queries)
+  - isActive (filtering)
+  - text(name, description) (search)
+end note
+
+note right of HierarchySvc
+  **Hierarchy Construction:**
+  
+  Backend returns flat array:
+  [
+    {id: "1", parentId: null, ...},
+    {id: "2", parentId: "1", ...},
+    {id: "3", parentId: "1", ...}
+  ]
+  
+  Frontend builds tree structure
+  by linking parentId → id references.
+end note
+
+@enduml
+

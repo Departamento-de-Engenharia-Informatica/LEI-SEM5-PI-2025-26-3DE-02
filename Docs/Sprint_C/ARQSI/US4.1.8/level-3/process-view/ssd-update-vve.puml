@@ -1,0 +1,110 @@
+﻿@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 3 - Process View: Update VVE with Actual Berth Time and Dock (Components)
+
+actor "Logistics Operator" as User #7ACFF5
+
+participant "VVEManagementPage" as Page #7ACFF5
+participant "UpdateVVEDialog" as Dialog #7ACFF5
+participant "useVVEMutations()" as Mutations #7ACFF5
+participant "VVEApiRepository" as Repo #7ACFF5
+participant "OEM VVE API" as Api #7ACFF5
+
+participant "vesselVisitExecutionController" as Controller #7ACFF5
+participant "vesselVisitExecutionService.updateVesselVisitExecution" as Service #7ACFF5
+participant "VesselVisitExecutionModel" as Model #7ACFF5
+participant "MongoDB" as Mongo #7ACFF5
+
+== Display VVE List ==
+User -> Page : Open VVE management
+activate Page #7ACFF5
+
+Page --> User : Show list of in-progress VVEs\n(fetched via useVVEList hook)
+deactivate Page
+
+== Open Update Dialog ==
+User -> Page : Click "Update" on VVE
+activate Page #7ACFF5
+
+Page -> Dialog : Open dialog with VVE data\n(shows assignedDockId for reference)
+activate Dialog #7ACFF5
+
+Dialog --> User : Display form:\n- Berth Time input\n- Dock selector\n- Planned dock: {assignedDockId}
+deactivate Dialog
+deactivate Page
+
+== Submit Update ==
+User -> Dialog : Enter berthingTime & actualUsedDockId\nClick "Save"
+activate Dialog #7ACFF5
+
+Dialog -> Mutations : updateVVE({ id, berthingTime, actualUsedDockId })
+activate Mutations #7ACFF5
+
+Mutations -> Repo : updateVVE(id, payload)
+activate Repo #7ACFF5
+
+Repo -> Api : PUT /api/vessel-visit-executions/:id\n+ Authorization header (JWT)
+activate Api #7ACFF5
+
+Api -> Controller : update(req, res, next)
+activate Controller #7ACFF5
+
+Controller -> Controller : Extract user from JWT:\nconst tokenData = req.tokenData\nuserId = tokenData.email\nuserName = tokenData.name
+
+Controller -> Service : updateVesselVisitExecution(id, {\n  berthingTime,\n  actualUsedDockId,\n  userId,\n  userName\n})
+activate Service #7ACFF5
+
+Service -> Model : VesselVisitExecutionModel.findOne({ id })
+activate Model #7ACFF5
+Model -> Mongo : Query by id
+activate Mongo #7ACFF5
+Mongo --> Model : VVE document
+deactivate Mongo
+Model --> Service : vve (mongoose document)
+deactivate Model
+
+Service -> Service : Initialize updateLog = []\ntimestamp = new Date()
+
+Service -> Service : Check berthingTime:\nif (new != old)\n  updateLog.push({\n    timestamp, userId, userName,\n    field: 'berthingTime',\n    oldValue, newValue,\n    note: 'Berthing time updated'\n  })\n  vve.berthingTime = new value
+
+Service -> Service : Check actualUsedDockId:\nif (new != old)\n  updateLog.push({...})\n  vve.actualUsedDockId = new value\n  \n  // Discrepancy check\n  if (actualUsedDockId != assignedDockId)\n    generate dockDiscrepancyNote\n    updateLog.push({...discrepancy})\n    logger.warn('Dock discrepancy')
+
+Service -> Service : Append updateLog entries:\nvve.updateLog.push(...updateLog)
+
+Service -> Model : vve.save()
+activate Model #7ACFF5
+Model -> Mongo : Update document
+activate Mongo #7ACFF5
+Mongo --> Model : Success
+deactivate Mongo
+Model --> Service : Saved document
+deactivate Model
+
+Service -> Service : enrichWithMetrics(vve):\n- waitingForBerthingMinutes\n- berthOccupancyMinutes\n- etc.
+
+Service --> Controller : VVE with metrics
+deactivate Service
+
+Controller --> Api : res.json(vve)
+deactivate Controller
+
+Api --> Repo : 200 OK + VVE data
+deactivate Api
+
+Repo --> Mutations : Updated VVE
+deactivate Repo
+
+Mutations --> Dialog : onSuccess callback
+deactivate Mutations
+
+Dialog --> Page : Close dialog\nRefresh VVE list
+activate Page #7ACFF5
+deactivate Dialog
+
+Page --> User : Show toast notification:\n"VVE updated successfully"\n+ Warning if dock discrepancy
+deactivate Page
+
+@enduml
+

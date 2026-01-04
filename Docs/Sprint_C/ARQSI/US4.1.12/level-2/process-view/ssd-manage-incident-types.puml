@@ -1,0 +1,182 @@
+﻿@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 2 - Process View: Manage Incident Types Catalog (Containers)
+
+actor "Port Authority\nOfficer" as User #7ACFF5
+participant "Frontend\n(React SPA)" as SPA #7ACFF5
+participant "OEM\n(API - Node.js)" as OEM #7ACFF5
+participant "MongoDB" as Mongo #7ACFF5
+
+== Create Root Incident Type ==
+User -> SPA : Fill form (code, name, desc, severity)\nNo parent selected
+activate SPA #7ACFF5
+
+SPA -> OEM : POST /api/incident-types\n{\n  code: "T-INC001",\n  name: "Environmental Conditions",\n  description: "...",\n  severity: "Major"\n}
+activate OEM #7ACFF5
+
+OEM -> OEM : Validate code format:\n/^T-INC\\d{3}$/
+
+OEM -> Mongo : Check code uniqueness
+activate Mongo #7ACFF5
+Mongo --> OEM : Not exists
+deactivate Mongo
+
+OEM -> Mongo : Check name uniqueness
+activate Mongo #7ACFF5
+Mongo --> OEM : Not exists
+deactivate Mongo
+
+OEM -> Mongo : Insert incident type\n(id: UUID, parentId: null)
+activate Mongo #7ACFF5
+Mongo --> OEM : Created document
+deactivate Mongo
+
+OEM --> SPA : 201 Created\n{ id, code, name, ..., parentId: null }
+deactivate OEM
+
+SPA --> User : Show success + refresh list
+deactivate SPA
+
+== Create Child Type (Subtype) ==
+User -> SPA : Fill form + select parent\n"Environmental Conditions"
+activate SPA #7ACFF5
+
+SPA -> OEM : POST /api/incident-types\n{\n  code: "T-INC002",\n  name: "Fog",\n  description: "Low visibility...",\n  severity: "Major",\n  parentId: "parent-uuid"\n}
+activate OEM #7ACFF5
+
+OEM -> OEM : Validate code, name
+
+OEM -> Mongo : Validate parent exists
+activate Mongo #7ACFF5
+Mongo --> OEM : Parent found
+deactivate Mongo
+
+OEM -> Mongo : Insert with parentId
+activate Mongo #7ACFF5
+Mongo --> OEM : Created
+deactivate Mongo
+
+OEM --> SPA : 201 Created (with parentId)
+deactivate OEM
+
+SPA --> User : Success + update tree view
+deactivate SPA
+
+== Get Hierarchy ==
+User -> SPA : Open Incident Types page
+activate SPA #7ACFF5
+
+SPA -> OEM : GET /api/incident-types/hierarchy
+activate OEM #7ACFF5
+
+OEM -> Mongo : Find all incident types\n.sort({ code: 1 })
+activate Mongo #7ACFF5
+Mongo --> OEM : All types (flat array)
+deactivate Mongo
+
+OEM --> SPA : 200 OK\n[{id, code, name, parentId, ...}, ...]
+deactivate OEM
+
+SPA -> SPA : Build tree structure\nfrom parentId references
+
+SPA --> User : Display hierarchical tree\nwith expand/collapse
+deactivate SPA
+
+== Filter by Parent ==
+User -> SPA : Click "Show children" on type
+activate SPA #7ACFF5
+
+SPA -> OEM : GET /api/incident-types?parentId={id}
+activate OEM #7ACFF5
+
+OEM -> Mongo : Find({ parentId: id })\n.sort({ code: 1 })
+activate Mongo #7ACFF5
+Mongo --> OEM : Children types
+deactivate Mongo
+
+OEM --> SPA : 200 OK [children]
+deactivate OEM
+
+SPA --> User : Display children list/tree
+deactivate SPA
+
+== Update with Parent Reassignment ==
+User -> SPA : Edit type, change parent
+activate SPA #7ACFF5
+
+SPA -> OEM : PUT /api/incident-types/{id}\n{ parentId: "new-parent-uuid" }
+activate OEM #7ACFF5
+
+OEM -> Mongo : FindOne({ id: new-parent })
+activate Mongo #7ACFF5
+Mongo --> OEM : New parent exists
+deactivate Mongo
+
+OEM -> OEM : Check circular reference:\nTraverse parent chain\nEnsure id doesn't appear
+
+alt Circular reference detected
+    OEM --> SPA : 400 Bad Request\n{ error: "Circular reference detected" }
+else Valid hierarchy
+    OEM -> Mongo : Update parentId + updatedAt
+    activate Mongo #7ACFF5
+    Mongo --> OEM : Updated
+    deactivate Mongo
+    
+    OEM --> SPA : 200 OK (updated type)
+end
+
+deactivate OEM
+
+SPA --> User : Show result\n(success or error message)
+deactivate SPA
+
+== Delete Incident Type ==
+User -> SPA : Click delete on type
+activate SPA #7ACFF5
+
+SPA -> OEM : DELETE /api/incident-types/{id}
+activate OEM #7ACFF5
+
+OEM -> Mongo : FindOne({ parentId: id })\nCheck for children
+activate Mongo #7ACFF5
+Mongo --> OEM : Children check result
+deactivate Mongo
+
+alt Has children
+    OEM --> SPA : 400 Bad Request\n{ error: "Cannot delete type with children" }
+else No children
+    OEM -> Mongo : DeleteOne({ id })
+    activate Mongo #7ACFF5
+    Mongo --> OEM : Deleted count
+    deactivate Mongo
+    
+    OEM --> SPA : 204 No Content
+end
+
+deactivate OEM
+
+SPA --> User : Show result + refresh tree
+deactivate SPA
+
+== Search Incident Types ==
+User -> SPA : Enter search term "fog"
+activate SPA #7ACFF5
+
+SPA -> OEM : GET /api/incident-types?search=fog
+activate OEM #7ACFF5
+
+OEM -> Mongo : Find({\n  $or: [\n    {name: {$regex: "fog", $options: "i"}},\n    {description: {$regex: "fog", $options: "i"}},\n    {code: {$regex: "fog", $options: "i"}}\n  ]\n})
+activate Mongo #7ACFF5
+Mongo --> OEM : Matching types
+deactivate Mongo
+
+OEM --> SPA : 200 OK [results]
+deactivate OEM
+
+SPA --> User : Display filtered results
+deactivate SPA
+
+@enduml
+
