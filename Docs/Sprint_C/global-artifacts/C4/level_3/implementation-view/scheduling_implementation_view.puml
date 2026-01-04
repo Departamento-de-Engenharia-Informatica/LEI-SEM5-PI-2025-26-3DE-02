@@ -16,7 +16,6 @@ folder "Port Management System - Scheduling" {
         folder "Common Scheduling Logic" as CommonScheduler
     }
     }
-}
 
 folder "External Systems" {
     folder "Oem.Node Services" as OemNode
