@@ -419,5 +419,274 @@ describe('VesselVisitExecution Application - Black Box Tests (SUT = Application)
       expect(mockNext).toHaveBeenCalled();
     });
   });
+
+  /**
+   * US 4.1.10: Search and list VVEs over a given period or for a specific vessel
+   * Tests for filtering at the application level (Controller + Service + Model)
+   */
+  describe('US 4.1.10 - Search and list VVEs - Application layer filtering', () => {
+    beforeEach(async () => {
+      // Create test VVEs with different vessels and dates
+      await createVesselVisitExecution({
+        vvnId: 41010,
+        vesselIdentifier: 'IMO-APP-ALPHA-001',
+        actualArrivalTime: '2026-03-01T08:00:00Z',
+        createdByUserId: 'app-search-user',
+        createdByName: 'App Search User',
+        estimatedArrival: '2026-03-01T07:30:00Z',
+        estimatedDeparture: '2026-03-01T18:00:00Z',
+      });
+
+      await createVesselVisitExecution({
+        vvnId: 41011,
+        vesselIdentifier: 'IMO-APP-BETA-001',
+        actualArrivalTime: '2026-03-10T12:00:00Z',
+        createdByUserId: 'app-search-user',
+        createdByName: 'App Search User',
+        estimatedArrival: '2026-03-10T12:00:00Z',
+      });
+
+      await createVesselVisitExecution({
+        vvnId: 41012,
+        vesselIdentifier: 'IMO-APP-ALPHA-001',
+        actualArrivalTime: '2026-03-20T06:00:00Z',
+        createdByUserId: 'app-search-user',
+        createdByName: 'App Search User',
+      });
+    });
+
+    describe('Date range filtering through controller', () => {
+      it('should filter VVEs by date range through controller', async () => {
+        // Arrange
+        const req = {
+          query: {
+            fromDate: '2026-03-01',
+            toDate: '2026-03-15',
+          },
+        } as unknown as Request;
+
+        const res = mockResponse();
+
+        // Act
+        await query(req, res, mockNext);
+
+        // Assert
+        expect(res.json).toHaveBeenCalled();
+        const results = (res.json as any).mock.calls[0][0];
+        expect(results.length).toBe(2);
+        const vvnIds = results.map((r: any) => r.vvnId);
+        expect(vvnIds).toContain(41010);
+        expect(vvnIds).toContain(41011);
+      });
+
+      it('should filter VVEs with only fromDate', async () => {
+        // Arrange
+        const req = {
+          query: {
+            fromDate: '2026-03-15',
+          },
+        } as unknown as Request;
+
+        const res = mockResponse();
+
+        // Act
+        await query(req, res, mockNext);
+
+        // Assert
+        expect(res.json).toHaveBeenCalled();
+        const results = (res.json as any).mock.calls[0][0];
+        expect(results.length).toBe(1);
+        expect(results[0].vvnId).toBe(41012);
+      });
+
+      it('should filter VVEs with only toDate', async () => {
+        // Arrange
+        const req = {
+          query: {
+            toDate: '2026-03-05',
+          },
+        } as unknown as Request;
+
+        const res = mockResponse();
+
+        // Act
+        await query(req, res, mockNext);
+
+        // Assert
+        expect(res.json).toHaveBeenCalled();
+        const results = (res.json as any).mock.calls[0][0];
+        expect(results.length).toBe(1);
+        expect(results[0].vvnId).toBe(41010);
+      });
+    });
+
+    describe('Vessel filtering through controller', () => {
+      it('should filter VVEs by vessel identifier', async () => {
+        // Arrange
+        const req = {
+          query: {
+            vesselIdentifier: 'IMO-APP-ALPHA-001',
+          },
+        } as unknown as Request;
+
+        const res = mockResponse();
+
+        // Act
+        await query(req, res, mockNext);
+
+        // Assert
+        expect(res.json).toHaveBeenCalled();
+        const results = (res.json as any).mock.calls[0][0];
+        expect(results.length).toBe(2);
+        results.forEach((vve: any) => {
+          expect(vve.vesselIdentifier).toBe('IMO-APP-ALPHA-001');
+        });
+      });
+
+      it('should filter VVEs with partial vessel identifier (case-insensitive)', async () => {
+        // Arrange
+        const req = {
+          query: {
+            vesselIdentifier: 'beta',
+          },
+        } as unknown as Request;
+
+        const res = mockResponse();
+
+        // Act
+        await query(req, res, mockNext);
+
+        // Assert
+        expect(res.json).toHaveBeenCalled();
+        const results = (res.json as any).mock.calls[0][0];
+        expect(results.length).toBe(1);
+        expect(results[0].vesselIdentifier).toBe('IMO-APP-BETA-001');
+      });
+    });
+
+    describe('Status filtering through controller', () => {
+      it('should filter VVEs by status', async () => {
+        // Arrange
+        const req = {
+          query: {
+            status: 'InProgress',
+          },
+        } as unknown as Request;
+
+        const res = mockResponse();
+
+        // Act
+        await query(req, res, mockNext);
+
+        // Assert
+        expect(res.json).toHaveBeenCalled();
+        const results = (res.json as any).mock.calls[0][0];
+        results.forEach((vve: any) => {
+          expect(vve.status).toBe('InProgress');
+        });
+      });
+    });
+
+    describe('Combined filters through controller', () => {
+      it('should combine date range and vessel filters', async () => {
+        // Arrange
+        const req = {
+          query: {
+            fromDate: '2026-03-01',
+            toDate: '2026-03-31',
+            vesselIdentifier: 'ALPHA',
+          },
+        } as unknown as Request;
+
+        const res = mockResponse();
+
+        // Act
+        await query(req, res, mockNext);
+
+        // Assert
+        expect(res.json).toHaveBeenCalled();
+        const results = (res.json as any).mock.calls[0][0];
+        expect(results.length).toBe(2);
+        results.forEach((vve: any) => {
+          expect(vve.vesselIdentifier).toContain('ALPHA');
+        });
+      });
+
+      it('should combine all filters: date range, vessel, and status', async () => {
+        // Arrange
+        const req = {
+          query: {
+            fromDate: '2026-03-01',
+            toDate: '2026-03-31',
+            vesselIdentifier: 'ALPHA',
+            status: 'InProgress',
+          },
+        } as unknown as Request;
+
+        const res = mockResponse();
+
+        // Act
+        await query(req, res, mockNext);
+
+        // Assert
+        expect(res.json).toHaveBeenCalled();
+        const results = (res.json as any).mock.calls[0][0];
+        expect(results.length).toBe(2);
+        results.forEach((vve: any) => {
+          expect(vve.vesselIdentifier).toContain('ALPHA');
+          expect(vve.status).toBe('InProgress');
+        });
+      });
+    });
+
+    describe('Metrics inclusion in query results through controller', () => {
+      it('should return metrics with filtered VVEs', async () => {
+        // Arrange
+        const req = {
+          query: {
+            vesselIdentifier: 'ALPHA',
+          },
+        } as unknown as Request;
+
+        const res = mockResponse();
+
+        // Act
+        await query(req, res, mockNext);
+
+        // Assert
+        expect(res.json).toHaveBeenCalled();
+        const results = (res.json as any).mock.calls[0][0];
+        expect(results.length).toBeGreaterThan(0);
+        results.forEach((vve: any) => {
+          expect(vve.metrics).toBeDefined();
+          expect(vve.metrics.turnaroundTimeMinutes).toBeDefined();
+          expect(vve.metrics.arrivalDelayMinutes).toBeDefined();
+          expect(vve.metrics.departureDelayMinutes).toBeDefined();
+          expect(vve.metrics.waitingForBerthingMinutes).toBeDefined();
+          expect(vve.metrics.berthOccupancyMinutes).toBeDefined();
+        });
+      });
+
+      it('should calculate arrival delay correctly in filtered results', async () => {
+        // Arrange - VVE 41010 arrived 30 minutes late (08:00 vs 07:30 estimated)
+        const req = {
+          query: {
+            vvnId: '41010',
+          },
+        } as unknown as Request;
+
+        const res = mockResponse();
+
+        // Act
+        await query(req, res, mockNext);
+
+        // Assert
+        expect(res.json).toHaveBeenCalled();
+        const results = (res.json as any).mock.calls[0][0];
+        expect(results.length).toBe(1);
+        expect(results[0].metrics.arrivalDelayMinutes).toBe(30); // 30 min late
+      });
+    });
+  });
 });
 

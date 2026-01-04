@@ -336,5 +336,337 @@ describe('VesselVisitExecution Service - Black Box Tests (SUT = Class)', () => {
       expect(results.length).toBeGreaterThanOrEqual(2);
     });
   });
+
+  /**
+   * US 4.1.10: Search and list VVEs over a given period or for a specific vessel
+   *
+   * Acceptance Criteria:
+   * - The REST API must support filtering VVEs by date range, vessel, or execution status.
+   * - Results must include key execution metrics (e.g., total turnaround time, berth
+   *   occupancy time, waiting time for berthing, delays in arrival, departures and operations).
+   */
+  describe('US 4.1.10 - Search and list VVEs with metrics - Unit tests', () => {
+    beforeEach(async () => {
+      // Create test data with complete information for metrics calculation
+
+      // VVE with all timestamps for complete metrics
+      await createVesselVisitExecution({
+        vvnId: 41101,
+        vesselIdentifier: 'IMO-METRICS-ALPHA',
+        actualArrivalTime: '2026-04-01T08:00:00Z',
+        createdByUserId: 'metrics-user-1',
+        createdByName: 'Metrics User 1',
+        estimatedArrival: '2026-04-01T07:00:00Z',
+        estimatedDeparture: '2026-04-01T18:00:00Z',
+        assignedDockId: 10,
+      });
+
+      // VVE without estimated times (partial metrics)
+      await createVesselVisitExecution({
+        vvnId: 41102,
+        vesselIdentifier: 'IMO-METRICS-BETA',
+        actualArrivalTime: '2026-04-10T10:00:00Z',
+        createdByUserId: 'metrics-user-2',
+        createdByName: 'Metrics User 2',
+      });
+
+      // Another VVE with same vessel for review history
+      await createVesselVisitExecution({
+        vvnId: 41103,
+        vesselIdentifier: 'IMO-METRICS-ALPHA',
+        actualArrivalTime: '2026-04-20T06:00:00Z',
+        createdByUserId: 'metrics-user-1',
+        createdByName: 'Metrics User 1',
+        estimatedArrival: '2026-04-20T08:00:00Z',
+        estimatedDeparture: '2026-04-20T16:00:00Z',
+      });
+    });
+
+    describe('Date range filtering', () => {
+      it('should filter VVEs by fromDate only', async () => {
+        // Act
+        const results = await queryVesselVisitExecutions({
+          fromDate: '2026-04-15',
+        });
+
+        // Assert
+        expect(results.length).toBe(1);
+        expect(results[0].vvnId).toBe(41103);
+      });
+
+      it('should filter VVEs by toDate only', async () => {
+        // Act
+        const results = await queryVesselVisitExecutions({
+          toDate: '2026-04-05',
+        });
+
+        // Assert
+        expect(results.length).toBe(1);
+        expect(results[0].vvnId).toBe(41101);
+      });
+
+      it('should filter VVEs by date range (both fromDate and toDate)', async () => {
+        // Act
+        const results = await queryVesselVisitExecutions({
+          fromDate: '2026-04-05',
+          toDate: '2026-04-15',
+        });
+
+        // Assert
+        expect(results.length).toBe(1);
+        expect(results[0].vvnId).toBe(41102);
+      });
+
+      it('should return empty array when no VVEs match date range', async () => {
+        // Act
+        const results = await queryVesselVisitExecutions({
+          fromDate: '2026-05-01',
+          toDate: '2026-05-31',
+        });
+
+        // Assert
+        expect(results).toEqual([]);
+      });
+    });
+
+    describe('Vessel identifier filtering', () => {
+      it('should filter VVEs by exact vessel identifier', async () => {
+        // Act
+        const results = await queryVesselVisitExecutions({
+          vesselIdentifier: 'IMO-METRICS-BETA',
+        });
+
+        // Assert
+        expect(results.length).toBe(1);
+        expect(results[0].vesselIdentifier).toBe('IMO-METRICS-BETA');
+      });
+
+      it('should filter VVEs by partial vessel identifier (case-insensitive)', async () => {
+        // Act
+        const results = await queryVesselVisitExecutions({
+          vesselIdentifier: 'alpha',
+        });
+
+        // Assert
+        expect(results.length).toBe(2);
+        results.forEach(vve => {
+          expect(vve.vesselIdentifier.toLowerCase()).toContain('alpha');
+        });
+      });
+
+      it('should return vessel execution history for performance analysis', async () => {
+        // Act - Get all visits for ALPHA vessel
+        const results = await queryVesselVisitExecutions({
+          vesselIdentifier: 'METRICS-ALPHA',
+        });
+
+        // Assert - Should return multiple visits for the same vessel
+        expect(results.length).toBe(2);
+        const vvnIds = results.map(r => r.vvnId);
+        expect(vvnIds).toContain(41101);
+        expect(vvnIds).toContain(41103);
+      });
+    });
+
+    describe('Execution status filtering', () => {
+      it('should filter VVEs by InProgress status', async () => {
+        // Act
+        const results = await queryVesselVisitExecutions({
+          status: 'InProgress',
+        });
+
+        // Assert
+        expect(results.length).toBeGreaterThan(0);
+        results.forEach(vve => {
+          expect(vve.status).toBe('InProgress');
+        });
+      });
+
+      it('should return empty array for Completed status when none exists', async () => {
+        // Act - All VVEs are InProgress by default
+        const results = await queryVesselVisitExecutions({
+          status: 'Completed',
+        });
+
+        // Assert
+        expect(results).toEqual([]);
+      });
+    });
+
+    describe('Combined filters', () => {
+      it('should combine date range and vessel filters', async () => {
+        // Act
+        const results = await queryVesselVisitExecutions({
+          fromDate: '2026-04-01',
+          toDate: '2026-04-30',
+          vesselIdentifier: 'ALPHA',
+        });
+
+        // Assert
+        expect(results.length).toBe(2);
+        results.forEach(vve => {
+          expect(vve.vesselIdentifier).toContain('ALPHA');
+        });
+      });
+
+      it('should combine vessel and status filters', async () => {
+        // Act
+        const results = await queryVesselVisitExecutions({
+          vesselIdentifier: 'BETA',
+          status: 'InProgress',
+        });
+
+        // Assert
+        expect(results.length).toBe(1);
+        expect(results[0].vesselIdentifier).toContain('BETA');
+        expect(results[0].status).toBe('InProgress');
+      });
+
+      it('should combine all filters: date range, vessel, and status', async () => {
+        // Act
+        const results = await queryVesselVisitExecutions({
+          fromDate: '2026-04-01',
+          toDate: '2026-04-30',
+          vesselIdentifier: 'ALPHA',
+          status: 'InProgress',
+        });
+
+        // Assert
+        expect(results.length).toBe(2);
+        results.forEach(vve => {
+          expect(vve.vesselIdentifier).toContain('ALPHA');
+          expect(vve.status).toBe('InProgress');
+        });
+      });
+    });
+
+    describe('Execution metrics in query results', () => {
+      it('should include metrics object in all query results', async () => {
+        // Act
+        const results = await queryVesselVisitExecutions({});
+
+        // Assert
+        expect(results.length).toBeGreaterThan(0);
+        results.forEach(vve => {
+          expect(vve.metrics).toBeDefined();
+          expect(vve.metrics).toHaveProperty('turnaroundTimeMinutes');
+          expect(vve.metrics).toHaveProperty('arrivalDelayMinutes');
+          expect(vve.metrics).toHaveProperty('departureDelayMinutes');
+          expect(vve.metrics).toHaveProperty('waitingForBerthingMinutes');
+          expect(vve.metrics).toHaveProperty('berthOccupancyMinutes');
+        });
+      });
+
+      it('should calculate arrival delay metric (positive for late arrivals)', async () => {
+        // Act - VVE 41101 arrived 1 hour late (08:00 vs 07:00 estimated)
+        const results = await queryVesselVisitExecutions({ vvnId: 41101 });
+
+        // Assert
+        expect(results.length).toBe(1);
+        expect(results[0].metrics.arrivalDelayMinutes).toBe(60); // 60 min late
+      });
+
+      it('should calculate arrival delay metric (negative for early arrivals)', async () => {
+        // Act - VVE 41103 arrived 2 hours early (06:00 vs 08:00 estimated)
+        const results = await queryVesselVisitExecutions({ vvnId: 41103 });
+
+        // Assert
+        expect(results.length).toBe(1);
+        expect(results[0].metrics.arrivalDelayMinutes).toBe(-120); // 120 min early
+      });
+
+      it('should return null for metrics without estimated times', async () => {
+        // Act - VVE 41102 has no estimated times
+        const results = await queryVesselVisitExecutions({ vvnId: 41102 });
+
+        // Assert
+        expect(results.length).toBe(1);
+        expect(results[0].metrics.arrivalDelayMinutes).toBeNull();
+        expect(results[0].metrics.departureDelayMinutes).toBeNull();
+      });
+
+      it('should calculate turnaround time when departure is set', async () => {
+        // Arrange - Complete VVE 41101 with departure
+        const vves = await queryVesselVisitExecutions({ vvnId: 41101 });
+        await updateVesselVisitExecution(vves[0].id, {
+          berthingTime: '2026-04-01T08:30:00Z',
+          unberthingTime: '2026-04-01T16:30:00Z',
+          actualDepartureTime: '2026-04-01T17:00:00Z',
+          userId: 'test-user',
+          userName: 'Test User',
+        });
+
+        // Act
+        const results = await queryVesselVisitExecutions({ vvnId: 41101 });
+
+        // Assert - Turnaround time: 08:00 to 17:00 = 9 hours = 540 minutes
+        expect(results[0].metrics.turnaroundTimeMinutes).toBe(540);
+      });
+
+      it('should calculate berth occupancy time', async () => {
+        // Arrange - Set berthing and unberthing times
+        const vves = await queryVesselVisitExecutions({ vvnId: 41101 });
+        await updateVesselVisitExecution(vves[0].id, {
+          berthingTime: '2026-04-01T08:30:00Z',
+          unberthingTime: '2026-04-01T16:00:00Z',
+          userId: 'test-user',
+          userName: 'Test User',
+        });
+
+        // Act
+        const results = await queryVesselVisitExecutions({ vvnId: 41101 });
+
+        // Assert - Berth occupancy: 08:30 to 16:00 = 7.5 hours = 450 minutes
+        expect(results[0].metrics.berthOccupancyMinutes).toBe(450);
+      });
+
+      it('should calculate waiting time for berthing', async () => {
+        // Arrange - Set arrival and berthing times
+        const vves = await queryVesselVisitExecutions({ vvnId: 41101 });
+        await updateVesselVisitExecution(vves[0].id, {
+          berthingTime: '2026-04-01T09:00:00Z',
+          userId: 'test-user',
+          userName: 'Test User',
+        });
+
+        // Act
+        const results = await queryVesselVisitExecutions({ vvnId: 41101 });
+
+        // Assert - Waiting time: 08:00 to 09:00 = 1 hour = 60 minutes
+        expect(results[0].metrics.waitingForBerthingMinutes).toBe(60);
+      });
+
+      it('should calculate departure delay metric', async () => {
+        // Arrange - VVE 41101 has estimated departure at 18:00, set actual at 19:00
+        const vves = await queryVesselVisitExecutions({ vvnId: 41101 });
+        await updateVesselVisitExecution(vves[0].id, {
+          actualDepartureTime: '2026-04-01T19:00:00Z',
+          userId: 'test-user',
+          userName: 'Test User',
+        });
+
+        // Act
+        const results = await queryVesselVisitExecutions({ vvnId: 41101 });
+
+        // Assert - Departure delay: 19:00 vs 18:00 = 60 min late
+        expect(results[0].metrics.departureDelayMinutes).toBe(60);
+      });
+    });
+
+    describe('Results ordering', () => {
+      it('should return results sorted by actual arrival time (descending)', async () => {
+        // Act
+        const results = await queryVesselVisitExecutions({});
+
+        // Assert - Should be sorted newest to oldest
+        expect(results.length).toBeGreaterThan(1);
+        for (let i = 1; i < results.length; i++) {
+          const current = new Date(results[i].actualArrivalTime).getTime();
+          const previous = new Date(results[i - 1].actualArrivalTime).getTime();
+          expect(previous).toBeGreaterThanOrEqual(current);
+        }
+      });
+    });
+  });
 });
 

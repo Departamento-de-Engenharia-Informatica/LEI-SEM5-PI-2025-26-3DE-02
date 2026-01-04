@@ -201,17 +201,19 @@ describe('useAvailableVvns (US4.1.7)', () => {
 
     const mockAvailableVvns = [
         {
-            vvnId: 2001,
-            vesselName: 'MV Test Vessel',
-            vesselIdentifier: 'IMO2222222',
+            id: 2001,
+            imoNumber: 'IMO2222222',
             estimatedArrival: '2026-01-10T08:00:00Z',
+            estimatedDeparture: '2026-01-10T18:00:00Z',
+            status: 'Approved',
             assignedDockId: 5,
         },
         {
-            vvnId: 2002,
-            vesselName: 'MV Another Vessel',
-            vesselIdentifier: 'IMO3333333',
+            id: 2002,
+            imoNumber: 'IMO3333333',
             estimatedArrival: '2026-01-11T10:00:00Z',
+            estimatedDeparture: '2026-01-11T20:00:00Z',
+            status: 'Approved',
             assignedDockId: 7,
         },
     ];
@@ -250,8 +252,8 @@ describe('useAvailableVvns (US4.1.7)', () => {
 
         // Verify all required fields for VVE creation are present
         const vvn = result.current.vvns[0];
-        expect(vvn.vvnId).toBeDefined();
-        expect(vvn.vesselIdentifier).toBeDefined();
+        expect(vvn.id).toBeDefined();
+        expect(vvn.imoNumber).toBeDefined();
         expect(vvn.estimatedArrival).toBeDefined();
         expect(vvn.assignedDockId).toBeDefined();
     });
@@ -286,8 +288,6 @@ describe('useCreateVve (US4.1.7)', () => {
                 vvnId: 3001,
                 vesselIdentifier: 'IMO4444444',
                 actualArrivalTime: '2026-01-12T09:00:00Z',
-                createdByUserId: 'user-003',
-                createdByName: 'Creating Operator',
             });
         });
 
@@ -309,8 +309,6 @@ describe('useCreateVve (US4.1.7)', () => {
                 vvnId: 3001,
                 vesselIdentifier: 'IMO4444444',
                 actualArrivalTime: '2026-01-12T09:00:00Z',
-                createdByUserId: 'user-003',
-                createdByName: 'Creating Operator',
             });
         });
 
@@ -330,8 +328,6 @@ describe('useCreateVve (US4.1.7)', () => {
                 vvnId: 3001,
                 vesselIdentifier: 'IMO4444444',
                 actualArrivalTime: '2026-01-12T09:00:00Z',
-                createdByUserId: 'user-003',
-                createdByName: 'Creating Operator',
             });
         });
 
@@ -355,8 +351,6 @@ describe('useCreateVve (US4.1.7)', () => {
                 vvnId: 3001,
                 vesselIdentifier: 'IMO4444444',
                 actualArrivalTime: '2026-01-12T09:00:00Z',
-                createdByUserId: 'user-003',
-                createdByName: 'Creating Operator',
             });
         });
 
@@ -385,8 +379,6 @@ describe('useCreateVve (US4.1.7)', () => {
                 vvnId: 3001,
                 vesselIdentifier: 'IMO4444444',
                 actualArrivalTime: '2026-01-12T09:00:00Z',
-                createdByUserId: 'user-003',
-                createdByName: 'Creating Operator',
             });
         });
 
@@ -415,8 +407,6 @@ describe('useCreateVve (US4.1.7)', () => {
                 vvnId: 3001,
                 vesselIdentifier: 'IMO4444444',
                 actualArrivalTime: '2026-01-12T09:00:00Z',
-                createdByUserId: 'user-003',
-                createdByName: 'Creating Operator',
             });
         });
 
@@ -440,8 +430,6 @@ describe('useCreateVve (US4.1.7)', () => {
                 vvnId: 3001,
                 vesselIdentifier: 'IMO4444444',
                 actualArrivalTime: '2026-01-12T09:00:00Z',
-                createdByUserId: 'user-003',
-                createdByName: 'Creating Operator',
             });
         });
 
@@ -476,8 +464,6 @@ describe('useUpdateVve', () => {
         await act(async () => {
             updateResult = await result.current.updateVve('VVE-0001', {
                 berthingTime: '2026-01-05T09:00:00Z',
-                userId: 'user-001',
-                userName: 'Test Operator',
             });
         });
 
@@ -495,8 +481,6 @@ describe('useUpdateVve', () => {
         await act(async () => {
             await result.current.updateVve('VVE-0001', {
                 berthingTime: '2026-01-05T09:00:00Z',
-                userId: 'user-001',
-                userName: 'Test Operator',
             });
         });
 
@@ -515,8 +499,6 @@ describe('useUpdateVve', () => {
         await act(async () => {
             await result.current.updateVve('VVE-0001', {
                 berthingTime: '2026-01-05T09:00:00Z',
-                userId: 'user-001',
-                userName: 'Test Operator',
             });
         });
 
@@ -527,3 +509,436 @@ describe('useUpdateVve', () => {
         );
     });
 });
+
+/**
+ * US 4.1.10: Search and list VVEs over a given period or for a specific vessel
+ *
+ * Acceptance Criteria:
+ * - The REST API must support filtering VVEs by date range, vessel, or execution status.
+ * - The SPA must present this data in a tabular or timeline view.
+ * - Results must include key execution metrics.
+ */
+describe('useVesselVisitExecutionList - US 4.1.10 Search and List', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        mockRepository.getAll.mockResolvedValue([]);
+    });
+
+    const mockVvesWithMetrics = [
+        {
+            id: 'VVE-4101',
+            vvnId: 4101,
+            vesselIdentifier: 'IMO-ALPHA-001',
+            actualArrivalTime: '2026-02-10T08:00:00Z',
+            berthingTime: '2026-02-10T08:30:00Z',
+            unberthingTime: '2026-02-10T16:00:00Z',
+            actualDepartureTime: '2026-02-10T17:00:00Z',
+            estimatedArrival: '2026-02-10T07:30:00Z',
+            estimatedDeparture: '2026-02-10T16:30:00Z',
+            status: VveStatus.Completed,
+            createdByUserId: 'user-001',
+            createdByName: 'Logistics Operator 1',
+            createdAt: '2026-02-10T07:00:00Z',
+            metrics: {
+                turnaroundTimeMinutes: 540,
+                arrivalDelayMinutes: 30,
+                departureDelayMinutes: 30,
+                waitingForBerthingMinutes: 30,
+                berthOccupancyMinutes: 450,
+            },
+        },
+        {
+            id: 'VVE-4102',
+            vvnId: 4102,
+            vesselIdentifier: 'IMO-BETA-001',
+            actualArrivalTime: '2026-02-15T10:00:00Z',
+            berthingTime: '2026-02-15T10:45:00Z',
+            unberthingTime: null,
+            actualDepartureTime: null,
+            estimatedArrival: '2026-02-15T10:00:00Z',
+            estimatedDeparture: '2026-02-15T20:00:00Z',
+            status: VveStatus.InProgress,
+            createdByUserId: 'user-002',
+            createdByName: 'Logistics Operator 2',
+            createdAt: '2026-02-15T09:30:00Z',
+            metrics: {
+                turnaroundTimeMinutes: null,
+                arrivalDelayMinutes: 0,
+                departureDelayMinutes: null,
+                waitingForBerthingMinutes: 45,
+                berthOccupancyMinutes: null,
+            },
+        },
+        {
+            id: 'VVE-4103',
+            vvnId: 4103,
+            vesselIdentifier: 'IMO-ALPHA-001',
+            actualArrivalTime: '2026-02-20T06:00:00Z',
+            berthingTime: null,
+            unberthingTime: null,
+            actualDepartureTime: null,
+            estimatedArrival: '2026-02-20T08:00:00Z',
+            estimatedDeparture: '2026-02-20T16:00:00Z',
+            status: VveStatus.InProgress,
+            createdByUserId: 'user-001',
+            createdByName: 'Logistics Operator 1',
+            createdAt: '2026-02-20T05:30:00Z',
+            metrics: {
+                turnaroundTimeMinutes: null,
+                arrivalDelayMinutes: -120,
+                departureDelayMinutes: null,
+                waitingForBerthingMinutes: null,
+                berthOccupancyMinutes: null,
+            },
+        },
+    ];
+
+    describe('Date Range Filtering', () => {
+        it('should set date range filter', async () => {
+            mockRepository.getAll.mockResolvedValue(mockVvesWithMetrics);
+
+            const { result } = renderHook(() => useVesselVisitExecutionList(), {
+                wrapper: createQueryWrapper(),
+            });
+
+            await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+            act(() => {
+                result.current.setDateRange({ from: '2026-02-10', to: '2026-02-16' });
+            });
+
+            expect(result.current.dateRange).toEqual({ from: '2026-02-10', to: '2026-02-16' });
+        });
+
+        it('should set only fromDate in date range', async () => {
+            mockRepository.getAll.mockResolvedValue(mockVvesWithMetrics);
+
+            const { result } = renderHook(() => useVesselVisitExecutionList(), {
+                wrapper: createQueryWrapper(),
+            });
+
+            await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+            act(() => {
+                result.current.setDateRange({ from: '2026-02-15' });
+            });
+
+            expect(result.current.dateRange).toEqual({ from: '2026-02-15' });
+        });
+
+        it('should set only toDate in date range', async () => {
+            mockRepository.getAll.mockResolvedValue(mockVvesWithMetrics);
+
+            const { result } = renderHook(() => useVesselVisitExecutionList(), {
+                wrapper: createQueryWrapper(),
+            });
+
+            await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+            act(() => {
+                result.current.setDateRange({ to: '2026-02-15' });
+            });
+
+            expect(result.current.dateRange).toEqual({ to: '2026-02-15' });
+        });
+    });
+
+    describe('Vessel Filtering', () => {
+        it('should set vessel filter for specific vessel search', async () => {
+            mockRepository.getAll.mockResolvedValue(mockVvesWithMetrics);
+
+            const { result } = renderHook(() => useVesselVisitExecutionList(), {
+                wrapper: createQueryWrapper(),
+            });
+
+            await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+            act(() => {
+                result.current.setVesselFilter('IMO-ALPHA-001');
+            });
+
+            expect(result.current.vesselFilter).toBe('IMO-ALPHA-001');
+        });
+
+        it('should support partial vessel identifier search', async () => {
+            mockRepository.getAll.mockResolvedValue(mockVvesWithMetrics);
+
+            const { result } = renderHook(() => useVesselVisitExecutionList(), {
+                wrapper: createQueryWrapper(),
+            });
+
+            await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+            act(() => {
+                result.current.setVesselFilter('ALPHA');
+            });
+
+            expect(result.current.vesselFilter).toBe('ALPHA');
+        });
+    });
+
+    describe('Status Filtering', () => {
+        it('should filter by InProgress status', async () => {
+            mockRepository.getAll.mockResolvedValue(mockVvesWithMetrics);
+
+            const { result } = renderHook(() => useVesselVisitExecutionList(), {
+                wrapper: createQueryWrapper(),
+            });
+
+            await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+            act(() => {
+                result.current.setStatusFilter(VveStatus.InProgress);
+            });
+
+            expect(result.current.statusFilter).toBe(VveStatus.InProgress);
+        });
+
+        it('should filter by Completed status', async () => {
+            mockRepository.getAll.mockResolvedValue(mockVvesWithMetrics);
+
+            const { result } = renderHook(() => useVesselVisitExecutionList(), {
+                wrapper: createQueryWrapper(),
+            });
+
+            await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+            act(() => {
+                result.current.setStatusFilter(VveStatus.Completed);
+            });
+
+            expect(result.current.statusFilter).toBe(VveStatus.Completed);
+        });
+
+        it('should clear status filter', async () => {
+            mockRepository.getAll.mockResolvedValue(mockVvesWithMetrics);
+
+            const { result } = renderHook(() => useVesselVisitExecutionList(), {
+                wrapper: createQueryWrapper(),
+            });
+
+            await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+            act(() => {
+                result.current.setStatusFilter(VveStatus.Completed);
+            });
+
+            act(() => {
+                result.current.setStatusFilter(undefined);
+            });
+
+            expect(result.current.statusFilter).toBeUndefined();
+        });
+    });
+
+    describe('Execution Metrics in Results', () => {
+        it('should return VVEs with turnaround time metric', async () => {
+            mockRepository.getAll.mockResolvedValue(mockVvesWithMetrics);
+
+            const { result } = renderHook(() => useVesselVisitExecutionList(), {
+                wrapper: createQueryWrapper(),
+            });
+
+            await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+            const completedVve = result.current.vves.find(v => v.id === 'VVE-4101');
+            expect(completedVve?.metrics.turnaroundTimeMinutes).toBe(540);
+        });
+
+        it('should return VVEs with berth occupancy metric', async () => {
+            mockRepository.getAll.mockResolvedValue(mockVvesWithMetrics);
+
+            const { result } = renderHook(() => useVesselVisitExecutionList(), {
+                wrapper: createQueryWrapper(),
+            });
+
+            await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+            const completedVve = result.current.vves.find(v => v.id === 'VVE-4101');
+            expect(completedVve?.metrics.berthOccupancyMinutes).toBe(450);
+        });
+
+        it('should return VVEs with waiting time for berthing metric', async () => {
+            mockRepository.getAll.mockResolvedValue(mockVvesWithMetrics);
+
+            const { result } = renderHook(() => useVesselVisitExecutionList(), {
+                wrapper: createQueryWrapper(),
+            });
+
+            await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+            const inProgressVve = result.current.vves.find(v => v.id === 'VVE-4102');
+            expect(inProgressVve?.metrics.waitingForBerthingMinutes).toBe(45);
+        });
+
+        it('should return VVEs with arrival delay metric (positive for late)', async () => {
+            mockRepository.getAll.mockResolvedValue(mockVvesWithMetrics);
+
+            const { result } = renderHook(() => useVesselVisitExecutionList(), {
+                wrapper: createQueryWrapper(),
+            });
+
+            await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+            const lateArrivalVve = result.current.vves.find(v => v.id === 'VVE-4101');
+            expect(lateArrivalVve?.metrics.arrivalDelayMinutes).toBe(30);
+        });
+
+        it('should return VVEs with arrival delay metric (negative for early)', async () => {
+            mockRepository.getAll.mockResolvedValue(mockVvesWithMetrics);
+
+            const { result } = renderHook(() => useVesselVisitExecutionList(), {
+                wrapper: createQueryWrapper(),
+            });
+
+            await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+            const earlyArrivalVve = result.current.vves.find(v => v.id === 'VVE-4103');
+            expect(earlyArrivalVve?.metrics.arrivalDelayMinutes).toBe(-120);
+        });
+
+        it('should return VVEs with departure delay metric', async () => {
+            mockRepository.getAll.mockResolvedValue(mockVvesWithMetrics);
+
+            const { result } = renderHook(() => useVesselVisitExecutionList(), {
+                wrapper: createQueryWrapper(),
+            });
+
+            await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+            const completedVve = result.current.vves.find(v => v.id === 'VVE-4101');
+            expect(completedVve?.metrics.departureDelayMinutes).toBe(30);
+        });
+
+        it('should return null metrics for incomplete VVEs', async () => {
+            mockRepository.getAll.mockResolvedValue(mockVvesWithMetrics);
+
+            const { result } = renderHook(() => useVesselVisitExecutionList(), {
+                wrapper: createQueryWrapper(),
+            });
+
+            await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+            const inProgressVve = result.current.vves.find(v => v.id === 'VVE-4102');
+            expect(inProgressVve?.metrics.turnaroundTimeMinutes).toBeNull();
+            expect(inProgressVve?.metrics.berthOccupancyMinutes).toBeNull();
+            expect(inProgressVve?.metrics.departureDelayMinutes).toBeNull();
+        });
+    });
+
+    describe('Client-side Search (Additional Filtering)', () => {
+        it('should filter VVEs by search query on ID', async () => {
+            mockRepository.getAll.mockResolvedValue(mockVvesWithMetrics);
+
+            const { result } = renderHook(() => useVesselVisitExecutionList(), {
+                wrapper: createQueryWrapper(),
+            });
+
+            await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+            act(() => {
+                result.current.setSearchQuery('VVE-4101');
+            });
+
+            expect(result.current.vves).toHaveLength(1);
+            expect(result.current.vves[0].id).toBe('VVE-4101');
+        });
+
+        it('should filter VVEs by search query on vessel identifier', async () => {
+            mockRepository.getAll.mockResolvedValue(mockVvesWithMetrics);
+
+            const { result } = renderHook(() => useVesselVisitExecutionList(), {
+                wrapper: createQueryWrapper(),
+            });
+
+            await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+            act(() => {
+                result.current.setSearchQuery('BETA');
+            });
+
+            expect(result.current.vves).toHaveLength(1);
+            expect(result.current.vves[0].vesselIdentifier).toBe('IMO-BETA-001');
+        });
+
+        it('should filter VVEs by search query on creator name', async () => {
+            mockRepository.getAll.mockResolvedValue(mockVvesWithMetrics);
+
+            const { result } = renderHook(() => useVesselVisitExecutionList(), {
+                wrapper: createQueryWrapper(),
+            });
+
+            await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+            act(() => {
+                result.current.setSearchQuery('Operator 2');
+            });
+
+            expect(result.current.vves).toHaveLength(1);
+            expect(result.current.vves[0].createdByName).toBe('Logistics Operator 2');
+        });
+    });
+
+    describe('Filtering State Indicator', () => {
+        it('should indicate when filtering is in progress (debounce)', async () => {
+            mockRepository.getAll.mockResolvedValue(mockVvesWithMetrics);
+
+            const { result } = renderHook(() => useVesselVisitExecutionList(), {
+                wrapper: createQueryWrapper(),
+            });
+
+            await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+            act(() => {
+                result.current.setVesselFilter('ALPHA');
+            });
+
+            // isFiltering should be true while debouncing
+            expect(result.current.isFiltering).toBe(true);
+        });
+    });
+
+    describe('Execution History Review (Vessel Performance Analysis)', () => {
+        it('should allow reviewing execution history for a specific vessel', async () => {
+            // Filter for ALPHA vessel - should return 2 visits
+            const alphaVves = mockVvesWithMetrics.filter(v =>
+                v.vesselIdentifier.includes('ALPHA')
+            );
+            mockRepository.getAll.mockResolvedValue(alphaVves);
+
+            const { result } = renderHook(() => useVesselVisitExecutionList(), {
+                wrapper: createQueryWrapper(),
+            });
+
+            await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+            // Should return multiple visits for the same vessel
+            expect(result.current.vves).toHaveLength(2);
+            result.current.vves.forEach(vve => {
+                expect(vve.vesselIdentifier).toContain('ALPHA');
+            });
+        });
+
+        it('should provide metrics for performance comparison', async () => {
+            const alphaVves = mockVvesWithMetrics.filter(v =>
+                v.vesselIdentifier.includes('ALPHA')
+            );
+            mockRepository.getAll.mockResolvedValue(alphaVves);
+
+            const { result } = renderHook(() => useVesselVisitExecutionList(), {
+                wrapper: createQueryWrapper(),
+            });
+
+            await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+            // Each VVE should have metrics for comparison
+            result.current.vves.forEach(vve => {
+                expect(vve.metrics).toBeDefined();
+                expect(vve.metrics).toHaveProperty('turnaroundTimeMinutes');
+                expect(vve.metrics).toHaveProperty('arrivalDelayMinutes');
+                expect(vve.metrics).toHaveProperty('waitingForBerthingMinutes');
+            });
+        });
+    });
+});
+

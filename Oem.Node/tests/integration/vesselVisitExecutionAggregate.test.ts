@@ -13,6 +13,7 @@ import {
   createVesselVisitExecution,
   updateVesselVisitExecution,
   getVesselVisitExecutionWithMetrics,
+  queryVesselVisitExecutions,
   type CreateVveRequest,
   type UpdateVveRequest,
 } from '@/services/vesselVisitExecutionService';
@@ -304,6 +305,136 @@ describe('VesselVisitExecution Service + Model - Black Box Tests (SUT = Aggregat
       // Assert - Berth occupancy calculated
       expect(final).toBeDefined();
       expect(final?.metrics.berthOccupancyMinutes).toBe(360); // 6 hours
+    });
+  });
+
+  /**
+   * US 4.1.10: Search and list VVEs over a given period or for a specific vessel
+   * Tests for filtering and metrics calculation at the aggregate level
+   */
+  describe('US 4.1.10 - Search and list VVEs - Aggregate layer filtering', () => {
+    beforeEach(async () => {
+      // Create test data with diverse characteristics
+      await createVesselVisitExecution({
+        vvnId: 41001,
+        vesselIdentifier: 'IMO-SEARCH-ALPHA',
+        actualArrivalTime: '2026-02-01T08:00:00Z',
+        createdByUserId: 'search-user-1',
+        createdByName: 'Search User 1',
+        estimatedArrival: '2026-02-01T07:00:00Z',
+        estimatedDeparture: '2026-02-01T18:00:00Z',
+      });
+
+      await createVesselVisitExecution({
+        vvnId: 41002,
+        vesselIdentifier: 'IMO-SEARCH-BETA',
+        actualArrivalTime: '2026-02-10T10:00:00Z',
+        createdByUserId: 'search-user-2',
+        createdByName: 'Search User 2',
+        estimatedArrival: '2026-02-10T10:00:00Z',
+      });
+
+      await createVesselVisitExecution({
+        vvnId: 41003,
+        vesselIdentifier: 'IMO-SEARCH-ALPHA',
+        actualArrivalTime: '2026-02-20T06:00:00Z',
+        createdByUserId: 'search-user-1',
+        createdByName: 'Search User 1',
+      });
+    });
+
+    it('should filter VVEs by date range and persist results correctly', async () => {
+      // Arrange
+      const fromDate = '2026-02-01';
+      const toDate = '2026-02-15';
+
+      // Act
+      const results = await queryVesselVisitExecutions({ fromDate, toDate });
+
+      // Assert
+      expect(results.length).toBe(2);
+      const vvnIds = results.map(r => r.vvnId);
+      expect(vvnIds).toContain(41001);
+      expect(vvnIds).toContain(41002);
+      expect(vvnIds).not.toContain(41003);
+    });
+
+    it('should filter VVEs by vessel identifier with case-insensitive match', async () => {
+      // Arrange
+      const vesselIdentifier = 'alpha';
+
+      // Act
+      const results = await queryVesselVisitExecutions({ vesselIdentifier });
+
+      // Assert
+      expect(results.length).toBe(2);
+      results.forEach(r => {
+        expect(r.vesselIdentifier.toLowerCase()).toContain('alpha');
+      });
+    });
+
+    it('should return metrics with filtered results', async () => {
+      // Arrange - First update a VVE with complete data
+      const vves = await queryVesselVisitExecutions({ vvnId: 41001 });
+      const vve = vves[0];
+
+      await updateVesselVisitExecution(vve.id, {
+        berthingTime: '2026-02-01T08:30:00Z',
+        unberthingTime: '2026-02-01T16:00:00Z',
+        actualDepartureTime: '2026-02-01T17:00:00Z',
+        userId: 'metrics-user',
+        userName: 'Metrics User',
+      });
+
+      // Act - Query with filter
+      const results = await queryVesselVisitExecutions({ vesselIdentifier: 'ALPHA' });
+
+      // Assert - Metrics should be included
+      const updatedVve = results.find(r => r.vvnId === 41001);
+      expect(updatedVve).toBeDefined();
+      expect(updatedVve?.metrics).toBeDefined();
+      expect(updatedVve?.metrics.turnaroundTimeMinutes).toBe(540); // 9 hours
+      expect(updatedVve?.metrics.waitingForBerthingMinutes).toBe(30);
+      expect(updatedVve?.metrics.berthOccupancyMinutes).toBe(450); // 7.5 hours
+      expect(updatedVve?.metrics.arrivalDelayMinutes).toBe(60); // 1 hour late
+    });
+
+    it('should persist query results with correct data integrity', async () => {
+      // Arrange
+      const vesselIdentifier = 'IMO-SEARCH-BETA';
+
+      // Act
+      const results = await queryVesselVisitExecutions({ vesselIdentifier });
+
+      // Assert - Direct database verification
+      expect(results.length).toBe(1);
+      const vve = results[0];
+
+      // Verify from database directly
+      const fromDb = await VesselVisitExecutionModel.findOne({ id: vve.id }).lean();
+      expect(fromDb).toBeDefined();
+      expect(fromDb?.vesselIdentifier).toBe(vesselIdentifier);
+      expect((fromDb as any)?.vvnId).toBe(41002);
+    });
+
+    it('should handle combined filters across aggregates', async () => {
+      // Arrange - Update one VVE to Completed status
+      const vves = await queryVesselVisitExecutions({ vvnId: 41001 });
+      await updateVesselVisitExecution(vves[0].id, {
+        status: 'Completed',
+        userId: 'status-user',
+        userName: 'Status User',
+      });
+
+      // Act - Filter by vessel and status
+      const results = await queryVesselVisitExecutions({
+        vesselIdentifier: 'ALPHA',
+        status: 'InProgress'
+      });
+
+      // Assert - Should only return InProgress ALPHA VVE
+      expect(results.length).toBe(1);
+      expect(results[0].vvnId).toBe(41003);
     });
   });
 });
