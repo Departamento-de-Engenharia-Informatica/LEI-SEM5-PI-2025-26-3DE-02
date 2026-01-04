@@ -57,4 +57,13 @@ HeuristicScheduler .> HeuristicScheduler1 : <<manifest>>
 LegacyScheduler .> LegacyScheduler1 : <<manifest>>
 CommonScheduler .> CommonLogic : <<manifest>>
 
+component "<<component>>\n<<C4 Container>>\nOem.Node\n(Node.js)" as OemNode #00c8ffff
+OemNode -(0- SchedulingAPI : HTTP/JSON
+
+folder "External Systems" {
+    folder "Oem.Node Services" as OemNodeImpl
+}
+OemNodeImpl ..> HTTPServer : calls API
+OemNodeImpl ..> OemNode : <<manifest>>
+
 @enduml

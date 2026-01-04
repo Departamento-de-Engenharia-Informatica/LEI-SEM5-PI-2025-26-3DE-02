@@ -1,0 +1,37 @@
+@startuml oem_logical_view
+
+skinparam component {
+  BackgroundColor #7ACFF5
+  BorderColor black
+}
+
+() "OEM/Incident API" as OemAPI #00c8ffff
+
+component "<<component>>\n<<C4 Container>>\nOem.Node\n(Node.js)" as OemNode #00c8ffff {
+    folder "Frameworks and Drivers Layer" #0fffffff {
+        component "<<component>>\nExpress Server" as Express #00c8ffff
+        component "<<component>>\nMongoose\n(MongoDB Driver)" as Mongoose #00c8ffff
+    }
+    folder "Interface Adapters Layer" #0fffafff {
+        component "<<component>>\nRoutes" as Route #00c8ffff
+        component "<<component>>\nControllers" as Controller #00c8ffff
+    }
+    folder "Application Business Rules" #ff134eff {
+        component "<<component>>\nServices" as Service #00c8ffff
+    }
+    folder "Enterprise Business Rules" #ffc70fff {
+        component "<<component>>\nData Models\n(Schemas)" as Model #00c8ffff
+    }
+}
+
+OemAPI -- Express : HTTP/JSON
+
+Express -(0- Route : Dispatches
+Route -(0- Controller : Handles Request
+
+Controller -(0- Service : Service API
+
+Service -(0- Model : Data Access API
+Model -0)- Mongoose : ODM
+
+@enduml

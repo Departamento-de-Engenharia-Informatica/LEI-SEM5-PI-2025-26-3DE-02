@@ -4,12 +4,18 @@ folder "Port Management System" #7ACFF5 {
 folder Frontend #7ACFF5
 folder "Scheduling Service" as SchedulingService #7ACFF5
 folder Backend #7ACFF5
+folder "Oem.Node" as OemNode #7ACFF5
 folder Database #7ACFF5
+folder "MongoDB" as MongoDatabase #7ACFF5
 }
 
 Backend ..> Database
 Frontend ..> SchedulingService
 Frontend ..> Backend
+Frontend ..> OemNode
 SchedulingService .> Backend
+OemNode ..> Backend
+OemNode ..> SchedulingService
+OemNode ..> MongoDatabase
 
 @enduml

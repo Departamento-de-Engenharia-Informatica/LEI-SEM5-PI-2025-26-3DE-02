@@ -1,0 +1,38 @@
+@startuml oem_implementation_view
+
+skinparam folder {
+  BackgroundColor #7ACFF5
+  BorderColor black
+}
+
+folder "Oem.Node - Backend" {
+    folder "Frameworks and Drivers Layer" {
+        folder "Express App" as ExpressApp
+        folder "Mongoose Connection" as MongooseConn
+    }
+    folder "Interface Adapters Layer" {
+        folder "API Routes" as Routes
+        folder "Controllers" as Controllers
+    }
+    folder "Application Business Rules" {
+        folder "Business Services" as Services
+    }
+    folder "Enterprise Business Rules" {
+        folder "Mongoose Models" as Models
+    }
+}
+
+folder "External Systems" {
+    folder "Backend API" as BackendAPI
+    folder "Scheduling Service" as SchedulingService
+}
+
+ExpressApp ..> Routes : uses
+Routes ..> Controllers : calls
+Controllers ..> Services : calls
+Services ..> Models : uses
+Services ..> BackendAPI : calls
+Services ..> SchedulingService : calls
+Models ..> MongooseConn : uses
+
+@enduml

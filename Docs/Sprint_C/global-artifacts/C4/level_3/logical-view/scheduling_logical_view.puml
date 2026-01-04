@@ -8,6 +8,9 @@ skinparam component {
 () "Scheduling Service API" as SchedulingAPI #00c8ffff
 () "Backend RESTful API" as BackendAPI #00c8ffff
 
+component "<<component>>\n<<C4 Container>>\nOem.Node\n(Node.js)" as OemNode #00c8ffff
+OemNode -(0- SchedulingAPI : HTTP/JSON
+
 component "<<component>>\n<<C4 Container>>\nScheduling Service\n(Prolog)" as SchedulingService #00c8ffff {
     component "<<component>>\nHTTP Server" as HTTPServer #00c8ffff
     component "<<component>>\nHeuristic Scheduler" as HeuristicScheduler #00c8ffff

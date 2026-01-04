@@ -26,6 +26,11 @@ folder "Port Management System - Backend" {
     }
 }
 
+folder "External Systems" {
+    folder "Oem.Node Services" as OemNode
+}
+OemNode ..> Controllers : calls API
+
 SQLServer <.. EFCore : persists data
 
 EFCore <.. Repositories : implements data access

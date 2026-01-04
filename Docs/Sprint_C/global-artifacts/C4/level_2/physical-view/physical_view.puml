@@ -22,12 +22,20 @@ node "Backend Server" as Backend {
     component "<<component>>\nScheduling Service (Prolog)"
 }
 
+node "Middleware Server" as Middleware {
+    component "<<component>>\nOem.Node"
+}
+
 node "Database Server" as database {
   component "<<component>>\nMicrosoft SQL Server"
+  component "<<component>>\nMongoDB"
 }
 
 localhost -- Frontend : HTTPS
 Frontend -- Backend : HTTPS
+Frontend -- Middleware : HTTPS
+Middleware -- Backend : HTTPS
+Middleware -- database : MongoDB Protocol
 Backend -- database : SQL Server Protocol
 
 @enduml

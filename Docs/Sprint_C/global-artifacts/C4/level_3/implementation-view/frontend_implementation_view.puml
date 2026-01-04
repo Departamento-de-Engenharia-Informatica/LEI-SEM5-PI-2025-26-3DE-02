@@ -24,6 +24,13 @@ folder "Port Management System - Frontend" {
     }
 }
 
+folder "External Systems" {
+    folder "Backend API" as BackendAPI
+    folder "Oem.Node API" as OemNodeAPI
+}
+HTTPClient ..> BackendAPI : requests
+HTTPClient ..> OemNodeAPI : requests
+
 ReactComponents ..> Hooks : uses
 
 HTTPClient <.. Repositories : implements

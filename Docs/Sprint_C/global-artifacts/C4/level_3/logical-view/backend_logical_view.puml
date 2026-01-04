@@ -7,6 +7,9 @@ skinparam component {
 
 () "Backend RESTful API" as BackendAPI #00c8ffff
 
+component "<<component>>\n<<C4 Container>>\nOem.Node\n(Node.js)" as OemNode #00c8ffff
+OemNode -(0- BackendAPI : HTTP/JSON
+
 component "<<component>>\n<<C4 Container>>\nBackend\n(WebApi)" as Backend #00c8ffff {
     folder "Frameworks and Drivers Layer" #0fffffff {
         component "<<component>>\nSQL Server Database" as SQLServer #00c8ffff

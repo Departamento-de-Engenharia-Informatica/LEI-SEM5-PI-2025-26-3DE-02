@@ -12,8 +12,9 @@ skinparam folder {
 component "<<component>>\n<<C4 System>>\nPort Management System" as PortManagement {
 component "<<component>>\n<<C4 Container>>\nFrontend" as Frontend
 component "<<component>>\n<<C4 Container>>\nBackend\n(WebApi)" as Backend
-component "<<component>>\n<<C4 Container>>\nScheduling Service\n(Prolog)" as SchedulingService
+component "<<component>>\n<<C4 Container>>\nOem.Node\n(Node.js)" as OemNode
 component "<<component>>\n<<C4 Container>>\nDatabase\n(SQL Server)" as Database
+component "<<component>>\n<<C4 Container>>\nDatabase\n(MongoDB)" as MongoDatabase
 }
 
 () "UI System Administrator" as UISystemAdministrator #7ACFF5
@@ -28,11 +29,21 @@ UILogisticsOperator -- Frontend
 () "UI Port Authority Officer" as UIPortAuthorityOfficer #7ACFF5
 UIPortAuthorityOfficer -- Frontend
 
+() "UI Port Operations Supervisor" as UIPortOperationsSupervisor #7ACFF5
+UIPortOperationsSupervisor -- Frontend
+
+() "UI Authenticated User" as UIAuthenticatedUser #7ACFF5
+UIAuthenticatedUser -- Frontend
+
 () "UI Shipping Agent Representative" as UIShippingAgentRepresentative #7ACFF5
 UIShippingAgentRepresentative -- Frontend
 
 Frontend -(0- Backend : Backend RESTful API
-Frontend -(0- SchedulingService : Scheduling Service API
+Frontend -(0- OemNode : OEM/Incident API
+Frontend -(0- SchedulingService : Scheduling API (Direct)
+OemNode -(0- SchedulingService : Internal Scheduling API
+OemNode -(0- Backend : Fetch Master Data (VVN)
+OemNode -(0- MongoDatabase : MongoDB Protocol
 SchedulingService -(0- Backend : Backend RESTful API
 Backend -(0- Database : SQL Server Protocol
 
@@ -42,18 +53,26 @@ PortManagement -(0- IAM : OAuth 2.0 / OIDC
 folder "Port Management System" {
 folder "Frontend" as Frontend1
 folder "Backend" as Backend1
+folder "Oem.Node" as OemNode1
 folder "Scheduling Service" as SchedulingService1
 folder "Database" as Database1
+folder "MongoDB" as MongoDatabase1
 }
 
 Frontend1 .> Backend1
 Frontend1 ..> SchedulingService1
+Frontend1 ..> OemNode1
 SchedulingService1 .> Backend1
 Backend1 ..> Database1
+OemNode1 ..> Backend1
+OemNode1 ..> SchedulingService1
+OemNode1 ..> MongoDatabase1
 
 Frontend1 ....> Frontend : <<manifest>>
 Backend1 ....> Backend : <<manifest>>
+OemNode1 ....> OemNode : <<manifest>>
 SchedulingService1 ....> SchedulingService : <<manifest>>
 Database1 ....> Database : <<manifest>>
+MongoDatabase1 ....> MongoDatabase : <<manifest>>
 
 @enduml

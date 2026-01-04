@@ -104,4 +104,13 @@ Domain .> DomainModel : <<manifest>>
 DomainServices .> DomainService : <<manifest>>
 UnitOfWork .> UnitOfWork1 : <<manifest>>
 
+component "<<component>>\n<<C4 Container>>\nOem.Node\n(Node.js)" as OemNode #00c8ffff
+OemNode -(0- BackendAPI : HTTP/JSON
+
+folder "External Systems" {
+    folder "Oem.Node Services" as OemNodeImpl
+}
+OemNodeImpl ..> Controllers : calls API
+OemNodeImpl ..> OemNode : <<manifest>>
+
 @enduml

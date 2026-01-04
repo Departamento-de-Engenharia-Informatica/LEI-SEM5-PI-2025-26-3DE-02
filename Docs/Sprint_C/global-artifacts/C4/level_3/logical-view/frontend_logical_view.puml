@@ -38,8 +38,16 @@ UIPortAuthorityOfficer -- View
 () "UI Shipping Agent Representative" as UIShippingAgentRepresentative #00c8ffff
 UIShippingAgentRepresentative -- View
 
+() "UI Port Operations Supervisor" as UIPortOperationsSupervisor #00c8ffff
+UIPortOperationsSupervisor -- View
+
+() "UI Authenticated User" as UIAuthenticatedUser #00c8ffff
+UIAuthenticatedUser -- View
+
 interface "Backend RESTful API" as BackendAPI
+interface "OEM/Incident API" as OemApi
 BackendAPI -0)- HTTPDriver : HTTP/JSON
+OemApi -0)- HTTPDriver : HTTP/JSON
 
 View -(0- Controller : React Hooks API
 HTTPDriver -(0- Dto : DTO API

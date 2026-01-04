@@ -31,16 +31,26 @@ node "Backend Server" as Backend {
     artifact "<<artifact>>\nScheduling Service (Prolog)" as SchedulingServiceArtifact
 }
 
+node "Middleware Server" as Middleware {
+    component "<<component>>\nOem.Node" as OemNodeComponent
+    artifact "<<artifact>>\nOem.Node" as OemNodeArtifact
+}
+
 node "Database Server" as database {
   component "<<component>>\nMicrosoft SQL Server" as SQLServerComponent
+  component "<<component>>\nMongoDB" as MongoComponent
 }
 
 localhost -- Frontend : HTTPS
 Frontend -- Backend : HTTPS
+Frontend -- Middleware : HTTPS
+Middleware -- Backend : HTTPS
+Middleware -- database : MongoDB Protocol
 database -- Backend : SQL Server Protocol
 
 BackendArtifact ..> BackendComponent : <<manifests>>
 SchedulingServiceArtifact ..> SchedulingServiceComponent : <<manifests>>
+OemNodeArtifact ..> OemNodeComponent : <<manifests>>
 
 FrontendArtifact ..> FrontendComponent : <<manifests>>
 

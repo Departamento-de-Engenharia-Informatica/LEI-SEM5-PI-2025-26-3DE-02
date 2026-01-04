@@ -1,0 +1,78 @@
+@startuml oem_logical_implementation_mapping
+
+skinparam component {
+  BackgroundColor #7ACFF5
+  BorderColor black
+}
+skinparam folder {
+  BackgroundColor #7ACFF5
+  BorderColor black
+}
+
+folder "Oem.Node - Backend" {
+    folder "Frameworks and Drivers Layer" {
+        folder "Express App" as ExpressApp
+        folder "Mongoose Connection" as MongooseConn
+    }
+    folder "Interface Adapters Layer" {
+        folder "API Routes" as Routes
+        folder "Controllers" as Controllers
+    }
+    folder "Application Business Rules" {
+        folder "Business Services" as Services
+    }
+    folder "Enterprise Business Rules" {
+        folder "Mongoose Models" as Models
+    }
+}
+
+folder "External Systems" {
+    folder "Backend API" as BackendAPIImpl
+    folder "Scheduling Service" as SchedulingServiceImpl
+}
+
+ExpressApp ..> Routes : uses
+Routes ..> Controllers : calls
+Controllers ..> Services : calls
+Services ..> Models : uses
+Services ..> BackendAPIImpl : calls
+Services ..> SchedulingServiceImpl : calls
+Models ..> MongooseConn : uses
+
+() "OEM/Incident API" as OemAPI #00c8ffff
+
+component "<<component>>\n<<C4 Container>>\nOem.Node\n(Node.js)" as OemNode #00c8ffff {
+    folder "Frameworks and Drivers Layer" #0fffffff {
+        component "<<component>>\nExpress Server" as Express #00c8ffff
+        component "<<component>>\nMongoose\n(MongoDB Driver)" as Mongoose #00c8ffff
+    }
+    folder "Interface Adapters Layer" #0fffafff {
+        component "<<component>>\nRoutes" as Route #00c8ffff
+        component "<<component>>\nControllers" as Controller #00c8ffff
+    }
+    folder "Application Business Rules" #ff134eff {
+        component "<<component>>\nServices" as Service #00c8ffff
+    }
+    folder "Enterprise Business Rules" #ffc70fff {
+        component "<<component>>\nData Models\n(Schemas)" as Model #00c8ffff
+    }
+}
+
+OemAPI -- Express : HTTP/JSON
+
+Express -(0- Route : Dispatches
+Route -(0- Controller : Handles Request
+
+Controller -(0- Service : Service API
+
+Service -(0- Model : Data Access API
+Model -0)- Mongoose : ODM
+
+ExpressApp .> Express : <<manifest>>
+MongooseConn .> Mongoose : <<manifest>>
+Routes .> Route : <<manifest>>
+Controllers .> Controller : <<manifest>>
+Services .> Service : <<manifest>>
+Models .> Model : <<manifest>>
+
+@enduml

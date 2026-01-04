@@ -15,7 +15,13 @@ folder "Port Management System - Scheduling" {
         folder "Legacy Scheduler" as LegacyScheduler
         folder "Common Scheduling Logic" as CommonScheduler
     }
+    }
 }
+
+folder "External Systems" {
+    folder "Oem.Node Services" as OemNode
+}
+OemNode ..> HTTPServer : calls API
 
 PrologRuntime ..> HTTPServer : executes
 
