@@ -1,0 +1,60 @@
+﻿@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 2 - Process View: Update VVE with Actual Berth Time and Dock (Containers)
+
+actor "Logistics Operator" as User #7ACFF5
+participant "Frontend\n(React SPA)" as SPA #7ACFF5
+participant "OEM\n(API - Node.js)" as OEM #7ACFF5
+participant "MongoDB" as Mongo #7ACFF5
+
+== Select VVE to Update ==
+User -> SPA : Navigate to VVE management page
+activate SPA #7ACFF5
+
+SPA -> OEM : GET /api/vessel-visit-executions\n?status=InProgress
+activate OEM #7ACFF5
+OEM -> Mongo : Find VVEs with status=InProgress
+activate Mongo #7ACFF5
+Mongo --> OEM : In-progress VVEs
+deactivate Mongo
+OEM --> SPA : List of VVEs
+deactivate OEM
+
+SPA --> User : Display in-progress VVEs
+deactivate SPA
+
+== Update with Actual Data ==
+User -> SPA : Select VVE\nEnter berthingTime & actualUsedDockId
+activate SPA #7ACFF5
+
+SPA -> SPA : Extract user context from JWT\n(userId, userName)
+
+SPA -> OEM : PUT /api/vessel-visit-executions/:id\n{\n  berthingTime,\n  actualUsedDockId,\n  userId, userName\n}
+activate OEM #7ACFF5
+
+OEM -> Mongo : FindOne VVE by id
+activate Mongo #7ACFF5
+Mongo --> OEM : Current VVE document\n(includes assignedDockId from VVN)
+deactivate Mongo
+
+OEM -> OEM : Compare docks:\nif (actualUsedDockId != assignedDockId)\n  generate dockDiscrepancyNote
+
+OEM -> OEM : Build updateLog entries:\n- berthingTime change\n- actualUsedDockId change\n- dockDiscrepancyNote (if applicable)
+
+OEM -> Mongo : Update VVE document\n- Set new field values\n- Append updateLog entries\n- Set dockDiscrepancyNote
+activate Mongo #7ACFF5
+Mongo --> OEM : Updated document
+deactivate Mongo
+
+OEM -> OEM : Calculate metrics:\n- waitingForBerthingMinutes\n- berthOccupancyMinutes (if unberthed)
+
+OEM --> SPA : 200 OK + Updated VVE\n{\n  berthingTime,\n  actualUsedDockId,\n  dockDiscrepancyNote,\n  updateLog[],\n  metrics\n}
+deactivate OEM
+
+SPA --> User : Show success message\n+ Discrepancy warning (if docks differ)\n+ Updated metrics
+deactivate SPA
+
+@enduml
+

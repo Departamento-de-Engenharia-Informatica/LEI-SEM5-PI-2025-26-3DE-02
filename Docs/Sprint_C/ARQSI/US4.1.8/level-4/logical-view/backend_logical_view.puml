@@ -1,0 +1,115 @@
+﻿@startuml
+
+skinparam component {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+() "HTTP/REST API" as RestAPI #00ddffff
+
+component "<<component>>\n<<C4 Container>>\nOEM Module (Node.js API)" as OemBackend {
+    folder "Routes/Controllers" #0fffffff {
+        component "<<component>>\nvesselVisitExecutions.ts (routes)" as OemRoutes #00c8ffff
+        component "<<component>>\nvesselVisitExecutionController.update" as UpdateController #00c8ffff
+        component "<<component>>\nvesselVisitExecutionController.query" as QueryController #00c8ffff
+    }
+    
+    folder "Services" #ff134eff {
+        component "<<component>>\nvesselVisitExecutionService.updateVesselVisitExecution" as UpdateService #00c8ffff
+        component "<<component>>\nvesselVisitExecutionService.queryVesselVisitExecutions" as QueryService #00c8ffff
+        component "<<component>>\nDiscrepancy Detection Logic" as DiscrepancyLogic #00c8ffff
+        component "<<component>>\nAudit Log Builder" as AuditLog #00c8ffff
+    }
+    
+    folder "Persistence" #0fffafff {
+        component "<<component>>\nVesselVisitExecutionModel (Mongoose)" as VveModel #00c8ffff
+        component "<<component>>\nMongoDB" as Mongo #00c8ffff
+    }
+    
+    folder "Utils" #0fffafff {
+        component "<<component>>\nMetrics Calculator" as MetricsCalc #00c8ffff
+    }
+}
+
+RestAPI -- OemRoutes : "PUT /api/vessel-visit-executions/:id"
+
+OemRoutes --> UpdateController : "update berth time & dock"
+OemRoutes --> QueryController : "list VVEs"
+
+UpdateController --> UpdateService : "uses"
+QueryController --> QueryService : "uses"
+
+UpdateService --> VveModel : "findOne + save"
+UpdateService --> DiscrepancyLogic : "check dock mismatch"
+UpdateService --> AuditLog : "build updateLog entries"
+UpdateService --> MetricsCalc : "calculate KPIs"
+
+VveModel --> Mongo : "executes MongoDB operations"
+
+note right of DiscrepancyLogic
+  **US 4.1.8 Core Logic:**
+  
+  if (actualUsedDockId != assignedDockId) {
+    dockDiscrepancyNote = 
+      "⚠️ DOCK DISCREPANCY: Vessel was assigned 
+      to Dock {assignedDockId} but actually used 
+      Dock {actualUsedDockId}. 
+      Logged at {timestamp} by {userName}."
+    
+    logger.warn({ plannedDock, actualDock })
+  } else if (docks match && note exists) {
+    dockDiscrepancyNote = '' // Clear warning
+  }
+end note
+
+note right of AuditLog
+  **US 4.1.8 Audit Trail:**
+  
+  For each field change:
+  updateLog.push({
+    timestamp: Date,
+    userId: string,
+    userName: string,
+    field: string,
+    oldValue: any,
+    newValue: any,
+    note: string
+  })
+  
+  All updates are timestamped and logged.
+end note
+
+note right of VveModel
+  **MongoDB Schema:**
+  
+  Fields (US 4.1.8):
+  - berthingTime: Date
+  - actualUsedDockId: Number
+  - assignedDockId: Number (cached from VVN)
+  - dockDiscrepancyNote: String
+  - updateLog: Array<UpdateLogEntry>
+  
+  Indexes:
+  - id (unique)
+  - vvnId
+  - status
+  - actualArrivalTime
+end note
+
+note right of MetricsCalc
+  **Calculated Metrics:**
+  
+  - waitingForBerthingMinutes
+    = berthingTime - actualArrivalTime
+  - berthOccupancyMinutes
+    = unberthingTime - berthingTime
+  - turnaroundTimeMinutes
+    = actualDepartureTime - actualArrivalTime
+  - arrivalDelayMinutes
+    = actualArrivalTime - estimatedArrival
+  - departureDelayMinutes
+    = actualDepartureTime - estimatedDeparture
+end note
+
+@enduml
+

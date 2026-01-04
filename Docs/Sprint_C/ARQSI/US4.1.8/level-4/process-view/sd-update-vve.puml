@@ -1,0 +1,77 @@
+﻿@startuml
+@enduml
+
+deactivate Dialog
+Dialog --> User : Show success toast:\n"✅ VVE updated successfully"\n"⚠️ Warning: Vessel used Dock 3\ninstead of planned Dock 2"\n\nDisplay updated metrics
+
+deactivate Hook
+Hook --> Dialog : onSuccess(vve)
+
+deactivate Repo
+Repo --> Hook : Updated VVE
+
+deactivate Api
+Api --> Repo : 200 OK + VVE JSON
+
+deactivate Service
+Service --> Api : VVE with metrics + discrepancy note
+
+Service -> Service : enrichWithMetrics(vve):\nmetrics = {\n  waitingForBerthingMinutes: 150,\n  berthOccupancyMinutes: null,\n  arrivalDelayMinutes: 30,\n  ...\n}
+
+deactivate Model
+Model --> Service : Saved vve
+deactivate DB
+DB --> Model : Success
+activate DB #7ACFF5
+Model -> DB : Update document with new fields + updateLog
+activate Model #7ACFF5
+Service -> Model : vve.save()
+
+Service -> Service : Append to updateLog:\nvve.updateLog.push(\n  {timestamp, userId, userName, field:'berthingTime', ...},\n  {timestamp, userId, userName, field:'actualUsedDockId', ...},\n  {timestamp, userId, userName, field:'dockDiscrepancyNote', ...}\n)
+
+Service -> Service : **Discrepancy Detection:**\nif (actualUsedDockId(3) != assignedDockId(2))\n  discrepancyNote = "⚠️ DOCK DISCREPANCY:..."\n  vve.dockDiscrepancyNote = discrepancyNote\n  logChange('dockDiscrepancyNote', '', note, 'Automatic warning')\n  logger.warn({ plannedDock: 2, actualDock: 3 })
+
+Service -> Service : Process actualUsedDockId:\noldValue = null\nnewValue = 3\nlogChange('actualUsedDockId', null, 3, 'Actual dock assignment updated')\nvve.actualUsedDockId = 3
+
+Service -> Service : Process berthingTime:\noldValue = null\nnewValue = '2026-01-15T14:30:00Z'\nlogChange('berthingTime', null, newValue, 'Berthing time updated')\nvve.berthingTime = newValue
+
+Service -> Service : Initialize audit:\nupdateLog = []\ntimestamp = '2026-01-15T14:35:00Z'\nuserId = 'user@example.com'\nuserName = 'John Doe'
+
+deactivate Model
+Model --> Service : vve (mongoose doc)
+deactivate DB
+DB --> Model : VVE document\n{assignedDockId: 2, berthingTime: null, ...}
+activate DB #7ACFF5
+Model -> DB : Query
+activate Model #7ACFF5
+Service -> Model : findOne({ id: 'VVE-0001' })
+
+activate Service #7ACFF5
+Api -> Service : updateVesselVisitExecution('VVE-0001', {\n  berthingTime,\n  actualUsedDockId,\n  userId: 'user@example.com',\n  userName: 'John Doe'\n})
+
+activate Api #7ACFF5
+Repo -> Api : PUT /vessel-visit-executions/VVE-0001\nAuthorization: Bearer {token}\nBody: { berthingTime, actualUsedDockId }
+
+activate Repo #7ACFF5
+Hook -> Repo : updateVVE(id, payload)
+
+activate Hook #7ACFF5
+Dialog -> Hook : updateVVE.mutate({\n  id: 'VVE-0001',\n  berthingTime,\n  actualUsedDockId\n})
+
+activate Dialog #7ACFF5
+User -> Dialog : Fill form:\nberthingTime='2026-01-15T14:30:00Z'\nactualUsedDockId=3
+
+participant "MongoDB" as DB #7ACFF5
+participant "VVEModel" as Model #7ACFF5
+participant "vesselVisitExecutionService" as Service #7ACFF5
+participant "OEM API" as Api #7ACFF5
+participant "VVEApiRepository" as Repo #7ACFF5
+participant "useVVEMutations" as Hook #7ACFF5
+participant "UpdateVVEDialog" as Dialog #7ACFF5
+actor "Logistics Operator" as User #7ACFF5
+
+title Level 4 - Sequence: Update VVE with Discrepancy Detection and Audit Logging
+
+skinparam sequenceMessageAlign center
+skinparam style strictuml
+
