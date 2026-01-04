@@ -1,0 +1,71 @@
+﻿@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 2 - Process View: Search & List Operation Plans (Containers)
+
+actor "Logistics Operator" as User #7ACFF5
+participant "Frontend\n(React SPA)" as SPA #7ACFF5
+participant "OEM\n(API - Node.js)" as OEM #7ACFF5
+participant "MongoDB" as Mongo #7ACFF5
+
+== Search and Filter ==
+User -> SPA : Enter search criteria\n(startDate, endDate, vessel, status)
+activate SPA #7ACFF5
+
+SPA -> SPA : Build query parameters\n(useOperationPlanList hook)
+
+SPA -> OEM : GET /api/operationplans\n?startDate&endDate&vesselId&status&sortBy&sortOrder
+activate OEM #7ACFF5
+
+OEM -> Mongo : Find plans with filters\n{ targetDate: {$gte, $lt}, vesselExternalId, status }\n.sort({ targetDate: -1 })
+activate Mongo #7ACFF5
+Mongo --> OEM : Array of plans (summaries)
+deactivate Mongo
+
+OEM --> SPA : 200 OK + JSON array\n[{id, vvnId, targetDate, algorithm, status, tasks[]}]
+deactivate OEM
+
+SPA --> User : Render OperationPlanTable\n(vessel, date, status, resources)
+deactivate SPA
+
+== Sort Results ==
+User -> SPA : Click column header to sort\n(e.g., by targetDate, status, algorithm)
+activate SPA #7ACFF5
+
+SPA -> SPA : Update sortBy & sortOrder state\n(toggle asc/desc)
+
+SPA -> OEM : GET /api/operationplans\n?...&sortBy=targetDate&sortOrder=asc
+activate OEM #7ACFF5
+
+OEM -> Mongo : Find plans with new sort order
+activate Mongo #7ACFF5
+Mongo --> OEM : Sorted plans
+deactivate Mongo
+
+OEM --> SPA : 200 OK + sorted array
+deactivate OEM
+
+SPA --> User : Display reordered table
+deactivate SPA
+
+== View Plan Details ==
+User -> SPA : Click plan row
+activate SPA #7ACFF5
+
+SPA -> OEM : GET /api/operationplans/{id}
+activate OEM #7ACFF5
+
+OEM -> Mongo : FindOne({ id })\nwith full tasks and resources
+activate Mongo #7ACFF5
+Mongo --> OEM : Complete plan document
+deactivate Mongo
+
+OEM --> SPA : 200 OK + full plan details
+deactivate OEM
+
+SPA --> User : Open OperationPlanDetailsDialog\n(timeline, tasks, resources, metadata)
+deactivate SPA
+
+@enduml
+

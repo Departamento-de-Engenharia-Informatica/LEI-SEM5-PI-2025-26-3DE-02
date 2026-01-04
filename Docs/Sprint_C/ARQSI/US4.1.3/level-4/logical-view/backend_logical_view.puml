@@ -1,0 +1,82 @@
+﻿@startuml
+
+skinparam component {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+() "HTTP/REST API" as RestAPI #00ddffff
+
+component "<<component>>\n<<C4 Container>>\nOEM Module (Node.js API)" as OemBackend {
+    folder "Routes/Controllers" #0fffffff {
+        component "<<component>>\noperationPlans.ts (routes)" as OemRoutes #00c8ffff
+        component "<<component>>\noperationPlansController.query" as QueryController #00c8ffff
+        component "<<component>>\noperationPlansController.getById" as GetByIdController #00c8ffff
+    }
+    
+    folder "Services" #ff134eff {
+        component "<<component>>\noperationPlanService.queryOperationPlans" as QueryService #00c8ffff
+        component "<<component>>\noperationPlanService.getOperationPlan" as GetService #00c8ffff
+    }
+    
+    folder "Persistence" #0fffafff {
+        component "<<component>>\nOperationPlanModel (Mongoose)" as OemModel #00c8ffff
+        component "<<component>>\nMongoDB" as Mongo #00c8ffff
+    }
+}
+
+component "<<component>>\n<<C4 Container>>\nBackend API (C# WebApi)" as CsBackend {
+    folder "Controllers" #0fffffff {
+        component "<<component>>\nVesselController" as VesselController #00c8ffff
+        component "<<component>>\nDockController" as DockController #00c8ffff
+    }
+    folder "Database" #0fffffff {
+        component "<<component>>\nMicrosoft SQL Server" as SqlServer #00c8ffff
+    }
+}
+
+RestAPI -- OemRoutes : "GET /api/operationplans"
+
+OemRoutes --> QueryController : "query operation plans"
+OemRoutes --> GetByIdController : "get plan by id"
+
+QueryController --> QueryService : "uses"
+GetByIdController --> GetService : "uses"
+
+QueryService --> OemModel : "queries with filters & sort"
+GetService --> OemModel : "findOne by id"
+
+OemModel --> Mongo : "executes MongoDB queries"
+
+note right of QueryService
+  Supports filtering by:
+  - targetDate (exact)
+  - startDate + endDate (range)
+  - vvnId
+  - vesselId (regex match on tasks)
+  - status
+  
+  Supports sorting by:
+  - targetDate
+  - createdAt
+  - status
+  - algorithm
+  
+  Default sort: targetDate desc
+end note
+
+note right of OemModel
+  MongoDB Indexes:
+  - targetDate (optimizes date range queries)
+  - tasks.vesselExternalId (optimizes vessel search)
+  - status (optimizes status filter)
+  - createdAt (optimizes audit queries)
+end note
+
+QueryService ..> CsBackend : "optional: validate VVN exists\n(cross-reference check)"
+
+VesselController --> SqlServer
+DockController --> SqlServer
+
+@enduml
+

@@ -1,0 +1,47 @@
+﻿@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 1 - Process View: Search & List Operation Plans
+
+actor "Logistics Operator" as User #7ACFF5
+participant "Port Management\nSystem" as System #7ACFF5
+participant "OEM Module\n(Node.js API)" as OEM #7ACFF5
+participant "Database\n(MongoDB)" as DB #7ACFF5
+
+User -> System : Enter search criteria\n(date range, vessel, status)
+activate System #7ACFF5
+
+System -> OEM : Query operation plans\n(filters + sorting)
+activate OEM #7ACFF5
+
+OEM -> DB : Find plans matching criteria\n(with sort order)
+activate DB #7ACFF5
+DB --> OEM : Matching plans
+deactivate DB
+
+OEM --> System : List of operation plans\n(summaries)
+deactivate OEM
+
+System --> User : Display searchable table\n(vessel, dock, times, resources)
+
+User -> System : Click on plan for details
+
+System -> OEM : Get full plan details
+activate OEM #7ACFF5
+OEM -> DB : Fetch plan with tasks
+activate DB #7ACFF5
+DB --> OEM : Full plan data
+deactivate DB
+OEM --> System : Plan details
+deactivate OEM
+
+System --> User : Show complete plan\n(all tasks, resources, timeline)
+
+User -> System : Sort by field\n(date, vessel, status)
+
+System --> User : Reorder results
+deactivate System
+
+@enduml
+
