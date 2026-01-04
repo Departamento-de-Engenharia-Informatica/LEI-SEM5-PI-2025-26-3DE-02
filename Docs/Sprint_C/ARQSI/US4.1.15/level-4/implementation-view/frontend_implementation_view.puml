@@ -1,0 +1,251 @@
+﻿@startuml
+skinparam component {
+  BackgroundColor #00c8ffff
+  BorderColor black
+}
+
+package "frontend/src" {
+    package "presentation/pages/complementary-tasks" {
+        component "ComplementaryTasksPage.tsx" as Page #00c8ffff
+    }
+    
+    package "presentation/components/complementary-tasks" {
+        component "TaskListTable.tsx" as Table #00c8ffff
+        component "TaskHighlightPanel.tsx" as HighlightPanel #00c8ffff
+        component "CreateTaskDialog.tsx" as CreateDialog #00c8ffff
+        component "EditTaskDialog.tsx" as EditDialog #00c8ffff
+        component "TaskCard.tsx" as Card #00c8ffff
+        component "ImpactBadge.tsx" as ImpactBadge #00c8ffff
+        component "TaskFilterPanel.tsx" as FilterPanel #00c8ffff
+    }
+    
+    package "presentation/hooks/complementary-tasks" {
+        component "useComplementaryTaskList.ts" as UseList #00c8ffff
+        component "useComplementaryTaskMutations.ts" as UseMutations #00c8ffff
+        component "useOngoingImpactingTasks.ts" as UseImpacting #00c8ffff
+    }
+    
+    package "infrastructure/complementary-tasks" {
+        component "ComplementaryTaskApiRepository.ts" as Repository #00c8ffff
+        component "complementaryTaskContainer.ts" as Container #00c8ffff
+    }
+    
+    package "infrastructure/oem" {
+        component "ComplementaryTaskApi.ts" as ApiClient #00c8ffff
+    }
+    
+    package "domain/complementary-tasks" {
+        component "ComplementaryTask.ts" as Entity #00c8ffff
+        component "IComplementaryTaskRepository.ts" as IRepository #00c8ffff
+    }
+}
+
+note right of Page
+  **Main Management Page:**
+  
+  - Task list table
+  - Highlight panel (impacting tasks)
+  - Search/filter controls
+  - Create/Edit/Delete actions
+  - Uses multiple hooks
+end note
+
+note right of HighlightPanel
+  **US 4.1.15 Highlighting (Key Feature):**
+  
+  Displays ongoing tasks that are
+  currently suspending cargo operations:
+  
+  - Red/Orange background
+  - ⚠️ Warning icons
+  - Pulsing animation
+  - "Currently Suspending Operations" header
+  - Click to view details
+  
+  Data source:
+  GET /api/complementary-tasks/impacting/ongoing
+  
+  Auto-refreshes every 30 seconds
+end note
+
+note right of ImpactBadge
+  **Impact Indicator:**
+  
+  impactsOperations = true:
+    ⚠️ "Suspends Operations"
+    (red/orange badge)
+  
+  impactsOperations = false:
+    ℹ️ "Runs in Parallel"
+    (blue/gray badge)
+  
+  Clearly distinguishes task type
+end note
+
+note right of CreateDialog
+  **US 4.1.15 Create Dialog:**
+  
+  Form fields:
+  - Category (searchable dropdown)
+  - VVE (searchable dropdown)
+  - Responsible Team (text input)
+  - Start Time (datetime picker)
+  - End Time (optional datetime picker)
+  - **Impacts Operations (toggle)**
+    - OFF: "Runs in parallel"
+    - ON: "Suspends cargo operations"
+         (shows warning)
+  - Notes (textarea)
+  
+  Validation:
+  - Required fields check
+  - Time window validation
+  - VVE/Category existence
+end note
+
+note right of Table
+  **Task List Table:**
+  
+  Columns:
+  - Category
+  - Responsible Team
+  - Start / End Time
+  - Duration
+  - Status (badge)
+  - Impact (⚠️ or ℹ️)
+  - VVE / Vessel
+  - Actions
+  
+  Row styling:
+  - Ongoing + impactsOperations
+    → Highlighted row
+  - Completed → Muted
+  - Cancelled → Strikethrough
+  
+  Sortable & Filterable
+end note
+
+note right of FilterPanel
+  **Filter Options:**
+  
+  - VVE / Vessel (search)
+  - Date Range (from/to)
+  - Status (Ongoing/Completed/Cancelled)
+  - Impact:
+    - All
+    - Suspending Operations
+    - Running in Parallel
+  - Category (multi-select)
+  
+  Clear all filters button
+end note
+
+note right of UseImpacting
+  **Impacting Tasks Hook:**
+  
+  const { 
+    impactingTasks,
+    count,
+    isLoading 
+  } = useOngoingImpactingTasks()
+  
+  Features:
+  - Auto-refresh (30s interval)
+  - Loading state
+  - Count for badge/indicator
+  
+  Used by HighlightPanel
+  and dashboard widget
+end note
+
+note right of UseMutations
+  **Mutation Hooks:**
+  
+  const {
+    createTask,
+    updateTask,
+    deleteTask
+  } = useComplementaryTaskMutations()
+  
+  Features:
+  - Optimistic updates
+  - Error handling
+  - Cache invalidation
+  - Success callbacks
+  - Auto-refresh impacting tasks
+end note
+
+note right of Repository
+  **API Repository Methods:**
+  
+  - getComplementaryTasks(query)
+  - getOngoingImpactingTasks()
+  - getTaskById(id)
+  - createComplementaryTask(payload)
+  - updateComplementaryTask(id, payload)
+  - deleteComplementaryTask(id)
+  
+  Query params:
+  - vveId, completionStatus
+  - impactsOperations
+  - fromDate, toDate
+  - vesselIdentifier
+end note
+
+note right of Entity
+  **Domain Entity:**
+  
+  interface ComplementaryTask {
+    id: string
+    categoryId: string
+    vveId: string
+    responsibleTeam: string
+    startTime: string
+    endTime?: string
+    completionStatus: TaskCompletionStatus
+    impactsOperations: boolean
+    notes?: string
+    createdByUserId: string
+    createdByName: string
+    createdAt: string
+    updatedAt: string
+  }
+  
+  type TaskCompletionStatus = 
+    'Ongoing' | 'Completed' | 'Cancelled'
+end note
+
+Page --> UseList : uses
+Page --> UseImpacting : uses
+Page --> Table : renders
+Page --> HighlightPanel : renders
+Page --> FilterPanel : includes
+Page --> CreateDialog : opens
+Page --> EditDialog : opens
+
+HighlightPanel --> UseImpacting : uses
+HighlightPanel --> Card : renders for each task
+HighlightPanel --> ImpactBadge : shows warning
+
+Table --> Card : renders rows
+Table --> ImpactBadge : shows impact
+
+CreateDialog --> UseMutations : uses
+CreateDialog --> ImpactBadge : shows preview
+
+EditDialog --> UseMutations : uses
+
+UseList --> Repository : calls
+UseMutations --> Repository : calls
+UseImpacting --> Repository : calls
+
+Repository --> ApiClient : uses axios
+Repository ..|> IRepository : implements
+
+Table --> Entity : displays data
+Card --> Entity : displays data
+CreateDialog --> Entity : creates data
+EditDialog --> Entity : edits data
+
+@enduml
+

@@ -1,0 +1,79 @@
+﻿@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 1 - Process View: Record & Manage Complementary Tasks
+
+actor "Logistics Operator" as User #7ACFF5
+participant "Port Management\nSystem" as System #7ACFF5
+participant "OEM Module\n(Node.js API)" as OEM #7ACFF5
+participant "Database\n(MongoDB)" as DB #7ACFF5
+
+== Create Complementary Task ==
+User -> System : Log complementary task\n(category, team, time window,\nimpacts operations flag)
+activate System #7ACFF5
+
+System -> OEM : Create task + Validate
+activate OEM #7ACFF5
+
+OEM -> DB : Validate VVE exists
+activate DB #7ACFF5
+DB --> OEM : VVE found
+deactivate DB
+
+OEM -> DB : Validate category exists & active
+activate DB #7ACFF5
+DB --> OEM : Category valid
+deactivate DB
+
+OEM -> OEM : Validate time window\n(within VVE arrival/departure)
+
+OEM -> DB : Create complementary task
+activate DB #7ACFF5
+DB --> OEM : Task created
+deactivate DB
+
+OEM --> System : Task record
+deactivate OEM
+
+System --> User : Confirmation + Task ID
+deactivate System
+
+== Query & Highlight Impacting Tasks ==
+User -> System : View tasks for vessel/period\nHighlight impacting operations
+activate System #7ACFF5
+
+System -> OEM : Query tasks\n+ Get ongoing impacting tasks
+activate OEM #7ACFF5
+
+OEM -> DB : Find tasks with filters\n+ impactsOperations=true & status=Ongoing
+activate DB #7ACFF5
+DB --> OEM : Tasks + Impacting tasks
+deactivate DB
+
+OEM --> System : Task list + Highlighted tasks
+deactivate OEM
+
+System --> User : Display task list\n**Highlight tasks suspending operations**
+deactivate System
+
+== Update Task Completion ==
+User -> System : Mark task as completed\n(set end time)
+activate System #7ACFF5
+
+System -> OEM : Update task\n(endTime, status=Completed)
+activate OEM #7ACFF5
+
+OEM -> DB : Update task record
+activate DB #7ACFF5
+DB --> OEM : Updated
+deactivate DB
+
+OEM --> System : Updated task
+deactivate OEM
+
+System --> User : Task completed\n(removed from impacting list)
+deactivate System
+
+@enduml
+
