@@ -66,7 +66,7 @@ export function RegenerationConfirmDialog({
                                         <AlertTriangle className="h-4 w-4 text-amber-600 mt-0.5" />
                                         <p className="text-sm text-amber-800 dark:text-amber-200">
                                             {t('operationPlan.regeneration.warning',
-                                                '⚠️ All existing plans for this day will be replaced'
+                                                '⚠️ All existing plans for this day will be overwritten'
                                             )}
                                         </p>
                                     </div>
@@ -76,7 +76,7 @@ export function RegenerationConfirmDialog({
                             {/* Confirmation message */}
                             <p className="text-sm text-muted-foreground">
                                 {message || t('operationPlan.regeneration.confirmMessage',
-                                    'This will overwrite {{count}} existing plan(s) for {{date}}. This action cannot be undone.',
+                                    'This will overwrite {{count}} existing plan(s) for {{date}} and generate new ones using the selected algorithm. This action cannot be undone.',
                                     { count: existingPlanCount, date: formattedDate }
                                 )}
                             </p>
@@ -100,7 +100,7 @@ export function RegenerationConfirmDialog({
                                 </div>
                                 <div className="flex justify-between">
                                     <span className="text-muted-foreground">
-                                        {t('operationPlan.regeneration.details.existingPlans', 'Existing Plans')}:
+                                        {t('operationPlan.regeneration.details.existingPlans', 'Existing Plans to Overwrite')}:
                                     </span>
                                     <span className={`font-medium ${existingPlanCount > 0 ? 'text-amber-600' : 'text-green-600'}`}>
                                         {existingPlanCount}

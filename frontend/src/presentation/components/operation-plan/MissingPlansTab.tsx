@@ -194,17 +194,43 @@ export function MissingPlansTab() {
 
             {/* Success Message */}
             {isRegenerationSuccess && regenerationResult && (
-                <Card className="border-green-500 bg-green-50 dark:bg-green-950">
+                <Card className={regenerationResult.warning
+                    ? "border-amber-500 bg-amber-50 dark:bg-amber-950"
+                    : "border-green-500 bg-green-50 dark:bg-green-950"
+                }>
                     <CardContent className="pt-6">
                         <div className="flex items-start gap-3">
-                            <CheckCircle className="h-5 w-5 text-green-600 mt-0.5" />
+                            {regenerationResult.warning ? (
+                                <AlertTriangle className="h-5 w-5 text-amber-600 mt-0.5" />
+                            ) : (
+                                <CheckCircle className="h-5 w-5 text-green-600 mt-0.5" />
+                            )}
                             <div>
-                                <h4 className="font-medium text-green-800 dark:text-green-200">
-                                    {t('operationPlan.regeneration.success', 'Successfully regenerated {{count}} plan(s)', {
-                                        count: regenerationResult.newPlanCount,
-                                    })}
+                                <h4 className={`font-medium ${regenerationResult.warning 
+                                    ? 'text-amber-800 dark:text-amber-200' 
+                                    : 'text-green-800 dark:text-green-200'
+                                }`}>
+                                    {regenerationResult.warning
+                                        ? t('operationPlan.regeneration.partialSuccess', 'Deleted {{deleted}} plan(s), but could not generate new ones', {
+                                            deleted: regenerationResult.overwrittenPlanCount,
+                                        })
+                                        : t('operationPlan.regeneration.success', 'Successfully regenerated {{count}} plan(s)', {
+                                            count: regenerationResult.newPlanCount,
+                                        })
+                                    }
                                 </h4>
-                                <div className="text-sm text-green-700 dark:text-green-300 mt-2 space-y-1">
+
+                                {/* Warning message if present */}
+                                {regenerationResult.warning && (
+                                    <p className="text-sm text-amber-700 dark:text-amber-300 mt-2">
+                                        {regenerationResult.warning}
+                                    </p>
+                                )}
+
+                                <div className={`text-sm mt-2 space-y-1 ${regenerationResult.warning 
+                                    ? 'text-amber-700 dark:text-amber-300' 
+                                    : 'text-green-700 dark:text-green-300'
+                                }`}>
                                     <p>
                                         <strong>{t('operationPlan.regeneration.metadata.algorithm', 'Algorithm Used')}:</strong>{' '}
                                         {regenerationResult.algorithm}
@@ -218,9 +244,15 @@ export function MissingPlansTab() {
                                         {format(new Date(regenerationResult.regeneratedAt), 'PPpp')}
                                     </p>
                                     <p>
-                                        <strong>{t('operationPlan.regeneration.metadata.overwrittenCount', 'Plans Overwritten')}:</strong>{' '}
+                                        <strong>{t('operationPlan.regeneration.metadata.overwrittenCount', 'Plans Deleted')}:</strong>{' '}
                                         {regenerationResult.overwrittenPlanCount}
                                     </p>
+                                    {!regenerationResult.warning && (
+                                        <p>
+                                            <strong>{t('operationPlan.regeneration.metadata.newPlanCount', 'New Plans Created')}:</strong>{' '}
+                                            {regenerationResult.newPlanCount}
+                                        </p>
+                                    )}
                                 </div>
                                 <Button
                                     variant="outline"
@@ -247,8 +279,32 @@ export function MissingPlansTab() {
                                     {t('common.error', 'Error')}
                                 </h4>
                                 <p className="text-sm text-red-700 dark:text-red-300 mt-1">
-                                    {(missingPlansError as Error)?.message || (regenerationError as Error)?.message || 'Unknown error'}
+                                    {(() => {
+                                        const error = (regenerationError as any) || (missingPlansError as any);
+                                        const message = error?.response?.data?.message
+                                            || error?.response?.data?.error
+                                            || error?.message
+                                            || 'Unknown error';
+                                        return message;
+                                    })()}
                                 </p>
+                                {regenerationError && (
+                                    <p className="text-xs text-red-600 dark:text-red-400 mt-2">
+                                        {t('operationPlan.regeneration.hint', 'Tip: Make sure the Scheduling service (Prolog) is running on port 5182.')}
+                                    </p>
+                                )}
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="mt-3"
+                                    onClick={() => {
+                                        if (regenerationError) {
+                                            resetRegeneration();
+                                        }
+                                    }}
+                                >
+                                    {t('common.dismiss', 'Dismiss')}
+                                </Button>
                             </div>
                         </div>
                     </CardContent>

@@ -230,6 +230,7 @@ export interface RegenerationSuccessResponse {
     overwrittenPlanCount: number;
     newPlanCount: number;
     plans: OperationPlan[];
+    warning?: string; // Warning message if no plans were generated
 }
 
 /**

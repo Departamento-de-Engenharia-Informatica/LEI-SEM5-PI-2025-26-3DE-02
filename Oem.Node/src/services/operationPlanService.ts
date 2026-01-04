@@ -560,6 +560,7 @@ export type GenerateOperationPlansRequest = {
   previewOnly?: boolean;
   requestedByUserId: string;
   requestedByName: string;
+  authToken?: string; // Optional auth token to pass to backend API
 };
 
 export type ScheduleOperation = {
@@ -618,6 +619,8 @@ function mapScheduledOperation(op: ScheduleOperation, planId: string, vvnId: str
 
 export async function generateOperationPlans(payload: GenerateOperationPlansRequest): Promise<OperationPlanDoc[]> {
   const algorithm = (payload.algorithm ?? 'auto').toLowerCase();
+
+  // Determine endpoint based on algorithm
   const path = algorithm === 'heuristic'
     ? '/schedule/heuristic'
     : algorithm === 'optimal'
@@ -626,16 +629,32 @@ export async function generateOperationPlans(payload: GenerateOperationPlansRequ
         ? '/schedule/genetic'
         : '/schedule/auto';
 
-  const client = axios.create({ baseURL: env.schedulingBaseUrl.replace(/\/+$/, '') });
-  const response = await client.post<ScheduleResponse>(path, { date: payload.targetDate });
-  const schedule = response.data;
+  console.log(`[OEM] Calling Prolog scheduling service at ${env.schedulingBaseUrl}${path} for date ${payload.targetDate}`);
+
+  // Call Prolog scheduling service
+  let schedule: ScheduleResponse;
+  try {
+    const client = axios.create({ baseURL: env.schedulingBaseUrl.replace(/\/+$/, '') });
+    const response = await client.post<ScheduleResponse>(path, { date: payload.targetDate });
+    schedule = response.data;
+    console.log(`[OEM] Prolog service returned ${schedule.result?.length ?? 0} operations`);
+  } catch (err: any) {
+    console.error(`[OEM] Failed to call Prolog scheduling service: ${err?.message}`);
+    throw createError(503, `Scheduling service is not available: ${err?.message}. Please ensure the Prolog service is running on ${env.schedulingBaseUrl}`);
+  }
+
+  if (!schedule.result || schedule.result.length === 0) {
+    console.warn(`[OEM] Prolog service returned no results for ${payload.targetDate}`);
+    throw createError(400, `Scheduling service returned no operations for ${payload.targetDate}. This may be because there are no approved VVNs for this date.`);
+  }
+
   const selectedAlgorithm = schedule.selectedAlgorithm ?? algorithm;
 
-  // Fetch approved VVNs for this date to get real VVN IDs
-  const approvedVvns = await fetchApprovedVvnsForDate(payload.targetDate);
+  // Fetch approved VVNs for this date to get real VVN IDs (passing auth token if available)
+  const approvedVvns = await fetchApprovedVvnsForDate(payload.targetDate, payload.authToken);
+  console.log(`[OEM] Found ${approvedVvns.length} approved VVNs for ${payload.targetDate}`);
 
   // Create a map of IMO -> VVN for quick lookup
-  // If multiple VVNs have same IMO on same day, we'll track which ones are already used
   const vvnsByImo = new Map<string, VvnDto[]>();
   for (const vvn of approvedVvns) {
     const imoUpper = (vvn.imoNumber ?? '').toUpperCase();
@@ -694,6 +713,7 @@ export async function generateOperationPlans(payload: GenerateOperationPlansRequ
     }
   }
 
+  console.log(`[OEM] Generated ${plans.length} operation plans`);
   return plans;
 }
 
@@ -741,6 +761,7 @@ export type RegenerateOperationPlansRequest = {
   confirmOverwrite: boolean;
   requestedByUserId: string;
   requestedByName: string;
+  authToken?: string; // Optional auth token to pass to backend API
 };
 
 /**
@@ -759,14 +780,24 @@ export type RegenerateOperationPlansResponse = {
 
 /**
  * Fetch approved VVNs for a specific date from the backend API
+ * @param targetDate - The date to fetch VVNs for
+ * @param authToken - Optional authorization token to pass to backend API
  */
-async function fetchApprovedVvnsForDate(targetDate: string): Promise<VvnDto[]> {
+async function fetchApprovedVvnsForDate(targetDate: string, authToken?: string): Promise<VvnDto[]> {
   try {
     const date = parseDateOnly(targetDate);
     const nextDay = new Date(date);
     nextDay.setUTCDate(date.getUTCDate() + 1);
 
-    const client = axios.create({ baseURL: env.backendApiUrl.replace(/\/+$/, '') });
+    const headers: Record<string, string> = {};
+    if (authToken) {
+      headers['Authorization'] = authToken;
+    }
+
+    const client = axios.create({
+      baseURL: env.backendApiUrl.replace(/\/+$/, ''),
+      headers
+    });
 
     // Fetch VVNs by date range (the backend API doesn't support status + date range together)
     // We'll filter by Approved status locally
@@ -915,39 +946,53 @@ export async function regenerateOperationPlans(
     throw createError(400, 'Overwrite confirmation required. Set confirmOverwrite to true to proceed.');
   }
 
-  const date = parseDateOnly(payload.targetDate);
   const regeneratedAt = new Date().toISOString();
 
-  // 1. Count existing plans before deletion
+  // 1. Count and delete existing plans FIRST
   const existingPlanCount = await getOperationPlanCountForDate(payload.targetDate);
+  console.log(`[OEM] Regeneration: Found ${existingPlanCount} existing plans for ${payload.targetDate}`);
 
-  // 2. Delete existing plans for the date
   const deletedCount = await deleteOperationPlansForDate(payload.targetDate);
+  console.log(`[OEM] Regeneration: Deleted ${deletedCount} existing plans for ${payload.targetDate}`);
 
-  // 3. Generate new plans
-  const newPlans = await generateOperationPlans({
-    targetDate: payload.targetDate,
-    algorithm: payload.algorithm ?? 'auto',
-    previewOnly: false,
-    requestedByUserId: payload.requestedByUserId,
-    requestedByName: payload.requestedByName
-  });
+  // 2. Try to generate new plans
+  let newPlans: OperationPlanDoc[] = [];
+  let generationError: string | null = null;
 
-  // 4. Update all new plans with regeneration metadata
-  const regenerationNote = `Regenerated on ${regeneratedAt} by ${payload.requestedByName}. Previous plan count: ${existingPlanCount}. Algorithm: ${payload.algorithm ?? 'auto'}.`;
-
-  for (const plan of newPlans) {
-    await OperationPlanModel.updateOne(
-      { id: plan.id },
-      {
-        $set: {
-          notes: plan.notes ? `${plan.notes}\n\n${regenerationNote}` : regenerationNote
-        }
-      }
-    );
+  try {
+    newPlans = await generateOperationPlans({
+      targetDate: payload.targetDate,
+      algorithm: payload.algorithm ?? 'auto',
+      previewOnly: false, // Save directly
+      requestedByUserId: payload.requestedByUserId,
+      requestedByName: payload.requestedByName,
+      authToken: payload.authToken
+    });
+    console.log(`[OEM] Regeneration: Generated ${newPlans.length} new plans`);
+  } catch (err: any) {
+    console.error('[OEM] Regeneration: Failed to generate new plans:', err?.message);
+    generationError = err?.message || 'Unknown error';
+    // Continue - we already deleted the old plans
   }
 
-  return {
+  // 3. Update new plans with regeneration metadata (if any were created)
+  if (newPlans.length > 0) {
+    const regenerationNote = `Regenerated on ${regeneratedAt} by ${payload.requestedByName}. Previous plan count: ${existingPlanCount}. Algorithm: ${payload.algorithm ?? 'auto'}.`;
+
+    for (const plan of newPlans) {
+      await OperationPlanModel.updateOne(
+        { id: plan.id },
+        {
+          $set: {
+            notes: plan.notes ? `${plan.notes}\n\n${regenerationNote}` : regenerationNote
+          }
+        }
+      );
+    }
+  }
+
+  // 4. Build response
+  const result: RegenerateOperationPlansResponse = {
     success: true,
     regeneratedAt,
     regeneratedByUserId: payload.requestedByUserId,
@@ -957,6 +1002,14 @@ export async function regenerateOperationPlans(
     newPlanCount: newPlans.length,
     plans: newPlans
   };
-}
 
+  // Add warning if generation failed
+  if (generationError) {
+    (result as any).warning = `Deleted ${deletedCount} existing plan(s), but failed to generate new ones: ${generationError}. You can generate new plans from the Scheduling page.`;
+  } else if (newPlans.length === 0 && deletedCount > 0) {
+    (result as any).warning = `Deleted ${deletedCount} existing plan(s), but no new plans were generated. You can generate new plans from the Scheduling page.`;
+  }
+
+  return result;
+}
 

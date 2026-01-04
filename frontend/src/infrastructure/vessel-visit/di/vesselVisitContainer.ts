@@ -12,50 +12,55 @@ import { RemoveCargoManifestUseCase } from '@/application/vessel-visit/use-cases
 import { GetDecisionLogUseCase } from '@/application/vessel-visit/use-cases/GetDecisionLog';
 
 class VesselVisitContainer {
-  private repository = new VesselVisitApiRepository();
+  private _repository = new VesselVisitApiRepository();
+
+  // Expose repository for direct access when needed (e.g., US 4.1.5 Missing Plans)
+  get repository() {
+    return this._repository;
+  }
 
   getAllVesselVisitsUseCase() {
-    return new GetAllVesselVisitsUseCase(this.repository);
+    return new GetAllVesselVisitsUseCase(this._repository);
   }
 
   getVesselVisitByIdUseCase() {
-    return new GetVesselVisitByIdUseCase(this.repository);
+    return new GetVesselVisitByIdUseCase(this._repository);
   }
 
   createVesselVisitUseCase() {
-    return new CreateVesselVisitUseCase(this.repository);
+    return new CreateVesselVisitUseCase(this._repository);
   }
 
   updateVesselVisitUseCase() {
-    return new UpdateVesselVisitUseCase(this.repository);
+    return new UpdateVesselVisitUseCase(this._repository);
   }
 
   submitVesselVisitUseCase() {
-    return new SubmitVesselVisitUseCase(this.repository);
+    return new SubmitVesselVisitUseCase(this._repository);
   }
 
   approveVesselVisitUseCase() {
-    return new ApproveVesselVisitUseCase(this.repository);
+    return new ApproveVesselVisitUseCase(this._repository);
   }
 
   rejectVesselVisitUseCase() {
-    return new RejectVesselVisitUseCase(this.repository);
+    return new RejectVesselVisitUseCase(this._repository);
   }
 
   addCrewMembersUseCase() {
-    return new AddCrewMembersUseCase(this.repository);
+    return new AddCrewMembersUseCase(this._repository);
   }
 
   addCargoManifestUseCase() {
-    return new AddCargoManifestUseCase(this.repository);
+    return new AddCargoManifestUseCase(this._repository);
   }
 
   removeCargoManifestUseCase() {
-    return new RemoveCargoManifestUseCase(this.repository);
+    return new RemoveCargoManifestUseCase(this._repository);
   }
 
   getDecisionLogUseCase() {
-    return new GetDecisionLogUseCase(this.repository);
+    return new GetDecisionLogUseCase(this._repository);
   }
 }
 

@@ -46,10 +46,12 @@ function getUserContext(req: Request) {
 export async function generate(req: Request, res: Response, next: NextFunction) {
   try {
     const { userId, userName } = getUserContext(req);
+    const authToken = req.headers.authorization; // Pass auth token to backend API
     const plans = await generateOperationPlans({
       ...req.body,
       requestedByUserId: String(userId),
-      requestedByName: String(userName)
+      requestedByName: String(userName),
+      authToken
     });
     res.json(plans);
   } catch (err) {
@@ -209,6 +211,7 @@ export async function getPlanCount(req: Request, res: Response, next: NextFuncti
 export async function regenerate(req: Request, res: Response, next: NextFunction) {
   try {
     const { userId, userName } = getUserContext(req);
+    const authToken = req.headers.authorization; // Pass auth token to backend API
     const { targetDate, algorithm, confirmOverwrite } = req.body;
 
     if (!targetDate) {
@@ -234,7 +237,8 @@ export async function regenerate(req: Request, res: Response, next: NextFunction
       algorithm: algorithm ?? 'auto',
       confirmOverwrite: true,
       requestedByUserId: String(userId),
-      requestedByName: String(userName)
+      requestedByName: String(userName),
+      authToken // Pass auth token for backend API calls
     });
 
     res.json(result);
