@@ -1,0 +1,99 @@
+@startuml
+skinparam style strictuml
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+
+title Level 4 - Frontend Implementation View (US4.1.10)
+
+package "presentation" {
+    package "pages" {
+        class VesselVisitExecutionsPage <<Component>> {
+            + renderFilters()
+            + renderTable()
+            + renderTimeline()
+            + handleFilterChange()
+        }
+    }
+
+    package "components/vessel-visit-execution" {
+        class VesselVisitExecutionTable <<Component>> {
+            + vves: VesselVisitExecution[]
+            + onRowClick(vve)
+            + renderMetrics()
+        }
+
+        class VveTimelineView <<Component>> {
+            + vves: VesselVisitExecution[]
+            + renderTimelineItems()
+        }
+
+        class EditVveDialog <<Component>> {
+            + vve: VesselVisitExecution
+            + showMetrics: boolean
+            + renderPerformanceMetrics()
+        }
+    }
+
+    package "hooks/vessel-visit-execution" {
+        class useVesselVisitExecutionList <<Hook>> {
+            + vves: VesselVisitExecution[]
+            + isLoading: boolean
+            + searchQuery: string
+            + statusFilter: VveStatus
+            + vesselFilter: string
+            + dateRange: {from, to}
+            + setSearchQuery()
+            + setStatusFilter()
+            + setVesselFilter()
+            + setDateRange()
+        }
+    }
+}
+
+package "domain/vessel-visit-execution" {
+    package "entities" {
+        class VesselVisitExecution <<Entity>> {
+            + id: string
+            + vvnId: number
+            + vesselIdentifier: string
+            + actualArrivalTime: Date
+            + berthingTime: Date
+            + unberthingTime: Date
+            + actualDepartureTime: Date
+            + status: VveStatus
+        }
+
+        class VveMetrics <<Value Object>> {
+            + turnaroundTime: number
+            + berthOccupancyTime: number
+            + waitingTimeForBerthing: number
+            + arrivalDelay: number
+            + departureDelay: number
+        }
+    }
+
+    package "repositories" {
+        interface IVesselVisitExecutionRepository <<Interface>> {
+            + getAll(params): Promise<VVE[]>
+            + getById(id): Promise<VVE>
+        }
+    }
+}
+
+package "infrastructure/vessel-visit-execution" {
+    package "api" {
+        class VesselVisitExecutionApiRepository <<Repository>> {
+            + getAll(params): Promise<VVE[]>
+            + getById(id): Promise<VVE>
+        }
+    }
+}
+
+VesselVisitExecutionsPage --> VesselVisitExecutionTable : renders
+VesselVisitExecutionsPage --> VveTimelineView : renders
+VesselVisitExecutionsPage --> useVesselVisitExecutionList : uses
+VesselVisitExecutionTable --> EditVveDialog : opens
+useVesselVisitExecutionList --> VesselVisitExecutionApiRepository : uses
+VesselVisitExecutionApiRepository ..|> IVesselVisitExecutionRepository
+
+@enduml

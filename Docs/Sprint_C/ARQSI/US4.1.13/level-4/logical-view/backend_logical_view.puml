@@ -1,0 +1,105 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+() "HTTP/REST API" as RestAPI
+
+component "<<component>>\n<<C4 Container>>\nOEM Module (Node.js API)" as OemBackend {
+    folder "Routes" {
+        component "<<component>>\nincidents.ts" as IncidentRoutes
+    }
+    
+    folder "Controllers" {
+        component "<<component>>\nincidentsController.createIncident" as CreateController
+        component "<<component>>\nincidentsController.getIncidents" as QueryController
+        component "<<component>>\nincidentsController.updateIncident" as UpdateController
+        component "<<component>>\nincidentsController.deleteIncident" as DeleteController
+    }
+    
+    folder "Services" {
+        component "<<component>>\nincidentService.createIncident" as CreateService
+        component "<<component>>\nincidentService.queryIncidents" as QueryService
+        component "<<component>>\nincidentService.updateIncident" as UpdateService
+        component "<<component>>\nincidentService.deleteIncident" as DeleteService
+        component "<<component>>\nincidentService.validateIncidentDates" as ValidateService
+    }
+    
+    folder "Persistence" {
+        component "<<component>>\nIncidentModel\n(Mongoose)" as IncidentModel
+        component "<<component>>\nVesselVisitExecutionModel\n(for VVE validation)" as VveModel
+        component "<<component>>\nMongoDB" as Mongo
+    }
+}
+
+RestAPI -- IncidentRoutes : "POST /api/incidents"
+RestAPI -- IncidentRoutes : "GET /api/incidents"
+RestAPI -- IncidentRoutes : "PUT /api/incidents/{id}"
+RestAPI -- IncidentRoutes : "DELETE /api/incidents/{id}"
+
+IncidentRoutes --> CreateController : "create"
+IncidentRoutes --> QueryController : "query"
+IncidentRoutes --> UpdateController : "update"
+IncidentRoutes --> DeleteController : "delete"
+
+CreateController --> CreateService
+QueryController --> QueryService
+UpdateController --> UpdateService
+DeleteController --> DeleteService
+
+CreateService --> ValidateService : "validate VVE bounds"
+UpdateService --> ValidateService : "validate on update"
+
+ValidateService --> VveModel : "query VVEs for time bounds"
+VveModel --> Mongo
+
+CreateService --> IncidentModel : "create incident"
+QueryService --> IncidentModel : "find with filters"
+UpdateService --> IncidentModel : "update + calculate duration"
+DeleteService --> IncidentModel : "delete"
+
+IncidentModel --> Mongo : "executes MongoDB queries"
+
+note right of CreateService
+  Create Incident:
+  - Generate UUID for id
+  - Status = 'Active'
+  - Validate startTime against VVE bounds
+  - Store affectedVVEs array
+end note
+
+note right of UpdateService
+  Update / Resolve Incident:
+  - If endTime provided:
+    - status = 'Resolved'
+    - durationMinutes = (end - start) / 60000
+  - If status = 'Active':
+    - Clear endTime and durationMinutes
+end note
+
+note right of QueryService
+  Query Filters:
+  - status: Active | Resolved
+  - severity: Minor | Major | Critical
+  - fromDate / toDate: startTime range
+  
+  Sort: startTime descending
+end note
+
+note right of IncidentModel
+  MongoDB Schema:
+  - id (UUID, unique)
+  - incidentTypeId
+  - title, description
+  - severity (enum)
+  - status (enum)
+  - startTime, endTime
+  - durationMinutes
+  - affectedVVEs (array)
+  - scope (enum)
+  - createdByUserId, createdByName
+  
+  Indexes: status, severity, startTime
+end note
+
+@enduml

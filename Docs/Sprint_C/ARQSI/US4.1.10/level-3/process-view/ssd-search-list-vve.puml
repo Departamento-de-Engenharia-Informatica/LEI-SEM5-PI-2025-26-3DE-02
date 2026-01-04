@@ -1,0 +1,133 @@
+@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 3 - Process View: Search and List VVEs (Components) (US4.1.10)
+
+actor "Logistics Operator" as User #7ACFF5
+
+participant "SPA:\nVVE Page" as Page #7ACFF5
+participant "SPA:\nVVE Table" as Table #7ACFF5
+participant "SPA:\nTimeline View" as Timeline #7ACFF5
+participant "SPA:\nVVE Details Dialog" as Dialog #7ACFF5
+
+participant ":vesselVisitExecutionController" as Controller #7ACFF5
+participant ":vesselVisitExecutionService" as Service #7ACFF5
+participant ":VesselVisitExecutionModel" as Model #7ACFF5
+participant "MongoDB" as Mongo #7ACFF5
+
+== Initialize Page ==
+User -> Page : Navigate to VVE page
+activate Page #7ACFF5
+
+Page -> Controller : GET /api/vessel-visit-executions\n?status=InProgress
+activate Controller #7ACFF5
+ref over Controller : \t\tlevel 4
+
+Controller -> Service : queryVesselVisitExecutions({ status })
+activate Service #7ACFF5
+
+Service -> Model : find({ status }).sort({ actualArrivalTime: -1 })
+activate Model #7ACFF5
+
+Model -> Mongo : Query with filter
+activate Mongo #7ACFF5
+Mongo --> Model : VVEs array
+deactivate Mongo
+
+Model --> Service : VVEs
+deactivate Model
+
+Service --> Controller : VVEs with metrics
+deactivate Service
+
+Controller --> Page : 200 OK + vves[]
+deactivate Controller
+
+Page -> Table : Render with VVEs
+activate Table #7ACFF5
+Table --> User : Display VVEs table\n(vessel, status, turnaround, metrics)
+deactivate Table
+deactivate Page
+
+== Apply Filters ==
+User -> Page : Set date range + vessel filter
+activate Page #7ACFF5
+
+Page -> Controller : GET /api/vessel-visit-executions\n?fromDate=..&toDate=..&vesselIdentifier=..
+activate Controller #7ACFF5
+ref over Controller : \t\tlevel 4
+
+Controller -> Service : queryVesselVisitExecutions({\n  fromDate, toDate, vesselIdentifier\n})
+activate Service #7ACFF5
+
+Service -> Service : Build filter:\n{ actualArrivalTime: {$gte, $lte},\n  vesselIdentifier: {$regex} }
+
+Service -> Model : find(filter)
+activate Model #7ACFF5
+Model -> Mongo : Filtered query
+activate Mongo #7ACFF5
+Mongo --> Model : Matching VVEs
+deactivate Mongo
+Model --> Service : VVEs
+deactivate Model
+
+Service -> Service : Calculate metrics for each VVE
+
+Service --> Controller : VVEs with metrics
+deactivate Service
+
+Controller --> Page : 200 OK + filtered VVEs
+deactivate Controller
+
+Page -> Table : Re-render filtered
+activate Table #7ACFF5
+Table --> User : Show filtered results
+deactivate Table
+deactivate Page
+
+== Timeline View ==
+User -> Page : Switch to timeline view
+activate Page #7ACFF5
+
+Page -> Timeline : Render with VVE data
+activate Timeline #7ACFF5
+
+Timeline --> User : Visual timeline\n(arrival → berth → depart)
+deactivate Timeline
+deactivate Page
+
+== View VVE Details with Metrics ==
+User -> Page : Click VVE row
+activate Page #7ACFF5
+
+Page -> Controller : GET /api/vessel-visit-executions/{id}
+activate Controller #7ACFF5
+
+Controller -> Service : getVesselVisitExecutionWithMetrics(id)
+activate Service #7ACFF5
+
+Service -> Model : findOne({ id })
+activate Model #7ACFF5
+Model -> Mongo : Query by ID
+activate Mongo #7ACFF5
+Mongo --> Model : VVE document
+deactivate Mongo
+Model --> Service : VVE
+deactivate Model
+
+Service -> Service : Calculate detailed metrics:\n- turnaroundTime\n- berthOccupancyTime\n- waitingTimeForBerthing\n- arrivalDelay\n- departureDelay
+
+Service --> Controller : VVE with full metrics
+deactivate Service
+
+Controller --> Page : 200 OK + VVE details
+deactivate Controller
+
+Page -> Dialog : Open with VVE data
+activate Dialog #7ACFF5
+Dialog --> User : Show performance details\n(all metrics, timeline)
+deactivate Dialog
+deactivate Page
+
+@enduml

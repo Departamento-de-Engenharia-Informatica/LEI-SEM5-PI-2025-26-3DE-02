@@ -2,38 +2,39 @@
 skinparam style strictuml
 skinparam sequenceMessageAlign center
 
-title Level 2 - Process View: Search & List Operation Plans (Containers)
+title Level 2 - Process View: Search & List Operation Plans (Containers) (US4.1.3)
 
 actor "Logistics Operator" as User #7ACFF5
-participant "Frontend\n(React SPA)" as SPA #7ACFF5
-participant "OEM\n(API - Node.js)" as OEM #7ACFF5
+participant "SPA\n(Single Page App)" as SPA #7ACFF5
+participant "OEM API\n(Node.js)" as OEM #7ACFF5
 participant "MongoDB" as Mongo #7ACFF5
 
 == Search and Filter ==
 User -> SPA : Enter search criteria\n(startDate, endDate, vessel, status)
 activate SPA #7ACFF5
 
-SPA -> SPA : Build query parameters\n(useOperationPlanList hook)
+SPA -> SPA : Build query parameters
 
 SPA -> OEM : GET /api/operationplans\n?startDate&endDate&vesselId&status&sortBy&sortOrder
 activate OEM #7ACFF5
+ref over OEM : \t\tlevel 3
 
-OEM -> Mongo : Find plans with filters\n{ targetDate: {$gte, $lt}, vesselExternalId, status }\n.sort({ targetDate: -1 })
+OEM -> Mongo : Find plans with filters\n.sort({ targetDate: -1 })
 activate Mongo #7ACFF5
-Mongo --> OEM : Array of plans (summaries)
+Mongo --> OEM : Array of plans
 deactivate Mongo
 
 OEM --> SPA : 200 OK + JSON array\n[{id, vvnId, targetDate, algorithm, status, tasks[]}]
 deactivate OEM
 
-SPA --> User : Render OperationPlanTable\n(vessel, date, status, resources)
+SPA --> User : Render operation plans table\n(vessel, date, status, resources)
 deactivate SPA
 
 == Sort Results ==
 User -> SPA : Click column header to sort\n(e.g., by targetDate, status, algorithm)
 activate SPA #7ACFF5
 
-SPA -> SPA : Update sortBy & sortOrder state\n(toggle asc/desc)
+SPA -> SPA : Update sort parameters\n(toggle asc/desc)
 
 SPA -> OEM : GET /api/operationplans\n?...&sortBy=targetDate&sortOrder=asc
 activate OEM #7ACFF5
@@ -64,8 +65,7 @@ deactivate Mongo
 OEM --> SPA : 200 OK + full plan details
 deactivate OEM
 
-SPA --> User : Open OperationPlanDetailsDialog\n(timeline, tasks, resources, metadata)
+SPA --> User : Open plan details dialog\n(timeline, tasks, resources, metadata)
 deactivate SPA
 
 @enduml
-

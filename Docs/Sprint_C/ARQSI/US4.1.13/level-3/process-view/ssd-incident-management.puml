@@ -1,0 +1,158 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 3 - Process View: Incident Management (Components) (US4.1.13)
+
+actor "Logistics Operator" as User
+participant "SPA:\nIncidents Page" as Page
+participant "SPA:\nIncident Dialog" as Dialog
+participant ":incidentsController" as Controller
+participant ":incidentService" as Service
+participant ":IncidentModel" as Model
+participant ":VesselVisitExecutionModel" as VveModel
+participant "Database\n(MongoDB)" as DB
+
+activate User
+
+== List Incidents ==
+User -> Page : Navigate to Incidents page
+    activate Page
+    
+    Page -> Controller : GET /api/incidents\n?status=...&severity=...&fromDate=...&toDate=...
+        activate Controller
+        ref over Controller : \t\tlevel 4
+        
+        Controller -> Service : queryIncidents(query)
+        activate Service
+        
+        Service -> Model : find(filter).sort({ startTime: -1 })
+        activate Model
+        Model -> DB : Query incidents
+        activate DB
+        DB --> Model : Incidents[]
+        deactivate DB
+        Model --> Service : Incidents
+        deactivate Model
+        
+        Service --> Controller : Incidents[]
+        deactivate Service
+        
+        Controller --> Page : 200 OK + incidents[]
+        deactivate Controller
+    
+    Page --> User : Render incident table\n(status icons, severity badges, duration)
+    deactivate Page
+
+== Create Incident ==
+User -> Page : Click "Report Incident"
+    activate Page
+    
+    Page -> Dialog : Open incident form
+    activate Dialog
+    
+    Dialog --> User : Display form with:\n- Type, Title, Severity\n- VVE multi-select\n- Start time picker
+    deactivate Dialog
+    deactivate Page
+
+User -> Dialog : Fill form + Select VVEs + Submit
+    activate Dialog
+    
+    Dialog -> Dialog : Validate:\n- End time > Start time\n- Start within VVE time bounds
+    
+    Dialog -> Controller : POST /api/incidents\n{ incidentTypeId, title, description,\n  severity, startTime, affectedVVEs, scope }
+        activate Controller
+        ref over Controller : \t\tlevel 4
+        
+        Controller -> Service : createIncident(payload)
+        activate Service
+        
+        Service -> Service : id = uuid()
+        
+        Service -> VveModel : find({ id: { $in: affectedVVEs } })
+        activate VveModel
+        VveModel -> DB : Find VVEs by IDs
+        activate DB
+        DB --> VveModel : VVEs
+        deactivate DB
+        VveModel --> Service : Min arrival, Max departure
+        deactivate VveModel
+        
+        Service -> Service : validateIncidentDates(start, end, vves)
+        
+        Service -> Model : create({\n  id, incidentTypeId, title,\n  description, severity,\n  status: 'Active', startTime,\n  affectedVVEs, scope\n})
+        activate Model
+        Model -> DB : INSERT Incident
+        activate DB
+        DB --> Model : Incident
+        deactivate DB
+        Model --> Service : Incident
+        deactivate Model
+        
+        Service --> Controller : Incident
+        deactivate Service
+        
+        Controller --> Dialog : 201 Created + incident
+        deactivate Controller
+    
+    Dialog --> User : Toast: "Incident reported"
+    deactivate Dialog
+
+== Resolve Incident ==
+User -> Page : Click "Resolve" on Active incident
+    activate Page
+    
+    Page --> User : Show resolve dialog\n(end time picker)
+    deactivate Page
+
+User -> Page : Set end time + Confirm
+    activate Page
+    
+    Page -> Controller : PUT /api/incidents/{id}\n{ endTime: "...", status: "Resolved" }
+        activate Controller
+        
+        Controller -> Service : updateIncident(id, payload)
+        activate Service
+        
+        Service -> Model : findOne({ id })
+        activate Model
+        Model --> Service : Incident
+        deactivate Model
+        
+        Service -> Service : Calculate duration:\ndurationMinutes = (endTime - startTime) / 60000
+        
+        Service -> Model : incident.save()
+        activate Model
+        Model -> DB : UPDATE Incident
+        activate DB
+        DB --> Model : Success
+        deactivate DB
+        Model --> Service : Updated
+        deactivate Model
+        
+        Service --> Controller : Updated incident
+        deactivate Service
+        
+        Controller --> Page : 200 OK + incident with duration
+        deactivate Controller
+    
+    Page --> User : Toast: "Incident resolved"\n(duration shown in table)
+    deactivate Page
+deactivate User
+
+note right of Service
+  VVE Date Validation:
+  - startTime >= earliest VVE arrival
+  - endTime <= latest VVE departure
+  
+  Duration calculation on resolve:
+  durationMinutes = (endTime - startTime) / 60000
+  
+  Scope options:
+  - Global: All ongoing VVEs
+  - Specific: Selected VVEs only
+  - Upcoming: Planned VVEs
+end note
+
+@enduml

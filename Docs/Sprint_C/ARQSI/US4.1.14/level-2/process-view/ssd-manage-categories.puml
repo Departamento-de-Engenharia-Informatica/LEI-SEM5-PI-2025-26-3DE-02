@@ -1,0 +1,107 @@
+@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 2 - Process View: Manage Complementary Task Categories (Containers) (US4.1.14)
+
+actor "Port Operations\nSupervisor" as User #7ACFF5
+participant "SPA\n(Single Page App)" as SPA #7ACFF5
+participant "OEM API\n(Node.js)" as OEM #7ACFF5
+participant "MongoDB" as Mongo #7ACFF5
+
+== List Categories ==
+User -> SPA : Open Task Categories page
+activate SPA #7ACFF5
+
+SPA -> OEM : GET /api/complementary-task-categories
+activate OEM #7ACFF5
+ref over OEM : \t\tlevel 3
+
+OEM -> Mongo : find({}).sort({ code: 1 })
+activate Mongo #7ACFF5
+Mongo --> OEM : Categories array
+deactivate Mongo
+
+OEM --> SPA : 200 OK + JSON array\n[{id, code, name, description, defaultDuration}]
+deactivate OEM
+
+SPA --> User : Display categories table
+deactivate SPA
+
+== Search Categories ==
+User -> SPA : Enter search term
+activate SPA #7ACFF5
+
+SPA -> SPA : Filter locally by\nname or code
+
+SPA --> User : Show filtered results
+deactivate SPA
+
+== Create Category ==
+User -> SPA : Click "Add Category"
+activate SPA #7ACFF5
+
+SPA --> User : Show category form
+
+User -> SPA : Enter details:\n- Code (CTC001)\n- Name\n- Description\n- Default Duration
+
+SPA -> OEM : POST /api/complementary-task-categories\n{code, name, description, defaultDuration}
+activate OEM #7ACFF5
+ref over OEM : \t\tlevel 3
+
+OEM -> Mongo : insertOne(category)
+activate Mongo #7ACFF5
+Mongo --> OEM : Created document
+deactivate Mongo
+
+OEM --> SPA : 201 Created + category
+deactivate OEM
+
+SPA --> User : Show success\nRefresh table
+deactivate SPA
+
+== Update Category ==
+User -> SPA : Click edit on category
+activate SPA #7ACFF5
+
+SPA --> User : Show edit form
+
+User -> SPA : Modify details
+
+SPA -> OEM : PUT /api/complementary-task-categories/{id}\n{name, description, defaultDuration}
+activate OEM #7ACFF5
+
+OEM -> Mongo : findOneAndUpdate({ id })
+activate Mongo #7ACFF5
+Mongo --> OEM : Updated document
+deactivate Mongo
+
+OEM --> SPA : 200 OK + updated category
+deactivate OEM
+
+SPA --> User : Show success
+deactivate SPA
+
+== Delete Category ==
+User -> SPA : Click delete on category
+activate SPA #7ACFF5
+
+SPA --> User : Show confirmation dialog
+
+User -> SPA : Confirm deletion
+
+SPA -> OEM : DELETE /api/complementary-task-categories/{id}
+activate OEM #7ACFF5
+
+OEM -> Mongo : deleteOne({ id })
+activate Mongo #7ACFF5
+Mongo --> OEM : Deleted
+deactivate Mongo
+
+OEM --> SPA : 204 No Content
+deactivate OEM
+
+SPA --> User : Remove from table
+deactivate SPA
+
+@enduml

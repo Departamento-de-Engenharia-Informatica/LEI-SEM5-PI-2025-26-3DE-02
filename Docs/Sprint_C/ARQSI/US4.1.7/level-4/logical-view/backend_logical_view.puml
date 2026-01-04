@@ -1,0 +1,90 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+() "HTTP/REST API" as RestAPI
+
+component "<<component>>\n<<C4 Container>>\nOEM Module (Node.js API)" as OemBackend {
+    folder "Routes" {
+        component "<<component>>\nvesselVisitExecutions.ts" as OemRoutes
+    }
+    
+    folder "Controllers" {
+        component "<<component>>\nvesselVisitExecutionController.create" as CreateController
+        component "<<component>>\nvesselVisitExecutionController.getAvailableVvns" as AvailableController
+    }
+    
+    folder "Services" {
+        component "<<component>>\nvesselVisitExecutionService\n.createVesselVisitExecution" as CreateService
+        component "<<component>>\nvesselVisitExecutionService\n.fetchApprovedVvns" as FetchVvnsService
+        component "<<component>>\nvesselVisitExecutionService\n.fetchVvnById" as FetchVvnService
+    }
+    
+    folder "Persistence" {
+        component "<<component>>\nVesselVisitExecutionModel\n(Mongoose)" as OemModel
+        component "<<component>>\nCounterModel\n(VVE ID Generator)" as CounterModel
+        component "<<component>>\nMongoDB" as Mongo
+    }
+}
+
+component "<<component>>\n<<C4 Container>>\nBackend API (C# WebApi)" as CsBackend {
+    folder "Controllers" {
+        component "<<component>>\nVesselVisitController" as VvnController
+    }
+    folder "Database" {
+        component "<<component>>\nMicrosoft SQL Server" as SqlServer
+    }
+}
+
+RestAPI -- OemRoutes : "POST /api/vessel-visit-executions"
+RestAPI -- OemRoutes : "GET /api/vessel-visit-executions/available-vvns"
+
+OemRoutes --> CreateController : "create VVE"
+OemRoutes --> AvailableController : "get available VVNs"
+
+CreateController --> FetchVvnService : "validate VVN"
+CreateController --> CreateService : "create VVE"
+AvailableController --> FetchVvnsService : "fetch approved VVNs"
+
+CreateService --> OemModel : "check existing VVE"
+CreateService --> CounterModel : "getNextVveId()"
+CreateService --> OemModel : "create VVE document"
+
+FetchVvnsService --> OemModel : "get existing VVE VVN IDs"
+FetchVvnService ..> CsBackend : "GET /api/vessel-visits/{id}"
+FetchVvnsService ..> CsBackend : "GET /api/vessel-visits?status=Approved"
+
+OemModel --> Mongo : "executes MongoDB queries"
+CounterModel --> Mongo : "increment sequence"
+
+VvnController --> SqlServer
+
+note right of CreateService
+  VVE Creation Flow:
+  1. Check no existing VVE for VVN
+  2. Generate ID: VVE-XXXX (Counter)
+  3. Create with status: InProgress
+  4. Cache VVN data for metrics:
+     - estimatedArrival
+     - estimatedDeparture
+     - assignedDockId
+end note
+
+note right of CounterModel
+  VVE ID Pattern:
+  - Counter collection stores seq
+  - Atomic increment via $inc
+  - Format: VVE-{seq.padStart(4, '0')}
+  - Example: VVE-0001, VVE-0002...
+end note
+
+note right of FetchVvnsService
+  Available VVNs Logic:
+  1. Fetch VVNs with status=Approved
+  2. Get VVN IDs with existing VVE
+  3. Filter: approved - existing
+  4. Return available VVNs
+end note
+
+@enduml

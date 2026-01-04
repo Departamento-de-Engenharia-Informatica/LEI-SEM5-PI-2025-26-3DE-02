@@ -1,0 +1,98 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 2 - Process View: Create Vessel Visit Execution (Containers) (US4.1.7)
+
+actor "Logistics Operator" as User
+participant "SPA\n(Single Page App)" as SPA
+participant "OEM API\n(Node.js)" as OEM
+participant "Backend API\n(C#)" as Backend
+database "MongoDB" as DB
+
+activate User
+User -> SPA : Navigate to vessel visit executions
+    activate SPA
+    SPA -> SPA : Check authentication status
+    SPA --> User : Display VVE management page
+    deactivate SPA
+
+User -> SPA : Click "Create VVE" button
+    activate SPA
+    
+    SPA -> OEM : GET /api/vessel-visit-executions/available-vvns
+        activate OEM
+        ref over OEM : \t\tlevel 3
+        
+        OEM -> Backend : GET /api/vessel-visits?status=Approved
+        activate Backend
+        Backend --> OEM : Approved VVNs[]
+        deactivate Backend
+        
+        OEM -> DB : Query existing VVE VVN IDs
+        activate DB
+        DB --> OEM : VVN IDs with VVE
+        deactivate DB
+        
+        OEM -> OEM : Filter: Approved - Existing VVEs
+        
+        OEM --> SPA : 200 OK\n{ available VVNs[] }
+        deactivate OEM
+    
+    SPA --> User : Display VVN selection list\n(IMO, ETA, ETD, Dock)
+    deactivate SPA
+
+User -> SPA : Select VVN + Set actual arrival time + Confirm
+    activate SPA
+    SPA -> SPA : Client-side validation
+    
+    SPA -> OEM : POST /api/vessel-visit-executions\n{ vvnId, vesselIdentifier, actualArrivalTime, notes }
+        activate OEM
+        ref over OEM : \t\tlevel 3
+        
+        OEM -> Backend : GET /api/vessel-visits/{vvnId}
+        activate Backend
+        Backend --> OEM : VVN (validate approved)
+        deactivate Backend
+        
+        alt VVN Not Approved
+            OEM --> SPA : 400 Bad Request\n"VVN not approved"
+        else VVN Valid
+            OEM -> DB : Check no existing VVE for VVN
+            activate DB
+            DB --> OEM : null (no duplicate)
+            deactivate DB
+            
+            OEM -> DB : Generate next VVE ID\n(Counter collection)
+            activate DB
+            DB --> OEM : VVE-XXXX
+            deactivate DB
+            
+            OEM -> DB : INSERT VesselVisitExecution\n(status: InProgress)
+            activate DB
+            DB --> OEM : VVE document
+            deactivate DB
+            
+            OEM --> SPA : 201 Created\n{ id: "VVE-0001", status: "InProgress", ... }
+            deactivate OEM
+        end
+    
+    SPA -> SPA : Update UI state
+    SPA --> User : Display success notification\n"VVE created successfully"
+    deactivate SPA
+deactivate User
+
+note right of OEM
+  OEM API validates:
+  - VVN exists via Backend
+  - VVN status = Approved
+  - No existing VVE for this VVN
+  
+  VVE created with:
+  - Auto-generated ID (VVE-XXXX)
+  - Status: InProgress
+  - Cached VVN data for metrics
+end note
+
+@enduml

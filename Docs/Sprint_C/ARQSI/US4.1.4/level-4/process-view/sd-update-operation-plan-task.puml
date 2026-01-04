@@ -2,66 +2,91 @@
 skinparam style strictuml
 skinparam sequenceMessageAlign center
 
-title Level 4 - Sequence: Update Operation Plan Task
+title Level 4 - Sequence: Update Operation Plan Task (US4.1.4)
 
-actor "Logistics Operator" as User #7ACFF5
-participant "OperationPlanDetailsDialog" as Details #7ACFF5
-participant "EditOperationTaskDialog" as EditDialog #7ACFF5
-participant "useUpdateOperationTask" as UpdateHook #7ACFF5
-participant "OperationPlanApiRepository" as Repo #7ACFF5
-participant "operationPlansController" as Controller #7ACFF5
-participant "operationPlanService" as Service #7ACFF5
+participant ":operationPlansController" as Controller #7ACFF5
+participant ":operationPlanService" as Service #7ACFF5
+participant ":OperationPlanModel" as Model #7ACFF5
 participant "MongoDB" as Mongo #7ACFF5
-participant "C# Backend API" as Api #7ACFF5
+participant "Backend API\n(C#)" as Api #7ACFF5
 
-User -> Details : Click edit task
-activate Details #7ACFF5
-Details -> EditDialog : open(task)
-activate EditDialog #7ACFF5
-
-User -> EditDialog : Change start/end, dock, resources\nProvide reason
-
-EditDialog -> UpdateHook : updateTask(planId, taskId, data+reason)
-activate UpdateHook #7ACFF5
-UpdateHook -> Repo : PUT /operationplans/{id}/tasks/{taskId}\n(updatedBy from auth context)
-activate Repo #7ACFF5
-
-Repo -> Controller : HTTP PUT
+== Update Task ==
+-> Controller : PUT /api/operationplans/{planId}/tasks/{taskId}\n{ startTime, endTime, dockId, resources, reason }
 activate Controller #7ACFF5
-Controller -> Service : updateOperationTask(planId, payload)
+
+Controller -> Service : updateOperationTask(planId, taskId, payload)
 activate Service #7ACFF5
 
-Service -> Mongo : load plan
+Service -> Model : findOne({ id: planId })
+activate Model #7ACFF5
+Model -> Mongo : Query plan by ID
 activate Mongo #7ACFF5
-Mongo --> Service : plan
+Mongo --> Model : Plan document
+deactivate Mongo
+Model --> Service : plan
+deactivate Model
 
-Service -> Service : Validate time window\n(end >= start)
-Service -> Service : checkResourceConflicts\n(other plans same day)
-Service -> Api : checkVVNConsistency\n(GET /vessel-visits arrival/departure)
-activate Api #7ACFF5
-Api --> Service : vessel arrival/departure
-deactivate Api
-
-alt Conflicts detected
-  Service --> Controller : conflicts
-  Controller --> Repo : 409 Conflict + list
-  Repo --> UpdateHook : { plan:null, conflicts }
-  UpdateHook --> EditDialog : Show conflict alert
-else OK
-  Service -> Mongo : append changeLog + persist plan
-  Mongo --> Service : OK
-  Service --> Controller : updated plan
-  Controller --> Repo : 200 OK
-  Repo --> UpdateHook : { plan, conflicts:[] }
-  UpdateHook --> EditDialog : Close dialog + refresh list
+alt Plan not found
+    Service --> Controller : Throw not found error
+    Controller --> : 404 Not Found
+else Plan found
+    Service -> Service : Find task in plan.tasks
+    
+    alt Task not found
+        Service --> Controller : Throw not found error
+        Controller --> : 404 Not Found
+    else Task found
+        Service -> Service : Validate time window\n(endTime >= startTime)
+        
+        Service -> Mongo : Find overlapping plans\n(same resources, same day)
+        activate Mongo #7ACFF5
+        Mongo --> Service : Overlapping plans[]
+        deactivate Mongo
+        
+        Service -> Api : GET /vessel-visits/{vvnId}
+        activate Api #7ACFF5
+        Api --> Service : VVN arrival/departure times
+        deactivate Api
+        
+        Service -> Service : Validate task within VVN window
+        
+        alt Conflicts detected
+            Service --> Controller : Return conflicts list
+            Controller --> : 409 Conflict + conflicts[]
+        else No conflicts
+            Service -> Service : Update task fields
+            
+            Service -> Service : Append to changeLog\n{ timestamp, updatedBy, reason, changes }
+            
+            Service -> Model : plan.save()
+            activate Model #7ACFF5
+            Model -> Mongo : UPDATE Plan
+            activate Mongo #7ACFF5
+            Mongo --> Model : Success
+            deactivate Mongo
+            Model --> Service : Updated plan
+            deactivate Model
+            
+            Service --> Controller : Updated plan
+            Controller --> : 200 OK + Plan
+        end
+    end
 end
 
-deactivate Mongo
 deactivate Service
 deactivate Controller
-deactivate Repo
-deactivate UpdateHook
-deactivate EditDialog
-deactivate Details
+
+note right of Service
+  **Validation Rules:**
+  - Task endTime >= startTime
+  - Task within VVN arrival/departure window
+  - No resource conflicts with other plans
+  
+  **Change Log Entry:**
+  - Timestamp of change
+  - User who made the change
+  - Reason provided
+  - Fields that changed
+end note
 
 @enduml

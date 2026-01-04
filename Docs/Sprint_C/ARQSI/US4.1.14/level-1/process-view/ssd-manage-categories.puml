@@ -1,0 +1,73 @@
+@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 1 - Process View: Manage Complementary Task Categories (US4.1.14)
+
+actor "Port Operations\nSupervisor" as User #7ACFF5
+participant "Port Management\nSystem" as System #7ACFF5
+participant "OEM Module\n(Node.js API)" as OEM #7ACFF5
+participant "Database\n(MongoDB)" as DB #7ACFF5
+
+== View Categories ==
+User -> System : Navigate to Task Categories
+activate System #7ACFF5
+
+System -> OEM : Query all categories
+activate OEM #7ACFF5
+
+OEM -> DB : Find all categories
+activate DB #7ACFF5
+DB --> OEM : Categories list
+deactivate DB
+
+OEM --> System : Categories with details
+deactivate OEM
+
+System --> User : Display categories table\n(code, name, description, duration)
+
+== Create Category ==
+User -> System : Click "Add Category"\nEnter details
+
+System -> OEM : POST new category\n{code, name, description, duration}
+activate OEM #7ACFF5
+
+OEM -> OEM : Validate unique code\n(e.g., CTC001)
+
+OEM -> DB : Insert category
+activate DB #7ACFF5
+DB --> OEM : Created category
+deactivate DB
+
+OEM --> System : Category created
+deactivate OEM
+
+System --> User : Show success message
+
+== Update Category ==
+User -> System : Edit category details
+System -> OEM : PUT updated data
+activate OEM #7ACFF5
+OEM -> DB : Update category
+activate DB #7ACFF5
+DB --> OEM : Updated
+deactivate DB
+OEM --> System : Success
+deactivate OEM
+System --> User : Confirm update
+
+== Delete Category ==
+User -> System : Delete category
+System -> OEM : DELETE category
+activate OEM #7ACFF5
+OEM -> DB : Remove category
+activate DB #7ACFF5
+DB --> OEM : Deleted
+deactivate DB
+OEM --> System : Success
+deactivate OEM
+System --> User : Confirm deletion
+
+deactivate System
+
+@enduml

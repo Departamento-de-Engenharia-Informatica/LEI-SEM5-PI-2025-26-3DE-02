@@ -2,40 +2,44 @@
 skinparam style strictuml
 skinparam sequenceMessageAlign center
 
-title Level 3 - Process View: Update Operation Plan (Components)
+title Level 3 - Process View: Update Operation Plan (Components) (US4.1.4)
 
 actor "Logistics Operator" as User #7ACFF5
 
-participant "OperationPlansPage" as PlansPage #7ACFF5
-participant "useOperationPlanList" as ListHook #7ACFF5
-participant "OperationPlanApiRepository" as Repo #7ACFF5
-participant "OEM Node API" as OemApi #7ACFF5
+participant "SPA:\nOperation Plans Page" as PlansPage #7ACFF5
+participant "SPA:\nPlan Details Dialog" as DetailsDialog #7ACFF5
+participant "SPA:\nEdit Task Dialog" as EditDialog #7ACFF5
 
-participant "OperationPlanDetailsDialog" as DetailsDialog #7ACFF5
-participant "EditOperationTaskDialog" as EditDialog #7ACFF5
-participant "useUpdateOperationTask" as UpdateHook #7ACFF5
-
-participant "operationPlansController" as Controller #7ACFF5
-participant "operationPlanService" as Service #7ACFF5
-participant "OperationPlanModel" as Model #7ACFF5
+participant ":operationPlansController" as Controller #7ACFF5
+participant ":operationPlanService" as Service #7ACFF5
+participant ":OperationPlanModel" as Model #7ACFF5
 participant "MongoDB" as Mongo #7ACFF5
-participant "C# Backend API" as BackendApi #7ACFF5
+participant "Backend API\n(C#)" as BackendApi #7ACFF5
 
 == List and open plan ==
 User -> PlansPage : Open Operation Plans
 activate PlansPage #7ACFF5
-PlansPage -> ListHook : fetch plans
-activate ListHook #7ACFF5
-ListHook -> Repo : GET /operationplans
-activate Repo #7ACFF5
-Repo -> OemApi : HTTP GET
-activate OemApi #7ACFF5
-OemApi --> Repo : plans
-deactivate OemApi
-Repo --> ListHook : plans
-deactivate Repo
-ListHook --> PlansPage : plans
-deactivate ListHook
+
+PlansPage -> Controller : GET /api/operationplans?filters
+activate Controller #7ACFF5
+ref over Controller : \t\tlevel 4
+
+Controller -> Service : queryPlans(filters)
+activate Service #7ACFF5
+
+Service -> Model : find(filter)
+activate Model #7ACFF5
+Model -> Mongo : Query plans
+activate Mongo #7ACFF5
+Mongo --> Model : Plans[]
+deactivate Mongo
+Model --> Service : plans
+deactivate Model
+
+Service --> Controller : plans
+deactivate Service
+Controller --> PlansPage : 200 OK + plans
+deactivate Controller
 
 User -> PlansPage : Click a plan row
 PlansPage -> DetailsDialog : open(plan)
@@ -46,53 +50,74 @@ User -> DetailsDialog : Click edit on task
 DetailsDialog -> EditDialog : open(task)
 activate EditDialog #7ACFF5
 
-User -> EditDialog : Update fields + reason
-EditDialog -> UpdateHook : updateTask(planId, taskId, data)
-activate UpdateHook #7ACFF5
-UpdateHook -> Repo : PUT /operationplans/{id}/tasks/{taskId}
-activate Repo #7ACFF5
-Repo -> OemApi : HTTP PUT
-activate OemApi #7ACFF5
+User -> EditDialog : Update fields + provide reason
 
-OemApi -> Controller : updateTask()
+EditDialog -> Controller : PUT /api/operationplans/{id}/tasks/{taskId}\n{ startTime, endTime, dockId, resources, reason }
 activate Controller #7ACFF5
-Controller -> Service : updateOperationTask()
+ref over Controller : \t\tlevel 4
+
+Controller -> Service : updateOperationTask(planId, taskId, payload)
 activate Service #7ACFF5
-Service -> Model : load plan
+
+Service -> Model : findOne({ id: planId })
 activate Model #7ACFF5
-Model -> Mongo : read plan
+Model -> Mongo : Query plan
 activate Mongo #7ACFF5
 Mongo --> Model : plan
 deactivate Mongo
+Model --> Service : plan
+deactivate Model
 
-Service -> Service : validate time window
-Service -> Service : checkResourceConflicts()\n(other plans same day)
-Service -> BackendApi : checkVVNConsistency()\n(GET /vessel-visits)
+Service -> Service : Validate time window\n(endTime >= startTime)
 
-alt Conflicts
-  Service --> Controller : conflicts
-  Controller --> OemApi : 409 + conflicts
-else OK
-  Service -> Model : persist update + append changeLog
-  Model -> Mongo : save
+Service -> Mongo : Check resource conflicts\n(other plans same day)
+activate Mongo #7ACFF5
+Mongo --> Service : Overlapping plans[]
+deactivate Mongo
+
+Service -> BackendApi : GET /vessel-visits/{vvnId}
+activate BackendApi #7ACFF5
+BackendApi --> Service : VVN arrival/departure times
+deactivate BackendApi
+
+Service -> Service : Validate task within VVN window
+
+alt Conflicts detected
+  Service --> Controller : conflicts[]
+  Controller --> EditDialog : 409 Conflict + conflicts
+  EditDialog --> User : Show conflict warning
+else No conflicts
+  Service -> Service : Append to changeLog\n{ timestamp, updatedBy, reason }
+  
+  Service -> Model : plan.save()
+  activate Model #7ACFF5
+  Model -> Mongo : UPDATE plan
+  activate Mongo #7ACFF5
   Mongo --> Model : OK
+  deactivate Mongo
+  Model --> Service : updated plan
+  deactivate Model
+  
   Service --> Controller : updated plan
-  Controller --> OemApi : 200 OK
+  Controller --> EditDialog : 200 OK + plan
+  EditDialog --> User : Success notification
 end
 
-deactivate Model
 deactivate Service
 deactivate Controller
-
-OemApi --> Repo : result
-deactivate OemApi
-Repo --> UpdateHook : UpdateOperationPlanResult
-deactivate Repo
-UpdateHook --> EditDialog : show success or conflicts
-deactivate UpdateHook
-
 deactivate EditDialog
 deactivate DetailsDialog
 deactivate PlansPage
+
+note right of Service
+  **Validation Rules:**
+  - Task endTime >= startTime
+  - Task within VVN arrival/departure
+  - No resource conflicts
+  
+  **Change Log Entry:**
+  - Timestamp, updatedBy, reason
+  - Previous values, new values
+end note
 
 @enduml

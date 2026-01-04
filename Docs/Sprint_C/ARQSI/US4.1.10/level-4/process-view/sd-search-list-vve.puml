@@ -1,0 +1,100 @@
+@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 4 - Process View: Search and List VVEs (Code) (US4.1.10)
+
+actor "Logistics Operator" as User #7ACFF5
+
+participant "VesselVisitExecutionsPage.tsx" as Page #7ACFF5
+participant "useVesselVisitExecutionList()" as Hook #7ACFF5
+participant "VesselVisitExecutionApiRepository" as Repo #7ACFF5
+
+participant "vesselVisitExecutionController" as Controller #7ACFF5
+participant "vesselVisitExecutionService" as Service #7ACFF5
+participant "VesselVisitExecutionModel" as Model #7ACFF5
+participant "MongoDB" as DB #7ACFF5
+
+== Query VVEs with Filters ==
+User -> Page : Apply filters\n(dateRange, vessel, status)
+activate Page #7ACFF5
+
+Page -> Hook : useVesselVisitExecutionList()
+activate Hook #7ACFF5
+
+Hook -> Hook : Build queryParams from:\n- statusFilter\n- debouncedVesselFilter\n- debouncedDateRange
+
+Hook -> Repo : getAll(queryParams)
+activate Repo #7ACFF5
+
+Repo -> Controller : GET /api/vessel-visit-executions\n?fromDate&toDate&vesselIdentifier&status
+activate Controller #7ACFF5
+
+Controller -> Service : queryVesselVisitExecutions(query)
+activate Service #7ACFF5
+
+Service -> Service : Build MongoDB filter:\n{\n  status: query.status,\n  vesselIdentifier: { $regex },\n  actualArrivalTime: { $gte, $lte }\n}
+
+Service -> Model : find(filter).sort({ actualArrivalTime: -1 })
+activate Model #7ACFF5
+
+Model -> DB : Query
+activate DB #7ACFF5
+DB --> Model : VVEs[]
+deactivate DB
+
+Model --> Service : VVEs
+deactivate Model
+
+Service --> Controller : VVEs array
+deactivate Service
+
+Controller --> Repo : 200 OK + vves[]
+deactivate Controller
+
+Repo --> Hook : VesselVisitExecution[]
+deactivate Repo
+
+Hook --> Page : { vves, isLoading, filters }
+deactivate Hook
+
+Page --> User : Render VVE table\nwith execution metrics
+deactivate Page
+
+== Get VVE with Detailed Metrics ==
+User -> Page : Click VVE row
+activate Page #7ACFF5
+
+Page -> Repo : getById(id)
+activate Repo #7ACFF5
+
+Repo -> Controller : GET /api/vessel-visit-executions/{id}
+activate Controller #7ACFF5
+
+Controller -> Service : getVesselVisitExecutionWithMetrics(id)
+activate Service #7ACFF5
+
+Service -> Model : findOne({ id })
+activate Model #7ACFF5
+Model -> DB : Query by ID
+activate DB #7ACFF5
+DB --> Model : VVE document
+deactivate DB
+Model --> Service : VVE
+deactivate Model
+
+Service -> Service : Calculate metrics:\nturnaroundTime = actualDeparture - actualArrival\nberthOccupancy = unberthing - berthing\nwaitingTime = berthing - actualArrival\narrivalDelay = actualArrival - estimatedArrival\ndepartureDelay = actualDeparture - estimatedDeparture
+
+Service --> Controller : VVE with metrics
+deactivate Service
+
+Controller --> Repo : 200 OK + VVE
+deactivate Controller
+
+Repo --> Page : VesselVisitExecution
+deactivate Repo
+
+Page --> User : Show details dialog\nwith all performance metrics
+deactivate Page
+
+@enduml

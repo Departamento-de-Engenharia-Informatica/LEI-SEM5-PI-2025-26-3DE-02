@@ -1,0 +1,160 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 4 - Sequence: Incident Management (US4.1.13)
+
+participant ":incidentsController" as Controller
+participant ":incidentService" as Service
+participant ":IncidentModel" as Model
+participant ":VesselVisitExecutionModel" as VveModel
+participant "MongoDB" as DB
+
+== Create Incident ==
+-> Controller : POST /api/incidents\n{ incidentTypeId, title, description,\n  severity, startTime, affectedVVEs, scope }
+activate Controller
+
+Controller -> Service : createIncident(req.body)
+activate Service
+
+Service -> Service : id = uuid()
+
+Service -> VveModel : find({ id: { $in: affectedVVEs } })
+activate VveModel
+VveModel -> DB : Query VVEs by IDs
+activate DB
+DB --> VveModel : VVEs[]
+deactivate DB
+VveModel --> Service : VVEs with arrival/departure times
+deactivate VveModel
+
+Service -> Service : validateIncidentDates(start, end, vves)
+
+alt Valid Dates
+    Service -> Model : create({\n  id, incidentTypeId, title, description,\n  severity, status: 'Active', startTime,\n  affectedVVEs, scope, createdByUserId\n})
+    activate Model
+    Model -> DB : INSERT Incident
+    activate DB
+    DB --> Model : Incident document
+    deactivate DB
+    Model --> Service : incident
+    deactivate Model
+    
+    Service --> Controller : Incident
+    Controller --> : 201 Created + Incident
+else Invalid Dates
+    Service --> Controller : Throw validation error
+    Controller --> : 400 Bad Request
+end
+
+deactivate Service
+deactivate Controller
+
+== Update Incident ==
+-> Controller : PUT /api/incidents/{id}\n{ title, description, severity, affectedVVEs }
+activate Controller
+
+Controller -> Service : updateIncident(id, req.body)
+activate Service
+
+Service -> Model : findOne({ id })
+activate Model
+Model -> DB : Query by ID
+activate DB
+DB --> Model : Incident
+deactivate DB
+Model --> Service : incident
+deactivate Model
+
+alt Incident not found
+    Service --> Controller : Throw not found error
+    Controller --> : 404 Not Found
+else Found
+    Service -> VveModel : Validate VVE date constraints
+    activate VveModel
+    VveModel --> Service : Validation result
+    deactivate VveModel
+    
+    Service -> Service : Update fields
+    
+    Service -> Model : incident.save()
+    activate Model
+    Model -> DB : UPDATE Incident
+    activate DB
+    DB --> Model : Success
+    deactivate DB
+    Model --> Service : Updated incident
+    deactivate Model
+    
+    Service --> Controller : Updated incident
+    Controller --> : 200 OK + Incident
+end
+
+deactivate Service
+deactivate Controller
+
+== Resolve Incident ==
+-> Controller : PUT /api/incidents/{id}\n{ endTime, status: "Resolved" }
+activate Controller
+
+Controller -> Service : updateIncident(id, req.body)
+activate Service
+
+Service -> Model : findOne({ id })
+activate Model
+Model --> Service : incident
+deactivate Model
+
+Service -> Service : Calculate duration:\ndurationMinutes = (endTime - startTime) / 60000
+
+Service -> Service : Set status = "Resolved"
+
+Service -> Model : incident.save()
+activate Model
+Model -> DB : UPDATE Incident
+activate DB
+DB --> Model : Success
+deactivate DB
+Model --> Service : Updated incident with duration
+deactivate Model
+
+Service --> Controller : Incident (with durationMinutes)
+deactivate Service
+
+Controller --> : 200 OK + Incident
+deactivate Controller
+
+== Delete Incident ==
+-> Controller : DELETE /api/incidents/{id}
+activate Controller
+
+Controller -> Service : deleteIncident(id)
+activate Service
+
+Service -> Model : findOneAndDelete({ id })
+activate Model
+Model -> DB : DELETE Incident
+activate DB
+DB --> Model : Success
+deactivate DB
+Model --> Service : Deleted
+deactivate Model
+
+Service --> Controller : Success
+deactivate Service
+
+Controller --> : 204 No Content
+deactivate Controller
+
+note right of Service
+  **Duration Calculation:**
+  durationMs = endTime - startTime
+  durationMinutes = floor(durationMs / 60000)
+  
+  **VVE Validation:**
+  - startTime >= earliest VVE actualArrivalTime
+  - endTime <= latest VVE actualDepartureTime
+end note
+
+@enduml

@@ -1,0 +1,91 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+package "frontend/src" {
+    package "presentation/pages/vessel-visit-execution" {
+        component "VesselVisitExecutionsPage.tsx" as VvePage
+    }
+    
+    package "presentation/components/vessel-visit-execution" {
+        component "CreateVveFromVvnDialog.tsx" as CreateDialog
+        component "VesselVisitExecutionTable.tsx" as VveTable
+        component "EditVveDialog.tsx" as EditDialog
+    }
+    
+    package "presentation/hooks/vessel-visit-execution" {
+        component "useVesselVisitExecution.ts" as UseVveHooks
+    }
+    
+    package "infrastructure/vessel-visit-execution" {
+        component "VesselVisitExecutionApiRepository.ts" as VveApiRepo
+        component "vesselVisitExecutionContainer.ts" as VveContainer
+    }
+    
+    package "infrastructure/oem" {
+        component "VesselVisitExecutionApi.ts" as VveApi
+    }
+    
+    package "domain/vessel-visit-execution" {
+        component "VesselVisitExecution.ts" as VveEntity
+        component "IVesselVisitExecutionRepository.ts" as IVveRepo
+    }
+}
+
+note right of VvePage
+  Main page component:
+  - Manages VVE list state
+  - Opens CreateVveFromVvnDialog
+  - Renders VesselVisitExecutionTable
+  - Filters by status/vessel/date
+end note
+
+note right of CreateDialog
+  Create VVE dialog (2 steps):
+  1. Select from available VVNs
+  2. Confirm + set arrival time
+  - Uses useAvailableVvns()
+  - Uses useCreateVve()
+end note
+
+note right of UseVveHooks
+  React hooks for VVE:
+  - useVesselVisitExecutionList()
+  - useAvailableVvns()
+  - useCreateVve()
+  - useUpdateVve()
+end note
+
+note right of VveApiRepo
+  API Repository:
+  - getAll(queryParams)
+  - getAvailableVvns()
+  - create(data)
+  - update(id, data)
+end note
+
+note right of VveEntity
+  Domain entities:
+  - VesselVisitExecution
+  - CreateVveData
+  - UpdateVveData
+  - AvailableVvn
+  - VveStatus enum
+end note
+
+VvePage --> CreateDialog : opens
+VvePage --> VveTable : renders
+VvePage --> UseVveHooks : uses
+
+CreateDialog --> UseVveHooks : uses hooks
+
+UseVveHooks --> VveApiRepo : calls via DI
+
+VveApiRepo --> VveApi : uses axios client
+VveApiRepo ..|> IVveRepo : implements
+
+VveTable --> VveEntity : displays data
+CreateDialog --> VveEntity : uses types
+
+@enduml

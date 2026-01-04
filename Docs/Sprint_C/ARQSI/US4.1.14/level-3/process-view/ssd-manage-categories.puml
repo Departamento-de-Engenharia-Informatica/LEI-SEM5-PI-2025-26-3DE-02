@@ -1,0 +1,169 @@
+@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 3 - Process View: Manage Complementary Task Categories (Components) (US4.1.14)
+
+actor "Port Operations\nSupervisor" as User #7ACFF5
+
+participant "SPA:\nCategories Page" as Page #7ACFF5
+participant "SPA:\nCategories Table" as Table #7ACFF5
+participant "SPA:\nCategory Dialog" as Dialog #7ACFF5
+
+participant ":categoriesController" as Controller #7ACFF5
+participant ":complementaryTaskCategoryService" as Service #7ACFF5
+participant ":ComplementaryTaskCategoryModel" as Model #7ACFF5
+participant "MongoDB" as Mongo #7ACFF5
+
+== Initialize Page ==
+User -> Page : Navigate to Categories page
+activate Page #7ACFF5
+
+Page -> Controller : GET /api/complementary-task-categories
+activate Controller #7ACFF5
+ref over Controller : \t\tlevel 4
+
+Controller -> Service : getAllCategories()
+activate Service #7ACFF5
+
+Service -> Model : find({}).sort({ code: 1 })
+activate Model #7ACFF5
+
+Model -> Mongo : Query
+activate Mongo #7ACFF5
+Mongo --> Model : Categories
+deactivate Mongo
+
+Model --> Service : Categories array
+deactivate Model
+
+Service --> Controller : Categories
+deactivate Service
+
+Controller --> Page : 200 OK + categories[]
+deactivate Controller
+
+Page -> Table : Render with categories
+activate Table #7ACFF5
+Table --> User : Display table\n(code, name, description, duration)
+deactivate Table
+deactivate Page
+
+== Create Category ==
+User -> Page : Click "Add Category"
+activate Page #7ACFF5
+
+Page -> Dialog : Open create dialog
+activate Dialog #7ACFF5
+
+Dialog --> User : Show form:\n- Code (CTC###)\n- Name\n- Description\n- Default Duration
+
+User -> Dialog : Fill form + Submit
+
+Dialog -> Controller : POST /api/complementary-task-categories\n{code, name, description, defaultDuration}
+activate Controller #7ACFF5
+ref over Controller : \t\tlevel 4
+
+Controller -> Controller : Validate payload
+
+Controller -> Service : createCategory(data)
+activate Service #7ACFF5
+
+Service -> Service : Validate unique code
+
+Service -> Model : create(category)
+activate Model #7ACFF5
+Model -> Mongo : Insert
+activate Mongo #7ACFF5
+Mongo --> Model : Created
+deactivate Mongo
+Model --> Service : New category
+deactivate Model
+
+Service --> Controller : Created category
+deactivate Service
+
+Controller --> Dialog : 201 Created + category
+deactivate Controller
+
+Dialog --> User : Show success toast
+deactivate Dialog
+
+Page -> Table : Refresh with new category
+activate Table #7ACFF5
+Table --> User : Updated table
+deactivate Table
+deactivate Page
+
+== Update Category ==
+User -> Page : Click edit icon
+activate Page #7ACFF5
+
+Page -> Dialog : Open edit dialog
+activate Dialog #7ACFF5
+
+Dialog --> User : Show form with existing data
+
+User -> Dialog : Modify + Save
+
+Dialog -> Controller : PUT /api/complementary-task-categories/{id}
+activate Controller #7ACFF5
+
+Controller -> Service : updateCategory(id, data)
+activate Service #7ACFF5
+
+Service -> Model : findOneAndUpdate({ id }, data)
+activate Model #7ACFF5
+Model -> Mongo : Update
+activate Mongo #7ACFF5
+Mongo --> Model : Updated
+deactivate Mongo
+Model --> Service : Updated category
+deactivate Model
+
+Service --> Controller : Updated category
+deactivate Service
+
+Controller --> Dialog : 200 OK + category
+deactivate Controller
+
+Dialog --> User : Show success
+deactivate Dialog
+deactivate Page
+
+== Delete Category ==
+User -> Page : Click delete icon
+activate Page #7ACFF5
+
+Page --> User : Confirm deletion?
+
+User -> Page : Confirm
+
+Page -> Controller : DELETE /api/complementary-task-categories/{id}
+activate Controller #7ACFF5
+
+Controller -> Service : deleteCategory(id)
+activate Service #7ACFF5
+
+Service -> Model : deleteOne({ id })
+activate Model #7ACFF5
+Model -> Mongo : Delete
+activate Mongo #7ACFF5
+Mongo --> Model : Deleted
+deactivate Mongo
+Model --> Service : Success
+deactivate Model
+
+Service --> Controller : Deleted
+deactivate Service
+
+Controller --> Page : 204 No Content
+deactivate Controller
+
+Page -> Table : Remove from list
+activate Table #7ACFF5
+Table --> User : Updated table
+deactivate Table
+deactivate Page
+
+@enduml

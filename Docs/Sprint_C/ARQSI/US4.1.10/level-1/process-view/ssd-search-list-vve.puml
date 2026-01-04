@@ -1,0 +1,45 @@
+@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 1 - Process View: Search and List VVEs (US4.1.10)
+
+actor "Logistics Operator" as User #7ACFF5
+participant "Port Management\nSystem" as System #7ACFF5
+participant "OEM Module\n(Node.js API)" as OEM #7ACFF5
+participant "Database\n(MongoDB)" as DB #7ACFF5
+
+User -> System : Enter search criteria\n(date range, vessel, status)
+activate System #7ACFF5
+
+System -> OEM : Query VVEs with filters\n(fromDate, toDate, vesselId, status)
+activate OEM #7ACFF5
+
+OEM -> DB : Find VVEs matching criteria
+activate DB #7ACFF5
+DB --> OEM : Matching VVEs
+deactivate DB
+
+OEM -> OEM : Calculate execution metrics:\n- Total turnaround time\n- Berth occupancy time\n- Waiting time for berthing\n- Delays in arrival/departure
+
+OEM --> System : VVEs with metrics
+deactivate OEM
+
+System --> User : Display results\n(table or timeline view)
+
+User -> System : Click VVE for details
+
+System -> OEM : Get VVE with full metrics
+activate OEM #7ACFF5
+OEM -> DB : Fetch VVE details
+activate DB #7ACFF5
+DB --> OEM : VVE data
+deactivate DB
+OEM --> System : VVE with performance data
+deactivate OEM
+
+System --> User : Show execution details\n(metrics, timeline, incidents)
+
+deactivate System
+
+@enduml

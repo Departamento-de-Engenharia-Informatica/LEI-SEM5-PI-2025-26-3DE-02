@@ -1,0 +1,80 @@
+@startuml
+skinparam style strictuml
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+
+title Level 4 - Backend Logical View (US4.1.5)
+
+package "routes" {
+    class operationPlans <<Router>> {
+        GET /check-missing
+        POST /regenerate
+    }
+}
+
+package "controllers" {
+    class operationPlansController <<Controller>> {
+        + checkMissing(req, res, next)
+        + regenerate(req, res, next)
+    }
+}
+
+package "services" {
+    class operationPlanService <<Service>> {
+        + checkMissingPlans(query): Promise<CheckResult>
+        + regenerateOperationPlans(payload): Promise<Result>
+    }
+}
+
+package "models" {
+    class OperationPlanModel <<Model>> {
+        + find(filter)
+        + deleteMany(filter)
+        + insertMany(plans)
+    }
+}
+
+package "types" {
+    class CheckMissingRequest <<DTO>> {
+        + targetDate: string
+    }
+
+    class CheckMissingResponse <<DTO>> {
+        + missingPlans: VvnWithoutPlan[]
+    }
+
+    class VvnWithoutPlan <<DTO>> {
+        + vvnId: number
+        + vesselName: string
+        + vesselExternalId: string
+        + estimatedArrival: string
+        + estimatedDeparture: string
+        + assignedDockId: number
+    }
+
+    class RegenerateRequest <<DTO>> {
+        + targetDate: string
+        + algorithm: string
+        + requestedByUserId: string
+        + requestedByName: string
+    }
+
+    class RegenerateResponse <<DTO>> {
+        + plansCreated: number
+        + previousPlanCount: number
+        + regeneratedAt: string
+        + regeneratedByUserId: string
+        + regeneratedByName: string
+        + algorithm: string
+    }
+}
+
+operationPlans --> operationPlansController : routes to
+operationPlansController --> operationPlanService : calls
+operationPlanService --> OperationPlanModel : queries
+operationPlansController ..> CheckMissingRequest : receives
+operationPlansController ..> RegenerateRequest : receives
+operationPlanService ..> CheckMissingResponse : returns
+operationPlanService ..> RegenerateResponse : returns
+
+@enduml

@@ -1,0 +1,61 @@
+@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 2 - Process View: Identify VVNs Without Operation Plans (Containers) (US4.1.5)
+
+actor "Logistics Operator" as User #7ACFF5
+participant "SPA\n(Single Page App)" as SPA #7ACFF5
+participant "OEM API\n(Node.js)" as OEM #7ACFF5
+participant "MongoDB" as Mongo #7ACFF5
+
+== View Missing Plans ==
+User -> SPA : Open Operation Plans page\nNavigate to "Missing Plans" tab
+activate SPA #7ACFF5
+
+SPA -> OEM : GET /api/operationplans/check-missing\n?date=2026-01-15
+activate OEM #7ACFF5
+ref over OEM : \t\tlevel 3
+
+OEM -> Mongo : Find approved VVNs\ncompare with existing plans
+activate Mongo #7ACFF5
+Mongo --> OEM : Missing VVNs list
+deactivate Mongo
+
+OEM --> SPA : 200 OK + JSON\n{missingPlans: [{vvnId, vessel, date}]}
+deactivate OEM
+
+SPA --> User : Display Missing Plans table\n(VVNs grouped by date)
+deactivate SPA
+
+== Trigger Regeneration ==
+User -> SPA : Click "Regenerate Plans"\nSelect algorithm
+activate SPA #7ACFF5
+
+SPA --> User : Show warning dialog\n"This will overwrite existing plans"
+
+User -> SPA : Confirm regeneration
+
+SPA -> OEM : POST /api/operationplans/regenerate\n{targetDate, algorithm, userId, userName}
+activate OEM #7ACFF5
+ref over OEM : \t\tlevel 3
+
+OEM -> Mongo : Delete existing plans\nfor target date
+activate Mongo #7ACFF5
+Mongo --> OEM : Deleted count
+deactivate Mongo
+
+OEM -> OEM : Generate new plans\nfor all VVNs of day
+
+OEM -> Mongo : Insert new plans\nwith metadata
+activate Mongo #7ACFF5
+Mongo --> OEM : Created plans
+deactivate Mongo
+
+OEM --> SPA : 200 OK + JSON\n{plansCreated, regeneratedAt, algorithm}
+deactivate OEM
+
+SPA --> User : Show success result\n(count, metadata, author)
+deactivate SPA
+
+@enduml

@@ -1,0 +1,108 @@
+@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 3 - Process View: Identify VVNs Without Operation Plans (Components) (US4.1.5)
+
+actor "Logistics Operator" as User #7ACFF5
+
+participant "SPA:\nOperation Plans Page" as Page #7ACFF5
+participant "SPA:\nMissing Plans Tab" as Tab #7ACFF5
+participant "SPA:\nRegeneration Dialog" as Dialog #7ACFF5
+
+participant ":operationPlansController" as Controller #7ACFF5
+participant ":operationPlanService" as Service #7ACFF5
+participant ":OperationPlanModel" as Model #7ACFF5
+participant "MongoDB" as Mongo #7ACFF5
+
+== Initialize Missing Plans Tab ==
+User -> Page : Navigate to Operation Plans page
+activate Page #7ACFF5
+
+Page -> Tab : Activate "Missing Plans" tab
+activate Tab #7ACFF5
+
+Tab -> Controller : GET /api/operationplans/check-missing\n?date=2026-01-15
+activate Controller #7ACFF5
+ref over Controller : \t\tlevel 4
+
+Controller -> Service : checkMissingPlans({ targetDate })
+activate Service #7ACFF5
+
+Service -> Mongo : Find approved VVNs\nfor target date
+activate Mongo #7ACFF5
+Mongo --> Service : VVNs array
+deactivate Mongo
+
+Service -> Model : Find existing plans\nfor target date
+activate Model #7ACFF5
+Model -> Mongo : Query plans
+activate Mongo #7ACFF5
+Mongo --> Model : Existing plans
+deactivate Mongo
+Model --> Service : Plans array
+deactivate Model
+
+Service -> Service : Compare VVNs vs plans\nIdentify missing
+
+Service --> Controller : { missingPlans: [] }
+deactivate Service
+
+Controller --> Tab : 200 OK + missing VVNs
+deactivate Controller
+
+Tab --> User : Display VVNs table\n(grouped by date)
+deactivate Tab
+deactivate Page
+
+== Trigger Regeneration ==
+User -> Tab : Click "Regenerate Plans"
+activate Tab #7ACFF5
+
+Tab -> Dialog : Open with selected date
+activate Dialog #7ACFF5
+
+Dialog --> User : Show algorithm selection\n+ warning message
+
+User -> Dialog : Select algorithm\nClick "Confirm"
+
+Dialog -> Controller : POST /api/operationplans/regenerate\n{targetDate, algorithm, userId, userName}
+activate Controller #7ACFF5
+ref over Controller : \t\tlevel 4
+
+Controller -> Service : regenerateOperationPlans({ \n  targetDate, algorithm, userId, userName \n})
+activate Service #7ACFF5
+
+Service -> Model : DeleteMany({ targetDate })
+activate Model #7ACFF5
+Model -> Mongo : Remove existing plans
+activate Mongo #7ACFF5
+Mongo --> Model : Deleted count
+deactivate Mongo
+Model --> Service : Previous plan count
+deactivate Model
+
+Service -> Service : Generate new plans\nfor each VVN
+
+Service -> Service : Record metadata:\n- regeneratedAt\n- regeneratedByUserId\n- regeneratedByName\n- algorithm
+
+Service -> Model : InsertMany(newPlans)
+activate Model #7ACFF5
+Model -> Mongo : Insert plans
+activate Mongo #7ACFF5
+Mongo --> Model : Created plans
+deactivate Mongo
+Model --> Service : New plans array
+deactivate Model
+
+Service --> Controller : { plansCreated, metadata }
+deactivate Service
+
+Controller --> Dialog : 200 OK + regeneration result
+deactivate Controller
+
+Dialog --> User : Show success:\n- Plans created count\n- Algorithm used\n- Author & timestamp
+deactivate Dialog
+deactivate Tab
+
+@enduml

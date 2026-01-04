@@ -1,0 +1,76 @@
+@startuml
+skinparam style strictuml
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+
+title Level 4 - Backend Logical View (US4.1.10)
+
+package "routes" {
+    class vesselVisitExecutions <<Router>> {
+        GET /
+        GET /:id
+    }
+}
+
+package "controllers" {
+    class vesselVisitExecutionController <<Controller>> {
+        + getAll(req, res, next)
+        + getById(req, res, next)
+    }
+}
+
+package "services" {
+    class vesselVisitExecutionService <<Service>> {
+        + queryVesselVisitExecutions(query): Promise<VVE[]>
+        + getVesselVisitExecutionWithMetrics(id): Promise<VVE>
+    }
+}
+
+package "models" {
+    class VesselVisitExecutionModel <<Model>> {
+        + find(filter)
+        + findOne(filter)
+    }
+}
+
+package "types" {
+    class VveQuery <<DTO>> {
+        + status?: VveStatus
+        + vesselIdentifier?: string
+        + fromDate?: string
+        + toDate?: string
+    }
+
+    class VesselVisitExecution <<Entity>> {
+        + id: string
+        + vvnId: number
+        + vesselIdentifier: string
+        + actualArrivalTime: Date
+        + berthingTime: Date
+        + unberthingTime: Date
+        + actualDepartureTime: Date
+        + estimatedArrival: Date
+        + estimatedDeparture: Date
+        + status: VveStatus
+        + assignedDockId: number
+        + actualUsedDockId: number
+    }
+
+    class VveMetrics <<Value Object>> {
+        + turnaroundTime: number
+        + berthOccupancyTime: number
+        + waitingTimeForBerthing: number
+        + arrivalDelay: number
+        + departureDelay: number
+        + operationDelays: number
+    }
+}
+
+vesselVisitExecutions --> vesselVisitExecutionController : routes to
+vesselVisitExecutionController --> vesselVisitExecutionService : calls
+vesselVisitExecutionService --> VesselVisitExecutionModel : queries
+vesselVisitExecutionController ..> VveQuery : receives
+vesselVisitExecutionService ..> VesselVisitExecution : returns
+vesselVisitExecutionService ..> VveMetrics : calculates
+
+@enduml

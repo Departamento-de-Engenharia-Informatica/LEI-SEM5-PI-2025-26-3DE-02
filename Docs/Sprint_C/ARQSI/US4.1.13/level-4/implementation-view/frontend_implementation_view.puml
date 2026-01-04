@@ -1,0 +1,88 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+package "frontend/src" {
+    package "presentation/pages" {
+        component "IncidentsPage.tsx" as IncidentsPage
+    }
+    
+    package "presentation/components/incident" {
+        component "IncidentDialog.tsx" as IncidentDialog
+        component "ResolveIncidentDialog.tsx" as ResolveDialog
+    }
+    
+    package "presentation/hooks/incident" {
+        component "useIncidents.ts" as UseIncidents
+    }
+    
+    package "infrastructure/incident" {
+        component "IncidentApiRepository.ts" as IncidentApiRepo
+        component "incidentContainer.ts" as IncidentContainer
+    }
+    
+    package "domain/incident" {
+        component "Incident.ts" as IncidentEntity
+        component "IIncidentRepository.ts" as IIncidentRepo
+    }
+}
+
+note right of IncidentsPage
+  Main page component:
+  - Filter by status/severity
+  - Render incident table
+  - Active incidents highlighted
+  - Open dialogs for CRUD
+  - Actions: Edit, Resolve, Delete
+end note
+
+note right of IncidentDialog
+  Create/Edit dialog:
+  - Incident type select
+  - Severity select (Minor/Major/Critical)
+  - VVE multi-select (Command palette)
+  - Start/End time pickers
+  - VVE time bound validation
+  - Uses react-hook-form
+end note
+
+note right of ResolveDialog
+  Quick resolve dialog:
+  - End time picker
+  - Sets status = Resolved
+  - Duration auto-calculated
+end note
+
+note right of UseIncidents
+  React hooks:
+  - useIncidents(filters)
+  - useIncidentMutations()
+    - createIncident
+    - updateIncident
+    - deleteIncident
+end note
+
+note right of IncidentEntity
+  Domain entities:
+  - Incident interface
+  - IncidentSeverity enum
+  - IncidentStatus enum
+  - IncidentScope enum
+  - CreateIncidentData
+  - UpdateIncidentData
+end note
+
+IncidentsPage --> IncidentDialog : opens for create/edit
+IncidentsPage --> ResolveDialog : opens for resolve
+IncidentsPage --> UseIncidents : uses hooks
+
+IncidentDialog --> UseIncidents : uses mutations
+ResolveDialog --> UseIncidents : uses mutations
+
+UseIncidents --> IncidentApiRepo : calls via DI
+
+IncidentApiRepo --> IncidentEntity : uses types
+IncidentApiRepo ..|> IIncidentRepo : implements
+
+@enduml

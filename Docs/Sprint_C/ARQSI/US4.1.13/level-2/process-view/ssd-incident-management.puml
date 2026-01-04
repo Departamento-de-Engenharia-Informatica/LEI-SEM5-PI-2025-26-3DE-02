@@ -1,0 +1,143 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 2 - Process View: Incident Management (Containers) (US4.1.13)
+
+actor "Logistics Operator" as User
+participant "SPA (Single Page App)" as SPA
+participant "OEM API\n(Node.js)" as OEM
+database "Database\n(MongoDB)" as DB
+
+== Create Incident ==
+activate User
+User -> SPA : Click "Report Incident"
+    activate SPA
+    SPA --> User : Display incident form\n(type, severity, VVE selection)
+    deactivate SPA
+
+User -> SPA : Fill form + Select affected VVEs + Submit
+    activate SPA
+    SPA -> SPA : Client-side validation\n(start time, end > start)
+    
+    SPA -> OEM : POST /api/incidents\n{ incidentTypeId, title, description,\n  severity, startTime, affectedVVEs, scope }
+        activate OEM
+        ref over OEM : \t\tlevel 3
+        
+        OEM -> OEM : Generate UUID
+        OEM -> DB : Query VVEs by IDs\n(validate date constraints)
+        activate DB
+        DB --> OEM : VVEs[]
+        deactivate DB
+        
+        OEM -> DB : INSERT Incident\n(status: Active)
+        activate DB
+        DB --> OEM : Incident created
+        deactivate DB
+        
+        OEM --> SPA : 201 Created\n{ id, status: "Active", ... }
+        deactivate OEM
+    
+    SPA --> User : Success notification\n"Incident reported"
+    deactivate SPA
+
+== List and Filter Incidents ==
+User -> SPA : View incidents with filters
+    activate SPA
+    
+    SPA -> OEM : GET /api/incidents\n?status=Active&severity=Critical&fromDate=...
+        activate OEM
+        
+        OEM -> DB : Find incidents with filter\n.sort({ startTime: -1 })
+        activate DB
+        DB --> OEM : Filtered incidents[]
+        deactivate DB
+        
+        OEM --> SPA : 200 OK + incidents[]
+        deactivate OEM
+    
+    SPA --> User : Display incident table\n(Active highlighted, severity badges)
+    deactivate SPA
+
+== Update Incident (Add/Remove VVEs) ==
+User -> SPA : Click incident row → Edit
+    activate SPA
+    
+    SPA --> User : Display edit form\n(current values + VVE multi-select)
+    deactivate SPA
+
+User -> SPA : Modify VVE selection + Save
+    activate SPA
+    
+    SPA -> OEM : PUT /api/incidents/{id}\n{ affectedVVEs: [...], ... }
+        activate OEM
+        
+        OEM -> DB : Update incident
+        activate DB
+        DB --> OEM : Updated incident
+        deactivate DB
+        
+        OEM --> SPA : 200 OK + updated incident
+        deactivate OEM
+    
+    SPA --> User : "Incident updated"
+    deactivate SPA
+
+== Resolve Incident ==
+User -> SPA : Click "Resolve" action on Active incident
+    activate SPA
+    
+    SPA --> User : Show resolve dialog\n(end time picker)
+    deactivate SPA
+
+User -> SPA : Set end time + Confirm
+    activate SPA
+    
+    SPA -> OEM : PUT /api/incidents/{id}\n{ endTime: "...", status: "Resolved" }
+        activate OEM
+        
+        OEM -> OEM : Calculate duration:\n(endTime - startTime) / 60000
+        
+        OEM -> DB : Update incident\n(status: Resolved, durationMinutes)
+        activate DB
+        DB --> OEM : Updated incident
+        deactivate DB
+        
+        OEM --> SPA : 200 OK + { durationMinutes, status }
+        deactivate OEM
+    
+    SPA --> User : "Incident resolved"\n(duration displayed)
+    deactivate SPA
+
+== Delete Incident ==
+User -> SPA : Click delete → Confirm
+    activate SPA
+    
+    SPA -> OEM : DELETE /api/incidents/{id}
+        activate OEM
+        
+        OEM -> DB : Delete incident
+        activate DB
+        DB --> OEM : Deleted
+        deactivate DB
+        
+        OEM --> SPA : 204 No Content
+        deactivate OEM
+    
+    SPA --> User : "Incident deleted"
+    deactivate SPA
+deactivate User
+
+note right of OEM
+  CRUD operations:
+  - POST: Create with Active status
+  - GET: Filter by status, severity, date
+  - PUT: Update VVEs, mark resolved
+  - DELETE: Remove incident
+  
+  Duration auto-calculated on resolve:
+  durationMinutes = (endTime - startTime) / 60000
+end note
+
+@enduml

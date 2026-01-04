@@ -2,167 +2,91 @@
 skinparam style strictuml
 skinparam sequenceMessageAlign center
 
-title Level 4 - Sequence: Search & List Operation Plans
+title Level 4 - Sequence: Search & List Operation Plans (US4.1.3)
 
-actor "Logistics Operator" as User #7ACFF5
-participant "OperationPlansPage" as Page #7ACFF5
-participant "useOperationPlanList" as Hook #7ACFF5
-participant "React Query" as RQ #7ACFF5
-participant "OperationPlanApiRepository" as Repo #7ACFF5
-participant "OEM API" as Api #7ACFF5
-participant "operationPlanService" as Service #7ACFF5
+participant ":operationPlansController" as Controller #7ACFF5
+participant ":operationPlanService" as Service #7ACFF5
+participant ":OperationPlanModel" as Model #7ACFF5
 participant "MongoDB" as DB #7ACFF5
-participant "OperationPlanTable" as Table #7ACFF5
 
-== Initial Load ==
-User -> Page : Visit /operation-plans
-activate Page #7ACFF5
+== Query Plans with Filters ==
+-> Controller : GET /api/operationplans\n?startDate&endDate&vesselId&sortBy&sortOrder
+activate Controller #7ACFF5
 
-Page -> Hook : useOperationPlanList()
-activate Hook #7ACFF5
-
-Hook -> RQ : useQuery(['operationPlans', params])
-activate RQ #7ACFF5
-
-RQ -> Repo : getOperationPlans(queryParams)
-activate Repo #7ACFF5
-
-Repo -> Api : GET /api/operationplans?sortBy=targetDate&sortOrder=desc
-activate Api #7ACFF5
-
-Api -> Service : queryOperationPlans({ sortBy, sortOrder })
+Controller -> Service : queryOperationPlans(queryParams)
 activate Service #7ACFF5
 
-Service -> DB : OperationPlanModel.find({})\n.sort({ targetDate: -1 })
+Service -> Service : Build filter from query params
+
+alt Date range provided
+    Service -> Service : filter.targetDate = {\n  $gte: startDate,\n  $lt: endDate\n}
+end
+
+alt Vessel search provided
+    Service -> Service : filter['tasks.vesselExternalId'] = {\n  $regex: vesselId, $options: 'i'\n}
+end
+
+alt Status filter provided
+    Service -> Service : filter.status = status
+end
+
+Service -> Service : Determine sort order:\nsortDirection = sortOrder === 'asc' ? 1 : -1
+
+Service -> Model : find(filter).sort({ [sortBy]: sortDirection })
+activate Model #7ACFF5
+
+Model -> DB : Execute query
 activate DB #7ACFF5
-DB --> Service : plans[]
+DB --> Model : Plans[]
 deactivate DB
 
-Service --> Api : plans[]
+Model --> Service : Plans
+deactivate Model
+
+Service --> Controller : Plans[]
 deactivate Service
 
-Api --> Repo : 200 OK + plans
-deactivate Api
+Controller --> : 200 OK + plans[]
+deactivate Controller
 
-Repo --> RQ : OperationPlan[]
-deactivate Repo
+== Get Single Plan Details ==
+-> Controller : GET /api/operationplans/{id}
+activate Controller #7ACFF5
 
-RQ --> Hook : { data: plans[], isLoading: false }
-deactivate RQ
-
-Hook --> Page : { plans, isLoading: false }
-deactivate Hook
-
-Page -> Table : <OperationPlanTable plans={plans} />
-activate Table #7ACFF5
-Table --> User : Display plans table
-deactivate Table
-deactivate Page
-
-== Apply Filters ==
-User -> Page : Set filters\n(startDate, endDate, vesselId)
-activate Page #7ACFF5
-
-Page -> Hook : setStartDate(), setEndDate(), setVesselSearch()
-activate Hook #7ACFF5
-
-Hook -> Hook : Update queryParams
-
-Hook -> RQ : Refetch (queryKey changed)
-activate RQ #7ACFF5
-
-RQ -> Repo : getOperationPlans({ startDate, endDate, vesselId, ... })
-activate Repo #7ACFF5
-
-Repo -> Api : GET /api/operationplans?startDate=...&endDate=...&vesselId=...
-activate Api #7ACFF5
-
-Api -> Service : queryOperationPlans({ startDate, endDate, vesselId })
+Controller -> Service : getOperationPlanById(id)
 activate Service #7ACFF5
 
-Service -> Service : Build filter:\n{ targetDate: {$gte, $lt},\n  'tasks.vesselExternalId': {$regex} }
+Service -> Model : findOne({ id })
+activate Model #7ACFF5
 
-Service -> DB : OperationPlanModel.find(filter).sort(...)
+Model -> DB : Query by ID
 activate DB #7ACFF5
-DB --> Service : Filtered plans
+DB --> Model : Plan document
 deactivate DB
 
-Service --> Api : Filtered plans
+Model --> Service : plan
+deactivate Model
+
+alt Plan not found
+    Service --> Controller : Throw not found error
+    Controller --> : 404 Not Found
+else Plan found
+    Service --> Controller : Plan with full details
+    Controller --> : 200 OK + plan
+end
+
 deactivate Service
+deactivate Controller
 
-Api --> Repo : 200 OK
-deactivate Api
-
-Repo --> RQ : Plans
-deactivate Repo
-
-RQ --> Hook : { data: filtered }
-deactivate RQ
-
-Hook --> Page : { plans: filtered }
-deactivate Hook
-
-Page -> Table : Re-render with filtered data
-activate Table #7ACFF5
-Table --> User : Show filtered results
-deactivate Table
-deactivate Page
-
-== Sort Results ==
-User -> Page : Click column header (sortBy field)
-activate Page #7ACFF5
-
-Page -> Hook : handleSort(field)
-activate Hook #7ACFF5
-
-Hook -> Hook : Update sortBy & sortOrder
-
-Hook -> RQ : Refetch with new sort
-activate RQ #7ACFF5
-
-RQ -> Repo : getOperationPlans({ sortBy, sortOrder, ... })
-activate Repo #7ACFF5
-
-Repo -> Api : GET /api/operationplans?sortBy=...&sortOrder=...
-activate Api #7ACFF5
-
-Api -> Service : queryOperationPlans({ sortBy, sortOrder })
-activate Service #7ACFF5
-
-Service -> DB : OperationPlanModel.find(filter)\n.sort({ [sortBy]: order })
-activate DB #7ACFF5
-DB --> Service : Sorted plans
-deactivate DB
-
-Service --> Api : Sorted plans
-deactivate Service
-
-Api --> Repo : 200 OK
-deactivate Api
-
-Repo --> RQ : Plans
-deactivate Repo
-
-RQ --> Hook : { data: sorted }
-deactivate RQ
-
-Hook --> Page : { plans: sorted, sortBy, sortOrder }
-deactivate Hook
-
-Page -> Table : Re-render with sort indicators
-activate Table #7ACFF5
-Table --> User : Display sorted table
-deactivate Table
-deactivate Page
-
-== View Plan Details ==
-User -> Page : Click plan row
-activate Page #7ACFF5
-
-Page -> Page : setSelectedPlanId(id)\nsetDialogOpen(true)
-
-Page --> User : Show OperationPlanDetailsDialog\n(full plan with tasks, resources, timeline)
-deactivate Page
+note right of Service
+  **Available Filters:**
+  - startDate, endDate: Date range
+  - vesselId: Vessel search (regex)
+  - status: Plan status
+  
+  **Sort Options:**
+  - targetDate, status, algorithm
+  - sortOrder: asc/desc
+end note
 
 @enduml
-

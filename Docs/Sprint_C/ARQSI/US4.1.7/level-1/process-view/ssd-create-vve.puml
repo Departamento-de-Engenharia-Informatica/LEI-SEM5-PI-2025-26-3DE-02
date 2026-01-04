@@ -1,0 +1,43 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 1 - Process View: Create Vessel Visit Execution (US4.1.7)
+
+actor "Logistics Operator" as User
+participant "Port Management\nSystem" as System
+
+User -> System : Access vessel visit execution management
+activate System
+
+System -> System : Check user authentication\nand authorization
+
+System --> User : Display available VVNs\n(approved, without existing VVE)
+deactivate System
+
+User -> System : Select VVN and confirm\nactual arrival time
+activate System
+
+alt VVN Valid and Available
+    System --> User : Confirmation message\n(VVE created with status InProgress)
+else VVN Not Approved / Already Has VVE
+    System --> User : Error message\n(VVN invalid or VVE already exists)
+end
+
+deactivate System
+
+note right of System
+  System validates:
+  - VVN exists and is approved
+  - No existing VVE for this VVN
+  - User is authenticated
+  
+  VVE is created with:
+  - Auto-generated ID (VVE-XXXX pattern)
+  - Status "InProgress"
+  - Recorded actual arrival time
+  - Creator user ID
+end note
+
+@enduml

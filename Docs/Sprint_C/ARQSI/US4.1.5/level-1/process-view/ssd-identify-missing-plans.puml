@@ -1,0 +1,49 @@
+@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 1 - Process View: Identify VVNs Without Operation Plans (US4.1.5)
+
+actor "Logistics Operator" as User #7ACFF5
+participant "Port Management\nSystem" as System #7ACFF5
+participant "OEM Module\n(Node.js API)" as OEM #7ACFF5
+participant "Database\n(MongoDB)" as DB #7ACFF5
+
+User -> System : Navigate to Missing Plans section
+activate System #7ACFF5
+
+System -> OEM : Query VVNs without plans\n(for target date)
+activate OEM #7ACFF5
+
+OEM -> DB : Find approved VVNs\nwithout associated plans
+activate DB #7ACFF5
+DB --> OEM : List of missing VVNs
+deactivate DB
+
+OEM --> System : VVNs without plans
+deactivate OEM
+
+System --> User : Display Missing Plans tab\n(VVN list grouped by date)
+
+alt Operator triggers regeneration
+    User -> System : Select date & algorithm\nConfirm regeneration warning
+    
+    System -> OEM : POST regenerate plans\n(targetDate, algorithm, userId)
+    activate OEM #7ACFF5
+    
+    OEM -> OEM : Delete existing plans\nfor that date
+    
+    OEM -> DB : Create new plans\nfor all VVNs of day
+    activate DB #7ACFF5
+    DB --> OEM : New plans created
+    deactivate DB
+    
+    OEM --> System : Regeneration result\n(count, metadata)
+    deactivate OEM
+    
+    System --> User : Show success message\n(plans created, algorithm, author)
+end
+
+deactivate System
+
+@enduml

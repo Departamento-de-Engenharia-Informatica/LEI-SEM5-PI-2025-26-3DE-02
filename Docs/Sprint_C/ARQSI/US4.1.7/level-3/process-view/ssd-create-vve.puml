@@ -1,0 +1,132 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 3 - Process View: Create Vessel Visit Execution (Components) (US4.1.7)
+
+actor "Logistics Operator" as User
+participant "SPA:\nCreate VVE Dialog" as Dialog
+participant ":vesselVisitExecutionController" as Controller
+participant ":vesselVisitExecutionService" as OemService
+participant ":VesselVisitExecutionModel" as VveModel
+participant ":CounterModel" as Counter
+participant "Backend API\n(C#)" as Backend
+participant "MongoDB" as DB
+
+activate User
+
+== Dialog Open ==
+User -> Dialog : Open "Create VVE" dialog
+    activate Dialog
+    Dialog -> Dialog : Initialize form state
+    
+    Dialog -> Controller : GET /api/vessel-visit-executions/available-vvns\nAuthorization: Bearer {token}
+        activate Controller
+        ref over Controller : \t\tlevel 4
+        
+        Controller -> OemService : fetchApprovedVvns(authHeader)
+        activate OemService
+        
+        OemService -> Backend : GET /api/vessel-visits?status=Approved
+        activate Backend
+        Backend --> OemService : Approved VVNs[]
+        deactivate Backend
+        
+        OemService -> VveModel : distinct('vvnId')
+        activate VveModel
+        VveModel -> DB : Query distinct VVN IDs
+        activate DB
+        DB --> VveModel : Existing VVE VVN IDs
+        deactivate DB
+        VveModel --> OemService : VVN IDs[]
+        deactivate VveModel
+        
+        OemService -> OemService : Filter: remove VVNs with existing VVE
+        OemService --> Controller : Available VVNs[]
+        deactivate OemService
+        
+        Controller --> Dialog : 200 OK\n{ vvns: [...] }
+        deactivate Controller
+    
+    Dialog --> User : Display VVN selection list
+    deactivate Dialog
+
+== VVN Selection and VVE Creation ==
+User -> Dialog : Select VVN + Set arrival time + Click "Create"
+    activate Dialog
+    Dialog -> Dialog : Validate required fields
+    
+    Dialog -> Controller : POST /api/vessel-visit-executions\nAuthorization: Bearer {token}\n{ vvnId, vesselIdentifier, actualArrivalTime, notes }
+        activate Controller
+        ref over Controller : \t\tlevel 4
+        
+        Controller -> Controller : Extract user ID from JWT claims
+        
+        Controller -> OemService : fetchVvnById(vvnId, authHeader)
+        activate OemService
+        OemService -> Backend : GET /api/vessel-visits/{vvnId}
+        activate Backend
+        Backend --> OemService : VVN details
+        deactivate Backend
+        OemService --> Controller : VVN (validate status)
+        deactivate OemService
+        
+        alt VVN Not Approved
+            Controller --> Dialog : 400 Bad Request
+            Dialog --> User : "VVN not approved"
+        else VVN Approved
+            Controller -> OemService : createVesselVisitExecution(payload)
+            activate OemService
+            
+            OemService -> VveModel : findOne({ vvnId })
+            activate VveModel
+            VveModel -> DB : Check existing VVE
+            activate DB
+            DB --> VveModel : null
+            deactivate DB
+            VveModel --> OemService : No existing VVE
+            deactivate VveModel
+            
+            OemService -> Counter : getNextVveId()
+            activate Counter
+            Counter -> DB : findByIdAndUpdate('vve', {$inc: {seq: 1}})
+            activate DB
+            DB --> Counter : { seq: N }
+            deactivate DB
+            Counter --> OemService : "VVE-000N"
+            deactivate Counter
+            
+            OemService -> VveModel : create({ id, vvnId,\n  vesselIdentifier, actualArrivalTime,\n  status: "InProgress", createdByUserId })
+            activate VveModel
+            VveModel -> DB : INSERT VesselVisitExecution
+            activate DB
+            DB --> VveModel : VVE document
+            deactivate DB
+            VveModel --> OemService : VVE
+            deactivate VveModel
+            
+            OemService --> Controller : VVE
+            deactivate OemService
+            
+            Controller --> Dialog : 201 Created\n{ id, status: "InProgress", ... }
+            deactivate Controller
+            
+            Dialog --> User : Success toast:\n"VVE-000N created"
+            deactivate Dialog
+        end
+deactivate User
+
+note right of OemService
+  Domain validation enforced:
+  - VVN must exist and be approved
+  - No duplicate VVE for same VVN
+  
+  VVE ID pattern:
+  - Counter collection stores sequence
+  - Format: VVE-{seq.padStart(4, '0')}
+  
+  Initial status: "InProgress"
+end note
+
+@enduml

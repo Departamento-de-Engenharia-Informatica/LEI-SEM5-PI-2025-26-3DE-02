@@ -1,0 +1,130 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 4 - Sequence: Create Vessel Visit Execution (US4.1.7)
+
+participant ":vesselVisitExecutionController" as Controller
+participant ":vesselVisitExecutionService" as Service
+participant ":VesselVisitExecutionModel" as VveModel
+participant ":CounterModel" as Counter
+participant "Backend API\n(C#)" as Backend
+participant "MongoDB" as DB
+
+== Get Available VVNs ==
+-> Controller : GET /api/vessel-visit-executions/available-vvns\nAuthorization: Bearer {token}
+activate Controller
+
+Controller -> Controller : Extract user context from JWT
+
+Controller -> Service : fetchApprovedVvns(authHeader)
+activate Service
+
+Service -> Backend : GET /api/vessel-visits?status=Approved
+activate Backend
+Backend --> Service : Approved VVNs[]
+deactivate Backend
+
+Service -> VveModel : distinct('vvnId')
+activate VveModel
+VveModel -> DB : Query distinct VVN IDs
+activate DB
+DB --> VveModel : Existing VVE VVN IDs[]
+deactivate DB
+VveModel --> Service : VVN IDs[]
+deactivate VveModel
+
+Service -> Service : Filter: remove VVNs with existing VVE
+
+Service --> Controller : Available VVNs[]
+deactivate Service
+
+Controller --> : 200 OK + available VVNs[]
+deactivate Controller
+
+== Create VVE ==
+-> Controller : POST /api/vessel-visit-executions\nAuthorization: Bearer {token}\n{ vvnId, vesselIdentifier, actualArrivalTime, notes }
+activate Controller
+
+Controller -> Controller : Extract userId, userName from JWT
+
+Controller -> Service : fetchVvnById(vvnId, authHeader)
+activate Service
+Service -> Backend : GET /api/vessel-visits/{vvnId}
+activate Backend
+Backend --> Service : VVN { id, status, ... }
+deactivate Backend
+Service --> Controller : VVN
+deactivate Service
+
+alt VVN Not Found
+    Controller --> : 404 Not Found\n"VVN not found"
+else VVN Not Approved
+    Controller --> : 400 Bad Request\n"VVN not approved"
+else VVN Valid and Approved
+    Controller -> Service : createVesselVisitExecution(payload)
+    activate Service
+    
+    Service -> VveModel : findOne({ vvnId })
+    activate VveModel
+    VveModel -> DB : Check existing VVE
+    activate DB
+    DB --> VveModel : null or existing
+    deactivate DB
+    VveModel --> Service : existing VVE or null
+    deactivate VveModel
+    
+    alt VVE Already Exists
+        Service --> Controller : Throw conflict error
+        Controller --> : 409 Conflict\n"VVE already exists"
+    else No Existing VVE
+        Service -> Counter : getNextVveId()
+        activate Counter
+        
+        Counter -> DB : findByIdAndUpdate('vve',\n  { $inc: { seq: 1 } },\n  { new: true, upsert: true })
+        activate DB
+        DB --> Counter : { _id: 'vve', seq: N }
+        deactivate DB
+        
+        Counter --> Service : "VVE-000N"
+        deactivate Counter
+        
+        Service -> VveModel : create({\n  id, vvnId, vesselIdentifier,\n  actualArrivalTime, status: 'InProgress',\n  createdByUserId, createdByName,\n  estimatedArrival, estimatedDeparture,\n  assignedDockId\n})
+        activate VveModel
+        VveModel -> DB : INSERT VesselVisitExecution
+        activate DB
+        DB --> VveModel : VVE document
+        deactivate DB
+        VveModel --> Service : VVE
+        deactivate VveModel
+        
+        Service --> Controller : VVE
+        deactivate Service
+        
+        Controller --> : 201 Created + VVE
+    end
+end
+
+deactivate Controller
+
+note right of Service
+  **VVE Creation Flow:**
+  1. Validate no existing VVE for VVN
+  2. Generate sequential ID via Counter
+  3. Cache VVN data for metrics:
+     - estimatedArrival/Departure
+     - assignedDockId
+  4. Set status = "InProgress"
+  5. Record creator info from JWT
+end note
+
+note right of Counter
+  **Counter Collection Pattern:**
+  - Document: { _id: 'vve', seq: N }
+  - Atomic increment with $inc
+  - upsert: true creates on first use
+  - Format: VVE-{seq.padStart(4, '0')}
+end note
+
+@enduml

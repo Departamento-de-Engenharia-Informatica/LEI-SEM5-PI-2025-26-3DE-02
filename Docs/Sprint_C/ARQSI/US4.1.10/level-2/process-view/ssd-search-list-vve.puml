@@ -1,0 +1,62 @@
+@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 2 - Process View: Search and List VVEs (Containers) (US4.1.10)
+
+actor "Logistics Operator" as User #7ACFF5
+participant "SPA\n(Single Page App)" as SPA #7ACFF5
+participant "OEM API\n(Node.js)" as OEM #7ACFF5
+participant "MongoDB" as Mongo #7ACFF5
+
+== Search VVEs ==
+User -> SPA : Enter search criteria\n(date range, vessel, status)
+activate SPA #7ACFF5
+
+SPA -> SPA : Build query parameters
+
+SPA -> OEM : GET /api/vessel-visit-executions\n?fromDate&toDate&vesselIdentifier&status
+activate OEM #7ACFF5
+ref over OEM : \t\tlevel 3
+
+OEM -> Mongo : Find VVEs with filters\n+ calculate metrics
+activate Mongo #7ACFF5
+Mongo --> OEM : VVEs array
+deactivate Mongo
+
+OEM --> SPA : 200 OK + JSON array\n[{id, vessel, metrics}]
+deactivate OEM
+
+SPA --> User : Render results table\n(with execution metrics)
+deactivate SPA
+
+== View Timeline ==
+User -> SPA : Switch to timeline view
+activate SPA #7ACFF5
+
+SPA -> SPA : Transform data\nfor timeline component
+
+SPA --> User : Display VVE timeline\n(visual execution history)
+deactivate SPA
+
+== View VVE Details with Metrics ==
+User -> SPA : Click VVE row
+activate SPA #7ACFF5
+
+SPA -> OEM : GET /api/vessel-visit-executions/{id}
+activate OEM #7ACFF5
+
+OEM -> Mongo : Fetch VVE with metrics
+activate Mongo #7ACFF5
+Mongo --> OEM : VVE document
+deactivate Mongo
+
+OEM -> OEM : Calculate detailed metrics:\n- Turnaround time\n- Berth occupancy\n- Waiting time\n- Arrival/departure delays
+
+OEM --> SPA : 200 OK + VVE with metrics
+deactivate OEM
+
+SPA --> User : Show VVE details dialog\n(performance metrics, timeline)
+deactivate SPA
+
+@enduml

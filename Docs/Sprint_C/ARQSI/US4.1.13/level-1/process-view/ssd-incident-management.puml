@@ -1,0 +1,64 @@
+@startuml
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Level 1 - Process View: Incident Management (US4.1.13)
+
+actor "Logistics Operator" as User
+participant "Port Management\nSystem" as System
+
+== Record Incident ==
+User -> System : Report new incident affecting operations
+activate System
+
+System -> System : Validate incident data\n(type, severity, start time)
+
+alt Valid Incident Data
+    System --> User : Confirmation message\n(Incident recorded as Active)
+else Validation Error
+    System --> User : Error message
+end
+deactivate System
+
+== List and Filter Incidents ==
+User -> System : View incidents with filters\n(status, severity, date range)
+activate System
+
+System --> User : Display filtered incident list\n(Active incidents highlighted)
+deactivate System
+
+== Associate VVEs ==
+User -> System : Link incident to affected VVEs
+activate System
+
+System -> System : Validate VVE selection\n(ongoing, specific, upcoming)
+
+System --> User : Confirmation\n(VVEs associated)
+deactivate System
+
+== Resolve Incident ==
+User -> System : Mark incident as resolved\n(set end time)
+activate System
+
+System -> System : Calculate duration automatically\n(end time - start time)
+
+System --> User : Incident resolved\n(duration recorded)
+deactivate System
+
+note right of System
+  Incident record includes:
+  - Unique generated ID (UUID)
+  - Reference to Incident Type
+  - Start/End timestamps
+  - Severity: Minor, Major, Critical
+  - Status: Active, Resolved
+  - Free-text description
+  - Creator user ID
+  - Affected VVEs list
+  
+  Duration auto-calculated
+  when resolved.
+end note
+
+@enduml

@@ -1,0 +1,178 @@
+@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 4 - Process View: Manage Complementary Task Categories (Code) (US4.1.14)
+
+actor "Port Operations\nSupervisor" as User #7ACFF5
+
+participant "CategoriesPage.tsx" as Page #7ACFF5
+participant "useCategories()" as Hook #7ACFF5
+participant "CategoryDialog.tsx" as Dialog #7ACFF5
+participant "CategoryApiRepository" as Repo #7ACFF5
+
+participant "categoriesController" as Controller #7ACFF5
+participant "complementaryTaskCategoryService" as Service #7ACFF5
+participant "ComplementaryTaskCategoryModel" as Model #7ACFF5
+participant "MongoDB" as DB #7ACFF5
+
+== List Categories ==
+User -> Page : Load categories page
+activate Page #7ACFF5
+
+Page -> Hook : useCategories()
+activate Hook #7ACFF5
+
+Hook -> Repo : getAll()
+activate Repo #7ACFF5
+
+Repo -> Controller : GET /api/complementary-task-categories
+activate Controller #7ACFF5
+
+Controller -> Service : getAllCategories()
+activate Service #7ACFF5
+
+Service -> Model : find({}).sort({ code: 1 })
+activate Model #7ACFF5
+Model -> DB : Query
+activate DB #7ACFF5
+DB --> Model : Categories[]
+deactivate DB
+Model --> Service : Categories
+deactivate Model
+
+Service --> Controller : Categories array
+deactivate Service
+
+Controller --> Repo : 200 OK + categories
+deactivate Controller
+
+Repo --> Hook : ComplementaryTaskCategory[]
+deactivate Repo
+
+Hook --> Page : { categories, isLoading }
+deactivate Hook
+
+Page --> User : Render table with categories
+deactivate Page
+
+== Create Category ==
+User -> Page : Open create dialog
+activate Page #7ACFF5
+
+Page -> Dialog : Show form
+activate Dialog #7ACFF5
+
+User -> Dialog : Fill: code="CTC001"\nname="Security Check"\ndescription="Onboard security inspection"\ndefaultDuration=60
+
+Dialog -> Repo : create(data)
+activate Repo #7ACFF5
+
+Repo -> Controller : POST /api/complementary-task-categories
+activate Controller #7ACFF5
+
+Controller -> Controller : Validate: code, name required
+
+Controller -> Service : createCategory({
+  code: "CTC001",
+  name: "Security Check",
+  description: "...",
+  defaultDuration: 60
+})
+activate Service #7ACFF5
+
+Service -> Service : Check code uniqueness
+
+Service -> Model : create(category)
+activate Model #7ACFF5
+Model -> DB : INSERT
+activate DB #7ACFF5
+DB --> Model : Created
+deactivate DB
+Model --> Service : New category
+deactivate Model
+
+Service --> Controller : Created category
+deactivate Service
+
+Controller --> Repo : 201 Created
+deactivate Controller
+
+Repo --> Dialog : Category
+deactivate Repo
+
+Dialog -> Hook : invalidateQueries(['categories'])
+
+Dialog --> User : Success toast
+deactivate Dialog
+deactivate Page
+
+== Update Category ==
+User -> Dialog : Edit existing category
+activate Dialog #7ACFF5
+
+Dialog -> Repo : update(id, data)
+activate Repo #7ACFF5
+
+Repo -> Controller : PUT /api/complementary-task-categories/{id}
+activate Controller #7ACFF5
+
+Controller -> Service : updateCategory(id, data)
+activate Service #7ACFF5
+
+Service -> Model : findOneAndUpdate({ id }, data, { new: true })
+activate Model #7ACFF5
+Model -> DB : UPDATE
+activate DB #7ACFF5
+DB --> Model : Updated
+deactivate DB
+Model --> Service : Updated category
+deactivate Model
+
+Service --> Controller : Updated category
+deactivate Service
+
+Controller --> Repo : 200 OK
+deactivate Controller
+
+Repo --> Dialog : Updated
+deactivate Repo
+
+Dialog --> User : Success
+deactivate Dialog
+
+== Delete Category ==
+User -> Page : Confirm delete
+activate Page #7ACFF5
+
+Page -> Repo : delete(id)
+activate Repo #7ACFF5
+
+Repo -> Controller : DELETE /api/complementary-task-categories/{id}
+activate Controller #7ACFF5
+
+Controller -> Service : deleteCategory(id)
+activate Service #7ACFF5
+
+Service -> Model : deleteOne({ id })
+activate Model #7ACFF5
+Model -> DB : DELETE
+activate DB #7ACFF5
+DB --> Model : OK
+deactivate DB
+Model --> Service : Deleted
+deactivate Model
+
+Service --> Controller : true
+deactivate Service
+
+Controller --> Repo : 204 No Content
+deactivate Controller
+
+Repo --> Page : void
+deactivate Repo
+
+Page --> User : Remove from UI
+deactivate Page
+
+@enduml

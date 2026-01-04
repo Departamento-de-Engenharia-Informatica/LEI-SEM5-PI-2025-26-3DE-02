@@ -1,0 +1,98 @@
+@startuml
+skinparam style strictuml
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+
+title Level 4 - Frontend Implementation View (US4.1.5)
+
+package "presentation" {
+    package "pages" {
+        class OperationPlansPage <<Component>> {
+            + tabValue: string
+            + setTabValue(tab)
+            + renderExistingPlansTab()
+            + renderMissingPlansTab()
+        }
+    }
+
+    package "components/operation-plan" {
+        class MissingPlansTab <<Component>> {
+            + targetDate: Date
+            + selectedAlgorithm: string
+            + showWarning: boolean
+            + handleRegenerate()
+            + handleAlgorithmChange()
+            + renderVvnTable()
+            + renderRegenerationDialog()
+        }
+    }
+
+    package "hooks/operation-plan" {
+        class useMissingPlans <<Hook>> {
+            + data: VvnWithoutPlan[]
+            + isLoading: boolean
+            + error: Error
+            + regenerate(request): Promise
+            + isRegenerating: boolean
+            + regenerationResult: RegenerationResult
+            + isSuccess: boolean
+            + reset()
+        }
+    }
+}
+
+package "domain/operation-plan" {
+    package "entities" {
+        class VvnWithoutPlan <<Entity>> {
+            + vvnId: number
+            + vesselName: string
+            + vesselExternalId: string
+            + estimatedArrival: Date
+            + estimatedDeparture: Date
+            + assignedDockId: number
+        }
+
+        class RegenerateRequest <<DTO>> {
+            + targetDate: string
+            + algorithm: string
+        }
+
+        class RegenerationResult <<DTO>> {
+            + plansCreated: number
+            + previousPlanCount: number
+            + regeneratedAt: string
+            + regeneratedByName: string
+            + algorithm: string
+        }
+    }
+
+    package "repositories" {
+        interface IOperationPlanRepository <<Interface>> {
+            + checkMissingPlans(date): Promise<CheckResult>
+            + regenerateOperationPlans(req): Promise<Result>
+        }
+    }
+}
+
+package "infrastructure/operation-plan" {
+    package "api" {
+        class OperationPlanApiRepository <<Repository>> {
+            + checkMissingPlans(date): Promise
+            + regenerateOperationPlans(req): Promise
+        }
+    }
+
+    package "di" {
+        class operationPlanContainer <<Container>> {
+            + repository: IOperationPlanRepository
+        }
+    }
+}
+
+OperationPlansPage --> MissingPlansTab : renders
+MissingPlansTab --> useMissingPlans : uses
+useMissingPlans --> operationPlanContainer : imports
+operationPlanContainer --> OperationPlanApiRepository : creates
+OperationPlanApiRepository ..|> IOperationPlanRepository
+
+@enduml

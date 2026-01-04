@@ -1,0 +1,132 @@
+@startuml
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Level 4 - Process View: Identify VVNs Without Operation Plans (Code) (US4.1.5)
+
+actor "Logistics Operator" as User #7ACFF5
+
+participant "MissingPlansTab.tsx" as Tab #7ACFF5
+participant "useMissingPlans()" as Hook #7ACFF5
+participant "OperationPlanApiRepository" as Repo #7ACFF5
+
+participant "operationPlansController" as Controller #7ACFF5
+participant "operationPlanService" as Service #7ACFF5
+participant "OperationPlanModel" as Model #7ACFF5
+participant "MongoDB" as DB #7ACFF5
+
+== Check Missing Plans ==
+User -> Tab : Load Missing Plans tab
+activate Tab #7ACFF5
+
+Tab -> Hook : useMissingPlans(targetDate)
+activate Hook #7ACFF5
+
+Hook -> Repo : checkMissingPlans(targetDate)
+activate Repo #7ACFF5
+
+Repo -> Controller : GET /api/operationplans/check-missing\n?date=targetDate
+activate Controller #7ACFF5
+
+Controller -> Service : checkMissingPlans({ targetDate })
+activate Service #7ACFF5
+
+Service -> Model : find({ targetDate })\n.select('vvnId')
+activate Model #7ACFF5
+Model -> DB : Query existing plans
+activate DB #7ACFF5
+DB --> Model : existing plans
+deactivate DB
+Model --> Service : plans[]
+deactivate Model
+
+Service -> Service : [External] Fetch approved VVNs\nfor targetDate
+
+Service -> Service : vvns.filter(vvn => 
+  !plans.some(p => p.vvnId === vvn.id)
+)
+
+Service --> Controller : { missingPlans: VvnWithoutPlan[] }
+deactivate Service
+
+Controller --> Repo : 200 OK + missingPlans
+deactivate Controller
+
+Repo --> Hook : missingPlans[]
+deactivate Repo
+
+Hook --> Tab : { data, isLoading, error }
+deactivate Hook
+
+Tab --> User : Render table with missing VVNs
+deactivate Tab
+
+== Regenerate Operation Plans ==
+User -> Tab : Click "Regenerate Plans"
+activate Tab #7ACFF5
+
+Tab -> Tab : Show confirmation dialog\n"Warning: overwrites existing"
+
+User -> Tab : Confirm + select algorithm
+
+Tab -> Hook : regenerate(request)
+activate Hook #7ACFF5
+
+Hook -> Repo : regenerateOperationPlans({
+  targetDate, algorithm, userId, userName
+})
+activate Repo #7ACFF5
+
+Repo -> Controller : POST /api/operationplans/regenerate
+activate Controller #7ACFF5
+
+Controller -> Controller : Extract user from JWT
+Controller -> Controller : Validate payload
+
+Controller -> Service : regenerateOperationPlans({
+  targetDate, algorithm,
+  requestedByUserId, requestedByName
+})
+activate Service #7ACFF5
+
+Service -> Model : deleteMany({ targetDate })
+activate Model #7ACFF5
+Model -> DB : DELETE plans
+activate DB #7ACFF5
+DB --> Model : deletedCount
+deactivate DB
+Model --> Service : existingPlanCount
+deactivate Model
+
+Service -> Service : Generate new plans\nfor all VVNs of day
+
+Service -> Service : Add regeneration metadata:\n- regeneratedAt: Date.now()\n- regeneratedByUserId\n- regeneratedByName\n- algorithm
+
+Service -> Model : insertMany(newPlans)
+activate Model #7ACFF5
+Model -> DB : INSERT
+activate DB #7ACFF5
+DB --> Model : createdPlans[]
+deactivate DB
+Model --> Service : plans
+deactivate Model
+
+Service --> Controller : RegenerationResult {
+  plansCreated, previousPlanCount,
+  regeneratedAt, regeneratedByName, algorithm
+}
+deactivate Service
+
+Controller --> Repo : 200 OK + result
+deactivate Controller
+
+Repo --> Hook : RegenerationSuccessResponse
+deactivate Repo
+
+Hook --> Tab : { regenerationResult, isSuccess }
+deactivate Hook
+
+Tab --> User : Show success:\n- {{count}} plans created\n- Algorithm: {{algorithm}}\n- By: {{userName}} at {{time}}
+deactivate Tab
+
+@enduml

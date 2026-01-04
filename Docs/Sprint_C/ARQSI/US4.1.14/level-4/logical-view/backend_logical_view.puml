@@ -1,0 +1,83 @@
+@startuml
+skinparam style strictuml
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+
+title Level 4 - Backend Logical View (US4.1.14)
+
+package "routes" {
+    class complementaryTaskCategories <<Router>> {
+        GET /
+        GET /:id
+        POST /
+        PUT /:id
+        DELETE /:id
+    }
+}
+
+package "controllers" {
+    class categoriesController <<Controller>> {
+        + getAll(req, res, next)
+        + getById(req, res, next)
+        + create(req, res, next)
+        + update(req, res, next)
+        + delete(req, res, next)
+    }
+}
+
+package "services" {
+    class complementaryTaskCategoryService <<Service>> {
+        + getAllCategories(): Promise<Category[]>
+        + getCategoryById(id): Promise<Category>
+        + createCategory(data): Promise<Category>
+        + updateCategory(id, data): Promise<Category>
+        + deleteCategory(id): Promise<boolean>
+    }
+}
+
+package "models" {
+    class ComplementaryTaskCategoryModel <<Model>> {
+        + find(filter)
+        + findOne(filter)
+        + create(doc)
+        + findOneAndUpdate(filter, update)
+        + deleteOne(filter)
+    }
+}
+
+package "types" {
+    class ComplementaryTaskCategory <<Entity>> {
+        + id: string
+        + code: string
+        + name: string
+        + description: string
+        + defaultDuration?: number
+        + expectedImpact?: string
+        + createdAt: Date
+        + updatedAt: Date
+    }
+
+    class CreateCategoryRequest <<DTO>> {
+        + code: string
+        + name: string
+        + description?: string
+        + defaultDuration?: number
+        + expectedImpact?: string
+    }
+
+    class UpdateCategoryRequest <<DTO>> {
+        + name?: string
+        + description?: string
+        + defaultDuration?: number
+        + expectedImpact?: string
+    }
+}
+
+complementaryTaskCategories --> categoriesController : routes to
+categoriesController --> complementaryTaskCategoryService : calls
+complementaryTaskCategoryService --> ComplementaryTaskCategoryModel : queries
+categoriesController ..> CreateCategoryRequest : receives
+categoriesController ..> UpdateCategoryRequest : receives
+complementaryTaskCategoryService ..> ComplementaryTaskCategory : returns
+
+@enduml
