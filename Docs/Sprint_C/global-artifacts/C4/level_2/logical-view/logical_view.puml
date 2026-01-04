@@ -1,0 +1,50 @@
+﻿@startuml level_2_logical_view
+
+skinparam component {
+  BackgroundColor #7ACFF5
+  BorderColor black
+}
+
+component "<<component>>\n<<C4 System>>\nPort Management System" as PortManagement {
+component "<<component>>\n<<C4 Container>>\nFrontend" as Frontend
+component "<<component>>\n<<C4 Container>>\nBackend\n(WebApi)" as Backend
+component "<<component>>\n<<C4 Container>>\nOem.Node\n(Node.js)" as OemNode
+component "<<component>>\n<<C4 Container>>\nScheduling Service\n(Prolog)" as SchedulingService
+component "<<component>>\n<<C4 Container>>\nDatabase\n(SQL Server)" as Database
+}
+
+() "UI System Administrator" as UISystemAdministrator #7ACFF5
+UISystemAdministrator -- Frontend
+
+() "UI (Non-Authenticated) System User" as UINonAuthenticatedSystemUser #7ACFF5
+UINonAuthenticatedSystemUser -- Frontend
+
+() "UI Logistics Operator" as UILogisticsOperator #7ACFF5
+UILogisticsOperator -- Frontend
+
+() "UI Port Authority Officer" as UIPortAuthorityOfficer #7ACFF5
+UIPortAuthorityOfficer -- Frontend
+
+() "UI Port Operations Supervisor" as UIPortOperationsSupervisor #7ACFF5
+UIPortOperationsSupervisor -- Frontend
+
+UIPortOperationsSupervisor -- Frontend
+
+() "UI Authenticated User" as UIAuthenticatedUser #7ACFF5
+UIAuthenticatedUser -- Frontend
+
+() "UI Shipping Agent Representative" as UIShippingAgentRepresentative #7ACFF5
+UIShippingAgentRepresentative -- Frontend
+
+Frontend -(0- Backend : Backend RESTful API
+Frontend -(0- OemNode : OEM/Incident API
+Frontend -(0- SchedulingService : Scheduling API (Direct)
+OemNode -(0- SchedulingService : Internal Scheduling API
+OemNode -(0- Backend : Fetch Master Data (VVN)
+SchedulingService -(0- Backend : Backend RESTful API
+Backend -(0- Database : SQL Server Protocol
+
+interface "IAM Provider" as IAM
+PortManagement -(0- IAM : OAuth 2.0 / OIDC
+
+@enduml

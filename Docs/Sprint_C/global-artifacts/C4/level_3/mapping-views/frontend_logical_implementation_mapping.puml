@@ -1,0 +1,102 @@
+@startuml frontend_logical_implementation_mapping
+
+skinparam component {
+  BackgroundColor #7ACFF5
+  BorderColor black
+}
+skinparam folder {
+  BackgroundColor #7ACFF5
+  BorderColor black
+}
+
+folder "Port Management System - Frontend" {
+    folder "Frameworks and Drivers Layer" {
+        folder "React Components" as ReactComponents
+        folder "HTTP Client" as HTTPClient
+        folder "Vite Build System" as ViteBuild
+    }
+    folder "Interface Adapters Layer" {
+        folder "Hooks/Controllers" as Hooks
+        folder "API Repositories" as Repositories
+        folder "TypeScript DTOs" as DTOs
+    }
+    folder "Application Business Rules" {
+        folder "Application Services" as Services
+    }
+    folder "Enterprise Business Rules" {
+        folder "Domain Models" as DomainModels
+    }
+}
+
+ReactComponents ..> Hooks : uses
+
+HTTPClient <.. Repositories : implements
+
+Hooks ..> Services : calls
+
+Repositories <.. Services : uses
+
+Repositories ..> DTOs : transforms
+
+DTOs ..> DomainModels : maps to
+
+Services ..> DomainModels : operates on
+
+ViteBuild ..> ReactComponents : builds
+ViteBuild ..> Hooks : bundles
+ViteBuild ..> Services : compiles
+
+component "<<component>>\n<<C4 Container>>\nFrontend" as Frontend #00c8ffff {
+    folder "Frameworks and Drivers Layer" #0fffffff {
+        component "<<component>>\nReact Components" as View #00c8ffff
+        component "<<component>>\nHTTP Client" as HTTPDriver #00c8ffff
+    }
+    folder "Interface Adapters Layer" #0fffafff {
+        component "<<component>>\nHooks/Controllers" as Controller #00c8ffff
+        component "<<component>>\nAPI Repositories" as Repository #00c8ffff
+        component "<<component>>\nTypeScript DTOs" as Dto #00c8ffff
+    }
+    folder "Application Business Rules" #ff134eff {
+        component "<<component>>\nApplication Services" as Service #00c8ffff
+    }
+    folder "Enterprise Business Rules" #ffc70fff {
+        component "<<component>>\nDomain Models" as Model #00c8ffff
+    }
+}
+
+() "UI System Administrator" as UISystemAdministrator #00c8ffff
+UISystemAdministrator -- View
+
+() "UI (Non-Authenticated) System User" as UINonAuthenticatedSystemUser #00c8ffff
+UINonAuthenticatedSystemUser -- View
+
+() "UI Logistics Operator" as UILogisticsOperator #00c8ffff
+UILogisticsOperator -- View
+
+() "UI Port Authority Officer" as UIPortAuthorityOfficer #00c8ffff
+UIPortAuthorityOfficer -- View
+
+() "UI Shipping Agent Representative" as UIShippingAgentRepresentative #00c8ffff
+UIShippingAgentRepresentative -- View
+
+interface "Backend RESTful API" as BackendAPI
+BackendAPI -0)- HTTPDriver : HTTP/JSON
+
+View -(0- Controller : React Hooks API
+HTTPDriver -(0- Dto : DTO API
+HTTPDriver -0)- Repository : HTTP Client API
+Repository -(0- Dto : DTO API
+Controller -(0- Service : Service API
+Repository -0)- Service : Repository API
+Repository -(0- Model : Domain Model API
+Service -(0- Model : Domain Model API
+
+ReactComponents .> View : <<manifest>>
+HTTPClient .> HTTPDriver : <<manifest>>
+Hooks .> Controller : <<manifest>>
+Repositories .> Repository : <<manifest>>
+DTOs .> Dto : <<manifest>>
+Services .> Service : <<manifest>>
+DomainModels .> Model : <<manifest>>
+
+@enduml

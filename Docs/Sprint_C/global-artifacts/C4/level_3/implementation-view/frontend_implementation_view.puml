@@ -1,0 +1,45 @@
+@startuml frontend_implementation_view
+
+skinparam folder {
+  BackgroundColor #7ACFF5
+  BorderColor black
+}
+
+folder "Port Management System - Frontend" {
+    folder "Frameworks and Drivers Layer" {
+        folder "React Components" as ReactComponents
+        folder "HTTP Client" as HTTPClient
+        folder "Vite Build System" as ViteBuild
+    }
+    folder "Interface Adapters Layer" {
+        folder "Hooks/Controllers" as Hooks
+        folder "API Repositories" as Repositories
+        folder "TypeScript DTOs" as DTOs
+    }
+    folder "Application Business Rules" {
+        folder "Application Services" as Services
+    }
+    folder "Enterprise Business Rules" {
+        folder "Domain Models" as DomainModels
+    }
+}
+
+ReactComponents ..> Hooks : uses
+
+HTTPClient <.. Repositories : implements
+
+Hooks ..> Services : calls
+
+Repositories <.. Services : uses
+
+Repositories ..> DTOs : transforms
+
+DTOs ..> DomainModels : maps to
+
+Services ..> DomainModels : operates on
+
+ViteBuild ..> ReactComponents : builds
+ViteBuild ..> Hooks : bundles
+ViteBuild ..> Services : compiles
+
+@enduml

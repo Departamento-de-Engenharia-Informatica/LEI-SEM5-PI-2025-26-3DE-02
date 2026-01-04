@@ -1,0 +1,30 @@
+@startuml scheduling_implementation_view
+
+skinparam folder {
+  BackgroundColor #7ACFF5
+  BorderColor black
+}
+
+folder "Port Management System - Scheduling" {
+    folder "Frameworks and Drivers Layer" {
+        folder "SWI-Prolog Runtime" as PrologRuntime
+    }
+    folder "Application Layer" {
+        folder "HTTP Server" as HTTPServer
+        folder "Heuristic Scheduler" as HeuristicScheduler
+        folder "Legacy Scheduler" as LegacyScheduler
+        folder "Common Scheduling Logic" as CommonScheduler
+    }
+}
+
+PrologRuntime ..> HTTPServer : executes
+
+HTTPServer ..> HeuristicScheduler : routes requests
+
+HTTPServer ..> LegacyScheduler : routes requests
+
+HeuristicScheduler ..> CommonScheduler : uses
+
+LegacyScheduler ..> CommonScheduler : uses
+
+@enduml

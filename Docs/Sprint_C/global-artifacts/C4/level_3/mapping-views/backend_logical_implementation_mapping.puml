@@ -1,0 +1,107 @@
+@startuml backend_logical_implementation_mapping
+
+skinparam component {
+  BackgroundColor #7ACFF5
+  BorderColor black
+}
+skinparam folder {
+  BackgroundColor #7ACFF5
+  BorderColor black
+}
+
+folder "Port Management System - Backend" {
+    folder "Frameworks and Drivers Layer" {
+        folder "SQL Server Database" as SQLServer
+        folder "Entity Framework Core" as EFCore
+        folder "ASP.NET Core Runtime" as AspNetCore
+    }
+    folder "Interface Adapters Layer" {
+        folder "Controllers" as Controllers
+        folder "Repositories" as Repositories
+        folder "DTOs" as DTOs
+    }
+    folder "Application Business Rules" {
+        folder "Application Services" as AppServices
+        folder "Unit of Work" as UnitOfWork
+    }
+    folder "Enterprise Business Rules" {
+        folder "Domain Models" as Domain
+        folder "Domain Services" as DomainServices
+    }
+}
+
+SQLServer <.. EFCore : persists data
+
+EFCore <.. Repositories : implements data access
+
+AspNetCore ..> Controllers : hosts
+
+Controllers ..> DTOs : transforms
+
+Controllers ..> AppServices : calls
+
+Repositories .|> AppServices : uses
+
+UnitOfWork ..> Repositories : manages
+
+AppServices ..> Domain : operates on
+
+AppServices ..> DomainServices : uses
+
+Repositories ..> Domain : maps entities
+
+() "Backend RESTful API" as BackendAPI #00c8ffff
+
+component "<<component>>\n<<C4 Container>>\nBackend\n(WebApi)" as Backend #00c8ffff {
+    folder "Frameworks and Drivers Layer" #0fffffff {
+        component "<<component>>\nSQL Server Database" as SQLServer1 #00c8ffff
+        component "<<component>>\nEntity Framework Core" as EFCore1 #00c8ffff
+    }
+    folder "Interface Adapters Layer" #0fffafff {
+        component "<<component>>\nControllers" as Controller #00c8ffff
+        component "<<component>>\nRepositories" as Repository #00c8ffff
+        component "<<component>>\nDTOs" as Dto #00c8ffff
+    }
+    folder "Application Business Rules" #ff134eff {
+        component "<<component>>\nApplication Services" as ApplicationService #00c8ffff
+        component "<<component>>\nUnit of Work" as UnitOfWork1 #00c8ffff
+    }
+    folder "Enterprise Business Rules" #ffc70fff {
+        component "<<component>>\nDomain Models" as DomainModel #00c8ffff
+        component "<<component>>\nDomain Services" as DomainService #00c8ffff
+    }
+}
+
+BackendAPI -- Controller : HTTP/JSON
+
+SQLServer1 -0)- EFCore1 : SQL Server Protocol
+
+EFCore1 -0)- Repository : EF Core API
+
+Controller -(0- Dto : DTO API
+
+Controller -(0- ApplicationService : Service API
+
+Repository -0)- ApplicationService : Repository Interface
+
+ApplicationService -(0- DomainModel : Domain Model API
+
+ApplicationService -(0- DomainService : Domain Service API
+
+Repository -(0- DomainModel : Entity API
+
+UnitOfWork1 -0)- ApplicationService : UoW API
+
+UnitOfWork1 -(0- Repository : Manages
+
+SQLServer .> SQLServer1 : <<manifest>>
+EFCore .> EFCore1 : <<manifest>>
+Repositories .> Repository : <<manifest>>
+Controllers .> Controller : <<manifest>>
+DTOs .> Dto : <<manifest>>
+AppServices .> ApplicationService : <<manifest>>
+Domain .> DomainModel : <<manifest>>
+DomainServices .> DomainService : <<manifest>>
+UnitOfWork .> UnitOfWork1 : <<manifest>>
+
+@enduml

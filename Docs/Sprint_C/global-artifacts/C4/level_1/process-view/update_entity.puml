@@ -1,0 +1,13 @@
+﻿@startuml level_1_update_entity
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+actor "User" as User 
+participant "Port Management System" as System #7ACFF5
+
+activate User #7ACFF5
+    User -> System : 1: Request to modify <Entity> properties
+activate System #7ACFF5
+    User <- System : 1.1: Modification success / Operation error
+deactivate System
+@enduml

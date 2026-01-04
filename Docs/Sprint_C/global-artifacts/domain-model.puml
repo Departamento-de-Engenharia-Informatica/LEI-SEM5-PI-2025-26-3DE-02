@@ -168,6 +168,54 @@ package "Dock Aggregate" {
   class DockLocation <<Value Object>> {}
 }
 
+package "Operation Planning Aggregate" {
+    entity OperationPlan <<Aggregate Root>> {}
+    class OperationPlanId <<Value Object>>
+    class OperationTask <<Entity>>
+    class AssignedResource <<Value Object>>
+}
+
+package "Vessel Visit Execution Aggregate" {
+    entity VesselVisitExecution <<Aggregate Root>> {}
+    class VesselVisitExecutionId <<Value Object>>
+    class UpdateLogEntry <<Value Object>>
+    enum VveStatus <<Value Object>> {
+        InProgress
+        Completed
+        Cancelled
+    }
+}
+
+package "Incident Management Aggregate" {
+    entity Incident <<Aggregate Root>> {}
+    class IncidentId <<Value Object>>
+    enum IncidentSeverity <<Value Object>> {
+        Minor
+        Major
+        Critical
+    }
+    enum IncidentStatus <<Value Object>> {
+        Active
+        Resolved
+    }
+    enum IncidentScope <<Value Object>> {
+        Global
+        Specific
+        Upcoming
+    }
+}
+
+package "Complementary Service Aggregate" {
+    entity ComplementaryTask <<Aggregate Root>> {}
+    class ComplementaryTaskId <<Value Object>>
+    class ComplementaryTaskCategory <<Entity>>
+    enum TaskCompletionStatus <<Value Object>> {
+        Ongoing
+        Completed
+        Cancelled
+    }
+}
+
 ' ---------------- RELATIONSHIPS WITHIN AGGREGATES ----------------
 
 ' Authentication & Authorization Aggregate (internal)
@@ -236,6 +284,26 @@ Resource *-- ResourceStatus : has
 Resource *-- OperationalCapacity : has
 Resource *-- SetupTime : has
 
+' Operation Planning Aggregate (internal)
+OperationPlan *-- OperationPlanId : identified by
+OperationPlan *-- "0..*" OperationTask : contains
+OperationTask *-- "0..*" AssignedResource : allocates
+
+' Vessel Visit Execution Aggregate (internal)
+VesselVisitExecution *-- VesselVisitExecutionId : identified by
+VesselVisitExecution *-- VveStatus : has
+VesselVisitExecution *-- "0..*" UpdateLogEntry : logs
+
+' Incident Management Aggregate (internal)
+Incident *-- IncidentId : identified by
+Incident *-- IncidentStatus : has
+Incident *-- IncidentSeverity : has
+Incident *-- IncidentScope : has
+
+' Complementary Service Aggregate (internal)
+ComplementaryTask *-- ComplementaryTaskId : identified by
+ComplementaryTask *-- TaskCompletionStatus : has
+
 ' ---------------- RELATIONSHIPS BETWEEN AGGREGATES (by ID reference only) ----------------
 
 ' Authentication relationships
@@ -252,5 +320,20 @@ Dock ..> VesselType : allows
 Dock ..> StorageArea : serves
 StaffMember ..> Resource : operates 
 Resource ..> Qualification : requires
+
+' Operation Planning relationships
+OperationPlan ..> VesselVisitNotification : based on
+OperationTask ..> Resource : uses
+
+' Vessel Visit Execution relationships
+VesselVisitExecution ..> VesselVisitNotification : executes
+VesselVisitExecution ..> Dock : utilizes
+
+' Incident relationships
+Incident ..> VesselVisitExecution : affects
+
+' Complementary Task relationships
+ComplementaryTask ..> VesselVisitExecution : associated with
+ComplementaryTask ..> ComplementaryTaskCategory : classified by
 
 @enduml

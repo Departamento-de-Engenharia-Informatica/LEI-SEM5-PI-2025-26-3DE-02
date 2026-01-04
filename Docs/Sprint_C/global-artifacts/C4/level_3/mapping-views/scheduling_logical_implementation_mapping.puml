@@ -1,0 +1,60 @@
+@startuml scheduling_logical_implementation_mapping
+
+skinparam component {
+  BackgroundColor #7ACFF5
+  BorderColor black
+}
+skinparam folder {
+  BackgroundColor #7ACFF5
+  BorderColor black
+}
+
+folder "Port Management System - Scheduling" {
+    folder "Frameworks and Drivers Layer" {
+        folder "SWI-Prolog Runtime" as PrologRuntime
+    }
+    folder "Application Layer" {
+        folder "HTTP Server" as HTTPServer
+        folder "Heuristic Scheduler" as HeuristicScheduler
+        folder "Legacy Scheduler" as LegacyScheduler
+        folder "Common Scheduling Logic" as CommonScheduler
+    }
+}
+
+PrologRuntime ..> HTTPServer : executes
+
+HTTPServer ..> HeuristicScheduler : routes requests
+
+HTTPServer ..> LegacyScheduler : routes requests
+
+HeuristicScheduler ..> CommonScheduler : uses
+
+LegacyScheduler ..> CommonScheduler : uses
+
+() "Scheduling Service API" as SchedulingAPI #00c8ffff
+() "Backend RESTful API" as BackendAPI #00c8ffff
+
+component "<<component>>\n<<C4 Container>>\nScheduling Service\n(Prolog)" as SchedulingService #00c8ffff {
+    component "<<component>>\nHTTP Server" as HTTPServer1 #00c8ffff
+    component "<<component>>\nHeuristic Scheduler" as HeuristicScheduler1 #00c8ffff
+    component "<<component>>\nLegacy Scheduler" as LegacyScheduler1 #00c8ffff
+    component "<<component>>\nCommon Scheduling Logic" as CommonLogic #00c8ffff
+}
+
+SchedulingAPI -- HTTPServer1
+
+HTTPServer1 -(0- HeuristicScheduler1 : routes to
+HTTPServer1 -(0- LegacyScheduler1 : routes to
+
+HeuristicScheduler1 -(0- CommonLogic : uses
+LegacyScheduler1 -(0- CommonLogic : uses
+
+HeuristicScheduler1 -(0- BackendAPI : fetches data
+LegacyScheduler1 -(0- BackendAPI : fetches data
+
+HTTPServer .> HTTPServer1 : <<manifest>>
+HeuristicScheduler .> HeuristicScheduler1 : <<manifest>>
+LegacyScheduler .> LegacyScheduler1 : <<manifest>>
+CommonScheduler .> CommonLogic : <<manifest>>
+
+@enduml
