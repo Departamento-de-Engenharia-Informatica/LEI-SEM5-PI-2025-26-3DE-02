@@ -32,7 +32,7 @@ activate Controller #7ACFF5
 Controller -> Service : getAllCategories()
 activate Service #7ACFF5
 
-Service -> Model : find({}).sort({ code: 1 })
+Service -> Model : find().sort(code: 1)
 activate Model #7ACFF5
 Model -> DB : Query
 activate DB #7ACFF5
@@ -63,7 +63,7 @@ activate Page #7ACFF5
 Page -> Dialog : Show form
 activate Dialog #7ACFF5
 
-User -> Dialog : Fill: code="CTC001"\nname="Security Check"\ndescription="Onboard security inspection"\ndefaultDuration=60
+User -> Dialog : Fill form data\n(code, name, description, defaultDuration)
 
 Dialog -> Repo : create(data)
 activate Repo #7ACFF5
@@ -73,12 +73,7 @@ activate Controller #7ACFF5
 
 Controller -> Controller : Validate: code, name required
 
-Controller -> Service : createCategory({
-  code: "CTC001",
-  name: "Security Check",
-  description: "...",
-  defaultDuration: 60
-})
+Controller -> Service : createCategory(categoryData)
 activate Service #7ACFF5
 
 Service -> Service : Check code uniqueness
@@ -120,7 +115,7 @@ activate Controller #7ACFF5
 Controller -> Service : updateCategory(id, data)
 activate Service #7ACFF5
 
-Service -> Model : findOneAndUpdate({ id }, data, { new: true })
+Service -> Model : findOneAndUpdate(id, data)
 activate Model #7ACFF5
 Model -> DB : UPDATE
 activate DB #7ACFF5
@@ -154,7 +149,7 @@ activate Controller #7ACFF5
 Controller -> Service : deleteCategory(id)
 activate Service #7ACFF5
 
-Service -> Model : deleteOne({ id })
+Service -> Model : deleteOne(id)
 activate Model #7ACFF5
 Model -> DB : DELETE
 activate DB #7ACFF5

@@ -11,11 +11,6 @@ skinparam rectangle {
 left to right direction
 
 rectangle {
-    actor "System Administrator" as SA
-    SA --|> AU
-}
-
-rectangle {
     actor "System User (Non-Authenticated)" as NASU
 }
 
@@ -24,13 +19,13 @@ rectangle {
 }
 
 rectangle {
-    actor "Port Authority Officer" as PAO
-    PAO --|> AU
+    actor "System Administrator" as SA
+    SA --|> AU
 }
 
 rectangle {
-    actor "Shipping Agent Representative" as SAR
-    SAR --|> AU
+    actor "Port Authority Officer" as PAO
+    PAO --|> AU
 }
 
 rectangle {
@@ -41,6 +36,11 @@ rectangle {
 rectangle {
     actor "Port Operations Supervisor" as POS
     POS --|> AU
+}
+
+rectangle {
+    actor "Shipping Agent Representative" as SAR
+    SAR --|> AU
 }
 
 rectangle "Personal Data Management" {
@@ -115,9 +115,6 @@ rectangle "Scheduling and Planning" {
         LO --> UC20
 }
 
-rectangle {
-    actor "Port Operations Supervisor" as POS
-}
 
 rectangle "Incident Management" {
     usecase "Record and manage incidents" as UC_INC

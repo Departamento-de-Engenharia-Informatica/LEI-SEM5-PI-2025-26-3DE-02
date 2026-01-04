@@ -1,0 +1,67 @@
+﻿@startuml scheduling_logical_physical_mapping
+
+skinparam node {
+  BackgroundColor #7ACFF5
+  BorderColor black
+}
+
+skinparam component {
+  BackgroundColor #7ACFF5
+  BorderColor black
+}
+
+skinparam folder {
+  BackgroundColor #7ACFF5
+  BorderColor black
+}
+
+title Level 3: Scheduling Service - Mapping Logical View to Physical View
+
+' === LOGICAL VIEW ===
+
+package "Logical View - Scheduling Service" as LogicalView {
+    component "<<component>>\nHTTP Server" as L_HTTPServer
+    component "<<component>>\nHeuristic Scheduler" as L_HeuristicScheduler
+    component "<<component>>\nLegacy Scheduler" as L_LegacyScheduler
+    component "<<component>>\nGenetic Scheduler" as L_GeneticScheduler
+    component "<<component>>\nDock Rebalancer" as L_DockRebalancer
+    component "<<component>>\nCommon Scheduling Logic" as L_CommonLogic
+
+    L_HTTPServer --> L_HeuristicScheduler : routes to
+    L_HTTPServer --> L_LegacyScheduler : routes to
+    L_HTTPServer --> L_GeneticScheduler : routes to
+    L_HTTPServer --> L_DockRebalancer : routes to
+    L_HeuristicScheduler --> L_CommonLogic : uses
+    L_LegacyScheduler --> L_CommonLogic : uses
+    L_GeneticScheduler --> L_CommonLogic : uses
+}
+
+' === PHYSICAL VIEW ===
+
+package "Physical View - Scheduling Service Deployment" as PhysicalView {
+    node "Backend Server" as P_BackendServer {
+        component "<<component>>\nSWI-Prolog Runtime" as P_PrologRuntime
+        folder "PrologSchedulingService" as P_PrologService {
+            component "<<component>>\nserver.pl\n(HTTP Server)" as P_Server
+            component "<<component>>\nheuristic_scheduler.pl" as P_Heuristic
+            component "<<component>>\nscheduler_legacy.pl" as P_Legacy
+            component "<<component>>\ngenetic_scheduler.pl" as P_Genetic
+            component "<<component>>\ndock_rebalancer.pl" as P_DockRebalancer
+            component "<<component>>\nscheduler_common.pl" as P_Common
+        }
+    }
+
+    P_PrologRuntime -- P_Server : executes
+}
+
+' === MAPPING RELATIONSHIPS ===
+
+L_HTTPServer ..> P_Server : <<deployed to>>
+L_HeuristicScheduler ..> P_Heuristic : <<deployed to>>
+L_LegacyScheduler ..> P_Legacy : <<deployed to>>
+L_GeneticScheduler ..> P_Genetic : <<deployed to>>
+L_DockRebalancer ..> P_DockRebalancer : <<deployed to>>
+L_CommonLogic ..> P_Common : <<deployed to>>
+
+@enduml
+

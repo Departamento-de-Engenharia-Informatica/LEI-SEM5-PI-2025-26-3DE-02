@@ -1,0 +1,78 @@
+﻿@startuml oem_logical_physical_mapping
+
+skinparam node {
+  BackgroundColor #7ACFF5
+  BorderColor black
+}
+
+skinparam component {
+  BackgroundColor #7ACFF5
+  BorderColor black
+}
+
+skinparam folder {
+  BackgroundColor #7ACFF5
+  BorderColor black
+}
+
+title Level 3: OEM.Node - Mapping Logical View to Physical View
+
+' === LOGICAL VIEW ===
+
+package "Logical View - OEM.Node" as LogicalView {
+    folder "Frameworks and Drivers Layer" as L_Frameworks {
+        component "<<component>>\nExpress Server" as L_Express
+        component "<<component>>\nMongoose\n(MongoDB Driver)" as L_Mongoose
+    }
+    folder "Interface Adapters Layer" as L_Adapters {
+        component "<<component>>\nRoutes" as L_Routes
+        component "<<component>>\nControllers" as L_Controllers
+    }
+    folder "Application Business Rules" as L_Application {
+        component "<<component>>\nServices" as L_Services
+    }
+    folder "Enterprise Business Rules" as L_Domain {
+        component "<<component>>\nData Models\n(Schemas)" as L_Models
+    }
+}
+
+' === PHYSICAL VIEW ===
+
+package "Physical View - OEM.Node Deployment" as PhysicalView {
+    node "Middleware Server" as P_MiddlewareServer {
+        component "<<component>>\nNode.js Runtime" as P_NodeRuntime
+        folder "Oem.Node Application" as P_OemNode {
+            component "<<component>>\nExpress App" as P_Express
+            folder "src/routes" as P_RoutesFolder {
+                component "<<component>>\nRoute Files" as P_Routes
+            }
+            folder "src/controllers" as P_ControllersFolder {
+                component "<<component>>\nController Files" as P_Controllers
+            }
+            folder "src/services" as P_ServicesFolder {
+                component "<<component>>\nService Files" as P_Services
+            }
+            folder "src/models" as P_ModelsFolder {
+                component "<<component>>\nSchema Files" as P_Models
+            }
+        }
+    }
+
+    node "Database Server" as P_DatabaseServer {
+        component "<<component>>\nMongoDB" as P_MongoDB
+    }
+
+    P_MiddlewareServer -- P_DatabaseServer : MongoDB Protocol
+}
+
+' === MAPPING RELATIONSHIPS ===
+
+L_Express ..> P_Express : <<deployed to>>
+L_Mongoose ..> P_NodeRuntime : <<runs on>>
+L_Routes ..> P_Routes : <<deployed to>>
+L_Controllers ..> P_Controllers : <<deployed to>>
+L_Services ..> P_Services : <<deployed to>>
+L_Models ..> P_Models : <<deployed to>>
+
+@enduml
+

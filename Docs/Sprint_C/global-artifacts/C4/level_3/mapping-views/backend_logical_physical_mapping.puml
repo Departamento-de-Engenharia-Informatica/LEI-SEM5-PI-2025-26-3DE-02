@@ -1,0 +1,86 @@
+﻿@startuml backend_logical_physical_mapping
+
+skinparam node {
+  BackgroundColor #7ACFF5
+  BorderColor black
+}
+
+skinparam component {
+  BackgroundColor #7ACFF5
+  BorderColor black
+}
+
+skinparam folder {
+  BackgroundColor #7ACFF5
+  BorderColor black
+}
+
+title Level 3: Backend - Mapping Logical View to Physical View
+
+' === LOGICAL VIEW ===
+
+package "Logical View - Backend" as LogicalView {
+    folder "Frameworks and Drivers Layer" as L_Frameworks {
+        component "<<component>>\nSQL Server Database" as L_SQLServer
+        component "<<component>>\nEntity Framework Core" as L_EFCore
+    }
+    folder "Interface Adapters Layer" as L_Adapters {
+        component "<<component>>\nControllers" as L_Controllers
+        component "<<component>>\nRepositories" as L_Repositories
+        component "<<component>>\nDTOs" as L_DTOs
+    }
+    folder "Application Business Rules" as L_Application {
+        component "<<component>>\nApplication Services" as L_AppServices
+        component "<<component>>\nUnit of Work" as L_UnitOfWork
+    }
+    folder "Enterprise Business Rules" as L_Domain {
+        component "<<component>>\nDomain Models" as L_DomainModels
+        component "<<component>>\nDomain Services" as L_DomainServices
+    }
+}
+
+' === PHYSICAL VIEW ===
+
+package "Physical View - Backend Deployment" as PhysicalView {
+    node "Backend Server" as P_BackendServer {
+        component "<<component>>\n.NET Runtime" as P_DotNetRuntime
+        component "<<component>>\nASP.NET Core\nKestrel Web Server" as P_Kestrel
+        folder "WebApi Project" as P_WebApi {
+            component "<<component>>\nControllers" as P_Controllers
+            component "<<component>>\nProgram.cs" as P_Program
+        }
+        folder "Application Project" as P_Application {
+            component "<<component>>\nServices" as P_Services
+        }
+        folder "Domain Project" as P_DomainProj {
+            component "<<component>>\nDomain Models" as P_DomainModels
+            component "<<component>>\nDomain Services" as P_DomainServices
+        }
+        folder "Infrastructure Project" as P_Infrastructure {
+            component "<<component>>\nRepositories" as P_Repositories
+            component "<<component>>\nDbContext" as P_DbContext
+            component "<<component>>\nUnit of Work" as P_UnitOfWork
+        }
+    }
+
+    node "Database Server" as P_DatabaseServer {
+        component "<<component>>\nMicrosoft SQL Server" as P_SQLServer
+    }
+
+    P_BackendServer -- P_DatabaseServer : TCP/IP\nSQL Server Protocol
+}
+
+' === MAPPING RELATIONSHIPS ===
+
+L_Controllers ..> P_Controllers : <<deployed to>>
+L_Repositories ..> P_Repositories : <<deployed to>>
+L_DTOs ..> P_WebApi : <<deployed to>>
+L_AppServices ..> P_Services : <<deployed to>>
+L_UnitOfWork ..> P_UnitOfWork : <<deployed to>>
+L_DomainModels ..> P_DomainModels : <<deployed to>>
+L_DomainServices ..> P_DomainServices : <<deployed to>>
+L_EFCore ..> P_DbContext : <<deployed to>>
+L_SQLServer ..> P_SQLServer : <<deployed to>>
+
+@enduml
+

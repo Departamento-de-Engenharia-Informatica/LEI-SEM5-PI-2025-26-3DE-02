@@ -1,0 +1,78 @@
+﻿@startuml level_2_logical_physical_mapping
+
+skinparam node {
+  BackgroundColor #7ACFF5
+  BorderColor black
+}
+
+skinparam component {
+  BackgroundColor #7ACFF5
+  BorderColor black
+}
+
+title Level 2: Mapping Logical View to Physical View
+
+' === LOGICAL VIEW (Left Side) ===
+
+package "Logical View" as LogicalView {
+    component "<<component>>\n<<C4 Container>>\nFrontend" as L_Frontend
+    component "<<component>>\n<<C4 Container>>\nBackend\n(WebApi)" as L_Backend
+    component "<<component>>\n<<C4 Container>>\nOem.Node\n(Node.js)" as L_OemNode
+    component "<<component>>\n<<C4 Container>>\nScheduling Service\n(Prolog)" as L_SchedulingService
+    component "<<component>>\n<<C4 Container>>\nDatabase\n(SQL Server)" as L_Database
+    component "<<component>>\n<<C4 Container>>\nDatabase\n(MongoDB)" as L_MongoDatabase
+
+    L_Frontend --> L_Backend : Backend RESTful API
+    L_Frontend --> L_OemNode : OEM/Incident API
+    L_Frontend --> L_SchedulingService : Scheduling API
+    L_OemNode --> L_SchedulingService : Internal Scheduling API
+    L_OemNode --> L_Backend : Fetch Master Data
+    L_OemNode --> L_MongoDatabase : MongoDB Protocol
+    L_SchedulingService --> L_Backend : Backend RESTful API
+    L_Backend --> L_Database : SQL Server Protocol
+}
+
+' === PHYSICAL VIEW (Right Side) ===
+
+package "Physical View" as PhysicalView {
+    node "Client" as P_Client {
+        component "<<component>>\nBrowser" as P_Browser
+    }
+
+    node "Frontend Server" as P_FrontendServer {
+        component "<<component>>\nFrontend" as P_Frontend
+    }
+
+    node "Backend Server" as P_BackendServer {
+        component "<<component>>\nBackend (WebApi)" as P_Backend
+        component "<<component>>\nScheduling Service (Prolog)" as P_SchedulingService
+    }
+
+    node "Middleware Server" as P_MiddlewareServer {
+        component "<<component>>\nOem.Node" as P_OemNode
+    }
+
+    node "Database Server" as P_DatabaseServer {
+        component "<<component>>\nMicrosoft SQL Server" as P_SQLServer
+        component "<<component>>\nMongoDB" as P_MongoDB
+    }
+
+    P_Client -- P_FrontendServer : HTTPS
+    P_FrontendServer -- P_BackendServer : HTTPS
+    P_FrontendServer -- P_MiddlewareServer : HTTPS
+    P_MiddlewareServer -- P_BackendServer : HTTPS
+    P_MiddlewareServer -- P_DatabaseServer : MongoDB Protocol
+    P_BackendServer -- P_DatabaseServer : SQL Server Protocol
+}
+
+' === MAPPING RELATIONSHIPS ===
+
+L_Frontend ..> P_Frontend : <<deployed to>>
+L_Backend ..> P_Backend : <<deployed to>>
+L_OemNode ..> P_OemNode : <<deployed to>>
+L_SchedulingService ..> P_SchedulingService : <<deployed to>>
+L_Database ..> P_SQLServer : <<deployed to>>
+L_MongoDatabase ..> P_MongoDB : <<deployed to>>
+
+@enduml
+

@@ -1,0 +1,76 @@
+﻿@startuml frontend_logical_physical_mapping
+
+skinparam node {
+  BackgroundColor #7ACFF5
+  BorderColor black
+}
+
+skinparam component {
+  BackgroundColor #7ACFF5
+  BorderColor black
+}
+
+skinparam folder {
+  BackgroundColor #7ACFF5
+  BorderColor black
+}
+
+title Level 3: Frontend - Mapping Logical View to Physical View
+
+' === LOGICAL VIEW ===
+
+package "Logical View - Frontend" as LogicalView {
+    folder "Frameworks and Drivers Layer" as L_Frameworks {
+        component "<<component>>\nReact Components\n(View)" as L_View
+        component "<<component>>\nHTTP Client\n(Axios/Fetch)" as L_HTTPDriver
+    }
+    folder "Interface Adapters Layer" as L_Adapters {
+        component "<<component>>\nHooks/Controllers" as L_Hooks
+        component "<<component>>\nAPI Repository" as L_Repository
+    }
+    component "<<component>>\nTypeScript DTOs/Interfaces" as L_DTOs
+    folder "Application Business Rules" as L_Application {
+        component "<<component>>\nBusiness Logic\n(Services)" as L_Services
+    }
+    folder "Enterprise Business Rules" as L_Domain {
+        component "<<component>>\nDomain Models" as L_Models
+    }
+}
+
+' === PHYSICAL VIEW ===
+
+package "Physical View - Frontend Deployment" as PhysicalView {
+    node "Client" as P_Client {
+        component "<<component>>\nWeb Browser" as P_Browser
+        folder "React Application (SPA)" as P_SPA {
+            component "<<component>>\nReact Runtime" as P_ReactRuntime
+            component "<<component>>\nComponents" as P_Components
+            component "<<component>>\nHooks" as P_Hooks
+            component "<<component>>\nServices" as P_Services
+        }
+    }
+
+    node "Frontend Server" as P_FrontendServer {
+        component "<<component>>\nNginx" as P_Nginx
+        folder "Static Assets" as P_Assets {
+            component "<<component>>\nindex.html" as P_Index
+            component "<<component>>\nJavaScript Bundles" as P_JSBundles
+            component "<<component>>\nCSS Files" as P_CSS
+        }
+    }
+
+    P_Browser -- P_Nginx : HTTPS\n(Serves Static Files)
+}
+
+' === MAPPING RELATIONSHIPS ===
+
+L_View ..> P_Components : <<deployed to>>
+L_HTTPDriver ..> P_JSBundles : <<bundled into>>
+L_Hooks ..> P_Hooks : <<deployed to>>
+L_Repository ..> P_Services : <<deployed to>>
+L_DTOs ..> P_JSBundles : <<bundled into>>
+L_Services ..> P_Services : <<deployed to>>
+L_Models ..> P_JSBundles : <<bundled into>>
+
+@enduml
+
