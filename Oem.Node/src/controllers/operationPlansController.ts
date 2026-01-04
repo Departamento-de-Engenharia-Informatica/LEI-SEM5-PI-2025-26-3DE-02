@@ -5,7 +5,10 @@ import {
   deleteOperationPlan,
   generateOperationPlans,
   getOperationPlan,
+  getOperationPlanCountForDate,
+  getVvnsWithoutOperationPlan,
   queryOperationPlans,
+  regenerateOperationPlans,
   updateOperationPlan,
   updateOperationTask
 } from '../services/operationPlanService.js';
@@ -158,3 +161,85 @@ export async function remove(req: Request, res: Response, next: NextFunction) {
     next(err);
   }
 }
+
+// =====================================================================
+// US 4.1.5 - Missing Plans Endpoints
+// =====================================================================
+
+/**
+ * GET /api/operationplans/missing-plans?date=YYYY-MM-DD
+ * Returns VVNs without an associated Operation Plan for the specified date
+ */
+export async function getMissingPlans(req: Request, res: Response, next: NextFunction) {
+  try {
+    const date = req.query.date as string;
+    if (!date) {
+      return next(createError(400, 'Date parameter is required'));
+    }
+    const result = await getVvnsWithoutOperationPlan(date);
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * GET /api/operationplans/plan-count?date=YYYY-MM-DD
+ * Returns the count of existing operation plans for the specified date
+ */
+export async function getPlanCount(req: Request, res: Response, next: NextFunction) {
+  try {
+    const date = req.query.date as string;
+    if (!date) {
+      return next(createError(400, 'Date parameter is required'));
+    }
+    const count = await getOperationPlanCountForDate(date);
+    res.json({ date, count });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * POST /api/operationplans/regenerate
+ * Regenerates all operation plans for a specific date
+ * If confirmOverwrite is false, returns information about existing plans
+ * If confirmOverwrite is true, deletes existing plans and generates new ones
+ */
+export async function regenerate(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { userId, userName } = getUserContext(req);
+    const { targetDate, algorithm, confirmOverwrite } = req.body;
+
+    if (!targetDate) {
+      return next(createError(400, 'targetDate is required'));
+    }
+
+    // If not confirmed, return info about existing plans for warning
+    if (!confirmOverwrite) {
+      const count = await getOperationPlanCountForDate(targetDate);
+      return res.json({
+        needsConfirmation: count > 0,
+        existingPlanCount: count,
+        date: targetDate,
+        message: count > 0
+          ? `There are ${count} existing operation plan(s) for this date that will be overwritten.`
+          : 'No existing plans for this date. Generation will proceed without overwriting.'
+      });
+    }
+
+    // Confirmed - proceed with regeneration
+    const result = await regenerateOperationPlans({
+      targetDate,
+      algorithm: algorithm ?? 'auto',
+      confirmOverwrite: true,
+      requestedByUserId: String(userId),
+      requestedByName: String(userName)
+    });
+
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+}
+

@@ -768,16 +768,23 @@ async function fetchApprovedVvnsForDate(targetDate: string): Promise<VvnDto[]> {
 
     const client = axios.create({ baseURL: env.backendApiUrl.replace(/\/+$/, '') });
 
-    // Fetch VVNs with Approved status that fall within the date range
+    // Fetch VVNs by date range (the backend API doesn't support status + date range together)
+    // We'll filter by Approved status locally
     const response = await client.get<VvnDto[]>('/vessel-visits', {
       params: {
-        status: 'Approved',
         from: date.toISOString(),
         to: nextDay.toISOString()
       }
     });
 
-    return response.data ?? [];
+    // Filter only Approved VVNs locally
+    const approvedVvns = (response.data ?? []).filter(vvn =>
+      vvn.status === 'Approved' || vvn.status === 'approved'
+    );
+
+    console.log(`[OEM] Fetched ${response.data?.length ?? 0} VVNs for ${targetDate}, ${approvedVvns.length} are Approved`);
+
+    return approvedVvns;
   } catch (err: any) {
     console.warn('[OEM] Failed to fetch VVNs for date', targetDate, err?.message);
     return [];
@@ -795,36 +802,65 @@ export async function getVvnsWithoutOperationPlan(targetDate: string): Promise<M
 
   // 1. Get all approved VVNs for the target date
   const approvedVvns = await fetchApprovedVvnsForDate(targetDate);
+  console.log(`[OEM Missing Plans] Found ${approvedVvns.length} approved VVNs for ${targetDate}:`,
+    approvedVvns.map(v => ({ id: v.id, imo: v.imoNumber, status: v.status })));
 
   // 2. Get all operation plans for the target date
   const existingPlans = await OperationPlanModel.find({
     targetDate: { $gte: date, $lt: nextDay }
   }).lean();
+  console.log(`[OEM Missing Plans] Found ${existingPlans.length} existing plans for ${targetDate}`);
 
-  // 3. Extract VVN IDs that have plans
-  // We also collect vvnIds from tasks for plans that might not have a top-level vvnId
+  // 3. Extract VVN IDs and vessel external IDs (IMO) that have plans
+  // We check both vvnId and vesselExternalId since some plans may use IMO instead of VVN ID
   const vvnIdsWithPlan = new Set<string>();
+  const vesselImoWithPlan = new Set<string>();
 
   for (const plan of existingPlans) {
     // Add top-level vvnId if present
-    if (plan.vvnId) vvnIdsWithPlan.add(String(plan.vvnId));
-    // Also add vvnIds from tasks (some plans might associate VVNs at task level)
+    if (plan.vvnId) {
+      vvnIdsWithPlan.add(String(plan.vvnId));
+      console.log(`[OEM Missing Plans] Plan ${plan.id} has vvnId: ${plan.vvnId}`);
+    }
+    // Also add vvnIds and vesselExternalIds from tasks
     for (const task of plan.tasks ?? []) {
-      if (task.vvnId) vvnIdsWithPlan.add(String(task.vvnId));
+      if (task.vvnId) {
+        vvnIdsWithPlan.add(String(task.vvnId));
+        console.log(`[OEM Missing Plans] Task ${task.id} has vvnId: ${task.vvnId}`);
+      }
+      if (task.vesselExternalId) {
+        const imoUpper = String(task.vesselExternalId).toUpperCase().trim();
+        vesselImoWithPlan.add(imoUpper);
+        console.log(`[OEM Missing Plans] Task ${task.id} has vesselExternalId (IMO): ${imoUpper}`);
+      }
     }
   }
 
-  // 4. Filter VVNs that don't have a plan (by VVN ID only)
-  // A VVN is considered to have a plan if its ID is associated with any operation plan
+  console.log(`[OEM Missing Plans] VVN IDs with plans:`, Array.from(vvnIdsWithPlan));
+  console.log(`[OEM Missing Plans] Vessel IMOs with plans:`, Array.from(vesselImoWithPlan));
+
+  // 4. Filter VVNs that don't have a plan
+  // A VVN is considered to have a plan if:
+  //   - Its ID is associated with any operation plan, OR
+  //   - Its IMO number is associated with any task in operation plans
   const vvnsWithoutPlan: VvnWithoutPlan[] = approvedVvns
     .filter(vvn => {
       const vvnIdStr = String(vvn.id);
-      return !vvnIdsWithPlan.has(vvnIdStr);
+      const vvnImoUpper = (vvn.imoNumber ?? '').toUpperCase().trim();
+
+      const hasById = vvnIdsWithPlan.has(vvnIdStr);
+      const hasByImo = vvnImoUpper && vesselImoWithPlan.has(vvnImoUpper);
+      const hasPlan = hasById || hasByImo;
+
+      console.log(`[OEM Missing Plans] VVN ${vvn.id} (IMO: ${vvn.imoNumber}): hasById=${hasById}, hasByImo=${hasByImo}, hasPlan=${hasPlan}`);
+      return !hasPlan;
     })
     .map(vvn => ({
       ...vvn,
       hasOperationPlan: false as const
     }));
+
+  console.log(`[OEM Missing Plans] Result: ${vvnsWithoutPlan.length} VVNs without plans`);
 
   return {
     date: targetDate,

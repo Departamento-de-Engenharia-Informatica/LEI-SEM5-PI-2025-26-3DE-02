@@ -120,11 +120,11 @@ export async function updateCategory(
         if (payload.defaultDurationMinutes !== null && payload.defaultDurationMinutes < 0) {
             throw new Error('Default duration must be a positive number');
         }
-        category.defaultDurationMinutes = payload.defaultDurationMinutes;
+        category.defaultDurationMinutes = payload.defaultDurationMinutes ?? undefined;
     }
 
     if (payload.expectedImpact !== undefined) {
-        category.expectedImpact = payload.expectedImpact?.trim() || null;
+        category.expectedImpact = payload.expectedImpact?.trim() || undefined;
     }
 
     if (payload.isActive !== undefined) {
